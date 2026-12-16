@@ -162,12 +162,8 @@
       '…Schneeschauer. Sicht null. Wer jetzt unten ist, bleibt unten…',
       '…habt ihr auch die Gestalten am Boden gesehen? Sie drehen sich um…',
       '…niemals gleichmäßig fliegen. Es lernt das Muster…',
-      '…zähl die Lichter. Wenn auf einer Seite welche fehlen, lande nicht. Lande niemals…',
-      '…die Piste hat sich geöffnet. Sie hatte Zähne. Hört ihr? Zähne…',
-      '…ein Flughafen, der nicht auf der Karte war, und dann war er wieder weg…',
       '…es ist größer als der Himmel. Ich kann es nicht mehr ansehen…',
       '…lächelt es? Sagt mir, dass es nicht lächelt…',
-      '…man kann sie töten. Feuer auf die Piste, bis sie sich krümmt. Dann liegt sie still…',
       '…wer auch immer ihr seid: dreht nicht nach Westen. Da ist nichts. Da war nie etwas…',
       '…Funkdisziplin. Ich wiederhole: Funkdisziplin. Es hört mit…'
     ],
