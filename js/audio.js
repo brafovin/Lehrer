@@ -103,6 +103,7 @@ const Snd = (function () {
     scare() { burst(1.6, 0.35, 1800, 90, 'bandpass'); if (ctx) thump(ctx.currentTime, 0.8); },
     radio() { burst(0.5, 0.06, 5000, 1500, 'highpass'); },
     coin() { if (!ctx) return; const t = ctx.currentTime; tone(880, t, 0.25, 0.08, 'triangle', true); tone(1320, t + 0.1, 0.4, 0.08, 'triangle', true); },
+    duck(sec) { if (!ctx) return; const t = ctx.currentTime; master.gain.setTargetAtTime(0.02, t, 0.15); master.gain.setTargetAtTime(0.7, t + sec, 0.6); },
     mute(on) { if (master) master.gain.value = on ? 0 : 0.7; }
   };
   return api;

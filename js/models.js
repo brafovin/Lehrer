@@ -144,6 +144,52 @@ const Models = (function () {
     return { group: g, props, propSpeed: 30, gearY: 3.45, afterburner: null, radius: 17, camDist: 55, camUp: 14, eye: [0, 1.4, -8] };
   }
 
+  /* ---------- Doppeldecker ---------- */
+  function buildBiplane() {
+    const g = new THREE.Group();
+    const wood = lam(0x6b5038), fabric = lam(0xb9ad84), red = lam(0x8a3030), dark = lam(0x2a2f34), glass = lam(0x9fc4dc, { transparent: true, opacity: 0.6 });
+    g.add(cylZ(0.95, 0.32, 8.4, 6, wood, 0, 0, 0.4));
+    g.add(cylZ(1.15, 1.02, 1.9, 8, dark, 0, 0, -4.2));
+    const prop = propeller(2, 3.0, dark, 0.4); prop.position.set(0, 0, -5.3); g.add(prop);
+    g.add(box(13, 0.22, 2.5, fabric, 0, 1.95, -0.9));
+    g.add(box(12, 0.22, 2.3, fabric, 0, -0.55, -0.7));
+    g.add(box(0.5, 0.26, 2.5, red, 6.4, 1.95, -0.9)); g.add(box(0.5, 0.26, 2.5, red, -6.4, 1.95, -0.9));
+    g.add(box(0.5, 0.26, 2.3, red, 5.9, -0.55, -0.7)); g.add(box(0.5, 0.26, 2.3, red, -5.9, -0.55, -0.7));
+    for (const x of [-3.4, 3.4, -5.6, 5.6]) g.add(box(0.12, 2.6, 0.14, dark, x, 0.7, -0.8, 0, 0, x > 0 ? 0.05 : -0.05));
+    for (const x of [-0.9, 0.9]) g.add(box(0.1, 1.6, 0.1, dark, x, 1.3, -1.6, 0, 0, x > 0 ? -0.35 : 0.35));
+    g.add(box(4.2, 0.18, 1.4, fabric, 0, 0.25, 4.3));
+    g.add(box(0.18, 1.9, 1.6, red, 0, 1.2, 4.5, 0.2, 0, 0));
+    g.add(box(0.9, 0.4, 1.5, dark, 0, 0.85, 0.5));
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 6, 5), glass); head.position.set(0, 1.25, 0.5); g.add(head);
+    for (const x of [-0.45, 0.45]) g.add(cylZ(0.09, 0.09, 2.2, 5, dark, x, 1.0, -3.7));
+    for (const s of [-1, 1]) { g.add(box(0.14, 1.5, 0.14, dark, s * 1.2, -1.0, -1.3, 0, 0, s * 0.2)); g.add(wheel(0.6, 0.25, dark, s * 1.3, -1.5, -1.3)); }
+    g.add(box(0.1, 0.6, 0.1, dark, 0, -0.5, 4.7));
+    return { group: g, props: [prop], propSpeed: 46, gearY: 2.1, afterburner: null, radius: 7, camDist: 22, camUp: 6, eye: [0, 1.5, -0.6] };
+  }
+
+  /* ---------- Tarnkappenflugzeug (F-117-artig) ---------- */
+  function buildStealth() {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshLambertMaterial({ color: 0x25292f, flatShading: true, side: THREE.DoubleSide });
+    const dark = lam(0x131518);
+    const Pn = [[0, -9], [6.8, 2], [3.4, 6.2], [1.7, 4], [0, 6.4], [-1.7, 4], [-3.4, 6.2], [-6.8, 2]];
+    const A = [0, 1.5, -2], B = [0, -0.7, -2], v = [];
+    for (let i = 0; i < Pn.length; i++) {
+      const p = Pn[i], q = Pn[(i + 1) % Pn.length];
+      v.push(...A, p[0], 0, p[1], q[0], 0, q[1]);
+      v.push(...B, q[0], 0, q[1], p[0], 0, p[1]);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, mat));
+    g.add(box(1.5, 0.5, 2.4, dark, 0, 1.15, -3.2, 0.2, 0, 0));
+    g.add(box(0.15, 3, 2.2, mat, 1.9, 1.7, 4.6, 0.25, 0, -0.55));
+    g.add(box(0.15, 3, 2.2, mat, -1.9, 1.7, 4.6, 0.25, 0, 0.55));
+    g.add(box(2.6, 0.3, 0.5, dark, 0, 0.1, 6.4));
+    for (const s of [-1, 1]) { g.add(box(0.14, 1.3, 0.14, dark, s * 1.5, -0.9, 0.5)); g.add(wheel(0.5, 0.3, dark, s * 1.5, -1.5, 0.5)); }
+    g.add(box(0.12, 1.1, 0.12, dark, 0, -0.8, -4.5)); g.add(wheel(0.4, 0.25, dark, 0, -1.4, -4.5));
+    return { group: g, props: [], propSpeed: 0, gearY: 2.0, afterburner: null, radius: 8, camDist: 30, camUp: 8, eye: [0, 1.5, -3.5] };
+  }
+
   /* ---------- Flughafen ---------- */
   let glowTex = null;
   function glow() {
@@ -180,15 +226,39 @@ const Models = (function () {
     const g = new THREE.Group();
     g.position.set(ap.x, ap.h, ap.z);
     const inner = new THREE.Group(); inner.rotation.y = ap.ang; g.add(inner);
-    const rw = new THREE.Mesh(new THREE.PlaneGeometry(RUNWAY_LEN, RUNWAY_W), new THREE.MeshLambertMaterial({ map: runwayTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    rw.rotation.x = -Math.PI / 2; rw.position.y = 0.25; inner.add(rw);
+    const maw = ap.mimic === 'maw';
+    let rwL = null, rwR = null, mawG = null;
+    if (!maw) {
+      const rw = new THREE.Mesh(new THREE.PlaneGeometry(RUNWAY_LEN, RUNWAY_W), new THREE.MeshLambertMaterial({ map: runwayTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      rw.rotation.x = -Math.PI / 2; rw.position.y = 0.25; inner.add(rw);
+    } else {
+      const mk = (off) => {
+        const tx = runwayTexture().clone(); tx.needsUpdate = true; tx.repeat.set(1, 0.5); tx.offset.set(0, off);
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(RUNWAY_LEN, RUNWAY_W / 2), new THREE.MeshLambertMaterial({ map: tx, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+        m.rotation.x = -Math.PI / 2; m.position.y = 0.25; inner.add(m); return m;
+      };
+      rwL = mk(0); rwR = mk(0.5);
+      rwL.position.z = -RUNWAY_W / 4; rwR.position.z = RUNWAY_W / 4;
+      mawG = new THREE.Group(); mawG.visible = false;
+      const pit = new THREE.Mesh(new THREE.PlaneGeometry(RUNWAY_LEN, RUNWAY_W), bas(0x050205)); pit.rotation.x = -Math.PI / 2; pit.position.y = 0.2; mawG.add(pit);
+      const toothM = lam(0xe8e2cc);
+      for (let i = 0; i < 24; i++) for (const s of [-1, 1]) {
+        const h = 6 + (i % 3) * 3;
+        const tg = new THREE.ConeGeometry(2.2, h, 4);
+        const t = new THREE.Mesh(tg, toothM); t.position.set(-RUNWAY_LEN / 2 + 30 + i * 41 + (s > 0 ? 18 : 0), h / 2, s * (RUNWAY_W / 2 - 2));
+        t.rotation.z = (s > 0 ? 1 : -1) * 0.0; mawG.add(t);
+      }
+      const rg = glowSprite(0xff2010, 300); rg.position.y = 8; mawG.add(rg);
+      inner.add(mawG);
+    }
     // Randfeuer
+    const sides = ap.mimic ? [(ap.x + ap.z) % 2 > 1 ? 1 : -1] : [-1, 1];
     const lights = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), bas(0xffe0aa, { fog: false }), 52);
     const d = new THREE.Object3D(); let n = 0;
-    for (let i = 0; i <= 25; i++) for (const s of [-1, 1]) {
+    for (let i = 0; i <= 25; i++) for (const s of sides) {
       d.position.set(-RUNWAY_LEN / 2 + i * (RUNWAY_LEN / 25), 0.9, s * (RUNWAY_W / 2 + 2)); d.updateMatrix(); lights.setMatrixAt(n++, d.matrix);
     }
-    lights.frustumCulled = false; inner.add(lights);
+    lights.count = n; lights.frustumCulled = false; inner.add(lights);
     // Gebäude
     const wall = lam(0x59636d), roof = lam(0xcfd8e0), tw = lam(0x6b747d), woodDark = lam(0x30343a);
     function hangar(x, z, w) {
@@ -224,6 +294,12 @@ const Models = (function () {
     const pole = box(0.5, 16, 0.5, lam(0xcccccc), -240, 8, -90); inner.add(pole);
     const sock = new THREE.ConeGeometry(2, 9, 6); sock.rotateZ(-Math.PI / 2);
     const sk = mesh(sock, lam(0xe0702a), -235, 15, -90); inner.add(sk);
+    g.userData.mimic = ap.mimic;
+    g.userData.setOpen = function (a) {
+      if (!maw) return;
+      rwL.position.z = -RUNWAY_W / 4 - a * RUNWAY_W * 0.55; rwR.position.z = RUNWAY_W / 4 + a * RUNWAY_W * 0.55;
+      mawG.visible = a > 0.02; mawG.scale.y = 0.2 + a * 0.8;
+    };
     g.userData.tick = function (t) {
       beacon.visible = (t % 2.2) < 0.35; bglow.visible = beacon.visible;
       sk.rotation.y = Math.sin(t * 0.3 + ap.ang) * 0.4;
@@ -261,6 +337,13 @@ const Models = (function () {
     const e1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 0.6), eyeM); e1.position.set(-3.2, 1.6, 24.6);
     const e2 = e1.clone(); e2.position.x = 3.2; g.add(e1, e2);
     const eg = glowSprite(0xdde8ff, 60); eg.position.set(0, 1.6, 26); g.add(eg);
+    const moreEyes = [];
+    for (let i = 0; i < 11; i++) {
+      const e = new THREE.Mesh(new THREE.BoxGeometry(1 + Math.random() * 1.8, 0.6 + Math.random() * 0.7, 0.5), eyeM);
+      const a = Math.random() * 6.28, r = 3 + Math.random() * 8;
+      e.position.set(Math.cos(a) * r * 1.2, Math.sin(a) * r * 0.9 + 1, 24.5 + Math.random() * 3); e.rotation.z = Math.random() - 0.5;
+      g.add(e); moreEyes.push(e);
+    }
     // Flügel (zerrissene Dreiecke)
     const wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 8, 0, 0, -18, 46, 6, -26, 0, 0, 8, 46, 6, -26, 62, -4, -10, 0, 0, 8, 62, -4, -10, 38, -14, 6], 3));
@@ -273,9 +356,9 @@ const Models = (function () {
     for (const [lx, lz, rz] of [[-4, 6, 0.25], [4, 6, -0.25], [-3, -4, 0.2], [3, -4, -0.2]]) {
       const l = new THREE.Mesh(legG, skin); l.position.set(lx, -15, lz); l.rotation.z = rz; g.add(l);
     }
-    g.userData = { segs, wl: wlG, wr: wrG, eyes: [e1, e2, eg] };
+    g.userData = { segs, wl: wlG, wr: wrG, eyes: [e1, e2, eg].concat(moreEyes) };
     return g;
   }
 
-  return { buildProp, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  return { buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

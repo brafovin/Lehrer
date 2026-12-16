@@ -72,8 +72,10 @@ const World = (function () {
         if (score < bh) { bh = score; best = { x, z, h }; }
       }
       const nm = NAME_A[Math.floor(hash2(i, j, 3) * NAME_A.length)] + NAME_B[Math.floor(hash2(i, j, 4) * NAME_B.length)];
+      let mimic = null;
+      if (!(i === 0 && j === 0) && hash2(i, j, 77) < 0.3) mimic = hash2(i, j, 78) < 0.5 ? 'maw' : 'illusion';
       ap = {
-        id: key, x: best.x, z: best.z,
+        id: key, mimic, gone: false, x: best.x, z: best.z,
         h: Math.min(150, Math.max(22, best.h)),
         ang: hash2(i, j, 5) * Math.PI,
         name: nm
@@ -96,6 +98,7 @@ const World = (function () {
     let h = rawHeight(x, z);
     for (let k = 0; k < aps.length; k++) {
       const ap = aps[k];
+      if (ap.mimic === 'illusion') continue;
       const d = Math.hypot(x - ap.x, z - ap.z);
       if (d < FLAT_OUT) {
         const s = 1 - sstep(FLAT_IN, FLAT_OUT, d);
@@ -105,9 +108,10 @@ const World = (function () {
     return h;
   }
   function heightAt(x, z) { return heightWith(x, z, airportsNear(x, z, FLAT_OUT + 10)); }
-  function nearestAirport(x, z, range) {
+  function nearestAirport(x, z, range, incl) {
     let best = null, bd = range || 1e9;
     for (const ap of airportsNear(x, z, Math.min(range || 12000, 12000))) {
+      if (ap.mimic && !incl) continue;
       const d = Math.hypot(ap.x - x, ap.z - z);
       if (d < bd) { bd = d; best = ap; }
     }
@@ -222,7 +226,7 @@ const World = (function () {
       const h = heightWith(x, z, aps);
       if (h < LAKE + 2 || h > 540) continue;
       let ok = true;
-      for (const ap of aps) if (Math.hypot(ap.x - x, ap.z - z) < FLAT_IN + 120) { ok = false; break; }
+      for (const ap of aps) if (ap.mimic !== 'illusion' && Math.hypot(ap.x - x, ap.z - z) < FLAT_IN + 120) { ok = false; break; }
       if (ok) trees.push([x, h, z, 0.8 + hash2(cx + k, cz, 23) * 0.9]);
     }
     if (trees.length) {
@@ -304,6 +308,7 @@ const World = (function () {
     const near = airportsNear(px, pz, 4300);
     const ids = new Set();
     for (const ap of near) {
+      if (ap.gone) continue;
       ids.add(ap.id);
       if (!apGroups.has(ap.id)) { const g = Models.buildAirport(ap); scene.add(g); apGroups.set(ap.id, g); }
     }
@@ -318,10 +323,21 @@ const World = (function () {
     }
   }
 
+  function mimicNear(x, z, range) {
+    let best = null, bd = range;
+    for (const ap of airportsNear(x, z, range)) {
+      if (!ap.mimic || ap.gone) continue;
+      const d = Math.hypot(ap.x - x, ap.z - z);
+      if (d < bd) { bd = d; best = ap; }
+    }
+    return best ? { ap: best, d: bd } : null;
+  }
+  function airportGroup(id) { return apGroups.get(id); }
+
   function init(sc) {
     scene = sc;
     initShared();
   }
 
-  return { init, update, heightAt, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
+  return { init, update, heightAt, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
 })();

@@ -11,10 +11,22 @@
       price: 0, maxSpeed: 90, cruise: 64, stall: 26, takeoff: 34, accel: 14, grav: 24,
       pitchRate: 1.0, rollRate: 2.1, yawRate: 0.45, turn: 0.95, missions: ['passenger', 'small'], kind: 'prop'
     },
+    biplane: {
+      name: 'Sperling Dr-2', desc: 'Offener Doppeldecker mit Maschinengewehr. Etwas schneller als der Raider. Passagier, Paket oder Abschuss.',
+      price: 25, maxSpeed: 102, cruise: 74, stall: 24, takeoff: 30, accel: 16, grav: 24,
+      pitchRate: 1.15, rollRate: 2.4, yawRate: 0.5, turn: 1.0, missions: ['passenger', 'small', 'shoot'], kind: 'prop',
+      gun: { cd: 0.1, dmg: 12, ammo: 400, spread: 16, name: 'MG' }
+    },
     jet: {
       name: 'Gespenst PH-4', desc: 'Schneller Jäger. Kleine Fracht liefern oder Stellungen mit Kanone und Raketen zerstören.',
       price: 10, maxSpeed: 185, cruise: 130, stall: 55, takeoff: 72, accel: 38, grav: 30,
-      pitchRate: 1.15, rollRate: 2.6, yawRate: 0.35, turn: 0.85, missions: ['small', 'shoot'], kind: 'jet'
+      pitchRate: 1.15, rollRate: 2.6, yawRate: 0.35, turn: 0.85, missions: ['small', 'shoot'], kind: 'jet',
+      gun: { cd: 0.07, dmg: 22, ammo: 500, spread: 12, name: 'KANONE' }
+    },
+    stealth: {
+      name: 'Nachtfalke N-117', desc: 'Eckiger Tarnkappenjäger. Extrem schnell, aber ohne jede Bewaffnung. Kleine Fracht, so schnell wie nie.',
+      price: 40, maxSpeed: 235, cruise: 170, stall: 70, takeoff: 88, accel: 46, grav: 32,
+      pitchRate: 1.1, rollRate: 2.4, yawRate: 0.3, turn: 0.85, missions: ['small'], kind: 'jet'
     },
     bomber: {
       name: 'Festung B-17', desc: 'Schwerer Bomber. Große Fracht oder Bombenteppiche auf feindliche Stellungen.',
@@ -26,7 +38,7 @@
     passenger: { name: 'Passagier', desc: 'Ein einzelner Fahrgast. Er redet. Manchmal zu viel.' },
     small: { name: 'Kleine Fracht', desc: 'Ein einzelnes Paket. Etwas darin ist warm.' },
     large: { name: 'Große Fracht', desc: 'Schwere Kisten im Frachtraum. Niemand sagt, was drin ist.' },
-    shoot: { name: 'Abschuss', desc: 'Zerstöre 4 Stellungen mit Kanone und Raketen, dann zurück zum Flughafen.', targets: 4 },
+    shoot: { name: 'Abschuss', desc: 'Zerstöre 4 Stellungen mit Kanone, MG oder Raketen, dann zurück zum Flughafen.', targets: 4 },
     bomb: { name: 'Bombardement', desc: 'Lösche 6 Stellungen aus der Luft aus, dann zurück zum Flughafen.', targets: 6 }
   };
   const REWARD = 10;
@@ -83,13 +95,13 @@
   function setPlane(key) {
     if (model) scene.remove(model.group);
     P.key = key; save.plane = key; persist();
-    model = key === 'prop' ? Models.buildProp() : key === 'jet' ? Models.buildJet() : Models.buildBomber();
+    model = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, bomber: Models.buildBomber }[key]();
     scene.add(model.group);
     refill();
     $('planeName').textContent = spec().name;
   }
   function refill() {
-    P.ammo.cannon = P.key === 'jet' ? 500 : 0;
+    P.ammo.cannon = spec().gun ? spec().gun.ammo : 0;
     P.ammo.missiles = P.key === 'jet' ? 8 : 0;
     P.ammo.bombs = P.key === 'bomber' ? 18 : 0;
   }
@@ -125,6 +137,16 @@
     }
   }
   let hintText = '';
+  const bags = {};
+  function bagPick(key, arr) {
+    let b = bags[key];
+    if (!b || !b.length) {
+      b = bags[key] = arr.map((_, i) => i).sort(() => Math.random() - 0.5);
+      const last = bags[key + '_l'];
+      if (b.length > 1 && b[b.length - 1] === last) { const t = b[0]; b[0] = b[b.length - 1]; b[b.length - 1] = t; }
+    }
+    const i = b.pop(); bags[key + '_l'] = i; return arr[i];
+  }
   const LINES = {
     radio: [
       '…Tower an alle: bleibt über den Wolken. Landet nicht im Nebel…',
@@ -133,29 +155,125 @@
       '…Schneeschauer. Sicht null. Wer jetzt unten ist, bleibt unten…',
       '…habt ihr auch die Gestalten am Boden gesehen? Sie drehen sich um…',
       '…niemals gleichmäßig fliegen. Es lernt das Muster…',
-      '…zähl die Lichter. Wenn eins fehlt, dreh ab…'
+      '…zähl die Lichter. Wenn auf einer Seite welche fehlen, lande nicht. Lande niemals…',
+      '…die Piste hat sich geöffnet. Sie hatte Zähne. Hört ihr? Zähne…',
+      '…ein Flughafen, der nicht auf der Karte war, und dann war er wieder weg…',
+      '…es ist größer als der Himmel. Ich kann es nicht mehr ansehen…',
+      '…lächelt es? Sagt mir, dass es nicht lächelt…',
+      '…wer auch immer ihr seid: dreht nicht nach Westen. Da ist nichts. Da war nie etwas…',
+      '…Funkdisziplin. Ich wiederhole: Funkdisziplin. Es hört mit…'
     ],
+    echo: [
+      'Raider an Tower… Raider an Tower… ich lande gerade. Ich lande gerade. Ich bin schon gelandet.',
+      'Tower an dich: Wir haben dich gestern schon verabschiedet. Wer fliegt da?',
+      '…Position Frostfeld… nein… Position, die du nicht lesen kannst…',
+      'Hier ist dein Rufzeichen. Hier ist dein Rufzeichen. Hier ist dein Rufzeichen.',
+      '…ich sehe dein Flugzeug von hinten. Dreh dich nicht um…',
+      '…du bist zu früh. Alle sind zu früh…'
+    ],
+    dock: [
+      'Tower: Du bist zurück. Das ging schnell. Zu schnell.',
+      'Tower: Wir haben dich schon landen sehen. Gestern. Und vorgestern.',
+      'Tower: Der Kaffee ist kalt. Er war es schon, als wir ihn gemacht haben.',
+      'Tower: Bleib nicht zu lange am Fenster stehen. Es sieht herein.',
+      'Tower: Draußen hat jemand dein Flugzeug gezählt. Es waren zwei.',
+      'Tower: Hast du das Läuten gehört? Wir haben keine Glocke.',
+      'Tower: Schön, dass du da bist. Wirklich. Bitte bleib.'
+    ],
+    glitch: ['KEHR UM', 'NICHT LANDEN', 'ER IST VOR DIR', 'ZU LANGE HIER', 'DU WARST SCHON HIER', 'SIEH NICHT HIN', 'HÖHE: UNBEKANNT', 'LÄCHELN'],
+  };
+  const TALK = {
     passenger: [
-      'Siehst du die Lichter unter uns? Dort wohnt doch niemand.',
-      'Ich glaube, wir werden begleitet.',
-      'Mein Vater ist hier irgendwo verschwunden. Im Nebel.',
-      'Bitte nicht tiefer fliegen. Da unten steht jemand.',
-      'Es ist so still. Hörst du auch dieses Atmen?',
-      'Warum fliegen wir nicht einfach immer weiter?'
+      [
+        'Ich fliege nicht gern nachts, aber hier ist es nie richtig hell.',
+        'Siehst du die Lichter unter uns? Dort wohnt doch niemand.',
+        'Meine Mutter sagte, im Nebel soll man nicht winken.',
+        'Schön ruhig hier. Ist es immer so ruhig?',
+        'Hast du auch das Gefühl, wir fliegen im Kreis? Nur größer.'
+      ],
+      [
+        'Ich glaube, wir werden begleitet.',
+        'Mein Vater ist hier irgendwo verschwunden. Im Nebel. Er hat noch gewunken.',
+        'Bitte nicht tiefer. Da unten steht jemand und sieht uns nach.',
+        'Hörst du das Atmen? Es kommt nicht von mir.',
+        'Warum bist du nicht erschrocken? Du siehst aus, als hättest du es schon oft getan.',
+        'Mein Ticket hat sich verändert. Da steht jetzt dein Name.'
+      ],
+      [
+        'Du hast mich nie nach meinem Namen gefragt. Das war klug.',
+        'Ich muss gar nicht ankommen. Es reicht, dass du fliegst.',
+        'Danke fürs Mitnehmen. Ich war so lange allein da draußen.',
+        'Dreh dich nicht um. Es sitzt jetzt neben mir.',
+        'Ich steige gleich aus. Ganz sicher. Nur nicht dort, wo du denkst.'
+      ]
     ],
     small: [
-      'Das Paket klopft. Zweimal. Dann Stille.',
-      'Etwas im Paket ist wärmer geworden.',
-      'Das Paket ist leichter als vorhin. Wie ist das möglich?'
+      [
+        'Das Paket klopft. Zweimal. Dann Stille.',
+        'Etwas im Paket ist wärmer als der Rest der Kabine.',
+        'Auf dem Paket klebt dein Name. In deiner Handschrift.',
+        'Das Paket riecht nach nassem Laub und Kupfer.'
+      ],
+      [
+        'Das Paket ist leichter als vorhin. Wie ist das möglich?',
+        'Das Klebeband hat sich von innen gewölbt.',
+        'Im Paket tickt es. Es ist kein Wecker. Es ist ein Zählen.',
+        'Du hast das Paket auf den Sitz gelegt. Jetzt liegt es auf dem Boden, dir zugewandt.',
+        'Aus dem Paket kommt ein Summen. Es ist die Melodie, die du gerade nicht aus dem Kopf bekommst.'
+      ],
+      [
+        'Das Paket ist ruhig. Ganz ruhig. Wie ein Tier, das wartet.',
+        'Das Paket ist offen. Es war nie leer.',
+        'Etwas Kleines kratzt am Fenster. Von innen.',
+        'Das Paket ist kalt geworden. Jetzt wartet es nicht mehr.'
+      ]
     ],
     large: [
-      'Im Frachtraum scharrt etwas an den Kisten.',
-      'Die Kisten sind kalt. Zu kalt, um nur Metall zu sein.'
+      [
+        'Die Kisten sind kalt. Zu kalt, um nur Metall zu sein.',
+        'Der Ladungsgurt hat sich von selbst gelockert.',
+        'Im Frachtraum scharrt etwas, ganz leise, wie Fingernägel auf Holz.',
+        'Das Gewicht stimmt nicht. Es ist mehr an Bord, als du geladen hast.',
+        'Auf dem Frachtbrief steht kein Absender. Nur eine Zahl, die jede Minute eine andere ist.'
+      ],
+      [
+        'Die große Kiste hat sich bewegt. Nicht gerutscht. Bewegt.',
+        'Etwas im Frachtraum atmet im Takt deines Herzens.',
+        'Kiste drei ist jetzt näher an der Cockpittür als vorhin.',
+        'Die Maschine wird schwerer, obwohl nichts hinzukommt.',
+        'Es klopft von innen. Dreimal. Dann wartet es auf Antwort.',
+        'Die Kisten flüstern deinen Namen. In deiner Stimme.',
+        'Etwas rutscht über den Boden. Von hinten nach vorn. Ganz langsam.'
+      ],
+      [
+        'Der Frachtraum ist still geworden. Das ist schlimmer.',
+        'Die Kistendeckel stehen offen. Du hast nicht gesehen, wie.',
+        'Hinter dir kaut jemand. Langsam. Zufrieden.',
+        'Die Kisten sind leer. Aber das Gewicht ist geblieben.',
+        'Bring es nur nach unten. Es muss nur nach unten.'
+      ]
     ],
-    shoot: ['Zielgebiet voraus. Rote Lichter im Nebel – haltet euch daran fest.'],
-    bomb: ['Zielgebiet voraus. Rote Lichter im Nebel – haltet euch daran fest.']
+    shoot: [
+      ['Zielgebiet voraus. Rote Lichter im Nebel – haltet euch daran fest.', 'Die Stellungen sind nicht besetzt. Sie waren es nie.', 'Dein Ziel hat deine Maschine schon gezeichnet. Von oben.'],
+      ['Ich habe die Stellung gesehen. Sie hatte Fenster. Hinter den Fenstern stand jemand.', 'Jede Stellung, die fällt, wird woanders wieder aufgebaut. Ich habe nachgezählt.', 'Die roten Lichter blinken im Takt deiner Atmung.'],
+      ['Es ist egal, was du zerstörst. Es sieht trotzdem zu.', 'Das Feuer wärmt. Nur deshalb bist du noch hier.', 'Wenn du zurückkommst, sind sie wieder da. Und freuen sich.']
+    ],
+    bomb: [
+      ['Zielgebiet voraus. Rote Lichter im Nebel – haltet euch daran fest.', 'Die Stellungen sind nicht besetzt. Sie waren es nie.', 'Die Bomben sind schwerer als geladen. Frag nicht, warum.'],
+      ['Die Bomben fallen leiser, als sie sollten, als würde etwas sie auffangen.', 'Jede Stellung, die fällt, wird woanders wieder aufgebaut. Ich habe nachgezählt.', 'Etwas im Bombenschacht schaut nach unten. Mit dir.'],
+      ['Es ist egal, was du zerstörst. Es sieht trotzdem zu.', 'Das Feuer wärmt. Nur deshalb bist du noch hier.', 'Der Schacht ist leer. Das Klicken kommt trotzdem von dort.']
+    ]
   };
-  let ambTimer = 40;
+  let ambTimer = 40, talkT = 8;
+  function missionTalk() {
+    if (!mission) return;
+    const d = Math.hypot(mission.dest.x - P.pos.x, mission.dest.z - P.pos.z);
+    const frac = Math.max(0, Math.min(1, 1 - d / Math.max(1, mission.dist)));
+    const stage = frac < 0.33 ? 0 : frac < 0.7 ? 1 : 2;
+    const arr = TALK[mission.type][stage];
+    const who = mission.type === 'passenger' ? 'PASSAGIER' : (mission.type === 'small' || mission.type === 'large') ? 'FRACHTRAUM' : 'FUNK';
+    say(bagPick(mission.type + stage, arr), who, 6.5);
+  }
 
   /* ================= Eingabe ================= */
   addEventListener('keydown', (e) => {
@@ -175,6 +293,7 @@
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   // Maus: Abstand vom Bildschirmmittelpunkt = gewünschte Richtung
   const mouse = { x: 0, y: 0 };
+  let mouseArmed = false;
   addEventListener('mousemove', (e) => {
     mouse.x = Math.max(-1, Math.min(1, (e.clientX / innerWidth - 0.5) * 2));
     mouse.y = Math.max(-1, Math.min(1, (e.clientY / innerHeight - 0.5) * 2));
@@ -197,8 +316,8 @@
   }
   function makeOffers(ap, key) {
     const sp = PLANES[key], rnd = rngFrom(ap.id + '|' + key + '|' + save.counter);
-    const target = Math.min(sp.cruise * 240, 26000);
-    const all = World.airportsNear(ap.x, ap.z, target * 1.7).filter((a) => a.id !== ap.id)
+    const target = Math.min(sp.cruise * 240, 30000);
+    const all = World.airportsNear(ap.x, ap.z, target * 1.7).filter((a) => a.id !== ap.id && !a.mimic)
       .map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) }));
     let c = all.filter((o) => o.d > target * 0.55 && o.d < target * 1.5);
     if (c.length < 3) c = all.slice().sort((p, q) => Math.abs(p.d - target) - Math.abs(q.d - target)).slice(0, 6);
@@ -234,8 +353,7 @@
       mission.total = mt.targets;
       mission.center = new THREE.Vector3(cx, 0, cz);
     }
-    const lines = LINES[o.type];
-    if (lines) setTimeout(() => say(lines[Math.floor(Math.random() * lines.length)], o.type === 'passenger' ? 'PASSAGIER' : 'BORDFUNK', 6), 4000);
+    talkT = 9 + Math.random() * 6;
   }
   function clearMission() {
     if (mission) for (const t of mission.targets) scene.remove(t.mesh);
@@ -293,12 +411,12 @@
     else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
   });
   function undock() {
-    mode = 'flying'; dockLock = true;
+    mode = 'flying'; dockLock = true; mouseArmed = false;
     $('fade').style.opacity = 0;
   }
   function dock(ap) {
     mode = 'docked'; P.speed = 0; P.throttle = 0; lastDock = ap; refill();
-    cr.active = false; cr.cool = 40 + Math.random() * 30; cr.mesh.visible = false;
+    cr.active = false; cr.cool = 40 + Math.random() * 30; cr.mesh.visible = false; clearEvents();
     let note = '';
     if (mission && mission.dest.id === ap.id) {
       if (targetsLeft() > 0) note = 'Du bist am Ziel-Flughafen, aber es sind noch ' + targetsLeft() + ' Stellungen übrig.';
@@ -309,6 +427,7 @@
       }
     } else if (mission) note = 'Dein Auftrag führt nach ' + mission.dest.name + '.';
     menuTab = 'jobs';
+    if (Math.random() < 0.75) note += (note ? '<br>' : '') + '<i style="opacity:.75">' + bagPick('dock', LINES.dock) + '</i>';
     openMenu(ap, note);
   }
   function updateCoins() { $('coins').textContent = save.coins; }
@@ -320,14 +439,14 @@
   function noseWorld(offset) { return forward(new THREE.Vector3()).multiplyScalar(offset).add(P.pos); }
   function fireCannon() {
     if (cannonCd > 0 || P.ammo.cannon <= 0) return;
-    cannonCd = 0.07; P.ammo.cannon--;
+    const gun = spec().gun; cannonCd = gun.cd; P.ammo.cannon--;
     const f = forward(new THREE.Vector3());
     const m = new THREE.Mesh(bulletGeo, bulletMat);
     m.position.copy(P.pos).addScaledVector(f, 10); m.position.x += (Math.random() - 0.5) * 2; m.position.y += (Math.random() - 0.5) * 1.5;
     m.quaternion.copy(P.quat);
     const v = f.multiplyScalar(750 + P.speed);
-    v.x += (Math.random() - 0.5) * 12; v.y += (Math.random() - 0.5) * 12;
-    scene.add(m); bullets.push({ m, v, life: 1.3 });
+    v.x += (Math.random() - 0.5) * gun.spread; v.y += (Math.random() - 0.5) * gun.spread;
+    scene.add(m); bullets.push({ m, v, life: 1.3, dmg: gun.dmg });
     Snd.cannon();
   }
   function lockTarget() {
@@ -382,7 +501,7 @@
     Snd.explosion(big);
     // Schaden
     if (mission) for (const t of mission.targets) if (t.alive && t.pos.distanceTo(pos) < radius + 14) damageTarget(t, 100);
-    if (cr.active && cr.pos.distanceTo(pos) < radius + 36 && radius < 80) damageCreature(55);
+    if (cr.active && cr.pos.distanceTo(pos) < radius + 150 && radius < 80) damageCreature(40);
   }
   function damageTarget(t, d) {
     t.hp -= d;
@@ -407,14 +526,14 @@
   }
   function updateWeapons(dt) {
     cannonCd -= dt;
-    if (P.key === 'jet' && keys.Space && mode === 'flying' && !P.onGround) fireCannon();
+    if (spec().gun && keys.Space && mode === 'flying' && !P.onGround) fireCannon();
     const p0 = new THREE.Vector3();
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i]; p0.copy(b.m.position);
       b.m.position.addScaledVector(b.v, dt); b.life -= dt;
       let hit = false;
-      if (mission) for (const t of mission.targets) if (t.alive && segHitsSphere(p0, b.m.position, t.pos, 14)) { damageTarget(t, 22); hit = true; break; }
-      if (!hit && cr.active && segHitsSphere(p0, b.m.position, cr.pos, 34)) { damageCreature(4); hit = true; }
+      if (mission) for (const t of mission.targets) if (t.alive && segHitsSphere(p0, b.m.position, t.pos, 14)) { damageTarget(t, b.dmg); hit = true; break; }
+      if (!hit && cr.active && segHitsSphere(p0, b.m.position, cr.pos, 150)) { damageCreature(2); hit = true; }
       if (hit || b.life <= 0) { scene.remove(b.m); bullets.splice(i, 1); }
     }
     for (let i = missiles.length - 1; i >= 0; i--) {
@@ -453,8 +572,8 @@
   }
 
   /* ================= Das Wesen ================= */
-  const cr = { active: false, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), hp: 100, maxHp: 100, mode: 'hunt', cool: 55, age: 0, hit: 0, seen: false, mesh: Models.buildCreature(), dist: 9999 };
-  cr.mesh.visible = false; scene.add(cr.mesh);
+  const cr = { active: false, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), hp: 300, maxHp: 300, mode: 'hunt', cool: 55, age: 0, hit: 0, seen: false, mesh: Models.buildCreature(), dist: 9999 };
+  cr.mesh.visible = false; cr.mesh.scale.setScalar(4.5); scene.add(cr.mesh);
   function trySpawn() {
     const near = World.nearestAirport(P.pos.x, P.pos.z, 2300);
     if (near) return;
@@ -462,12 +581,12 @@
     const a = (Math.random() - 0.5) * 2.2;
     const back = new THREE.Vector3(-f.x, 0, -f.z);
     back.applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
-    cr.pos.copy(P.pos).addScaledVector(back, 2000);
-    cr.pos.y = Math.max(P.pos.y + (Math.random() - 0.3) * 160, World.heightAt(cr.pos.x, cr.pos.z) + 120);
+    cr.pos.copy(P.pos).addScaledVector(back, 2600);
+    cr.pos.y = Math.max(P.pos.y + (Math.random() - 0.3) * 160, World.heightAt(cr.pos.x, cr.pos.z) + 220);
     cr.dir.copy(back).multiplyScalar(-1);
     cr.active = true; cr.mode = 'hunt'; cr.age = 0; cr.hp = cr.maxHp = cr.maxHp * 1.0; cr.hp = cr.maxHp; cr.mesh.visible = true;
     if (!cr.seen) { cr.seen = true; say('…zwei Lichter im Nebel. Sie bewegen sich nicht wie Sterne.', '', 5); }
-    else say(LINES.radio[Math.floor(Math.random() * LINES.radio.length)], 'FUNK', 4.5);
+    else say(bagPick('radio', LINES.radio), 'FUNK', 4.5);
   }
   const _t = new THREE.Vector3();
   function updateCreature(dt) {
@@ -490,16 +609,16 @@
       want = _t.copy(target).sub(cr.pos).normalize();
       speed = sp.cruise * 0.9 + 6 + Math.min(26, cr.age * 0.16);
       const d = cr.pos.distanceTo(P.pos);
-      if (d < 420 && target === P.pos) speed *= 1.18;
+      if (d < 800 && target === P.pos) speed *= 1.18;
     }
     cr.dir.lerp(want, Math.min(1, (cr.mode === 'retreat' ? 2 : 1.1) * dt)).normalize();
     cr.pos.addScaledVector(cr.dir, speed * dt);
-    const gh = World.heightAt(cr.pos.x, cr.pos.z) + 45;
+    const gh = World.heightAt(cr.pos.x, cr.pos.z) + 170;
     if (cr.pos.y < gh) cr.pos.y += (gh - cr.pos.y) * Math.min(1, 3 * dt);
     const dist = cr.pos.distanceTo(P.pos); cr.dist = dist;
-    if (cr.mode === 'retreat' && (dist > 2800 || (cr.hp <= 0 && dist > 1800))) { cr.active = false; cr.mesh.visible = false; cr.cool = 50 + Math.random() * 50; cr.maxHp = Math.min(260, cr.maxHp + 40); return 0; }
-    if (cr.mode === 'hunt' && dist > 3600) { cr.active = false; cr.mesh.visible = false; cr.cool = 25 + Math.random() * 30; say('Du hast es abgehängt. Vorerst.', '', 4); return 0; }
-    if (cr.mode === 'hunt' && dist < 30 + model.radius * 0.7) crash('creature');
+    if (cr.mode === 'retreat' && (dist > 3600 || (cr.hp <= 0 && dist > 2400))) { cr.active = false; cr.mesh.visible = false; cr.cool = 50 + Math.random() * 50; cr.maxHp = Math.min(800, cr.maxHp + 80); return 0; }
+    if (cr.mode === 'hunt' && dist > 4600) { cr.active = false; cr.mesh.visible = false; cr.cool = 25 + Math.random() * 30; say('Du hast es abgehängt. Vorerst.', '', 4); return 0; }
+    if (cr.mode === 'hunt' && dist < 130 + model.radius * 0.5) crash('creature');
     // Darstellung
     const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir));
     const u = m.userData;
@@ -507,7 +626,139 @@
     u.wl.rotation.z = Math.sin(T * 2.0) * 0.4; u.wr.rotation.z = -Math.sin(T * 2.0) * 0.4;
     const flick = cr.hit > 0 ? (Math.random() < 0.5) : true;
     u.eyes.forEach((e) => { e.visible = flick; });
-    return cr.mode === 'hunt' ? Math.max(0, Math.min(1, 1 - dist / 1300)) : 0;
+    return cr.mode === 'hunt' ? Math.max(0, Math.min(1, 1 - dist / 2000)) : 0;
+  }
+
+  /* ================= Illusionen & Mimic ================= */
+  let eat = null, lastGhost = -999, hudGlitch = 0, evT = 55, lastEv = '';
+  const Y = new THREE.Vector3(0, 1, 0);
+  function fwdFlat() { const f = forward(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 0.01) f.set(0, 0, -1); return f.normalize(); }
+
+  // Mimic-Flughafen
+  function checkMimic() {
+    const mm = World.mimicNear(P.pos.x, P.pos.z, 1000);
+    if (!mm) return;
+    const ap = mm.ap, g = World.airportGroup(ap.id), alt = P.pos.y - ap.h;
+    if (ap.mimic === 'maw') {
+      if (mm.d < 430 && alt < 120) { eat = { ap, g, t: 0 }; Snd.scare(); say('Die Piste… sie bewegt sich.', '', 3); }
+    } else {
+      if (g && mm.d < 900) g.visible = Math.random() > (900 - mm.d) / 800;
+      if (mm.d < 420 && alt < 260) { ap.gone = true; lastGhost = T; Snd.scare(); say('…da war nie ein Flughafen.', '', 4); }
+    }
+  }
+  function updateEat(dt) {
+    eat.t += dt;
+    const ap = eat.ap;
+    if (eat.g && eat.g.userData.setOpen) eat.g.userData.setOpen(Math.min(1, eat.t / 1.3));
+    const k = Math.min(1, 1.4 * dt);
+    P.pos.x += (ap.x - P.pos.x) * k; P.pos.z += (ap.z - P.pos.z) * k;
+    P.pos.y += (ap.h + 4 - P.pos.y) * Math.min(1, 0.9 * dt);
+    P.pitch += (-0.3 - P.pitch) * Math.min(1, 2 * dt); P.roll += (0 - P.roll) * Math.min(1, 2 * dt);
+    P.speed = Math.max(15, P.speed - 20 * dt);
+    P.quat.setFromEuler(new THREE.Euler(P.pitch, P.yaw, P.roll, 'YXZ')); P.vel.set(0, 0, 0);
+    if (eat.t > 2.6) crash('mimic');
+  }
+
+  // Lächeln im Nebel
+  const smile = { s: null, state: 0, t: 0, again: false, wait: 0 };
+  function smileSprite() {
+    if (smile.s) return smile.s;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.beginPath();
+    x.arc(256, 30, 210, 0.12 * Math.PI, 0.88 * Math.PI, false); x.arc(256, -6, 210, 0.88 * Math.PI, 0.12 * Math.PI, true); x.closePath(); x.fill();
+    x.globalCompositeOperation = 'destination-out'; x.lineWidth = 3;
+    for (let i = -9; i <= 9; i++) { x.beginPath(); const px = 256 + i * 19; x.moveTo(px, 60 + Math.abs(i) * 4); x.lineTo(px, 230); x.stroke(); }
+    const t = new THREE.CanvasTexture(c);
+    smile.s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false, transparent: true, opacity: 0, depthWrite: false, color: 0xe8f0ff }));
+    smile.s.scale.set(1100, 550, 1); smile.s.visible = false; scene.add(smile.s);
+    return smile.s;
+  }
+  function evSmile(behind) {
+    const s = smileSprite();
+    const f = fwdFlat().applyAxisAngle(Y, behind ? Math.PI + (Math.random() - 0.5) * 1.2 : (Math.random() - 0.5) * 1.1);
+    s.position.copy(P.pos).addScaledVector(f, behind ? 1600 : 2300); s.position.y = P.pos.y + Math.random() * 220 - 60;
+    s.material.opacity = 0; s.visible = true; smile.state = 1; smile.t = 0; smile.again = !behind && Math.random() < 0.4;
+  }
+  function updateSmile(dt) {
+    if (smile.wait > 0) { smile.wait -= dt; if (smile.wait <= 0) evSmile(true); }
+    if (!smile.state) return;
+    const s = smile.s; smile.t += dt;
+    if (smile.state === 1) {
+      s.material.opacity = Math.min(0.5, smile.t / 5 * 0.5) * (0.85 + 0.15 * Math.sin(T * 3));
+      if (s.position.distanceTo(P.pos) < 1150 || smile.t > 45) smile.state = 2;
+    } else {
+      s.material.opacity -= dt * 2.2;
+      if (s.material.opacity <= 0) { s.visible = false; smile.state = 0; if (smile.again) smile.wait = 5 + Math.random() * 4; smile.again = false; }
+    }
+  }
+
+  // Lichter im Nebel (verschwinden bei Annäherung)
+  const lightsEv = { g: null, state: 0 };
+  function evLights() {
+    clearLights();
+    const f = fwdFlat().applyAxisAngle(Y, (Math.random() - 0.5) * 1.4);
+    const cx = P.pos.x + f.x * 1900, cz = P.pos.z + f.z * 1900;
+    const g = new THREE.Group();
+    const n = 5 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < n; i++) {
+      const sp = Models.glowSprite(0xffc070, 38 + Math.random() * 20);
+      const x = cx + (Math.random() - 0.5) * 260, z = cz + (Math.random() - 0.5) * 260;
+      sp.position.set(x, World.heightAt(x, z) + 5, z); g.add(sp);
+    }
+    g.userData.c = new THREE.Vector3(cx, P.pos.y, cz);
+    scene.add(g); lightsEv.g = g; lightsEv.state = 1;
+  }
+  function clearLights() { if (lightsEv.g) { scene.remove(lightsEv.g); lightsEv.g = null; } lightsEv.state = 0; }
+  function updateLights(dt) {
+    const g = lightsEv.g; if (!g) return;
+    const d = Math.hypot(g.userData.c.x - P.pos.x, g.userData.c.z - P.pos.z);
+    if (lightsEv.state === 1 && d < 850) lightsEv.state = 2;
+    if (lightsEv.state === 2) {
+      let alive = false;
+      g.children.forEach((c) => { c.material.opacity -= dt * (1.2 + Math.random() * 2); if (c.material.opacity > 0) alive = true; });
+      if (!alive) clearLights();
+    } else if (d > 4200) clearLights();
+  }
+
+  // Zweites Flugzeug, das parallel fliegt
+  let phantom = null;
+  function evPhantom() {
+    if (phantom) return;
+    const g = Models.buildProp().group;
+    const side = Math.random() < 0.5 ? -1 : 1;
+    phantom = { g, t: 0, off: new THREE.Vector3(side * 560, -30, 0) };
+    scene.add(g);
+    say(bagPick('echo', LINES.echo), 'FUNK', 5);
+  }
+  function updatePhantom(dt) {
+    if (!phantom) return;
+    phantom.t += dt;
+    const o = phantom.off.clone().applyAxisAngle(Y, P.yaw);
+    o.y += Math.sin(T * 0.7) * 8;
+    phantom.g.position.copy(P.pos).add(o).addScaledVector(forward(new THREE.Vector3()), -120);
+    phantom.g.rotation.set(P.pitch * 0.8, P.yaw, P.roll * 0.8 + Math.sin(T) * 0.05, 'YXZ');
+    phantom.g.children.forEach(() => { });
+    phantom.off.multiplyScalar(1 - 0.045 * dt);
+    if (phantom.t > 14 || mode !== 'flying') { scene.remove(phantom.g); phantom = null; Snd.scare(); }
+  }
+  function clearEvents() {
+    smile.state = 0; smile.wait = 0; if (smile.s) smile.s.visible = false;
+    clearLights(); if (phantom) { scene.remove(phantom.g); phantom = null; } hudGlitch = 0;
+  }
+
+  // Ereignis-Regisseur
+  const EVENTS = [['smile', 3], ['lights', 2], ['phantom', 1.5], ['silence', 1.5], ['glitch', 2], ['echo', 2]];
+  function directEvent() {
+    const pool = EVENTS.filter((e) => e[0] !== lastEv && !(e[0] === 'smile' && smile.state) && !(e[0] === 'phantom' && phantom));
+    let r = Math.random() * pool.reduce((a, e) => a + e[1], 0), pick = pool[0][0];
+    for (const e of pool) { r -= e[1]; if (r <= 0) { pick = e[0]; break; } }
+    lastEv = pick;
+    if (pick === 'smile') evSmile(false);
+    else if (pick === 'lights') evLights();
+    else if (pick === 'phantom') evPhantom();
+    else if (pick === 'silence') { Snd.duck(5 + Math.random() * 3); if (Math.random() < 0.5) setTimeout(() => { if (mode === 'flying') Snd.scare(); }, 7000); }
+    else if (pick === 'glitch') hudGlitch = 4 + Math.random() * 3;
+    else if (pick === 'echo') say(bagPick('echo', LINES.echo), 'FUNK', 5);
   }
 
   /* ================= Absturz ================= */
@@ -518,14 +769,19 @@
     model.group.visible = false;
     Snd.scare();
     $('fade').style.transition = 'opacity .35s'; $('fade').style.opacity = 1;
-    const mt = reason === 'creature';
+    if (reason === 'terrain' && T - lastGhost < 45) reason = 'illusion';
+    const TXT = {
+      creature: ['ES HAT DICH', 'Die Lichter im Nebel waren nie Sterne.'],
+      mimic: ['DIE PISTE HAT DICH GEFRESSEN', 'Auf einer Seite fehlten die Lichter.'],
+      illusion: ['ES WAR NIE EIN FLUGHAFEN', 'Der Schnee wusste es von Anfang an.'],
+      terrain: ['ABGESTÜRZT', 'Der Schnee deckt alles zu.']
+    }[reason] || ['ABGESTÜRZT', 'Der Schnee deckt alles zu.'];
     setTimeout(() => {
-      $('dead').innerHTML = '<h1 style="font-size:56px">' + (mt ? 'ES HAT DICH' : 'ABGESTÜRZT') + '</h1><p class="sub">' +
-        (mt ? 'Die Lichter im Nebel waren nie Sterne.' : 'Der Schnee deckt alles zu.') + '</p><button class="big" id="btnRespawn">ZURÜCK ZUM FLUGHAFEN</button>';
+      $('dead').innerHTML = '<h1 style="font-size:46px">' + TXT[0] + '</h1><p class="sub">' + TXT[1] + '</p><button class="big" id="btnRespawn">ZURÜCK ZUM FLUGHAFEN</button>';
       $('dead').classList.remove('hidden');
       $('btnRespawn').onclick = () => {
         $('dead').classList.add('hidden'); model.group.visible = true;
-        clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 60;
+        clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 60; if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
         const ap = lastDock || World.airportInCell(0, 0); placeAtAirport(ap);
         $('fade').style.opacity = 0; mode = 'docked'; dock(ap);
         menuNote = 'Auftrag fehlgeschlagen. Die Maschine wurde aus dem Schnee gezogen.'; renderMenu();
@@ -536,10 +792,13 @@
   /* ================= Flug ================= */
   let gpws = false, gpwsTimer = 0;
   function updateFlight(dt) {
+    if (eat) { updateEat(dt); return; }
     const sp = spec();
+    if (!mouseArmed && Math.hypot(mouse.x, mouse.y) < 0.3) mouseArmed = true;
+    const mx = mouseArmed ? mouse.x : 0, my = mouseArmed ? mouse.y : 0;
     const dz = (v) => Math.abs(v) < 0.06 ? 0 : (v - Math.sign(v) * 0.06) / 0.94;
-    let rollIn = -dz(mouse.x) * 1.4 + (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-    let pitchIn = -dz(mouse.y) * 1.4 + (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+    let rollIn = -dz(mx) * 1.4 + (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    let pitchIn = -dz(my) * 1.4 + (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
     if (invertY) pitchIn = -pitchIn;
     rollIn = Math.max(-1, Math.min(1, rollIn)); pitchIn = Math.max(-1, Math.min(1, pitchIn));
     const yawIn = (keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0);
@@ -597,6 +856,7 @@
     // Andocken
     if (P.onGround && inPad && !dockLock && P.speed < 2.2 && P.throttle < 0.05) dock(nearAp.ap);
 
+    if (!P.onGround && !eat) checkMimic();
     // Bodenwarnung
     gpwsTimer -= dt;
     if (gpwsTimer <= 0) {
@@ -684,7 +944,7 @@
     // Visier
     const sight = $('sight');
     if (mode === 'flying' && !cockpit || mode === 'flying') {
-      if (P.key === 'jet') { const t = _p.copy(P.pos).addScaledVector(forward(new THREE.Vector3()), 900); place(sight, t.clone(), false); sight.style.borderColor = '#ffb04a'; }
+      if (spec().gun) { const t = _p.copy(P.pos).addScaledVector(forward(new THREE.Vector3()), 900); place(sight, t.clone(), false); sight.style.borderColor = '#ffb04a'; }
       else if (P.key === 'bomber' && !P.onGround) {
         const fw = forward(new THREE.Vector3()), vx = fw.x * P.speed, vz = fw.z * P.speed, vy = fw.y * P.speed;
         let ix = P.pos.x, iz = P.pos.z, ih = World.heightAt(ix, iz);
@@ -702,8 +962,13 @@
     $('gAlt').textContent = Math.round(P.pos.y);
     const hdg = ((-P.yaw * 180 / Math.PI) % 360 + 360) % 360; $('gHdg').textContent = String(Math.round(hdg)).padStart(3, '0');
     $('gThr').style.height = (P.throttle * 100) + '%';
+    if (hudGlitch > 0) {
+      $('gHdg').textContent = String(Math.floor(Math.random() * 360)).padStart(3, '0');
+      $('gAlt').textContent = '-' + Math.floor(Math.random() * 999);
+      $('gSpeed').textContent = Math.floor(Math.random() * 999);
+    }
     let w = '';
-    if (P.key === 'jet') w = 'KANONE ' + P.ammo.cannon + '<br>RAKETEN ' + P.ammo.missiles;
+    if (spec().gun) w = spec().gun.name + ' ' + P.ammo.cannon + (P.key === 'jet' ? '<br>RAKETEN ' + P.ammo.missiles : '');
     if (P.key === 'bomber') w = 'BOMBEN ' + P.ammo.bombs;
     w += (w ? '<br>' : '') + 'FACKEL ' + (P.flareCd > 0 ? Math.ceil(P.flareCd) + 's' : 'bereit');
     $('weapons').innerHTML = w;
@@ -715,6 +980,7 @@
       if (mission.total) mb += 'Stellungen: ' + (mission.total - targetsLeft()) + '/' + mission.total + '<br>';
       if (wp) mb += (wp.d / 1000).toFixed(1) + ' km · ' + (targetsLeft() ? 'Ziel suchen' : 'Landen');
     }
+    if (hudGlitch > 0) mb = '<b>' + bagPick('gl', LINES.glitch) + '</b>';
     $('missionBox').innerHTML = mb;
     // Warnungen
     let warn = '';
@@ -732,6 +998,7 @@
       else hint = 'Jetzt Maus nach oben ziehen';
       if (near && dockLock === false && P.throttle > 0.05 && P.speed < 6) hint = 'S: bremsen / Gas auf 0 zum Andocken';
     }
+    if (mode === 'flying' && !mouseArmed) hint = 'Maus in die Bildschirmmitte bewegen, um zu steuern';
     $('hint').textContent = hint;
   }
   const mini = $('mini'), big = $('bigmap');
@@ -749,6 +1016,7 @@
     c.strokeStyle = 'rgba(159,182,201,.18)'; c.lineWidth = 1;
     for (let r = 1; r <= 3; r++) { c.beginPath(); c.arc(cx, cx, cx * r / 3, 0, 6.3); c.stroke(); }
     for (const ap of World.airportsNear(P.pos.x, P.pos.z, range * 1.5)) {
+      if (ap.gone) continue;
       const [x, y] = tf(ap.x, ap.z);
       c.fillStyle = mission && mission.dest.id === ap.id ? '#f1d36a' : '#cfe0ee';
       const sz = circle ? 4 : 6; c.fillRect(x - sz / 2, y - sz / 2, sz, sz);
@@ -759,9 +1027,9 @@
       const d = mission.dest; const [x, y] = tf(d.x, d.z);
       c.strokeStyle = '#f1d36a'; c.beginPath(); c.arc(x, y, 7 + Math.sin(T * 4) * 2, 0, 6.3); c.stroke();
     }
-    if (cr.active && cr.dist < 1900 && Math.random() < 0.7) {
-      const [x, y] = tf(cr.pos.x + (Math.random() - 0.5) * 300, cr.pos.z + (Math.random() - 0.5) * 300);
-      c.fillStyle = 'rgba(255,60,50,' + (0.4 + Math.random() * 0.5) + ')'; c.beginPath(); c.arc(x, y, 5 + Math.random() * 5, 0, 6.3); c.fill();
+    if (cr.active && cr.dist < 2600 && Math.random() < 0.7) {
+      const [x, y] = tf(cr.pos.x + (Math.random() - 0.5) * 500, cr.pos.z + (Math.random() - 0.5) * 500);
+      c.fillStyle = 'rgba(255,60,50,' + (0.4 + Math.random() * 0.5) + ')'; c.beginPath(); c.arc(x, y, 8 + Math.random() * 8, 0, 6.3); c.fill();
     }
     c.restore();
     c.save(); c.translate(cx, cx); if (!headingUp) c.rotate(-P.yaw);
@@ -782,16 +1050,17 @@
       if (mode !== 'dead' || true) applyPlane();
       updateWeapons(dt);
       if (mode === 'flying') danger = updateCreature(dt);
+      if (eat) danger = Math.max(danger, 0.9);
       dangerSm += (danger - dangerSm) * Math.min(1, 3 * dt);
       // Ambiente
       if (mode === 'flying' && !P.onGround) {
         ambTimer -= dt;
-        if (ambTimer <= 0) {
-          ambTimer = 45 + Math.random() * 50;
-          const pool = mission && Math.random() < 0.55 ? LINES[mission.type] : LINES.radio;
-          if (pool) say(pool[Math.floor(Math.random() * pool.length)], pool === LINES.radio ? 'FUNK' : (mission.type === 'passenger' ? 'PASSAGIER' : 'BORDFUNK'), 5);
-        }
+        if (ambTimer <= 0) { ambTimer = 50 + Math.random() * 50; say(bagPick('radio', LINES.radio), 'FUNK', 5); }
+        if (mission) { talkT -= dt; if (talkT <= 0) { talkT = 26 + Math.random() * 30; missionTalk(); } }
+        if (danger < 0.25 && !eat) { evT -= dt; if (evT <= 0) { evT = 30 + Math.random() * 45; directEvent(); } }
       }
+      hudGlitch = Math.max(0, hudGlitch - dt);
+      updateSmile(dt); updateLights(dt); updatePhantom(dt);
       updateCamera(dt, dangerSm * dangerSm * 3.5 + (mode === 'flying' && !P.onGround ? 0.06 : 0));
       World.update(P.pos.x, P.pos.z, T, false);
       updateSnow(dt);
@@ -801,7 +1070,7 @@
       scene.background.copy(scene.fog.color);
       scene.fog.far = 2500 - dangerSm * 900;
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
-      Snd.update({ type: P.key === 'prop' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, gpws: gpws && mode === 'flying' });
+      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, gpws: gpws && mode === 'flying' });
       updateHUD(dt, dangerSm);
       if (showMap) drawMap(big, 22000, false, false);
       drawMap(mini, 7000, true, true);
@@ -846,5 +1115,5 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash };
+  window.World = World; window.__flewby = { P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; } };
 })();
