@@ -108,6 +108,7 @@ const World = (function () {
       if (bh >= 1e8) { apCache.set(key, null); return null; }
       const nm = NAME_A[Math.floor(hash2(i, j, 3) * NAME_A.length)] + NAME_B[Math.floor(hash2(i, j, 4) * NAME_B.length)];
       let mimic = null;
+      if (!(i === 0 && j === 0) && hash2(i, j, 77) < 0.25) mimic = 'maw';
       ap = {
         id: key, mimic, gone: false, x: best.x, z: best.z,
         h: Math.min(150, Math.max(22, best.h)),

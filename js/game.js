@@ -28,6 +28,17 @@
       price: 40, maxSpeed: 235, cruise: 170, stall: 70, takeoff: 88, accel: 46, grav: 32,
       pitchRate: 1.1, rollRate: 2.4, yawRate: 0.3, turn: 0.85, missions: ['small'], kind: 'jet'
     },
+    huey: {
+      name: 'Huey UH-1', desc: 'Transporthubschrauber-Klassiker. Passagier, Paket oder große Fracht. Schweben, drehen, überall landen.',
+      price: 30, maxSpeed: 72, cruise: 54, maxFwd: 72, climb: 20, stall: 0, takeoff: 0, accel: 0, grav: 0,
+      pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true
+    },
+    tiger: {
+      name: 'Tiger KH-9', desc: 'Kampfhubschrauber. Die Kanone folgt deiner Maus, dazu Raketen. Abschuss oder Pakete.',
+      price: 90, maxSpeed: 88, cruise: 64, maxFwd: 88, climb: 24, stall: 0, takeoff: 0, accel: 0, grav: 0,
+      pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['shoot', 'small'], kind: 'prop', heli: true,
+      gun: { cd: 0.07, dmg: 20, ammo: 500, spread: 7, name: 'KANONE (Maus)', turret: true }, missiles: 14
+    },
     sr71: {
       name: 'Schwarzvogel SR-71', desc: 'Extrem schnell und voll bewaffnet: Kanone, Raketen und Bomben. Fliegt alle Auftragsarten.',
       price: 150, maxSpeed: 330, cruise: 250, stall: 85, takeoff: 100, accel: 60, grav: 36,
@@ -102,7 +113,7 @@
   function setPlane(key) {
     if (model) scene.remove(model.group);
     P.key = key; save.plane = key; persist();
-    model = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, bomber: Models.buildBomber }[key]();
+    model = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber }[key]();
     scene.add(model.group);
     refill();
     $('planeName').textContent = spec().name;
@@ -162,6 +173,7 @@
       '…Schneeschauer. Sicht null. Wer jetzt unten ist, bleibt unten…',
       '…habt ihr auch die Gestalten am Boden gesehen? Sie drehen sich um…',
       '…niemals gleichmäßig fliegen. Es lernt das Muster…',
+      '…zähl die Pistenlichter. Fehlt eins, ist es kein Flughafen. Schieß, bis es verschwindet…',
       '…es ist größer als der Himmel. Ich kann es nicht mehr ansehen…',
       '…lächelt es? Sagt mir, dass es nicht lächelt…',
       '…wer auch immer ihr seid: dreht nicht nach Westen. Da ist nichts. Da war nie etwas…',
@@ -458,10 +470,10 @@
   function fireCannon() {
     if (cannonCd > 0 || P.ammo.cannon <= 0) return;
     const gun = spec().gun; cannonCd = gun.cd; P.ammo.cannon--;
-    const f = forward(new THREE.Vector3());
+    const f = gun.turret ? aimDir(new THREE.Vector3()) : forward(new THREE.Vector3());
     const m = new THREE.Mesh(bulletGeo, bulletMat);
-    m.position.copy(P.pos).addScaledVector(f, 10); m.position.x += (Math.random() - 0.5) * 2; m.position.y += (Math.random() - 0.5) * 1.5;
-    m.quaternion.copy(P.quat);
+    m.position.copy(P.pos).addScaledVector(f, 10); if (gun.turret) m.position.add(new THREE.Vector3(0, -0.75, -3.7).applyQuaternion(P.quat)); m.position.x += (Math.random() - 0.5) * 2; m.position.y += (Math.random() - 0.5) * 1.5;
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), f);
     const v = f.multiplyScalar(750 + P.speed);
     v.x += (Math.random() - 0.5) * gun.spread; v.y += (Math.random() - 0.5) * gun.spread;
     scene.add(m); bullets.push({ m, v, life: 1.3, dmg: gun.dmg });
@@ -526,11 +538,10 @@
     return false;
   }
   function killMimic(ap) {
-    ap.dead = true;
-    const g = World.airportGroup(ap.id);
-    if (g && g.userData.kill) g.userData.kill(false);
-    Snd.scare(); Snd.explosion(true);
-    say('Die Piste bäumt sich auf. Tentakel schießen hervor – und erstarren.', '', 5.5);
+    ap.gone = true;
+    explode(new THREE.Vector3(ap.x, ap.h + 6, ap.z), 90, true);
+    Snd.scare();
+    say('Die Piste schreit auf – und löst sich im Nebel auf.', '', 5);
     if (eat && eat.ap === ap) eat = null;
   }
   const boomGeo = new THREE.IcosahedronGeometry(1, 1);
@@ -821,7 +832,7 @@
     if (reason === 'terrain' && T - lastGhost < 45) reason = 'illusion';
     const TXT = {
       creature: ['ES HAT DICH', 'Die Lichter im Nebel waren nie Sterne.'],
-      mimic: ['DIE PISTE HAT DICH GEFRESSEN', 'Auf einer Seite fehlten die Lichter.'],
+      mimic: ['DIE PISTE HAT DICH GEFRESSEN', 'Ein einziges Licht fehlte.'],
       illusion: ['ES WAR NIE EIN FLUGHAFEN', 'Der Schnee wusste es von Anfang an.'],
       storm: ['DER STURM HAT DICH ZERRISSEN', 'Hinter den Grenzen der Karte endet der Himmel.'],
       terrain: ['ABGESTÜRZT', 'Der Schnee deckt alles zu.']
@@ -839,10 +850,63 @@
     }, 900);
   }
 
+  /* ================= Hubschrauber ================= */
+  const _hv = new THREE.Vector3();
+  function aimDir(out) {
+    camera.getWorldDirection(out);
+    const l = out.clone().applyQuaternion(P.quat.clone().invert());
+    let yaw = Math.atan2(-l.x, -l.z), pit = Math.asin(Math.max(-1, Math.min(1, l.y)));
+    yaw = Math.max(-1.9, Math.min(1.9, yaw)); pit = Math.max(-0.9, Math.min(0.3, pit));
+    if (model && model.turret) model.turret.rotation.set(pit, yaw, 0, 'YXZ');
+    return out.set(-Math.sin(yaw) * Math.cos(pit), Math.sin(pit), -Math.cos(yaw) * Math.cos(pit)).applyQuaternion(P.quat);
+  }
+  function updateHeli(dt) {
+    const sp = spec();
+    const fwdIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    const strafe = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    const yawIn = (keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0);
+    if (keys.ShiftLeft || keys.ShiftRight) P.throttle = Math.min(1, P.throttle + 0.5 * dt);
+    if (keys.ControlLeft || keys.ControlRight) P.throttle = Math.max(0, P.throttle - 0.6 * dt);
+    if (dockLock && P.throttle > 0.3) dockLock = false;
+    const was = P.onGround;
+    P.yaw += yawIn * 1.2 * dt;
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+    const k = 1 - Math.exp(-1.1 * dt), lift = was ? 0 : 1;
+    const tvx = (fx * fwdIn - rx * strafe * 0.55) * sp.maxFwd * lift, tvz = (fz * fwdIn - rz * strafe * 0.55) * sp.maxFwd * lift;
+    P.vel.x += (tvx - P.vel.x) * k; P.vel.z += (tvz - P.vel.z) * k;
+    const c = P.throttle;
+    let vyT = Math.abs(c - 0.5) < 0.04 ? 0 : (c - 0.5) * 2 * sp.climb;
+    if (was && vyT < 0) vyT = 0;
+    { const gc = P.pos.y - model.gearY - World.heightAt(P.pos.x, P.pos.z); if (vyT < 0 && gc < 35) vyT = Math.max(vyT, -(1.5 + gc * 0.22)); }
+    P.vel.y += (vyT - P.vel.y) * (1 - Math.exp(-2 * dt));
+    if (stormK > 0 && !was) { P.vel.x += (Math.random() - 0.5) * stormK * 90 * dt; P.vel.z += (Math.random() - 0.5) * stormK * 90 * dt; P.vel.y += (Math.random() - 0.5) * stormK * 60 * dt; }
+    P.pitch += ((was ? 0 : -fwdIn * 0.32) - P.pitch) * Math.min(1, 3 * dt);
+    P.roll += ((was ? 0 : strafe * 0.3) - P.roll) * Math.min(1, 3 * dt);
+    P.quat.setFromEuler(new THREE.Euler(P.pitch, P.yaw, P.roll, 'YXZ'));
+    P.pos.addScaledVector(P.vel, dt);
+    P.speed = Math.hypot(P.vel.x, P.vel.z);
+    const h = World.heightAt(P.pos.x, P.pos.z), clear = P.pos.y - model.gearY - h;
+    const nearAp = World.nearestAirport(P.pos.x, P.pos.z, 900), inPad = nearAp && nearAp.d < World.FLAT_IN - 20;
+    if (clear <= 0.05 && P.vel.y <= 0.3) {
+      const vyDown = -P.vel.y;
+      if (vyDown > 11 || (!was && P.speed > 38)) crash('terrain');
+      else {
+        P.pos.y = h + model.gearY; P.vel.y = 0; P.vel.x *= 1 - Math.min(1, 3 * dt); P.vel.z *= 1 - Math.min(1, 3 * dt);
+        if (!was) Snd.land();
+        P.onGround = true;
+      }
+    } else { P.onGround = false; P.airTime += dt; }
+    if (P.onGround && inPad && !dockLock && P.speed < 2.2 && P.throttle < 0.1) dock(nearAp.ap);
+    gpws = false;
+    if (!P.onGround && !eat) checkMimic();
+    if (P.flareCd > 0) P.flareCd -= dt;
+  }
+
   /* ================= Flug ================= */
   let gpws = false, gpwsTimer = 0;
   function updateFlight(dt) {
     if (eat) { updateEat(dt); return; }
+    if (spec().heli) { updateHeli(dt); return; }
     const sp = spec();
     let rollIn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
     let pitchIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
@@ -996,8 +1060,9 @@
     // Visier
     const sight = $('sight'), bsight = $('bsight');
     sight.style.display = 'none'; bsight.style.display = 'none';
+    $('cross').style.display = spec().gun && spec().gun.turret && mode === 'flying' ? 'block' : 'none';
     if (mode === 'flying') {
-      if (spec().gun) { const t = _p.copy(P.pos).addScaledVector(forward(new THREE.Vector3()), 900); place(sight, t.clone(), false); }
+      if (spec().gun && !spec().gun.turret) { const t = _p.copy(P.pos).addScaledVector(forward(new THREE.Vector3()), 900); place(sight, t.clone(), false); }
       if (spec().bombs && !P.onGround) {
         const fw = forward(new THREE.Vector3()), vx = fw.x * P.speed, vz = fw.z * P.speed, vy = fw.y * P.speed;
         let ix = P.pos.x, iz = P.pos.z, ih = World.heightAt(ix, iz);
@@ -1048,7 +1113,8 @@
     }
     $('warn').textContent = warn;
     let hint = '';
-    if (mode === 'flying' && P.onGround) {
+    if (mode === 'flying' && P.onGround && spec().heli) hint = 'Mausrad hoch: Auftrieb (Schweben ≈ 50 %) · W/S vor/zurück · A/D seitwärts · Q/E drehen';
+    else if (mode === 'flying' && P.onGround) {
       const near = World.nearestAirport(P.pos.x, P.pos.z, 700);
       if (near && P.throttle < 0.12 && !dockLock) hint = '';
       else if (P.speed < sp.takeoff) hint = 'Mausrad hoch: Gas · ab ' + Math.round(sp.takeoff * 3) + ' km/h W: Nase hoch';
@@ -1160,6 +1226,8 @@
       if (mode === 'flying') updateFlight(dt);
       else if (mode === 'docked') { P.pos.y = P.pos.y; for (const p of model.props) p.rotation.z += 2 * dt; }
       if (mode !== 'dead' || true) applyPlane();
+      if (model.rotors) { const rf = mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }
+      if (model.turret && mode === 'flying') aimDir(new THREE.Vector3());
       updateWeapons(dt);
       if (mode === 'flying') danger = updateCreature(dt);
       if (eat) danger = Math.max(danger, 0.9);

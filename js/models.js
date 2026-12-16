@@ -218,6 +218,66 @@ const Models = (function () {
     return { group: g, props, propSpeed: 30, gearY: 3.5, afterburner: null, radius: 17, camDist: 55, camUp: 14, eye: [0, 1.4, -8] };
   }
 
+  /* ---------- Kampfhubschrauber (Tiger-artig) ---------- */
+  function buildTiger() {
+    const g = new THREE.Group();
+    const body = lamD(0x4a5547), dark = lam(0x23272b), glass = lam(0x6f93a8, { transparent: true, opacity: 0.7 }), metal = lam(0x7b838a), under = lam(0x383f37);
+    g.add(lathe([[0.15, -4.7], [0.55, -4.3], [0.8, -3.5], [0.95, -2.2], [1.0, -0.4], [0.9, 1.6], [0.65, 3.2], [0.4, 4.2]], 8, body));
+    g.add(lathe([[0.42, 3.8], [0.34, 6.2], [0.26, 8.6], [0.2, 9.7]], 6, body));
+    const c1 = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), glass); c1.scale.set(0.6, 0.5, 1.05); c1.position.set(0, 0.62, -3.1); g.add(c1);
+    const c2 = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), glass); c2.scale.set(0.66, 0.62, 1.2); c2.position.set(0, 1.15, -1.3); g.add(c2);
+    g.add(box(0.08, 0.9, 0.1, dark, 0, 1.1, -2.2)); g.add(box(0.7, 0.1, 1.4, dark, 0, 0.55, -1.3));
+    for (const sx of [-1, 1]) {
+      g.add(box(0.8, 0.75, 2.6, body, sx * 0.9, 0.85, 1.3)); g.add(box(0.7, 0.55, 0.12, dark, sx * 0.9, 0.9, 0.0));
+      g.add(cylZ(0.34, 0.3, 0.9, 6, dark, sx * 0.9, 0.85, 2.8));
+      g.add(cylZ(0.36, 0.36, 2.0, 8, dark, sx * 2.3, -0.3, 0.2)); g.add(cylZ(0.18, 0.36, 0.4, 8, metal, sx * 2.3, -0.3, -0.95));
+      g.add(cylZ(0.14, 0.14, 2.4, 6, metal, sx * 3.25, -0.2, 0.3)); g.add(box(0.5, 0.04, 0.3, dark, sx * 3.25, -0.2, 1.2)); g.add(cylZ(0.04, 0.14, 0.5, 6, dark, sx * 3.25, -0.2, -1.05));
+      g.add(box(0.07, 0.9, 0.07, dark, sx * 1.0, -1.1, -0.7, 0, 0, sx * 0.14)); g.add(box(0.07, 0.9, 0.07, dark, sx * 1.0, -1.1, 1.3, 0, 0, sx * 0.14));
+      g.add(cylZ(0.07, 0.07, 3.4, 5, dark, sx * 1.1, -1.55, 0.3));
+    }
+    wingPair(g, 2.9, 1.3, 0.9, 0.16, 0.2, -0.05, body, 0.6, 0.15, 0.5);
+    const turret = new THREE.Group(); turret.position.set(0, -0.75, -3.75);
+    turret.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 7, 6), dark)); turret.add(cylZ(0.07, 0.07, 2.0, 5, metal, 0, 0, -1.3)); turret.add(cylZ(0.12, 0.12, 0.4, 5, dark, 0, 0, -2.3));
+    g.add(turret);
+    g.add(cylZ(0.16, 0.16, 1.0, 6, dark, 0, 1.45, -0.1).rotateX(0)); g.add(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.7, 6), dark, 0, 1.7, -0.2));
+    const rotor = new THREE.Group(); rotor.position.set(0, 2.1, -0.2);
+    for (let i = 0; i < 4; i++) { const h = new THREE.Group(); h.rotation.y = i * Math.PI / 2; h.add(box(5.4, 0.05, 0.36, dark, 2.8, 0, 0)); rotor.add(h); }
+    rotor.add(mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.25, 8), metal, 0, 0, 0)); g.add(rotor);
+    g.add(box(0.14, 1.9, 1.4, body, 0, 1.1, 9.0, 0.28, 0, 0)); g.add(box(2.6, 0.1, 0.8, body, 0, 2.0, 9.4));
+    const trotor = new THREE.Group(); trotor.position.set(0.3, 1.3, 9.3);
+    for (let i = 0; i < 2; i++) { const h = new THREE.Group(); h.rotation.x = i * Math.PI / 2; h.add(box(0.05, 0.85, 0.2, dark, 0, 0.45, 0)); h.add(box(0.05, 0.85, 0.2, dark, 0, -0.45, 0)); trotor.add(h); }
+    g.add(trotor);
+    return { group: g, props: [], rotors: [{ g: rotor, axis: 'y', w: 36 }, { g: trotor, axis: 'x', w: 55 }], turret, propSpeed: 0, gearY: 1.65, afterburner: null, radius: 6, camDist: 26, camUp: 8, eye: [0, 1.4, -1.6] };
+  }
+
+  /* ---------- Transporthubschrauber (UH-1-artig) ---------- */
+  function buildHuey() {
+    const g = new THREE.Group();
+    const body = lamD(0x5a6350), dark = lam(0x23272b), glass = lam(0x8db3c6, { transparent: true, opacity: 0.65 }), metal = lam(0x7b838a), stripe = lam(0xd8d2b4);
+    g.add(lathe([[0.3, -3.6], [0.95, -3.2], [1.2, -2.2], [1.25, -0.8], [1.25, 1.8], [1.0, 3.0], [0.6, 3.8]], 8, body));
+    g.add(lathe([[0.6, 3.5], [0.45, 6.0], [0.3, 8.0], [0.2, 9.2]], 6, body));
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), glass); nose.scale.set(1.0, 0.85, 1.35); nose.position.set(0, 0.45, -2.5); g.add(nose);
+    g.add(box(0.08, 1.0, 0.1, dark, 0, 0.5, -2.0)); g.add(box(1.8, 0.12, 0.12, dark, 0, 0.95, -2.0));
+    for (const sx of [-1, 1]) {
+      g.add(box(0.08, 1.2, 1.7, dark, sx * 1.22, 0.2, 0.3)); g.add(box(0.1, 0.9, 0.9, glass, sx * 1.1, 0.35, -1.4));
+      g.add(box(0.1, 0.14, 1.9, stripe, sx * 1.27, -0.45, 0.3));
+      g.add(box(0.07, 0.9, 0.07, dark, sx * 1.2, -1.45, -0.6, 0, 0, sx * 0.2)); g.add(box(0.07, 0.9, 0.07, dark, sx * 1.2, -1.45, 1.4, 0, 0, sx * 0.2));
+      g.add(cylZ(0.08, 0.08, 5.0, 5, dark, sx * 1.5, -1.95, 0.4)); g.add(cylZ(0.08, 0.1, 0.8, 5, dark, sx * 1.5, -1.8, -2.4));
+    }
+    g.add(box(2.6, 0.08, 0.08, dark, 0, -1.75, -0.6)); g.add(box(2.6, 0.08, 0.08, dark, 0, -1.75, 1.4));
+    g.add(box(1.7, 0.85, 2.4, body, 0, 1.4, 0.5)); g.add(mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.7, 6), dark, 0, 2.0, 1.6));
+    g.add(mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.9, 6), dark, 0, 2.2, 0.0));
+    const rotor = new THREE.Group(); rotor.position.set(0, 2.75, 0.0);
+    rotor.add(box(14.0, 0.07, 0.6, dark, 0, 0, 0)); rotor.add(box(0.08, 0.08, 3.4, metal, 0, 0.28, 0)); rotor.add(mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.3, 8), metal, 0, 0.0, 0));
+    g.add(rotor);
+    g.add(box(0.12, 2.1, 1.3, body, 0, 1.0, 9.0, 0.35, 0, 0)); g.add(box(0.14, 0.5, 0.8, dark, 0, 2.2, 9.6, 0.35, 0, 0)); g.add(box(2.2, 0.08, 0.7, body, 0, 0.5, 8.4));
+    const trotor = new THREE.Group(); trotor.position.set(0.28, 1.35, 9.3);
+    for (let i = 0; i < 2; i++) { const h = new THREE.Group(); h.rotation.x = i * Math.PI / 2; h.add(box(0.05, 1.7, 0.22, dark, 0, 0, 0)); trotor.add(h); }
+    g.add(trotor);
+    g.add(box(0.3, 0.2, 0.3, bas(0xfff0b0), 0, -0.6, -3.3));
+    return { group: g, props: [], rotors: [{ g: rotor, axis: 'y', w: 30 }, { g: trotor, axis: 'x', w: 55 }], propSpeed: 0, gearY: 2.0, afterburner: null, radius: 8, camDist: 28, camUp: 8, eye: [0, 1.1, -2.2] };
+  }
+
   /* ---------- SR-71 ---------- */
   function buildSR71() {
     const g = new THREE.Group();
@@ -348,10 +408,11 @@ const Models = (function () {
       inner.add(mawG);
     }
     // Randfeuer
-    const sides = ap.mimic ? [(ap.x + ap.z) % 2 > 1 ? 1 : -1] : [-1, 1];
+    const sides = [-1, 1];
     const lights = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), bas(0xffe0aa, { fog: false }), 52);
     const d = new THREE.Object3D(); let n = 0;
     for (let i = 0; i <= 25; i++) for (const s of sides) {
+      if (ap.mimic && i === 13 && s === 1) continue;
       d.position.set(-RUNWAY_LEN / 2 + i * (RUNWAY_LEN / 25), 0.9, s * (RUNWAY_W / 2 + 2)); d.updateMatrix(); lights.setMatrixAt(n++, d.matrix);
     }
     lights.count = n; lights.frustumCulled = false; inner.add(lights);
@@ -510,5 +571,5 @@ const Models = (function () {
     return g;
   }
 
-  return { buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  return { buildTiger, buildHuey, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

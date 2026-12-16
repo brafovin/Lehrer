@@ -4,10 +4,11 @@ Low-Poly-Horror-Flugspiel im Browser (Three.js). Kalte, verschneite, neblige Wel
 
 Start: `index.html` im Browser öffnen (oder `python3 -m http.server` und http://localhost:8000).
 
-- Flugzeuge: Raider R-1 (Prop, gratis), Sperling Dr-2 (Doppeldecker mit MG, 25), Gespenst PH-4 (Jet, 10), Nachtfalke N-117 (Tarnkappe, unbewaffnet, 40), Festung B-17 (Bomber, 100), Schwarzvogel SR-71 (extrem schnell, alle Waffen, 150)
+- Flugzeuge: Raider R-1 (Prop, gratis), Sperling Dr-2 (Doppeldecker mit MG, 25), Gespenst PH-4 (Jet, 10), Nachtfalke N-117 (Tarnkappe, unbewaffnet, 40), Festung B-17 (Bomber, 100), Schwarzvogel SR-71 (extrem schnell, alle Waffen, 150), Hubschrauber Huey UH-1 (30) und Tiger KH-9 (90, Maus-Kanone)
 - Horror: kosmische Entität als Verfolger, Lächeln im Nebel, Lichter/Flugzeuge die verschwinden, HUD-Störungen
 - Aufträge (je 10 Coins, kein Zeitlimit, ca. 4 Min): Passagier, Kleine Fracht, Große Fracht, Abschuss (Jet), Bombardement (Bomber)
 - Unendliche, prozedurale Karte mit vielen Flughäfen; Landen + Gas auf 0 öffnet das Flughafen-Menü
 - Steuerung: Maus = um das Flugzeug umsehen (V zurücksetzen), Mausrad = Gas/Bremse, W/S Nase hoch/runter, A/D neigen, Q/E Seitenruder, Leertaste Kanone/MG, R Rakete, B Bombe, F Fackel, C Cockpit, M Karte, Esc/P Pause
 - Karte (M) und Minimap sind topografisch (Höhenlinien, Küste, Orte); westlich liegt das Meer, an der Kartengrenze (±30 km) tobt ein Sturm, der abstürzen lässt
 - Besondere Orte: Dichter Wald, Nebelmoor (sehr dichter Nebel), Zackengrat (spitze Steinnadeln)
+- Mimic-Flughäfen (wieder da): erkennbar an genau einem fehlenden Pistenlicht. Landen = verschlungen; mit Waffen beschießen und zerstören lässt sie verschwinden.
