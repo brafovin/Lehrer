@@ -1,7 +1,7 @@
 'use strict';
 /* FLEW BY – Welt: Gelände, Flughäfen, Wälder, Hütten, Gestalten */
 const World = (function () {
-  const CELL = 5500;       // Raster der Flughäfen
+  const CELL = 8000;       // Raster der Flughäfen
   const CHUNK = 600;       // Größe einer Geländekachel
   const SEG = 16;          // Zellen pro Kachel (low poly)
   const RAD = 4;           // Sichtradius in Kacheln
@@ -56,7 +56,7 @@ const World = (function () {
     const key = i + ',' + j;
     if (apCache.has(key)) return apCache.get(key);
     let ap = null;
-    const exists = (i === 0 && j === 0) || hash2(i, j, 7) < 0.72;
+    const exists = (i === 0 && j === 0) || hash2(i, j, 7) < 0.55;
     if (exists) {
       let best = null, bh = 1e9;
       for (let k = 0; k < 10; k++) {

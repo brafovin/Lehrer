@@ -284,23 +284,36 @@
     if (e.code === 'KeyC') cockpit = !cockpit;
     if (e.code === 'KeyY') { invertY = !invertY; say('Steuerung ' + (invertY ? 'invertiert' : 'normal'), 'SYSTEM', 2); }
     if (e.code === 'KeyM' && started) { showMap = !showMap; $('bigmapWrap').classList.toggle('hidden', !showMap); }
-    if ((e.code === 'KeyP' || e.code === 'Escape') && started) togglePause();
+    if ((e.code === 'KeyP' || e.code === 'Escape') && started && !(e.code === 'Escape' && document.pointerLockElement)) togglePause();
+    if (e.code === 'KeyV') { look.y = 0; look.p = 0; }
     if (e.code === 'KeyH' && started) { $('title').classList.toggle('hidden'); $('btnStart').textContent = 'WEITER'; }
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
     if (e.code === 'KeyR' && mode === 'flying') fireMissile();
     if (e.code === 'KeyB' && mode === 'flying') dropBomb();
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
-  // Maus: Abstand vom Bildschirmmittelpunkt = gewünschte Richtung
-  const mouse = { x: 0, y: 0 };
-  let mouseArmed = false;
+  // Maus: um das Flugzeug umsehen (Pointer-Lock), Mausrad: Gas / Bremse
+  const look = { y: 0, p: 0 };
+  let brakeT = 0;
+  function lockPtr() { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
+  function unlockPtr() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
   addEventListener('mousemove', (e) => {
-    mouse.x = Math.max(-1, Math.min(1, (e.clientX / innerWidth - 0.5) * 2));
-    mouse.y = Math.max(-1, Math.min(1, (e.clientY / innerHeight - 0.5) * 2));
+    if (mode !== 'flying' || paused) return;
+    look.y -= (e.movementX || 0) * 0.0032; look.p -= (e.movementY || 0) * 0.0032;
+    look.p = Math.max(-0.7, Math.min(1.25, look.p));
+    if (look.y > Math.PI) look.y -= 2 * Math.PI; if (look.y < -Math.PI) look.y += 2 * Math.PI;
   });
+  addEventListener('wheel', (e) => {
+    if (mode !== 'flying' || paused) return;
+    const d = Math.sign(e.deltaY);
+    if (d < 0) P.throttle = Math.min(1, P.throttle + 0.06);
+    else if (d > 0) { if (P.throttle <= 0.001) brakeT = 0.4; P.throttle = Math.max(0, P.throttle - 0.06); }
+  }, { passive: true });
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused) togglePause(); });
   function togglePause() {
     if (!started || mode === 'dead') return;
     paused = !paused; $('pause').classList.toggle('hidden', !paused);
+    if (paused) unlockPtr(); else if (mode === 'flying') lockPtr();
   }
   $('pause').addEventListener('click', togglePause);
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -317,7 +330,7 @@
   function makeOffers(ap, key) {
     const sp = PLANES[key], rnd = rngFrom(ap.id + '|' + key + '|' + save.counter);
     const target = Math.min(sp.cruise * 240, 30000);
-    const all = World.airportsNear(ap.x, ap.z, target * 1.7).filter((a) => a.id !== ap.id && !a.mimic)
+    const all = World.airportsNear(ap.x, ap.z, Math.max(target * 1.7, 26000)).filter((a) => a.id !== ap.id && !a.mimic)
       .map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) }));
     let c = all.filter((o) => o.d > target * 0.55 && o.d < target * 1.5);
     if (c.length < 3) c = all.slice().sort((p, q) => Math.abs(p.d - target) - Math.abs(q.d - target)).slice(0, 6);
@@ -411,12 +424,12 @@
     else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
   });
   function undock() {
-    mode = 'flying'; dockLock = true; mouseArmed = false;
+    mode = 'flying'; dockLock = true; look.y = 0; look.p = 0; lockPtr();
     $('fade').style.opacity = 0;
   }
   function dock(ap) {
-    mode = 'docked'; P.speed = 0; P.throttle = 0; lastDock = ap; refill();
-    cr.active = false; cr.cool = 40 + Math.random() * 30; cr.mesh.visible = false; clearEvents();
+    mode = 'docked'; unlockPtr(); P.speed = 0; P.throttle = 0; lastDock = ap; refill();
+    cr.active = false; cr.cool = 110 + Math.random() * 90; cr.mesh.visible = false; clearEvents();
     let note = '';
     if (mission && mission.dest.id === ap.id) {
       if (targetsLeft() > 0) note = 'Du bist am Ziel-Flughafen, aber es sind noch ' + targetsLeft() + ' Stellungen übrig.';
@@ -501,7 +514,7 @@
     Snd.explosion(big);
     // Schaden
     if (mission) for (const t of mission.targets) if (t.alive && t.pos.distanceTo(pos) < radius + 14) damageTarget(t, 100);
-    if (cr.active && cr.pos.distanceTo(pos) < radius + 150 && radius < 80) damageCreature(40);
+    if (cr.active && cr.pos.distanceTo(pos) < radius + 150 && radius < 80) damageCreature(90);
   }
   function damageTarget(t, d) {
     t.hp -= d;
@@ -533,7 +546,7 @@
       b.m.position.addScaledVector(b.v, dt); b.life -= dt;
       let hit = false;
       if (mission) for (const t of mission.targets) if (t.alive && segHitsSphere(p0, b.m.position, t.pos, 14)) { damageTarget(t, b.dmg); hit = true; break; }
-      if (!hit && cr.active && segHitsSphere(p0, b.m.position, cr.pos, 150)) { damageCreature(2); hit = true; }
+      if (!hit && cr.active && segHitsSphere(p0, b.m.position, cr.pos, 150)) { damageCreature(b.dmg * 0.6); hit = true; }
       if (hit || b.life <= 0) { scene.remove(b.m); bullets.splice(i, 1); }
     }
     for (let i = missiles.length - 1; i >= 0; i--) {
@@ -572,9 +585,10 @@
   }
 
   /* ================= Das Wesen ================= */
-  const cr = { active: false, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), hp: 300, maxHp: 300, mode: 'hunt', cool: 55, age: 0, hit: 0, seen: false, mesh: Models.buildCreature(), dist: 9999 };
+  const cr = { active: false, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), hp: 200, maxHp: 200, mode: 'hunt', cool: 110, age: 0, hit: 0, seen: false, mesh: Models.buildCreature(), dist: 9999 };
   cr.mesh.visible = false; cr.mesh.scale.setScalar(4.5); scene.add(cr.mesh);
   function trySpawn() {
+    if (P.speed > 118) { cr.cool = 20; return; }
     const near = World.nearestAirport(P.pos.x, P.pos.z, 2300);
     if (near) return;
     const f = forward(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 0.01) f.set(0, 0, -1); f.normalize();
@@ -584,7 +598,7 @@
     cr.pos.copy(P.pos).addScaledVector(back, 2600);
     cr.pos.y = Math.max(P.pos.y + (Math.random() - 0.3) * 160, World.heightAt(cr.pos.x, cr.pos.z) + 220);
     cr.dir.copy(back).multiplyScalar(-1);
-    cr.active = true; cr.mode = 'hunt'; cr.age = 0; cr.hp = cr.maxHp = cr.maxHp * 1.0; cr.hp = cr.maxHp; cr.mesh.visible = true;
+    cr.active = true; cr.mode = 'hunt'; cr.age = 0; cr.gunnerMsg = false; cr.hp = cr.maxHp = cr.maxHp * 1.0; cr.hp = cr.maxHp; cr.mesh.visible = true;
     if (!cr.seen) { cr.seen = true; say('…zwei Lichter im Nebel. Sie bewegen sich nicht wie Sterne.', '', 5); }
     else say(bagPick('radio', LINES.radio), 'FUNK', 4.5);
   }
@@ -592,7 +606,7 @@
   function updateCreature(dt) {
     if (!cr.active) {
       cr.dist = 9999;
-      if (mode === 'flying' && !P.onGround) { cr.cool -= dt; if (cr.cool <= 0 && P.airTime > 25) trySpawn(); }
+      if (mode === 'flying' && !P.onGround) { cr.cool -= dt; if (cr.cool <= 0 && P.airTime > 70) trySpawn(); }
       return 0;
     }
     cr.age += dt; cr.hit -= dt;
@@ -607,17 +621,22 @@
       want = _t.copy(cr.pos).sub(P.pos).setY(0.15).normalize(); speed = 130;
     } else {
       want = _t.copy(target).sub(cr.pos).normalize();
-      speed = sp.cruise * 0.9 + 6 + Math.min(26, cr.age * 0.16);
+      speed = Math.min(108, sp.cruise * 0.9 + 6 + Math.min(26, cr.age * 0.16));
       const d = cr.pos.distanceTo(P.pos);
-      if (d < 800 && target === P.pos) speed *= 1.18;
+      if (d < 800 && target === P.pos) speed = Math.min(118, speed * 1.18);
     }
     cr.dir.lerp(want, Math.min(1, (cr.mode === 'retreat' ? 2 : 1.1) * dt)).normalize();
     cr.pos.addScaledVector(cr.dir, speed * dt);
     const gh = World.heightAt(cr.pos.x, cr.pos.z) + 170;
     if (cr.pos.y < gh) cr.pos.y += (gh - cr.pos.y) * Math.min(1, 3 * dt);
     const dist = cr.pos.distanceTo(P.pos); cr.dist = dist;
-    if (cr.mode === 'retreat' && (dist > 3600 || (cr.hp <= 0 && dist > 2400))) { cr.active = false; cr.mesh.visible = false; cr.cool = 50 + Math.random() * 50; cr.maxHp = Math.min(800, cr.maxHp + 80); return 0; }
-    if (cr.mode === 'hunt' && dist > 4600) { cr.active = false; cr.mesh.visible = false; cr.cool = 25 + Math.random() * 30; say('Du hast es abgehängt. Vorerst.', '', 4); return 0; }
+    if (P.key === 'bomber' && cr.mode === 'hunt' && dist < 1000) {
+      damageCreature(12 * dt);
+      if (!cr.gunnerMsg) { cr.gunnerMsg = true; say('Heckschütze: Ich habe es! Feuer frei!', 'BORDFUNK', 3); }
+      if (Math.random() < 0.3) Snd.cannon();
+    }
+    if (cr.mode === 'retreat' && (dist > 3600 || (cr.hp <= 0 && dist > 2400))) { cr.active = false; cr.mesh.visible = false; cr.cool = 170 + Math.random() * 150; cr.maxHp = Math.min(500, cr.maxHp + 60); return 0; }
+    if (cr.mode === 'hunt' && dist > 4600) { cr.active = false; cr.mesh.visible = false; cr.cool = 120 + Math.random() * 90; say('Du hast es abgehängt. Vorerst.', '', 4); return 0; }
     if (cr.mode === 'hunt' && dist < 130 + model.radius * 0.5) crash('creature');
     // Darstellung
     const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir));
@@ -764,7 +783,7 @@
   /* ================= Absturz ================= */
   function crash(reason) {
     if (mode === 'dead') return;
-    mode = 'dead';
+    mode = 'dead'; unlockPtr();
     explode(P.pos.clone(), 70, true);
     model.group.visible = false;
     Snd.scare();
@@ -781,7 +800,7 @@
       $('dead').classList.remove('hidden');
       $('btnRespawn').onclick = () => {
         $('dead').classList.add('hidden'); model.group.visible = true;
-        clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 60; if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
+        clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 150; if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
         const ap = lastDock || World.airportInCell(0, 0); placeAtAirport(ap);
         $('fade').style.opacity = 0; mode = 'docked'; dock(ap);
         menuNote = 'Auftrag fehlgeschlagen. Die Maschine wurde aus dem Schnee gezogen.'; renderMenu();
@@ -794,17 +813,14 @@
   function updateFlight(dt) {
     if (eat) { updateEat(dt); return; }
     const sp = spec();
-    if (!mouseArmed && Math.hypot(mouse.x, mouse.y) < 0.3) mouseArmed = true;
-    const mx = mouseArmed ? mouse.x : 0, my = mouseArmed ? mouse.y : 0;
-    const dz = (v) => Math.abs(v) < 0.06 ? 0 : (v - Math.sign(v) * 0.06) / 0.94;
-    let rollIn = -dz(mx) * 1.4 + (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-    let pitchIn = -dz(my) * 1.4 + (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+    let rollIn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    let pitchIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     if (invertY) pitchIn = -pitchIn;
-    rollIn = Math.max(-1, Math.min(1, rollIn)); pitchIn = Math.max(-1, Math.min(1, pitchIn));
     const yawIn = (keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0);
-    if (keys.KeyW || keys.ShiftLeft || keys.ShiftRight) P.throttle = Math.min(1, P.throttle + 0.5 * dt);
-    const braking = keys.KeyS || keys.ControlLeft || keys.ControlRight;
-    if (braking) P.throttle = Math.max(0, P.throttle - 0.9 * dt);
+    if (keys.ShiftLeft || keys.ShiftRight) P.throttle = Math.min(1, P.throttle + 0.5 * dt);
+    brakeT = Math.max(0, brakeT - dt);
+    const braking = keys.ControlLeft || keys.ControlRight || brakeT > 0;
+    if (keys.ControlLeft || keys.ControlRight) P.throttle = Math.max(0, P.throttle - 0.9 * dt);
     if (dockLock && P.throttle > 0.12) dockLock = false;
 
     const target = P.throttle * sp.maxSpeed;
@@ -881,13 +897,15 @@
     if (cockpit) {
       model.group.visible = mode !== 'dead' && false;
       const off = new THREE.Vector3(sp.eye[0], sp.eye[1], sp.eye[2]).applyQuaternion(P.quat);
-      camera.position.copy(P.pos).add(off); camera.quaternion.copy(P.quat);
+      camera.position.copy(P.pos).add(off);
+      camera.quaternion.copy(P.quat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-look.p * 0.8, -look.y * 0.8, 0, 'YXZ')));
     } else {
       model.group.visible = mode !== 'dead';
       camQuat.slerp(P.quat, 1 - Math.exp(-7 * dt));
-      const off = new THREE.Vector3(0, sp.camUp, sp.camDist).applyQuaternion(camQuat);
+      const lq = camQuat.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.p, look.y, 0, 'YXZ')));
+      const off = new THREE.Vector3(0, sp.camUp, sp.camDist).applyQuaternion(lq);
       camera.position.copy(P.pos).add(off);
-      camera.quaternion.copy(camQuat); camera.rotateX(-0.09);
+      camera.quaternion.copy(lq); camera.rotateX(-0.09);
       const gh = World.heightAt(camera.position.x, camera.position.z) + 4;
       if (camera.position.y < gh) camera.position.y = gh;
     }
@@ -994,11 +1012,10 @@
     if (mode === 'flying' && P.onGround) {
       const near = World.nearestAirport(P.pos.x, P.pos.z, 700);
       if (near && P.throttle < 0.12 && !dockLock) hint = '';
-      else if (P.speed < sp.takeoff) hint = 'W: Gas geben · mit ' + Math.round(sp.takeoff * 3) + ' km/h Maus nach oben';
-      else hint = 'Jetzt Maus nach oben ziehen';
-      if (near && dockLock === false && P.throttle > 0.05 && P.speed < 6) hint = 'S: bremsen / Gas auf 0 zum Andocken';
+      else if (P.speed < sp.takeoff) hint = 'Mausrad hoch: Gas · ab ' + Math.round(sp.takeoff * 3) + ' km/h W: Nase hoch';
+      else hint = 'Jetzt W: Nase hoch';
+      if (near && dockLock === false && P.throttle > 0.05 && P.speed < 6) hint = 'Mausrad runter: bremsen / Gas auf 0 zum Andocken';
     }
-    if (mode === 'flying' && !mouseArmed) hint = 'Maus in die Bildschirmmitte bewegen, um zu steuern';
     $('hint').textContent = hint;
   }
   const mini = $('mini'), big = $('bigmap');

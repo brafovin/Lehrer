@@ -8,4 +8,4 @@ Start: `index.html` im Browser öffnen (oder `python3 -m http.server` und http:/
 - Horror: kosmische Entität als Verfolger, Lächeln im Nebel, Lichter/Flugzeuge die verschwinden, HUD-Störungen und Mimic-Flughäfen (Lichter nur auf einer Seite!)
 - Aufträge (je 10 Coins, kein Zeitlimit, ca. 4 Min): Passagier, Kleine Fracht, Große Fracht, Abschuss (Jet), Bombardement (Bomber)
 - Unendliche, prozedurale Karte mit vielen Flughäfen; Landen + Gas auf 0 öffnet das Flughafen-Menü
-- Steuerung: Maus bestimmt die Richtung, W Gas, S Bremse, Q/E Seitenruder, Leertaste Kanone, R Rakete, B Bombe, F Fackel, C Kamera, M Karte, Esc/P Pause
+- Steuerung: Maus = um das Flugzeug umsehen (V zurücksetzen), Mausrad = Gas/Bremse, W/S Nase hoch/runter, A/D neigen, Q/E Seitenruder, Leertaste Kanone/MG, R Rakete, B Bombe, F Fackel, C Cockpit, M Karte, Esc/P Pause
