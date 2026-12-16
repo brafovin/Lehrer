@@ -166,13 +166,24 @@
     if (e.code === 'KeyC') cockpit = !cockpit;
     if (e.code === 'KeyY') { invertY = !invertY; say('Steuerung ' + (invertY ? 'invertiert' : 'normal'), 'SYSTEM', 2); }
     if (e.code === 'KeyM' && started) { showMap = !showMap; $('bigmapWrap').classList.toggle('hidden', !showMap); }
-    if (e.code === 'KeyP' && started && mode !== 'dead') { paused = !paused; $('pause').classList.toggle('hidden', !paused); }
+    if ((e.code === 'KeyP' || e.code === 'Escape') && started) togglePause();
     if (e.code === 'KeyH' && started) { $('title').classList.toggle('hidden'); $('btnStart').textContent = 'WEITER'; }
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
     if (e.code === 'KeyR' && mode === 'flying') fireMissile();
     if (e.code === 'KeyB' && mode === 'flying') dropBomb();
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
+  // Maus: Abstand vom Bildschirmmittelpunkt = gewünschte Richtung
+  const mouse = { x: 0, y: 0 };
+  addEventListener('mousemove', (e) => {
+    mouse.x = Math.max(-1, Math.min(1, (e.clientX / innerWidth - 0.5) * 2));
+    mouse.y = Math.max(-1, Math.min(1, (e.clientY / innerHeight - 0.5) * 2));
+  });
+  function togglePause() {
+    if (!started || mode === 'dead') return;
+    paused = !paused; $('pause').classList.toggle('hidden', !paused);
+  }
+  $('pause').addEventListener('click', togglePause);
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
   /* ================= Flughäfen & Aufträge ================= */
@@ -240,7 +251,7 @@
     const ap = menuAp, el = $('menu');
     let h = '<div class="panel"><div class="top"><h2>' + ap.name.toUpperCase() + '</h2><div><span style="color:#f1d36a">● ' + save.coins + '</span> &nbsp; ' + spec().name + '</div></div>';
     if (menuNote) h += '<div class="card sel"><div>' + menuNote + '</div></div>';
-    h += '<div class="tabs"><button data-a="tab" data-v="jobs" class="' + (menuTab === 'jobs' ? 'on' : '') + '">AUFTRÄGE</button><button data-a="tab" data-v="hangar" class="' + (menuTab === 'hangar' ? 'on' : '') + '">HANGAR</button><button data-a="go">STARTEN ▶</button></div>';
+    h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button></div><div class="tabs"><button data-a="tab" data-v="jobs" class="' + (menuTab === 'jobs' ? 'on' : '') + '">AUFTRÄGE</button><button data-a="tab" data-v="hangar" class="' + (menuTab === 'hangar' ? 'on' : '') + '">HANGAR</button><button data-a="go">STARTEN ▶</button></div>';
     if (menuTab === 'jobs') {
       if (mission) {
         const mt = MTYPES[mission.type];
@@ -275,6 +286,7 @@
     const a = b.dataset.a, v = b.dataset.v;
     if (a === 'tab') { menuTab = v; menuNote = ''; renderMenu(); }
     else if (a === 'go') { closeMenu(); undock(); }
+    else if (a === 'dev') { save.coins += 500; persist(); Snd.coin(); updateCoins(); renderMenu(); }
     else if (a === 'abort') { clearMission(); menuNote = 'Auftrag abgebrochen.'; renderMenu(); }
     else if (a === 'take') { const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
     else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); menuNote = p.name + ' gekauft. Im Hangar wählen.'; updateCoins(); renderMenu(); } }
@@ -525,18 +537,21 @@
   let gpws = false, gpwsTimer = 0;
   function updateFlight(dt) {
     const sp = spec();
-    const rollIn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-    let pitchIn = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+    const dz = (v) => Math.abs(v) < 0.06 ? 0 : (v - Math.sign(v) * 0.06) / 0.94;
+    let rollIn = -dz(mouse.x) * 1.4 + (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    let pitchIn = -dz(mouse.y) * 1.4 + (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
     if (invertY) pitchIn = -pitchIn;
+    rollIn = Math.max(-1, Math.min(1, rollIn)); pitchIn = Math.max(-1, Math.min(1, pitchIn));
     const yawIn = (keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0);
-    if (keys.ShiftLeft || keys.ShiftRight || keys.KeyZ || keys.PageUp) P.throttle = Math.min(1, P.throttle + 0.5 * dt);
-    if (keys.ControlLeft || keys.ControlRight || keys.KeyX || keys.PageDown) P.throttle = Math.max(0, P.throttle - 0.6 * dt);
+    if (keys.KeyW || keys.ShiftLeft || keys.ShiftRight) P.throttle = Math.min(1, P.throttle + 0.5 * dt);
+    const braking = keys.KeyS || keys.ControlLeft || keys.ControlRight;
+    if (braking) P.throttle = Math.max(0, P.throttle - 0.9 * dt);
     if (dockLock && P.throttle > 0.12) dockLock = false;
 
     const target = P.throttle * sp.maxSpeed;
     const wasGround = P.onGround;
     if (target > P.speed) P.speed = Math.min(target, P.speed + sp.accel * dt);
-    else P.speed = Math.max(target, P.speed - sp.accel * 1.3 * dt - (wasGround ? 7 * dt : 0));
+    else P.speed = Math.max(target, P.speed - sp.accel * 1.3 * dt - (wasGround ? 7 * dt : 0) - (braking && wasGround ? 22 * dt : 0));
     if (!wasGround) P.speed -= Math.sin(P.pitch) * sp.grav * dt;
     P.speed = Math.max(0, Math.min(sp.maxSpeed * 1.4, P.speed));
     const f = Math.min(1.15, P.speed / sp.stall);
@@ -713,9 +728,9 @@
     if (mode === 'flying' && P.onGround) {
       const near = World.nearestAirport(P.pos.x, P.pos.z, 700);
       if (near && P.throttle < 0.12 && !dockLock) hint = '';
-      else if (P.speed < sp.takeoff) hint = 'Shift / Z: Gas geben · mit ' + Math.round(sp.takeoff * 3) + ' km/h Nase hoch (S)';
-      else hint = 'Jetzt Nase hoch (S)';
-      if (near && dockLock === false && P.throttle > 0.05 && P.speed < 6) hint = 'Strg / X: Gas auf 0 zum Andocken';
+      else if (P.speed < sp.takeoff) hint = 'W: Gas geben · mit ' + Math.round(sp.takeoff * 3) + ' km/h Maus nach oben';
+      else hint = 'Jetzt Maus nach oben ziehen';
+      if (near && dockLock === false && P.throttle > 0.05 && P.speed < 6) hint = 'S: bremsen / Gas auf 0 zum Andocken';
     }
     $('hint').textContent = hint;
   }
