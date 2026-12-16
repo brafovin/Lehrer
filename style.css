@@ -50,3 +50,6 @@ button.big{font-size:20px;padding:14px 34px}
 .mapHint{position:absolute;bottom:20px;width:100%;text-align:center;opacity:.7}
 #bigmapWrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,15,22,.7);z-index:5}
 #bigmap{background:rgba(20,30,40,.9);border:1px solid #9fb6c9;max-height:92vh;max-width:92vw}
+
+#bsight{position:absolute;width:26px;height:26px;margin:-13px;border:2px solid #ff6a4a;display:none}
+#bsight::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#ff6a4a}

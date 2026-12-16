@@ -21,17 +21,23 @@
       name: 'Gespenst PH-4', desc: 'Schneller Jäger. Kleine Fracht liefern oder Stellungen mit Kanone und Raketen zerstören.',
       price: 10, maxSpeed: 185, cruise: 130, stall: 55, takeoff: 72, accel: 38, grav: 30,
       pitchRate: 1.15, rollRate: 2.6, yawRate: 0.35, turn: 0.85, missions: ['small', 'shoot'], kind: 'jet',
-      gun: { cd: 0.07, dmg: 22, ammo: 500, spread: 12, name: 'KANONE' }
+      gun: { cd: 0.07, dmg: 22, ammo: 500, spread: 12, name: 'KANONE' }, missiles: 8
     },
     stealth: {
       name: 'Nachtfalke N-117', desc: 'Eckiger Tarnkappenjäger. Extrem schnell, aber ohne jede Bewaffnung. Kleine Fracht, so schnell wie nie.',
       price: 40, maxSpeed: 235, cruise: 170, stall: 70, takeoff: 88, accel: 46, grav: 32,
       pitchRate: 1.1, rollRate: 2.4, yawRate: 0.3, turn: 0.85, missions: ['small'], kind: 'jet'
     },
+    sr71: {
+      name: 'Schwarzvogel SR-71', desc: 'Extrem schnell und voll bewaffnet: Kanone, Raketen und Bomben. Fliegt alle Auftragsarten.',
+      price: 150, maxSpeed: 330, cruise: 250, stall: 85, takeoff: 100, accel: 60, grav: 36,
+      pitchRate: 0.95, rollRate: 2.0, yawRate: 0.3, turn: 0.8, missions: ['passenger', 'small', 'large', 'shoot', 'bomb'], kind: 'jet',
+      gun: { cd: 0.06, dmg: 24, ammo: 600, spread: 10, name: 'KANONE' }, missiles: 12, bombs: 10
+    },
     bomber: {
       name: 'Festung B-17', desc: 'Schwerer Bomber. Große Fracht oder Bombenteppiche auf feindliche Stellungen.',
       price: 100, maxSpeed: 108, cruise: 78, stall: 36, takeoff: 44, accel: 10, grav: 22,
-      pitchRate: 0.7, rollRate: 1.3, yawRate: 0.3, turn: 0.7, missions: ['large', 'bomb'], kind: 'bomber'
+      pitchRate: 0.7, rollRate: 1.3, yawRate: 0.3, turn: 0.7, missions: ['large', 'bomb'], kind: 'bomber', bombs: 18
     }
   };
   const MTYPES = {
@@ -95,15 +101,15 @@
   function setPlane(key) {
     if (model) scene.remove(model.group);
     P.key = key; save.plane = key; persist();
-    model = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, bomber: Models.buildBomber }[key]();
+    model = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, bomber: Models.buildBomber }[key]();
     scene.add(model.group);
     refill();
     $('planeName').textContent = spec().name;
   }
   function refill() {
     P.ammo.cannon = spec().gun ? spec().gun.ammo : 0;
-    P.ammo.missiles = P.key === 'jet' ? 8 : 0;
-    P.ammo.bombs = P.key === 'bomber' ? 18 : 0;
+    P.ammo.missiles = spec().missiles || 0;
+    P.ammo.bombs = spec().bombs || 0;
   }
   function runwayStart(ap) {
     const dx = Math.cos(ap.ang), dz = -Math.sin(ap.ang);
@@ -336,9 +342,9 @@
       .map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) }));
     let c = all.filter((o) => o.d > target * 0.55 && o.d < target * 1.5);
     if (c.length < 3) c = all.slice().sort((p, q) => Math.abs(p.d - target) - Math.abs(q.d - target)).slice(0, 6);
-    const offers = [];
+    const offers = [], start = Math.floor(rnd() * sp.missions.length);
     for (let i = 0; i < 4; i++) {
-      const type = sp.missions[i % sp.missions.length];
+      const type = sp.missions[(i + start) % sp.missions.length];
       const o = c[Math.floor(rnd() * c.length)];
       if (!o) continue;
       offers.push({ type, dest: o.a, dist: o.d, minutes: o.d / sp.cruise / 60 });
@@ -477,7 +483,7 @@
     return best;
   }
   function fireMissile() {
-    if (P.key !== 'jet' || P.ammo.missiles <= 0 || P.onGround) return;
+    if (!spec().missiles || P.ammo.missiles <= 0 || P.onGround) return;
     P.ammo.missiles--;
     const f = forward(new THREE.Vector3());
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 5, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf2f2f2, fog: false }));
@@ -490,7 +496,7 @@
     Snd.missile();
   }
   function dropBomb() {
-    if (P.key !== 'bomber' || P.ammo.bombs <= 0 || P.onGround) return;
+    if (!spec().bombs || P.ammo.bombs <= 0 || P.onGround) return;
     P.ammo.bombs--;
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.4, 6).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2a2e30, flatShading: true }));
     m.position.copy(P.pos).add(new THREE.Vector3(0, -3, 0));
@@ -987,10 +993,11 @@
     if (wp) { const ok = place($('wp'), wp.pos, true); $('wp').querySelector('span').textContent = wp.label + ' ' + (wp.d / 1000).toFixed(1) + 'km'; $('wp').style.opacity = ok ? 0.55 : 1; }
     else $('wp').style.display = 'none';
     // Visier
-    const sight = $('sight');
-    if (mode === 'flying' && !cockpit || mode === 'flying') {
-      if (spec().gun) { const t = _p.copy(P.pos).addScaledVector(forward(new THREE.Vector3()), 900); place(sight, t.clone(), false); sight.style.borderColor = '#ffb04a'; }
-      else if (P.key === 'bomber' && !P.onGround) {
+    const sight = $('sight'), bsight = $('bsight');
+    sight.style.display = 'none'; bsight.style.display = 'none';
+    if (mode === 'flying') {
+      if (spec().gun) { const t = _p.copy(P.pos).addScaledVector(forward(new THREE.Vector3()), 900); place(sight, t.clone(), false); }
+      if (spec().bombs && !P.onGround) {
         const fw = forward(new THREE.Vector3()), vx = fw.x * P.speed, vz = fw.z * P.speed, vy = fw.y * P.speed;
         let ix = P.pos.x, iz = P.pos.z, ih = World.heightAt(ix, iz);
         for (let k = 0; k < 2; k++) {
@@ -998,9 +1005,9 @@
           const t = (vy + Math.sqrt(vy * vy + 2 * GB * dy)) / GB;
           ix = P.pos.x + vx * t; iz = P.pos.z + vz * t; ih = World.heightAt(ix, iz);
         }
-        place(sight, new THREE.Vector3(ix, ih, iz), false); sight.style.borderColor = '#ff6a4a';
-      } else sight.style.display = 'none';
-    } else sight.style.display = 'none';
+        place(bsight, new THREE.Vector3(ix, ih, iz), false);
+      }
+    }
     if (hudT > 0) return; hudT = 0.1;
     const sp = spec();
     $('gSpeed').textContent = Math.round(P.speed * 3);
@@ -1013,8 +1020,11 @@
       $('gSpeed').textContent = Math.floor(Math.random() * 999);
     }
     let w = '';
-    if (spec().gun) w = spec().gun.name + ' ' + P.ammo.cannon + (P.key === 'jet' ? '<br>RAKETEN ' + P.ammo.missiles : '');
-    if (P.key === 'bomber') w = 'BOMBEN ' + P.ammo.bombs;
+    const sw = [];
+    if (spec().gun) sw.push(spec().gun.name + ' ' + P.ammo.cannon);
+    if (spec().missiles) sw.push('RAKETEN ' + P.ammo.missiles);
+    if (spec().bombs) sw.push('BOMBEN ' + P.ammo.bombs);
+    w = sw.join('<br>');
     w += (w ? '<br>' : '') + 'FACKEL ' + (P.flareCd > 0 ? Math.ceil(P.flareCd) + 's' : 'bereit');
     $('weapons').innerHTML = w;
     // Auftrag
@@ -1159,5 +1169,5 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane };
+  window.World = World; window.__flewby = { P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look };
 })();

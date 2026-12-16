@@ -4,7 +4,7 @@ Low-Poly-Horror-Flugspiel im Browser (Three.js). Kalte, verschneite, neblige Wel
 
 Start: `index.html` im Browser öffnen (oder `python3 -m http.server` und http://localhost:8000).
 
-- Flugzeuge: Raider R-1 (Prop, gratis), Sperling Dr-2 (Doppeldecker mit MG, 25), Gespenst PH-4 (Jet, 10), Nachtfalke N-117 (Tarnkappe, unbewaffnet, 40), Festung B-17 (Bomber, 100)
+- Flugzeuge: Raider R-1 (Prop, gratis), Sperling Dr-2 (Doppeldecker mit MG, 25), Gespenst PH-4 (Jet, 10), Nachtfalke N-117 (Tarnkappe, unbewaffnet, 40), Festung B-17 (Bomber, 100), Schwarzvogel SR-71 (extrem schnell, alle Waffen, 150)
 - Horror: kosmische Entität als Verfolger, Lächeln im Nebel, Lichter/Flugzeuge die verschwinden, HUD-Störungen und Mimic-Flughäfen (Lichter nur auf einer Seite!)
 - Aufträge (je 10 Coins, kein Zeitlimit, ca. 4 Min): Passagier, Kleine Fracht, Große Fracht, Abschuss (Jet), Bombardement (Bomber)
 - Unendliche, prozedurale Karte mit vielen Flughäfen; Landen + Gas auf 0 öffnet das Flughafen-Menü
