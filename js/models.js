@@ -58,6 +58,22 @@ const Models = (function () {
     }
     g.add(box(0.12, 0.7, 0.12, dark, 0, -0.6, 5.0));
     g.add(wheel(0.25, 0.18, dark, 0, -1.0, 5.0));
+    {
+      const white = lam(0xdadfe2), rnd = lam(0x2d4a7a);
+      for (const z of [3.0, 3.5, 4.0]) { const r = 1.15 - (z + 4.25) / 9.5 * 0.7 + 0.03; g.add(cylZ(r, r, 0.3, 8, white, 0, 0, z)); }
+      for (const sx of [-1, 1]) {
+        const d = new THREE.CylinderGeometry(1.0, 1.0, 0.05, 10); const m = mesh(d, rnd, sx * 5.6, -0.2, -0.3); g.add(m);
+        g.add(mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.07, 10), white, sx * 5.6, -0.2, -0.3));
+        g.add(box(0.25, 0.25, 0.6, dark, sx * 1.38, -0.15, -4.1));
+        g.add(cylZ(0.26, 0.2, 1.7, 6, dark, sx * 2.7, -0.95, -0.4));
+        g.add(box(0.1, 0.35, 0.3, dark, sx * 2.7, -0.75, -0.4));
+        g.add(box(0.3, 0.1, 0.4, bas(0xfff0b0), sx * 3.3, -0.35, -1.9));
+        g.add(cylZ(0.07, 0.07, 1.4, 4, dark, sx * 3.9, -0.45, -1.6));
+      }
+      g.add(cylZ(0.42, 0.3, 3.2, 7, under, 0, -1.05, -0.4)); g.add(box(0.15, 0.4, 0.6, dark, 0, -0.75, -0.4));
+      g.add(box(0.04, 1.0, 0.04, dark, 0, 1.5, 1.8));
+      g.add(box(0.6, 0.5, 0.9, dark, 0, 0.9, -1.5, 0.3, 0, 0));
+    }
     return { group: g, props: [prop], propSpeed: 38, gearY: 2.1, afterburner: null, radius: 8, camDist: 24, camUp: 7, eye: [0, 1.5, -1.5] };
   }
 
@@ -105,6 +121,22 @@ const Models = (function () {
     const abm = new THREE.Group();
     for (const s of [-1, 1]) abm.add(mesh(ab, bas(0xffa040, { transparent: true, opacity: 0.8, fog: false }), s * 0.7, -0.2, 10.3));
     abm.visible = false; g.add(abm);
+    {
+      const star = lam(0x2d4a7a), rd = lam(0xb23030), lt = lam(0xc4cad0);
+      g.add(cylZ(0.05, 0.05, 1.8, 4, dark, 0, 0.1, -11.4));
+      g.add(cylZ(0.44, 0.34, 4.2, 6, lt, 0, -1.45, 1.6)); g.add(box(0.2, 0.4, 1.0, dark, 0, -1.1, 1.6));
+      for (const sx of [-1, 1]) {
+        g.add(box(2.6, 0.04, 1.8, olive, sx * 4.7, -0.33, 1.6, 0, sx * 0.52, 0));
+        g.add(box(1.7, 2.1, 0.3, lt, sx * 1.9, -0.2, -3.45));
+        g.add(cylZ(0.9, 0.78, 0.3, 8, dark, sx * 0.7, -0.2, 6.3));
+        g.add(mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.04, 8), star, sx * 4.2, -0.32, 1.0));
+        g.add(box(0.12, 0.7, 1.6, rd, sx * 7.3, 0.9, 4.0, 0, 0, sx * -0.55));
+        g.add(box(0.14, 0.14, 1.1, dark, sx * 3.6, -0.75, -0.9));
+      }
+      g.add(box(0.5, 0.5, 0.5, bas(0xff2a1a, { fog: false }), 0, 4.55, 7.6));
+      g.add(box(0.36, 1.8, 2.2, star, 0, 3.1, 6.7, 0.38, 0, 0));
+      g.add(box(1.2, 0.22, 3.4, dark, 0, 1.0, 2.5));
+    }
     return { group: g, props: [], propSpeed: 0, gearY: 2.8, afterburner: abm, radius: 10, camDist: 34, camUp: 9, eye: [0, 1.9, -4] };
   }
 
@@ -141,6 +173,25 @@ const Models = (function () {
     g.add(mesh(tg, dark, 0, 0.2, 11.4));
     // Heckrad
     g.add(box(0.14, 0.9, 0.14, dark, 0, -0.8, 9.5)); g.add(wheel(0.4, 0.22, dark, 0, -1.4, 9.5));
+    {
+      const star = lam(0x2d4a7a), white = lam(0xdfe3e6), yellow = lam(0xc9a43a);
+      g.add(box(1.5, 0.06, 5.4, dark, 0, -1.55, 1.2));
+      g.add(box(0.58, 1.3, 4.7, yellow, 0, 4.3, 9.55, 0.2, 0, 0));
+      for (const sx of [-1, 1]) {
+        g.add(mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.08, 10), star, sx * 8.5, 0.15, -0.6));
+        g.add(mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.08, 10).rotateZ(Math.PI / 2), star, sx * 1.55, 0.2, 3.2));
+        g.add(box(0.12, 0.6, 1.0, dark, sx * 1.45, 0.5, 5.2));
+        g.add(box(0.1, 0.5, 0.8, glass, sx * 1.4, 0.6, -2.2));
+        g.add(box(0.1, 0.5, 0.8, glass, sx * 1.4, 0.6, -3.6));
+        g.add(cylZ(0.1, 0.1, 1.6, 4, dark, sx * 0.5, -0.1, -10.2));
+      }
+      for (const x of [-11, -5.5, 5.5, 11]) {
+        g.add(cylZ(1.12, 1.12, 0.35, 8, under, x, -0.55, -4.8));
+        g.add(box(0.7, 0.18, 1.2, dark, x, -1.2, -2.6));
+        const sp = new THREE.ConeGeometry(0.55, 1.2, 6); sp.rotateX(-Math.PI / 2); g.add(mesh(sp, dark, x, -0.55, -6.2));
+      }
+      g.add(cylZ(0.12, 0.12, 2.4, 4, dark, 0.7, 1.9, -6.6));
+    }
     return { group: g, props, propSpeed: 30, gearY: 3.45, afterburner: null, radius: 17, camDist: 55, camUp: 14, eye: [0, 1.4, -8] };
   }
 
@@ -164,6 +215,21 @@ const Models = (function () {
     for (const x of [-0.45, 0.45]) g.add(cylZ(0.09, 0.09, 2.2, 5, dark, x, 1.0, -3.7));
     for (const s of [-1, 1]) { g.add(box(0.14, 1.5, 0.14, dark, s * 1.2, -1.0, -1.3, 0, 0, s * 0.2)); g.add(wheel(0.6, 0.25, dark, s * 1.3, -1.5, -1.3)); }
     g.add(box(0.1, 0.6, 0.1, dark, 0, -0.5, 4.7));
+    {
+      const tan = lam(0xd2c79a), rd = lam(0x9a2f2f);
+      for (const sx of [-1, 1]) {
+        g.add(mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.04, 10), rd, sx * 4.4, 2.1, -0.9));
+        g.add(mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 10), tan, sx * 4.4, 2.11, -0.9));
+        g.add(cylZ(0.1, 0.1, 2.0, 5, dark, sx * 1.05, 0.1, -3.2));
+        g.add(box(0.04, 3.0, 0.04, dark, sx * 4.5, 0.7, -0.8, 0.0, 0, sx * 0.28));
+        g.add(box(0.04, 3.0, 0.04, dark, sx * 4.5, 0.7, -0.8, 0.0, 0, -sx * 0.28));
+        g.add(box(0.04, 2.2, 0.04, dark, sx * 1.2, 0.3, 4.3, 0, 0, sx * 0.4));
+      }
+      g.add(box(1.1, 0.5, 1.5, wood, 0, 2.35, -0.9));
+      g.add(box(0.8, 0.35, 0.06, glass, 0, 1.15, -0.45, -0.4, 0, 0));
+      g.add(cylZ(1.05, 1.05, 0.25, 8, rd, 0, 0, -3.4));
+      g.add(box(0.1, 0.1, 0.9, dark, 0, -0.5, 5.2));
+    }
     return { group: g, props: [prop], propSpeed: 46, gearY: 2.1, afterburner: null, radius: 7, camDist: 22, camUp: 6, eye: [0, 1.5, -0.6] };
   }
 
@@ -187,6 +253,18 @@ const Models = (function () {
     g.add(box(2.6, 0.3, 0.5, dark, 0, 0.1, 6.4));
     for (const s of [-1, 1]) { g.add(box(0.14, 1.3, 0.14, dark, s * 1.5, -0.9, 0.5)); g.add(wheel(0.5, 0.3, dark, s * 1.5, -1.5, 0.5)); }
     g.add(box(0.12, 1.1, 0.12, dark, 0, -0.8, -4.5)); g.add(wheel(0.4, 0.25, dark, 0, -1.4, -4.5));
+    {
+      const edge = lam(0x3a4047), glass = lam(0x10151a, { transparent: true, opacity: 0.85 });
+      g.add(box(1.2, 0.4, 1.7, glass, 0, 1.55, -2.7, 0.35, 0, 0));
+      g.add(cylZ(0.04, 0.04, 2.2, 4, dark, 0, 0.2, -10.2));
+      for (let i = -3; i <= 3; i++) g.add(box(0.5, 0.06, 0.1, dark, i * 0.7, 0.95 - Math.abs(i) * 0.08, 1.8));
+      for (const sx of [-1, 1]) {
+        g.add(box(3.8, 0.08, 0.35, edge, sx * 3.4, 0.05, -3.8, 0, sx * -1.12, 0));
+        g.add(box(0.8, 0.06, 1.2, dark, sx * 1.6, -0.55, 0.9));
+        g.add(box(0.2, 0.2, 0.2, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 6.4, 0.1, 2.0));
+      }
+      g.add(box(2.2, 0.1, 0.8, dark, 0, 0.8, 4.2));
+    }
     return { group: g, props: [], propSpeed: 0, gearY: 2.0, afterburner: null, radius: 8, camDist: 30, camUp: 8, eye: [0, 1.5, -3.5] };
   }
 
@@ -295,16 +373,70 @@ const Models = (function () {
     const sock = new THREE.ConeGeometry(2, 9, 6); sock.rotateZ(-Math.PI / 2);
     const sk = mesh(sock, lam(0xe0702a), -235, 15, -90); inner.add(sk);
     g.userData.mimic = ap.mimic;
+    const tent = buildTentacles(Math.floor(ap.x * 7 + ap.z), RUNWAY_LEN * 0.8, maw ? 8 : 40); tent.visible = false; tent.position.y = 0.3; inner.add(tent);
+    let dyingStart = null, dyingDone = false;
+    g.userData.kill = function (instant) {
+      tent.visible = true; g.visible = true;
+      if (maw) g.userData.setOpen(0.4);
+      if (instant) { tent.scale.y = 1; dyingDone = true; } else { tent.scale.y = 0.01; dyingStart = -1; }
+    };
+    g.userData.setOpenLocked = false;
     g.userData.setOpen = function (a) {
       if (!maw) return;
       rwL.position.z = -RUNWAY_W / 4 - a * RUNWAY_W * 0.55; rwR.position.z = RUNWAY_W / 4 + a * RUNWAY_W * 0.55;
       mawG.visible = a > 0.02; mawG.scale.y = 0.2 + a * 0.8;
     };
     g.userData.tick = function (t) {
+      if (dyingStart !== null && !dyingDone) {
+        if (dyingStart === -1) dyingStart = t;
+        const k = Math.min(1, (t - dyingStart) / 0.7), e = 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
+        tent.scale.y = Math.max(0.01, e); if (k >= 1) { dyingDone = true; tent.scale.y = 1; }
+      }
       beacon.visible = (t % 2.2) < 0.35; bglow.visible = beacon.visible;
       sk.rotation.y = Math.sin(t * 0.3 + ap.ang) * 0.4;
       tglow.material.opacity = 0.85 + Math.sin(t * 7 + ap.x) * 0.06 * (Math.sin(t * 0.37) > 0.9 ? 3 : 0.4);
     };
+    if (ap.dead) g.userData.kill(true);
+    return g;
+  }
+
+  /* ---------- Wrack ---------- */
+  function rngS(a) { return () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; }; }
+  function buildWreck(seed) {
+    const r = rngS(seed | 0), g = new THREE.Group();
+    const metal = lam(0x59616a), rust = lam(0x6b5546), snow = lam(0xe8eef5), dark = lam(0x23272b);
+    const fus = cylZ(1.3, 0.5, 9, 7, metal, 0, 0.5, 0); fus.rotation.set(0.12 + r() * 0.2, 0, (r() - 0.5) * 0.5); g.add(fus);
+    g.add(cylZ(1.45, 1.25, 2, 8, rust, 0, 0.3, -5.2));
+    g.add(box(9, 0.4, 3, metal, 5.6, 0.9, -1, 0.25, 0.2, 0.4 + r() * 0.3));
+    if (r() < 0.6) g.add(box(7, 0.4, 3, rust, -5.5, 0.1, -0.5, -0.1, -0.15, -0.1));
+    g.add(box(0.3, 3.2, 2.4, metal, 0.4, 2.0, 4.6, 0.2, 0, 0.35));
+    g.add(box(4, 0.25, 1.4, metal, 1.5, 0.7, 4.9, 0.1, 0.4, 0.2));
+    for (let i = 0; i < 3; i++) g.add(box(0.3, 2.6, 0.1, dark, -0.2, 0.9, -6.2, 0, 0, i * 2.1 + r()));
+    const sm = (sx, sy, sz, x, y, z) => { const m = mesh(new THREE.IcosahedronGeometry(1, 0), snow, x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = r() * 3; g.add(m); };
+    sm(5.5, 1.8, 3.4, 0, 0.9, 0.5); sm(3.2, 1.2, 2.4, 0.5, 0.4, -4.2); sm(5, 1.0, 2.6, 6, 0.4, -1); sm(2.6, 1.1, 2, 0.8, 0.6, 4.6); sm(9, 0.9, 6, 0, -0.1, 0);
+    g.scale.setScalar(1.3 + r() * 1.5);
+    return g;
+  }
+  function buildTentacles(seed, lenX, spreadZ) {
+    const r = rngS(seed | 0), g = new THREE.Group();
+    const flesh = lam(0x44303c), tip = lam(0x6a4a58);
+    const n = 11;
+    for (let i = 0; i < n; i++) {
+      const bx = -lenX / 2 + (i + 0.5) * (lenX / n) + (r() - 0.5) * 30, bz = (r() - 0.5) * spreadZ;
+      const H = 45 + r() * 55, a = r() * 6.28, lean = 10 + r() * 35, curl = (r() - 0.5) * 30;
+      const pts = [];
+      for (let k = 0; k <= 7; k++) {
+        const u = k / 7;
+        pts.push(new THREE.Vector3(bx + Math.cos(a) * lean * u * u + Math.sin(u * 5 + i) * 4, H * Math.sin(u * 1.35) * (1 - 0.15 * u), bz + Math.sin(a) * lean * u * u + curl * u * u * u));
+      }
+      for (let k = 0; k < 7; k++) {
+        const p0 = pts[k], p1 = pts[k + 1], d = p1.clone().sub(p0), len = d.length();
+        const r0 = 3.4 * (1 - k / 7) + 0.4, r1 = 3.4 * (1 - (k + 1) / 7) + 0.3;
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 5), k > 4 ? tip : flesh);
+        m.position.copy(p0).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+        g.add(m);
+      }
+    }
     return g;
   }
 
@@ -360,5 +492,5 @@ const Models = (function () {
     return g;
   }
 
-  return { buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  return { buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

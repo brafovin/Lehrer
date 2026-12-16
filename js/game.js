@@ -160,6 +160,7 @@
       '…ein Flughafen, der nicht auf der Karte war, und dann war er wieder weg…',
       '…es ist größer als der Himmel. Ich kann es nicht mehr ansehen…',
       '…lächelt es? Sagt mir, dass es nicht lächelt…',
+      '…man kann sie töten. Feuer auf die Piste, bis sie sich krümmt. Dann liegt sie still…',
       '…wer auch immer ihr seid: dreht nicht nach Westen. Da ist nichts. Da war nie etwas…',
       '…Funkdisziplin. Ich wiederhole: Funkdisziplin. Es hört mit…'
     ],
@@ -294,11 +295,12 @@
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   // Maus: um das Flugzeug umsehen (Pointer-Lock), Mausrad: Gas / Bremse
   const look = { y: 0, p: 0 };
-  let brakeT = 0;
+  let brakeT = 0, lookBlock = 0;
   function lockPtr() { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
   function unlockPtr() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
   addEventListener('mousemove', (e) => {
-    if (mode !== 'flying' || paused) return;
+    if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
+    if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
     look.y -= (e.movementX || 0) * 0.0032; look.p -= (e.movementY || 0) * 0.0032;
     look.p = Math.max(-0.7, Math.min(1.25, look.p));
     if (look.y > Math.PI) look.y -= 2 * Math.PI; if (look.y < -Math.PI) look.y += 2 * Math.PI;
@@ -313,7 +315,7 @@
   function togglePause() {
     if (!started || mode === 'dead') return;
     paused = !paused; $('pause').classList.toggle('hidden', !paused);
-    if (paused) unlockPtr(); else if (mode === 'flying') lockPtr();
+    if (paused) unlockPtr(); else if (mode === 'flying') { lookBlock = performance.now() + 300; lockPtr(); }
   }
   $('pause').addEventListener('click', togglePause);
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -424,7 +426,7 @@
     else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
   });
   function undock() {
-    mode = 'flying'; dockLock = true; look.y = 0; look.p = 0; lockPtr();
+    mode = 'flying'; dockLock = true; look.y = 0; look.p = 0; lookBlock = performance.now() + 300; lockPtr();
     $('fade').style.opacity = 0;
   }
   function dock(ap) {
@@ -505,6 +507,29 @@
     Snd.flare();
     if (cr.active) say('Es dreht sich zum Licht…', '', 2.5);
   }
+  function mimicHit(x, y, z, dmg, band) {
+    for (const ap of World.airportsNear(x, z, 700)) {
+      if (!ap.mimic || ap.gone || ap.dead) continue;
+      const dx = x - ap.x, dz = z - ap.z, c = Math.cos(ap.ang), sn = Math.sin(ap.ang);
+      const along = dx * c - dz * sn, lat = dx * sn + dz * c;
+      if (Math.abs(along) < 540 && Math.abs(lat) < 170 && y < ap.h + band && y > ap.h - 40) {
+        const first = ap.hp === undefined;
+        ap.hp = (first ? 400 : ap.hp) - dmg;
+        if (first && ap.hp > 0) say('Die Piste zuckt unter dem Beschuss…', '', 3);
+        if (ap.hp <= 0) killMimic(ap);
+        return true;
+      }
+    }
+    return false;
+  }
+  function killMimic(ap) {
+    ap.dead = true;
+    const g = World.airportGroup(ap.id);
+    if (g && g.userData.kill) g.userData.kill(false);
+    Snd.scare(); Snd.explosion(true);
+    say('Die Piste bäumt sich auf. Tentakel schießen hervor – und erstarren.', '', 5.5);
+    if (eat && eat.ap === ap) eat = null;
+  }
   const boomGeo = new THREE.IcosahedronGeometry(1, 1);
   function explode(pos, radius, big) {
     const m = new THREE.Mesh(boomGeo, new THREE.MeshBasicMaterial({ color: 0xffa53a, transparent: true, opacity: 1, fog: false }));
@@ -512,6 +537,7 @@
     const g = Models.glowSprite(0xff9040, radius * 5); g.position.copy(pos); scene.add(g);
     booms.push({ m, g, t: 0, r: radius, dur: big ? 1.4 : 0.8 });
     Snd.explosion(big);
+    mimicHit(pos.x, pos.y, pos.z, radius >= 80 ? 300 : 150, 80);
     // Schaden
     if (mission) for (const t of mission.targets) if (t.alive && t.pos.distanceTo(pos) < radius + 14) damageTarget(t, 100);
     if (cr.active && cr.pos.distanceTo(pos) < radius + 150 && radius < 80) damageCreature(90);
@@ -547,6 +573,7 @@
       let hit = false;
       if (mission) for (const t of mission.targets) if (t.alive && segHitsSphere(p0, b.m.position, t.pos, 14)) { damageTarget(t, b.dmg); hit = true; break; }
       if (!hit && cr.active && segHitsSphere(p0, b.m.position, cr.pos, 150)) { damageCreature(b.dmg * 0.6); hit = true; }
+      if (!hit && mimicHit(b.m.position.x, b.m.position.y, b.m.position.z, b.dmg, 30)) hit = true;
       if (hit || b.life <= 0) { scene.remove(b.m); bullets.splice(i, 1); }
     }
     for (let i = missiles.length - 1; i >= 0; i--) {
@@ -1132,5 +1159,5 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; } };
+  window.World = World; window.__flewby = { P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane };
 })();

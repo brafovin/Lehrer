@@ -275,6 +275,46 @@ const World = (function () {
         g.userData.chunkKey = cx + ',' + cz;
       }
     }
+    // Flugzeugwrack, halb im Schnee
+    if (hash2(cx, cz, 61) < 0.04) {
+      const x = x0 + (0.15 + hash2(cx, cz, 62) * 0.7) * CHUNK, z = z0 + (0.15 + hash2(cx, cz, 63) * 0.7) * CHUNK;
+      const h = heightWith(x, z, aps);
+      let ok = h > LAKE + 2 && h < 520;
+      for (const ap of aps) if (ap.mimic !== 'illusion' && Math.hypot(ap.x - x, ap.z - z) < FLAT_IN + 150) ok = false;
+      if (ok) {
+        const w = Models.buildWreck(cx * 7919 + cz * 104729); w.position.set(x, h - 0.5, z); w.rotation.y = hash2(cx, cz, 64) * 6.28;
+        scene.add(w); chunk.extras.push(w);
+      }
+    }
+    // Kleine Ortschaft
+    if (hash2(cx, cz, 51) < 0.045) {
+      const vx = x0 + (0.3 + hash2(cx, cz, 52) * 0.4) * CHUNK, vz = z0 + (0.3 + hash2(cx, cz, 53) * 0.4) * CHUNK;
+      const vh = heightWith(vx, vz, aps);
+      let ok = vh > LAKE + 2 && vh < 380;
+      for (const ap of aps) if (ap.mimic !== 'illusion' && Math.hypot(ap.x - vx, ap.z - vz) < FLAT_IN + 300) ok = false;
+      if (ok) {
+        const vg = new THREE.Group(), n = 5 + Math.floor(hash2(cx, cz, 54) * 5);
+        for (let i = 0; i < n; i++) {
+          const a = i / n * 6.28 + hash2(cx, cz, 55 + i) * 0.6, r = 45 + hash2(cx, cz, 70 + i) * 90;
+          const x = vx + Math.cos(a) * r, z = vz + Math.sin(a) * r, h = heightWith(x, z, aps);
+          if (h < LAKE + 1) continue;
+          const hg = new THREE.Group(); hg.add(new THREE.Mesh(cabinGeo, cabinMat));
+          const w = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 0.4), glowMat); w.position.set(3, 4, 5.1); hg.add(w);
+          const w2 = w.clone(); w2.position.set(-3, 4, 5.1); hg.add(w2);
+          hg.scale.setScalar(0.8 + hash2(cx, cz, 90 + i) * 0.8); hg.position.set(x, h - 0.5, z); hg.rotation.y = -a + 1.57 + (hash2(cx, cz, 100 + i) - 0.5) * 0.5;
+          vg.add(hg);
+        }
+        const ch = new THREE.Group();
+        ch.add(new THREE.Mesh(new THREE.BoxGeometry(16, 12, 24), new THREE.MeshLambertMaterial({ color: 0x57504a, flatShading: true })));
+        const tw = new THREE.Mesh(new THREE.BoxGeometry(8, 28, 8), new THREE.MeshLambertMaterial({ color: 0x57504a, flatShading: true })); tw.position.set(0, 14, -10); ch.add(tw);
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(7, 14, 4), new THREE.MeshLambertMaterial({ color: 0xe6edf3, flatShading: true })); sp.position.set(0, 35, -10); sp.rotation.y = Math.PI / 4; ch.add(sp);
+        const rf = new THREE.Mesh(new THREE.ConeGeometry(13, 7, 4), new THREE.MeshLambertMaterial({ color: 0xe6edf3, flatShading: true })); rf.position.set(0, 15.5, 2); rf.rotation.y = Math.PI / 4; ch.add(rf);
+        const cw = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 0.4), glowMat); cw.position.set(0, 6, 12.2); ch.add(cw);
+        ch.position.set(vx, vh - 0.5, vz); ch.rotation.y = hash2(cx, cz, 56) * 6.28; vg.add(ch);
+        const gl = Models.glowSprite(0xffb870, 150); gl.position.set(vx, vh + 18, vz); vg.add(gl);
+        scene.add(vg); chunk.extras.push(vg);
+      }
+    }
     return chunk;
   }
   function disposeChunk(key) {
@@ -326,7 +366,7 @@ const World = (function () {
   function mimicNear(x, z, range) {
     let best = null, bd = range;
     for (const ap of airportsNear(x, z, range)) {
-      if (!ap.mimic || ap.gone) continue;
+      if (!ap.mimic || ap.gone || ap.dead) continue;
       const d = Math.hypot(ap.x - x, ap.z - z);
       if (d < bd) { bd = d; best = ap; }
     }
