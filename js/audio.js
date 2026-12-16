@@ -68,7 +68,7 @@ const Snd = (function () {
     if (!ctx) return;
     const t = ctx.currentTime;
     const sp = s.flying ? Math.min(1.3, s.speed / s.maxSpeed) : 0;
-    windG.gain.setTargetAtTime(0.03 + sp * 0.2 + s.danger * 0.04, t, 0.2);
+    windG.gain.setTargetAtTime(0.03 + sp * 0.2 + s.danger * 0.04 + (s.storm || 0) * 0.35, t, 0.2);
     let f, g = s.active ? 0.05 + s.throttle * 0.08 : 0;
     if (s.type === 'prop') { f = 48 + s.throttle * 52; eng1.type = 'sawtooth'; eng2.type = 'square'; eng1.frequency.setTargetAtTime(f, t, 0.1); eng2.frequency.setTargetAtTime(f * 1.505, t, 0.1); engF.frequency.setTargetAtTime(380 + s.throttle * 500, t, 0.1); rumbleG.gain.setTargetAtTime(s.active ? 0.03 + s.throttle * 0.05 : 0, t, 0.2); }
     else if (s.type === 'bomber') { f = 34 + s.throttle * 34; eng1.type = 'sawtooth'; eng2.type = 'sawtooth'; eng1.frequency.setTargetAtTime(f, t, 0.15); eng2.frequency.setTargetAtTime(f * 1.04, t, 0.15); engF.frequency.setTargetAtTime(260 + s.throttle * 320, t, 0.15); rumbleG.gain.setTargetAtTime(s.active ? 0.05 + s.throttle * 0.07 : 0, t, 0.2); g *= 1.2; }
@@ -104,6 +104,7 @@ const Snd = (function () {
     radio() { burst(0.5, 0.06, 5000, 1500, 'highpass'); },
     coin() { if (!ctx) return; const t = ctx.currentTime; tone(880, t, 0.25, 0.08, 'triangle', true); tone(1320, t + 0.1, 0.4, 0.08, 'triangle', true); },
     duck(sec) { if (!ctx) return; const t = ctx.currentTime; master.gain.setTargetAtTime(0.02, t, 0.15); master.gain.setTargetAtTime(0.7, t + sec, 0.6); },
+    thunder() { burst(3.2, 0.55, 700, 35, 'lowpass'); },
     mute(on) { if (master) master.gain.value = on ? 0 : 0.7; }
   };
   return api;

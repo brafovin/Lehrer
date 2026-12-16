@@ -91,6 +91,7 @@
     key: save.plane, vel: new THREE.Vector3(), airTime: 0,
     ammo: { cannon: 0, missiles: 0, bombs: 0 }, flareCd: 0, quat: new THREE.Quaternion()
   };
+  let stormK = 0, stormT = 0, lightT = 3, stormWarned = false;
   let mode = 'title'; // title | docked | flying | dead
   let paused = false, T = 0, started = false;
   let model = null, mission = null, lastDock = null, dockLock = false, cockpit = false, invertY = false, showMap = false;
@@ -826,6 +827,7 @@
       creature: ['ES HAT DICH', 'Die Lichter im Nebel waren nie Sterne.'],
       mimic: ['DIE PISTE HAT DICH GEFRESSEN', 'Auf einer Seite fehlten die Lichter.'],
       illusion: ['ES WAR NIE EIN FLUGHAFEN', 'Der Schnee wusste es von Anfang an.'],
+      storm: ['DER STURM HAT DICH ZERRISSEN', 'Hinter den Grenzen der Karte endet der Himmel.'],
       terrain: ['ABGESTÜRZT', 'Der Schnee deckt alles zu.']
     }[reason] || ['ABGESTÜRZT', 'Der Schnee deckt alles zu.'];
     setTimeout(() => {
@@ -833,7 +835,7 @@
       $('dead').classList.remove('hidden');
       $('btnRespawn').onclick = () => {
         $('dead').classList.add('hidden'); model.group.visible = true;
-        clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 150; if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
+        stormT = 0; clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 150; if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
         const ap = lastDock || World.airportInCell(0, 0); placeAtAirport(ap);
         $('fade').style.opacity = 0; mode = 'docked'; dock(ap);
         menuNote = 'Auftrag fehlgeschlagen. Die Maschine wurde aus dem Schnee gezogen.'; renderMenu();
@@ -856,6 +858,9 @@
     if (keys.ControlLeft || keys.ControlRight) P.throttle = Math.max(0, P.throttle - 0.9 * dt);
     if (dockLock && P.throttle > 0.12) dockLock = false;
 
+    if (stormK > 0 && !P.onGround) {
+      P.roll += (Math.random() - 0.5) * stormK * 40 * dt; P.pitch += (Math.random() - 0.5) * stormK * 18 * dt; P.yaw += (Math.random() - 0.4) * stormK * 6 * dt;
+    }
     const target = P.throttle * sp.maxSpeed;
     const wasGround = P.onGround;
     if (target > P.speed) P.speed = Math.min(target, P.speed + sp.accel * dt);
@@ -950,7 +955,7 @@
   let snowVel = new THREE.Vector3();
   function updateSnow(dt) {
     snowVel.copy(P.vel); const a = flakeGeo.attributes.position.array;
-    const wx = 6, wy = -16, wz = 3;
+    const wx = 6 + stormK * 170, wy = -16 - stormK * 25, wz = 3 + stormK * 60;
     for (let i = 0; i < FLK; i++) {
       const j = i * 3;
       a[j] -= (snowVel.x - wx) * dt; a[j + 1] -= (snowVel.y - wy) * dt; a[j + 2] -= (snowVel.z - wz) * dt;
@@ -1041,6 +1046,7 @@
     let warn = '';
     if (mode === 'flying') {
       if (gpws) warn = 'BODEN! HOCH!';
+      else if (stormK > 0.02) warn = 'STURMFRONT – UMKEHREN';
       else if (danger > 0.55) warn = 'ES IST NAH';
       else if (P.speed < sp.stall && !P.onGround) warn = 'ABRISS';
     }
@@ -1055,13 +1061,62 @@
     }
     $('hint').textContent = hint;
   }
+  /* ----- topografische Karte ----- */
+  const topo = {};
+  function ensureTopo(key, R, N) {
+    let t = topo[key];
+    if (t && Math.hypot(P.pos.x - t.cx, P.pos.z - t.cz) < R * 0.12) return t;
+    const cv = t ? t.cv : document.createElement('canvas'); cv.width = cv.height = N;
+    const c = cv.getContext('2d'), img = c.createImageData(N, N), H = new Float32Array(N * N);
+    const cx0 = P.pos.x, cz0 = P.pos.z, step = 2 * R / N;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = World.mapHeight(cx0 - R + (i + 0.5) * step, cz0 - R + (j + 0.5) * step);
+    const sea = (i, j) => (cx0 - R + (i + 0.5) * step) - World.coastX(cz0 - R + (j + 0.5) * step) < 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * N + i, h = H[k], x = cx0 - R + (i + 0.5) * step, z = cz0 - R + (j + 0.5) * step;
+      let r, g, b;
+      const isSea = sea(i, j);
+      if (isSea) { r = 24; g = 40; b = 56; }
+      else if (h <= 8.5) { r = 66; g = 96; b = 118; }
+      else {
+        const u = Math.min(1, (h - 8) / 950);
+        r = 58 + u * 160; g = 78 + u * 140; b = 80 + u * 140;
+        const bm = World.biomeAt(x, z);
+        if (bm.forest > 0.3) { r *= 0.62; g *= 0.85; b *= 0.7; }
+        if (bm.fog > 0.3) { r = r * 0.7 + 60; g = g * 0.7 + 66; b = b * 0.7 + 70; }
+        if (bm.spires > 0.3) { r *= 0.8; g *= 0.8; b *= 0.85; }
+        const band = Math.floor(h / 120), major = band % 4 === 0;
+        const nb = (i < N - 1 && Math.floor(H[k + 1] / 120) !== band) || (j < N - 1 && Math.floor(H[k + N] / 120) !== band);
+        if (nb) { const f = major ? 0.42 : 0.7; r *= f; g *= f; b *= f; }
+        if ((i < N - 1 && sea(i + 1, j)) || (j < N - 1 && sea(i, j + 1))) { r = 190; g = 206; b = 214; }
+      }
+      const q = k * 4; img.data[q] = r; img.data[q + 1] = g; img.data[q + 2] = b; img.data[q + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+    t = topo[key] = { cv, cx: cx0, cz: cz0, R };
+    return t;
+  }
   const mini = $('mini'), big = $('bigmap');
   function drawMap(cv, range, headingUp, circle) {
     const c = cv.getContext('2d'), W = cv.width, cx = W / 2, s = (W / 2) / range;
     c.clearRect(0, 0, W, W);
     c.save();
     if (circle) { c.beginPath(); c.arc(cx, cx, cx - 1, 0, 6.3); c.clip(); }
-    c.fillStyle = headingUp ? 'rgba(18,28,38,.8)' : 'rgba(20,30,42,.95)'; c.fillRect(0, 0, W, W);
+    c.fillStyle = 'rgba(18,28,38,.95)'; c.fillRect(0, 0, W, W);
+    {
+      const t = ensureTopo(circle ? 'mini' : 'big', circle ? 8800 : 32000, circle ? 110 : 256);
+      c.save(); c.translate(cx, cx); if (headingUp) c.rotate(P.yaw); c.scale(s, s); c.imageSmoothingEnabled = false;
+      c.globalAlpha = circle ? 0.85 : 1;
+      c.drawImage(t.cv, t.cx - t.R - P.pos.x, t.cz - t.R - P.pos.z, 2 * t.R, 2 * t.R);
+      c.globalAlpha = 1;
+      const BD = World.BORDER;
+      c.strokeStyle = 'rgba(255,90,70,.85)'; c.lineWidth = (circle ? 2 : 3) / s * (circle ? 1 : 1); c.setLineDash([60 / s * 4, 30 / s * 4]);
+      c.strokeRect(-BD - P.pos.x, -BD - P.pos.z, 2 * BD, 2 * BD); c.setLineDash([]);
+      if (!circle) {
+        c.lineWidth = 2 / s; c.strokeStyle = 'rgba(230,240,250,.55)';
+        for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm]; c.beginPath(); c.arc(bz.x - P.pos.x, bz.z - P.pos.z, bz.r * 0.8, 0, 6.3); c.stroke(); }
+      }
+      c.restore();
+    }
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
     const tf = (x, z) => {
       const dx = x - P.pos.x, dz = z - P.pos.z;
@@ -1075,6 +1130,13 @@
       c.fillStyle = mission && mission.dest.id === ap.id ? '#f1d36a' : '#cfe0ee';
       const sz = circle ? 4 : 6; c.fillRect(x - sz / 2, y - sz / 2, sz, sz);
       if (!circle) { c.font = '14px Courier New'; c.fillText(ap.name, x + 8, y + 4); }
+    }
+    if (!circle) {
+      c.font = '15px Courier New'; c.fillStyle = 'rgba(235,242,250,.85)';
+      const NMS = { forest: 'DICHTER WALD', fog: 'NEBELMOOR', spires: 'ZACKENGRAT' };
+      for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm]; const [x, y] = tf(bz.x, bz.z); c.fillText(NMS[nm], x - 50, y); }
+      { const zz = P.pos.z; const [x, y] = tf(World.coastX(zz) - 2500, zz); c.fillStyle = 'rgba(150,185,215,.9)'; c.fillText('KÜSTE / MEER', x - 50, y); }
+      { const [x, y] = tf(0, -World.BORDER); c.fillStyle = 'rgba(255,120,100,.9)'; c.fillText('STURMGRENZE', x - 50, y - 6); }
     }
     if (mission) {
       for (const t of mission.targets) if (t.alive) { const [x, y] = tf(t.pos.x, t.pos.z); c.fillStyle = '#ff4a3a'; c.fillRect(x - 2, y - 2, 4, 4); }
@@ -1115,18 +1177,30 @@
       }
       hudGlitch = Math.max(0, hudGlitch - dt);
       updateSmile(dt); updateLights(dt); updatePhantom(dt);
-      updateCamera(dt, dangerSm * dangerSm * 3.5 + (mode === 'flying' && !P.onGround ? 0.06 : 0));
+      updateCamera(dt, dangerSm * dangerSm * 3.5 + stormK * stormK * 6 + (mode === 'flying' && !P.onGround ? 0.06 : 0));
       World.update(P.pos.x, P.pos.z, T, false);
       updateSnow(dt);
       updateMsg(dt);
       // Atmosphäre
-      scene.fog.color.setHex(FOG).lerp(new THREE.Color(0x3a2a2c), dangerSm * 0.55);
+      const bm = World.biomeAt(P.pos.x, P.pos.z), bdist = Math.max(Math.abs(P.pos.x), Math.abs(P.pos.z));
+      stormK = mode === 'flying' ? Math.max(0, Math.min(1, (bdist - 27000) / 3000)) : 0;
+      if (stormK > 0.05 && !stormWarned) { stormWarned = true; say('…Sturmfront an der Kartengrenze. Wer dahinter fliegt, kommt nicht zurück…', 'FUNK', 6); }
+      if (stormK === 0) stormWarned = false;
+      if (bdist > World.BORDER && mode === 'flying' && !eat) { stormT += dt; if (stormT > 9) crash('storm'); } else stormT = Math.max(0, stormT - dt);
+      lightT -= dt;
+      if (stormK > 0.15 && lightT <= 0) {
+        lightT = 1.2 + Math.random() * 4 / (stormK + 0.3);
+        $('flash').style.opacity = 0.85; setTimeout(() => { $('flash').style.opacity = 0; }, 90);
+        setTimeout(() => { if (mode === 'flying') Snd.thunder(); }, 250 + Math.random() * 1400);
+      }
+      scene.fog.color.setHex(FOG).lerp(new THREE.Color(0x3a2a2c), dangerSm * 0.55).lerp(new THREE.Color(0x9aa6af), bm.fog * 0.5).lerp(new THREE.Color(0x20252c), stormK * 0.8);
       scene.background.copy(scene.fog.color);
-      scene.fog.far = 2500 - dangerSm * 900;
+      scene.fog.far = Math.max(380, (2500 - dangerSm * 900) * (1 - bm.fog * 0.8) * (1 - stormK * 0.8));
+      scene.fog.near = 150 - Math.max(bm.fog * 0.9, stormK * 0.6) * 135;
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
-      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, gpws: gpws && mode === 'flying' });
+      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, gpws: gpws && mode === 'flying' });
       updateHUD(dt, dangerSm);
-      if (showMap) drawMap(big, 22000, false, false);
+      if (showMap) drawMap(big, 33000, false, false);
       drawMap(mini, 7000, true, true);
     }
     if (started) renderer.render(scene, camera);

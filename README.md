@@ -9,3 +9,5 @@ Start: `index.html` im Browser öffnen (oder `python3 -m http.server` und http:/
 - Aufträge (je 10 Coins, kein Zeitlimit, ca. 4 Min): Passagier, Kleine Fracht, Große Fracht, Abschuss (Jet), Bombardement (Bomber)
 - Unendliche, prozedurale Karte mit vielen Flughäfen; Landen + Gas auf 0 öffnet das Flughafen-Menü
 - Steuerung: Maus = um das Flugzeug umsehen (V zurücksetzen), Mausrad = Gas/Bremse, W/S Nase hoch/runter, A/D neigen, Q/E Seitenruder, Leertaste Kanone/MG, R Rakete, B Bombe, F Fackel, C Cockpit, M Karte, Esc/P Pause
+- Karte (M) und Minimap sind topografisch (Höhenlinien, Küste, Orte); westlich liegt das Meer, an der Kartengrenze (±30 km) tobt ein Sturm, der abstürzen lässt
+- Besondere Orte: Dichter Wald, Nebelmoor (sehr dichter Nebel), Zackengrat (spitze Steinnadeln)

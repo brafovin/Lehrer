@@ -35,17 +35,51 @@ const World = (function () {
   }
   function sstep(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
-  function rawHeight(x, z) {
+  /* ---------- Küste, Orte besonderer Stimmung ---------- */
+  const BORDER = 30000;
+  const B = {
+    forest: { x: 11500, z: -9500, r: 4300 },   // dichtes Waldgebiet
+    fog: { x: -8500, z: 10500, r: 4400 },      // Nebelmoor
+    spires: { x: -6500, z: -13500, r: 3400 }   // Zackengrat
+  };
+  function coastX(z) { return -15500 + 2300 * Math.sin(z / 5200 + 1) + 1500 * Math.sin(z / 1900) + (fbm(z * 0.00012 + 7, 3.3, 3) - 0.5) * 3500; }
+  function regionK(b, x, z) {
+    const dx = x - b.x, dz = z - b.z;
+    if (Math.abs(dx) > b.r * 1.5 || Math.abs(dz) > b.r * 1.5) return 0;
+    const d = Math.hypot(dx, dz) * (0.86 + 0.28 * vnoise(x * 0.0004 + b.x, z * 0.0004 + b.z));
+    return 1 - sstep(b.r * 0.55, b.r, d);
+  }
+  function biomeAt(x, z) { return { forest: regionK(B.forest, x, z), fog: regionK(B.fog, x, z), spires: regionK(B.spires, x, z) }; }
+  function spireAdd(x, z) {
+    const k = regionK(B.spires, x, z);
+    if (k <= 0.01) return 0;
+    const S = 230, ci = Math.floor(x / S), cj = Math.floor(z / S);
+    let add = 0;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      const gi = ci + di, gj = cj + dj;
+      if (hash2(gi, gj, 203) > 0.62) continue;
+      const px = (gi + hash2(gi, gj, 201)) * S, pz = (gj + hash2(gi, gj, 202)) * S;
+      const R = 55 + hash2(gi, gj, 204) * 60, d = Math.hypot(x - px, z - pz);
+      if (d < R) { const H = 140 + hash2(gi, gj, 205) * 640; add = Math.max(add, H * Math.pow(1 - d / R, 1.35)); }
+    }
+    return add * k;
+  }
+
+  function rawHeight(x, z, coarse) {
     const broad = fbm(x * 0.00016 + 11.3, z * 0.00016 - 7.1, 3);
     const m = sstep(0.42, 0.66, broad);
     const hills = fbm(x * 0.0008, z * 0.0008, 4) * 150;
     const rg = 1 - Math.abs(2 * fbm(x * 0.00055 + 50, z * 0.00055 + 20, 4) - 1);
     const ridge = Math.pow(rg, 1.7) * 1050;
-    let h = hills + m * ridge + 20 + fbm(x * 0.01, z * 0.01, 2) * 12;
+    let h = hills + m * ridge + 20 + (coarse ? 6 : fbm(x * 0.01, z * 0.01, 2) * 12);
     const lk = fbm(x * 0.0005 + 90, z * 0.0005 - 40, 3);
     if (lk < 0.37) h -= (0.37 - lk) * 700;
-    return Math.max(h, LAKE);
+    const u = x - coastX(z);
+    if (u < 0) return LAKE;                                  // Meer
+    h = Math.max(h, LAKE);
+    return LAKE + (h - LAKE) * sstep(0, 2300, u);            // flache Küste
   }
+  function mapHeight(x, z) { const h = rawHeight(x, z, true); return h > LAKE + 1 ? h + spireAdd(x, z) : h; }
   function forestMask(x, z) { return fbm(x * 0.0016 + 300, z * 0.0016, 3); }
 
   /* ---------- Flughäfen ---------- */
@@ -68,9 +102,10 @@ const World = (function () {
           z = (j + 0.18 + 0.64 * hash2(i, j, 11 + k * 2)) * CELL;
         }
         const h = rawHeight(x, z);
-        const score = h <= LAKE + 4 ? 1e8 : h;
+        const score = (h <= LAKE + 4 || Math.abs(x) > BORDER - 1500 || Math.abs(z) > BORDER - 1500) ? 1e8 : h;
         if (score < bh) { bh = score; best = { x, z, h }; }
       }
+      if (bh >= 1e8) { apCache.set(key, null); return null; }
       const nm = NAME_A[Math.floor(hash2(i, j, 3) * NAME_A.length)] + NAME_B[Math.floor(hash2(i, j, 4) * NAME_B.length)];
       let mimic = null;
       if (!(i === 0 && j === 0) && hash2(i, j, 77) < 0.3) mimic = hash2(i, j, 78) < 0.5 ? 'maw' : 'illusion';
@@ -96,6 +131,7 @@ const World = (function () {
   }
   function heightWith(x, z, aps) {
     let h = rawHeight(x, z);
+    if (h > LAKE + 1) h += spireAdd(x, z);
     for (let k = 0; k < aps.length; k++) {
       const ap = aps[k];
       if (ap.mimic === 'illusion') continue;
@@ -122,11 +158,22 @@ const World = (function () {
   function faceColor(avgH, ny, x, z, rnd, out) {
     let r, g, b;
     const v = 0.94 + rnd * 0.12;
-    if (avgH <= LAKE + 0.6 && ny > 0.97) { r = 0.58; g = 0.68; b = 0.77; }          // Eis
-    else if (ny < 0.6) { r = 0.27; g = 0.3; b = 0.34; }                              // Fels
-    else if (ny < 0.72) { r = 0.52; g = 0.57; b = 0.62; }                            // Fels mit Schnee
-    else if (avgH < 520 && forestMask(x, z) > 0.52) { r = 0.68; g = 0.74; b = 0.78; } // Waldboden
-    else { r = 0.86; g = 0.9; b = 0.95; }                                            // Schnee
+    const fk = regionK(B.forest, x, z), sk = regionK(B.spires, x, z), cu = x - coastX(z);
+    if (avgH <= LAKE + 0.6 && ny > 0.97) {
+      if (cu < 60) {                                                                    // offenes Meer
+        const w = 0.78 + rnd * 0.45;
+        if (rnd > 0.94) { out[0] = 0.55; out[1] = 0.64; out[2] = 0.7; } else { out[0] = 0.15 * w; out[1] = 0.22 * w; out[2] = 0.29 * w; }
+        return;
+      }
+      r = 0.58; g = 0.68; b = 0.77;                                                     // Eis
+    }
+    else if (ny < 0.6) { r = 0.27; g = 0.3; b = 0.34; if (sk > 0.3) { r = 0.18; g = 0.19; b = 0.22; } }
+    else if (ny < 0.72) { r = 0.52; g = 0.57; b = 0.62; if (sk > 0.3) { r = 0.34; g = 0.36; b = 0.4; } }
+    else if (cu < 420 && avgH < 45) { r = 0.6; g = 0.62; b = 0.6; }                      // Strand
+    else if (sk > 0.35) { r = 0.44; g = 0.47; b = 0.51; }                               // Zackengrat
+    else if (fk > 0.25) { r = 0.4 + (1 - fk) * 0.2; g = 0.5 + (1 - fk) * 0.15; b = 0.5 + (1 - fk) * 0.15; } // dichter Wald
+    else if (avgH < 520 && forestMask(x, z) > 0.52) { r = 0.68; g = 0.74; b = 0.78; }
+    else { r = 0.86; g = 0.9; b = 0.95; }
     out[0] = r * v; out[1] = g * v; out[2] = b * v;
   }
 
@@ -220,14 +267,17 @@ const World = (function () {
 
     // Kiefern
     const trees = [];
-    for (let k = 0; k < 34; k++) {
-      const x = x0 + hash2(cx * 7 + k, cz, 21) * CHUNK, z = z0 + hash2(cx, cz * 7 + k, 22) * CHUNK;
-      if (forestMask(x, z) < 0.5) continue;
+    const fkc = regionK(B.forest, x0 + CHUNK / 2, z0 + CHUNK / 2), ntree = 34 + Math.floor(190 * fkc);
+    for (let k = 0; k < ntree; k++) {
+      const x = x0 + hash2(cx * 1000 + k, cz, 21) * CHUNK, z = z0 + hash2(cx, cz * 1000 + k, 22) * CHUNK;
+      const fkx = fkc > 0.05 ? regionK(B.forest, x, z) : 0;
+      if (fkx < 0.12 && forestMask(x, z) < 0.5) continue;
+      if (fkx >= 0.12 && hash2(cx * 1000 + k, cz, 25) > 0.25 + fkx * 0.75) continue;
       const h = heightWith(x, z, aps);
       if (h < LAKE + 2 || h > 540) continue;
       let ok = true;
       for (const ap of aps) if (ap.mimic !== 'illusion' && Math.hypot(ap.x - x, ap.z - z) < FLAT_IN + 120) { ok = false; break; }
-      if (ok) trees.push([x, h, z, 0.8 + hash2(cx + k, cz, 23) * 0.9]);
+      if (ok) trees.push([x, h, z, 0.8 + hash2(cx + k, cz, 23) * (0.9 + fkx * 1.0)]);
     }
     if (trees.length) {
       const im = new THREE.InstancedMesh(pineGeo, pineMat, trees.length);
@@ -379,5 +429,5 @@ const World = (function () {
     initShared();
   }
 
-  return { init, update, heightAt, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
+  return { init, update, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
 })();
