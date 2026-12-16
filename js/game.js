@@ -415,6 +415,7 @@
         });
       }
     } else {
+      h += '<div class="grid2">';
       for (const k of Object.keys(PLANES)) {
         const p = PLANES[k], owned = save.owned[k], active = P.key === k;
         const blocked = mission && !active;
@@ -423,6 +424,7 @@
           (owned ? (active ? '<span>AKTIV</span>' : '<button data-a="pick" data-v="' + k + '"' + (blocked ? ' disabled' : '') + '>WÄHLEN</button>')
             : '<span class="rw">● ' + p.price + '</span><button data-a="buy" data-v="' + k + '"' + (save.coins < p.price ? ' disabled' : '') + '>KAUFEN</button>') + '</div></div>';
       }
+      h += '</div>';
       if (mission) h += '<small style="opacity:.6">Flugzeugwechsel ist während eines Auftrags gesperrt.</small>';
     }
     h += '</div>';

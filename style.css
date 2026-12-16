@@ -54,3 +54,10 @@ button.big{font-size:20px;padding:14px 34px}
 #bsight{position:absolute;width:26px;height:26px;margin:-13px;border:2px solid #ff6a4a;display:none}
 #bsight::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#ff6a4a}
 #flash{position:fixed;inset:0;background:#dce8ff;opacity:0;pointer-events:none;z-index:4;transition:opacity .15s}
+/* lange Menüs: scrollbar statt abgeschnitten */
+.overlay{justify-content:flex-start}
+.overlay>*:first-child{margin-top:auto}
+.overlay>*:last-child{margin-bottom:auto}
+.panel{padding-bottom:30px}
+#menu{align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid2 .card{flex-direction:column;align-items:flex-start;margin-bottom:0}.grid2 .card .row{width:100%;justify-content:space-between}.grid2 .card small{font-size:12px}
