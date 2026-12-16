@@ -1,0 +1,327 @@
+'use strict';
+/* FLEW BY – Welt: Gelände, Flughäfen, Wälder, Hütten, Gestalten */
+const World = (function () {
+  const CELL = 5500;       // Raster der Flughäfen
+  const CHUNK = 600;       // Größe einer Geländekachel
+  const SEG = 16;          // Zellen pro Kachel (low poly)
+  const RAD = 4;           // Sichtradius in Kacheln
+  const LAKE = 8;          // Eisfläche
+  const FLAT_IN = 650, FLAT_OUT = 1500;
+
+  let scene = null;
+  const chunks = new Map();
+  const apCache = new Map();
+  const apGroups = new Map();
+  const figures = [];
+
+  /* ---------- Rauschen ---------- */
+  function hash2(x, z, s) {
+    let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul((s | 0) + 1, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+  function vnoise(x, z) {
+    const xi = Math.floor(x), zi = Math.floor(z);
+    const xf = x - xi, zf = z - zi;
+    const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+    const a = hash2(xi, zi, 1), b = hash2(xi + 1, zi, 1), c = hash2(xi, zi + 1, 1), d = hash2(xi + 1, zi + 1, 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x, z, o) {
+    let s = 0, a = 0.5, f = 1, n = 0;
+    for (let i = 0; i < o; i++) { s += a * vnoise(x * f, z * f); n += a; a *= 0.5; f *= 2.03; }
+    return s / n;
+  }
+  function sstep(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+
+  function rawHeight(x, z) {
+    const broad = fbm(x * 0.00016 + 11.3, z * 0.00016 - 7.1, 3);
+    const m = sstep(0.42, 0.66, broad);
+    const hills = fbm(x * 0.0008, z * 0.0008, 4) * 150;
+    const rg = 1 - Math.abs(2 * fbm(x * 0.00055 + 50, z * 0.00055 + 20, 4) - 1);
+    const ridge = Math.pow(rg, 1.7) * 1050;
+    let h = hills + m * ridge + 20 + fbm(x * 0.01, z * 0.01, 2) * 12;
+    const lk = fbm(x * 0.0005 + 90, z * 0.0005 - 40, 3);
+    if (lk < 0.37) h -= (0.37 - lk) * 700;
+    return Math.max(h, LAKE);
+  }
+  function forestMask(x, z) { return fbm(x * 0.0016 + 300, z * 0.0016, 3); }
+
+  /* ---------- Flughäfen ---------- */
+  const NAME_A = ['Frost', 'Nebel', 'Eis', 'Grau', 'Still', 'Kalt', 'Raben', 'Wolfs', 'Schnee', 'Dunkel', 'Mond', 'Hohl', 'Asche', 'Winter', 'Bleich', 'Leer'];
+  const NAME_B = ['feld', 'hafen', 'wacht', 'tal', 'moor', 'stein', 'see', 'kamm', 'heim', 'brück', 'hain', 'fall'];
+
+  function airportInCell(i, j) {
+    const key = i + ',' + j;
+    if (apCache.has(key)) return apCache.get(key);
+    let ap = null;
+    const exists = (i === 0 && j === 0) || hash2(i, j, 7) < 0.72;
+    if (exists) {
+      let best = null, bh = 1e9;
+      for (let k = 0; k < 10; k++) {
+        let x, z;
+        if (i === 0 && j === 0) {
+          x = (0.1 + 0.35 * hash2(i, j, 10 + k * 2)) * CELL; z = (0.1 + 0.35 * hash2(i, j, 11 + k * 2)) * CELL;
+        } else {
+          x = (i + 0.18 + 0.64 * hash2(i, j, 10 + k * 2)) * CELL;
+          z = (j + 0.18 + 0.64 * hash2(i, j, 11 + k * 2)) * CELL;
+        }
+        const h = rawHeight(x, z);
+        const score = h <= LAKE + 4 ? 1e8 : h;
+        if (score < bh) { bh = score; best = { x, z, h }; }
+      }
+      const nm = NAME_A[Math.floor(hash2(i, j, 3) * NAME_A.length)] + NAME_B[Math.floor(hash2(i, j, 4) * NAME_B.length)];
+      ap = {
+        id: key, x: best.x, z: best.z,
+        h: Math.min(150, Math.max(22, best.h)),
+        ang: hash2(i, j, 5) * Math.PI,
+        name: nm
+      };
+    }
+    apCache.set(key, ap);
+    return ap;
+  }
+  function airportsNear(x, z, range) {
+    const out = [];
+    const i0 = Math.floor((x - range) / CELL), i1 = Math.floor((x + range) / CELL);
+    const j0 = Math.floor((z - range) / CELL), j1 = Math.floor((z + range) / CELL);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const ap = airportInCell(i, j);
+      if (ap && Math.hypot(ap.x - x, ap.z - z) <= range) out.push(ap);
+    }
+    return out;
+  }
+  function heightWith(x, z, aps) {
+    let h = rawHeight(x, z);
+    for (let k = 0; k < aps.length; k++) {
+      const ap = aps[k];
+      const d = Math.hypot(x - ap.x, z - ap.z);
+      if (d < FLAT_OUT) {
+        const s = 1 - sstep(FLAT_IN, FLAT_OUT, d);
+        h += (ap.h - h) * s;
+      }
+    }
+    return h;
+  }
+  function heightAt(x, z) { return heightWith(x, z, airportsNear(x, z, FLAT_OUT + 10)); }
+  function nearestAirport(x, z, range) {
+    let best = null, bd = range || 1e9;
+    for (const ap of airportsNear(x, z, Math.min(range || 12000, 12000))) {
+      const d = Math.hypot(ap.x - x, ap.z - z);
+      if (d < bd) { bd = d; best = ap; }
+    }
+    return best ? { ap: best, d: bd } : null;
+  }
+
+  /* ---------- Farben ---------- */
+  function faceColor(avgH, ny, x, z, rnd, out) {
+    let r, g, b;
+    const v = 0.94 + rnd * 0.12;
+    if (avgH <= LAKE + 0.6 && ny > 0.97) { r = 0.58; g = 0.68; b = 0.77; }          // Eis
+    else if (ny < 0.6) { r = 0.27; g = 0.3; b = 0.34; }                              // Fels
+    else if (ny < 0.72) { r = 0.52; g = 0.57; b = 0.62; }                            // Fels mit Schnee
+    else if (avgH < 520 && forestMask(x, z) > 0.52) { r = 0.68; g = 0.74; b = 0.78; } // Waldboden
+    else { r = 0.86; g = 0.9; b = 0.95; }                                            // Schnee
+    out[0] = r * v; out[1] = g * v; out[2] = b * v;
+  }
+
+  /* ---------- Geometrien ---------- */
+  function mergeColored(parts) {
+    const pos = [], col = [];
+    for (const p of parts) {
+      const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+      g.applyMatrix4(p.matrix || new THREE.Matrix4());
+      const a = g.attributes.position.array;
+      for (let i = 0; i < a.length; i += 3) {
+        pos.push(a[i], a[i + 1], a[i + 2]);
+        const c = p.colorFn ? p.colorFn(a[i + 1]) : p.color;
+        col.push(c[0], c[1], c[2]);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  let pineGeo, pineMat, terrainMat, cabinGeo, cabinMat, glowMat, figGeo, figMat, eyeMat;
+  function initShared() {
+    const t = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+    pineGeo = mergeColored([
+      { geo: new THREE.CylinderGeometry(0.9, 1.2, 5, 5), matrix: t(0, 2.5, 0), color: [0.22, 0.17, 0.14] },
+      { geo: new THREE.ConeGeometry(8, 16, 6), matrix: t(0, 12, 0), color: [0.15, 0.24, 0.24] },
+      { geo: new THREE.ConeGeometry(6, 13, 6), matrix: t(0, 20, 0), color: [0.7, 0.78, 0.82] },
+      { geo: new THREE.ConeGeometry(3.6, 10, 6), matrix: t(0, 27, 0), color: [0.92, 0.95, 0.98] }
+    ]);
+    pineMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    cabinGeo = mergeColored([
+      { geo: new THREE.BoxGeometry(14, 7, 10), matrix: t(0, 3.5, 0), color: [0.3, 0.2, 0.15] },
+      { geo: new THREE.ConeGeometry(11, 6, 4), matrix: new THREE.Matrix4().makeRotationY(Math.PI / 4).setPosition(0, 10, 0), color: [0.88, 0.92, 0.96] }
+    ]);
+    cabinMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    glowMat = new THREE.MeshBasicMaterial({ color: 0xffc068, fog: false });
+    figGeo = mergeColored([
+      { geo: new THREE.BoxGeometry(1.4, 9, 1.0), matrix: t(0, 6, 0), color: [0.02, 0.02, 0.03] },
+      { geo: new THREE.BoxGeometry(1.0, 1.6, 1.0), matrix: t(0, 11.6, 0), color: [0.02, 0.02, 0.03] },
+      { geo: new THREE.BoxGeometry(0.4, 7, 0.4), matrix: t(-1.1, 5.5, 0), color: [0.02, 0.02, 0.03] },
+      { geo: new THREE.BoxGeometry(0.4, 7, 0.4), matrix: t(1.1, 5.5, 0), color: [0.02, 0.02, 0.03] }
+    ]);
+    figMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  }
+
+  /* ---------- Kacheln ---------- */
+  function buildChunk(cx, cz) {
+    const x0 = cx * CHUNK, z0 = cz * CHUNK, step = CHUNK / SEG, N = SEG + 1;
+    const aps = airportsNear(x0 + CHUNK / 2, z0 + CHUNK / 2, CHUNK * 0.75 + FLAT_OUT);
+    const H = new Float32Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = heightWith(x0 + i * step, z0 + j * step, aps);
+    const pos = new Float32Array(SEG * SEG * 18), col = new Float32Array(SEG * SEG * 18);
+    let p = 0;
+    const c3 = [0, 0, 0];
+    function tri(ax, ay, az, bx, by, bz, cx_, cy, cz_) {
+      const ux = cx_ - ax, uy = cy - ay, uz = cz_ - az;
+      const vx = bx - ax, vy = by - ay, vz = bz - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      const avgH = (ay + by + cy) / 3;
+      const mx = (ax + bx + cx_) / 3, mz = (az + bz + cz_) / 3;
+      faceColor(avgH, ny / len, mx, mz, hash2(Math.floor(mx), Math.floor(mz), 9), c3);
+      pos[p] = ax; pos[p + 1] = ay; pos[p + 2] = az; pos[p + 3] = bx; pos[p + 4] = by; pos[p + 5] = bz;
+      pos[p + 6] = cx_; pos[p + 7] = cy; pos[p + 8] = cz_;
+      for (let k = 0; k < 3; k++) { col[p + k * 3] = c3[0]; col[p + k * 3 + 1] = c3[1]; col[p + k * 3 + 2] = c3[2]; }
+      p += 9;
+    }
+    for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) {
+      const ax = x0 + i * step, az = z0 + j * step, bx = ax + step, cz_ = az + step;
+      const ha = H[j * N + i], hb = H[j * N + i + 1], hc = H[(j + 1) * N + i], hd = H[(j + 1) * N + i + 1];
+      // Diagonale wechseln für ein unruhigeres Gelände
+      if ((i + j) & 1) {
+        tri(ax, ha, az, ax, hc, cz_, bx, hb, az);
+        tri(bx, hb, az, ax, hc, cz_, bx, hd, cz_);
+      } else {
+        tri(ax, ha, az, bx, hd, cz_, bx, hb, az);
+        tri(ax, ha, az, ax, hc, cz_, bx, hd, cz_);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, terrainMat);
+    scene.add(mesh);
+    const chunk = { mesh, extras: [], instanced: null };
+
+    // Kiefern
+    const trees = [];
+    for (let k = 0; k < 34; k++) {
+      const x = x0 + hash2(cx * 7 + k, cz, 21) * CHUNK, z = z0 + hash2(cx, cz * 7 + k, 22) * CHUNK;
+      if (forestMask(x, z) < 0.5) continue;
+      const h = heightWith(x, z, aps);
+      if (h < LAKE + 2 || h > 540) continue;
+      let ok = true;
+      for (const ap of aps) if (Math.hypot(ap.x - x, ap.z - z) < FLAT_IN + 120) { ok = false; break; }
+      if (ok) trees.push([x, h, z, 0.8 + hash2(cx + k, cz, 23) * 0.9]);
+    }
+    if (trees.length) {
+      const im = new THREE.InstancedMesh(pineGeo, pineMat, trees.length);
+      const d = new THREE.Object3D();
+      trees.forEach((t, i) => {
+        d.position.set(t[0], t[1] - 1, t[2]); d.rotation.set(0, hash2(i, cx, 24) * 6.28, 0); d.scale.setScalar(t[3]);
+        d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+      });
+      im.frustumCulled = false;
+      scene.add(im);
+      chunk.instanced = im;
+    }
+
+    // Hütte mit warmem Licht
+    if (hash2(cx, cz, 31) < 0.13) {
+      const x = x0 + (0.2 + hash2(cx, cz, 32) * 0.6) * CHUNK, z = z0 + (0.2 + hash2(cx, cz, 33) * 0.6) * CHUNK;
+      const h = heightWith(x, z, aps);
+      let ok = h > LAKE + 2 && h < 420;
+      for (const ap of aps) if (Math.hypot(ap.x - x, ap.z - z) < FLAT_IN + 200) ok = false;
+      if (ok) {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(cabinGeo, cabinMat));
+        const w = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 0.4), glowMat);
+        w.position.set(3, 4, 5.1); g.add(w);
+        const w2 = w.clone(); w2.position.set(-3, 4, 5.1); g.add(w2);
+        g.position.set(x, h - 0.5, z); g.rotation.y = hash2(cx, cz, 34) * 6.28;
+        scene.add(g); chunk.extras.push(g);
+      }
+    }
+    // Stehende Gestalt
+    if (hash2(cx, cz, 41) < 0.06) {
+      const x = x0 + hash2(cx, cz, 42) * CHUNK, z = z0 + hash2(cx, cz, 43) * CHUNK;
+      const h = heightWith(x, z, aps);
+      let ok = h > LAKE + 1 && h < 600;
+      for (const ap of aps) if (Math.hypot(ap.x - x, ap.z - z) < FLAT_IN + 100) ok = false;
+      if (ok) {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(figGeo, figMat));
+        const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.18, 0.1), eyeMat); e1.position.set(-0.28, 11.7, 0.55);
+        const e2 = e1.clone(); e2.position.x = 0.28;
+        g.add(e1, e2);
+        g.scale.setScalar(1.6);
+        g.position.set(x, h - 0.3, z);
+        scene.add(g); chunk.extras.push(g); figures.push(g);
+        g.userData.chunkKey = cx + ',' + cz;
+      }
+    }
+    return chunk;
+  }
+  function disposeChunk(key) {
+    const c = chunks.get(key);
+    if (!c) return;
+    scene.remove(c.mesh); c.mesh.geometry.dispose();
+    if (c.instanced) { scene.remove(c.instanced); c.instanced.dispose(); }
+    for (const e of c.extras) {
+      scene.remove(e);
+      const i = figures.indexOf(e); if (i >= 0) figures.splice(i, 1);
+    }
+    chunks.delete(key);
+  }
+
+  function update(px, pz, t, force) {
+    const pcx = Math.floor(px / CHUNK), pcz = Math.floor(pz / CHUNK);
+    const need = [];
+    for (let dz = -RAD; dz <= RAD; dz++) for (let dx = -RAD; dx <= RAD; dx++) {
+      if (dx * dx + dz * dz > (RAD + 0.6) * (RAD + 0.6)) continue;
+      const key = (pcx + dx) + ',' + (pcz + dz);
+      if (!chunks.has(key)) need.push([dx * dx + dz * dz, pcx + dx, pcz + dz, key]);
+    }
+    need.sort((a, b) => a[0] - b[0]);
+    const budget = force ? 9999 : 2;
+    for (let i = 0; i < need.length && i < budget; i++) chunks.set(need[i][3], buildChunk(need[i][1], need[i][2]));
+    for (const key of Array.from(chunks.keys())) {
+      const [cx, cz] = key.split(',').map(Number);
+      if (Math.abs(cx - pcx) > RAD + 1 || Math.abs(cz - pcz) > RAD + 1) disposeChunk(key);
+    }
+    // Flughäfen
+    const near = airportsNear(px, pz, 4300);
+    const ids = new Set();
+    for (const ap of near) {
+      ids.add(ap.id);
+      if (!apGroups.has(ap.id)) { const g = Models.buildAirport(ap); scene.add(g); apGroups.set(ap.id, g); }
+    }
+    for (const [id, g] of Array.from(apGroups)) {
+      if (!ids.has(id)) { scene.remove(g); apGroups.delete(id); }
+      else g.userData.tick && g.userData.tick(t);
+    }
+    // Gestalten blicken zum Flugzeug
+    for (const f of figures) {
+      const dx = px - f.position.x, dz = pz - f.position.z;
+      if (dx * dx + dz * dz < 2400 * 2400) f.rotation.y = Math.atan2(dx, dz);
+    }
+  }
+
+  function init(sc) {
+    scene = sc;
+    initShared();
+  }
+
+  return { init, update, heightAt, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
+})();
