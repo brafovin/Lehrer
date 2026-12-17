@@ -11,49 +11,49 @@
       name: 'Raider R-1', desc: 'Kleines Propellerflugzeug. Passagiere und Pakete. Robust, langsam, unbewaffnet.',
       price: 0, maxSpeed: 90, cruise: 64, stall: 26, takeoff: 34, accel: 14, grav: 24,
       pitchRate: 1.0, rollRate: 2.1, yawRate: 0.45, turn: 0.95, missions: ['passenger', 'small'], kind: 'prop',
-      hp: 60, slots: 2, gunPod: true
+      hp: 60, slots: 2, mods: 2, modMax: 4
     },
     biplane: {
       name: 'Sperling Dr-2', desc: 'Offener Doppeldecker mit leichtem MG. Etwas schneller als der Raider.',
       price: 20, maxSpeed: 102, cruise: 74, stall: 24, takeoff: 30, accel: 16, grav: 24,
       pitchRate: 1.15, rollRate: 2.4, yawRate: 0.5, turn: 1.0, missions: ['passenger', 'small', 'shoot'], kind: 'prop',
-      hp: 55, slots: 2, gunBase: { cd: 0.11, dmg: 10, ammo: 160, spread: 16, name: 'MG' }
+      hp: 55, slots: 2, mods: 3, modMax: 4, gunBase: { cd: 0.11, dmg: 10, ammo: 160, spread: 16, name: 'MG' }
     },
     jet: {
       name: 'Gespenst PH-4', desc: 'Schneller Jäger mit Bordkanone. Raketen sind nachrüstbar.',
       price: 90, maxSpeed: 185, cruise: 130, stall: 55, takeoff: 72, accel: 38, grav: 30,
       pitchRate: 1.15, rollRate: 2.6, yawRate: 0.35, turn: 0.85, missions: ['small', 'shoot'], kind: 'jet',
-      hp: 80, slots: 3, gunBase: { cd: 0.08, dmg: 18, ammo: 260, spread: 12, name: 'KANONE' }, msl: [0, 2, 4, 8]
+      hp: 80, slots: 3, mods: 6, modMax: 5, gunBase: { cd: 0.08, dmg: 18, ammo: 260, spread: 12, name: 'KANONE' }
     },
     stealth: {
       name: 'Nachtfalke N-117', desc: 'Eckiger Tarnkappenjäger. Sehr schnell, ohne Waffen; interne Raketenschächte nachrüstbar.',
       price: 230, maxSpeed: 235, cruise: 170, stall: 70, takeoff: 88, accel: 46, grav: 32,
       pitchRate: 1.1, rollRate: 2.4, yawRate: 0.3, turn: 0.85, missions: ['small'], kind: 'jet',
-      hp: 70, slots: 3, msl: [0, 2, 4, 6]
+      hp: 70, slots: 3, mods: 4, modMax: 4
     },
     huey: {
       name: 'Huey UH-1', desc: 'Transporthubschrauber-Klassiker mit großem Laderaum. Schweben, drehen, überall landen.',
       price: 45, maxSpeed: 72, cruise: 54, maxFwd: 72, climb: 20, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true,
-      hp: 100, slots: 8, gunPod: true, msl: [0, 4, 8, 12]
+      hp: 100, slots: 8, mods: 5, modMax: 4
     },
     tiger: {
       name: 'Tiger KH-9', desc: 'Kampfhubschrauber. Die Kanone folgt deiner Maus; Raketen nachrüstbar.',
       price: 130, maxSpeed: 88, cruise: 64, maxFwd: 88, climb: 24, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['shoot', 'small'], kind: 'prop', heli: true,
-      hp: 120, slots: 3, gunBase: { cd: 0.08, dmg: 16, ammo: 220, spread: 8, name: 'KANONE (Maus)', turret: true }, msl: [0, 4, 8, 14]
+      hp: 120, slots: 3, mods: 5, modMax: 4, gunBase: { cd: 0.08, dmg: 16, ammo: 220, spread: 8, name: 'KANONE (Maus)', turret: true }
     },
     sr71: {
       name: 'Schwarzvogel SR-71', desc: 'Extrem schnell. Leichte Kanone ab Werk; Raketen und Bomben nachrüstbar. Fliegt alle Auftragsarten.',
       price: 320, maxSpeed: 330, cruise: 250, stall: 85, takeoff: 100, accel: 60, grav: 36,
       pitchRate: 0.95, rollRate: 2.0, yawRate: 0.3, turn: 0.8, missions: ['passenger', 'small', 'large', 'shoot', 'bomb'], kind: 'jet',
-      hp: 130, slots: 6, gunBase: { cd: 0.07, dmg: 20, ammo: 260, spread: 10, name: 'KANONE' }, msl: [0, 4, 8, 12], bmb: [0, 3, 6, 10]
+      hp: 130, slots: 6, mods: 10, modMax: 5, gunBase: { cd: 0.07, dmg: 20, ammo: 260, spread: 10, name: 'KANONE' }
     },
     bomber: {
       name: 'Festung B-17', desc: 'Schwerer Bomber mit riesigem Frachtraum. Heckschütze und mehr Bomben nachrüstbar.',
       price: 170, maxSpeed: 108, cruise: 78, stall: 36, takeoff: 44, accel: 10, grav: 22,
       pitchRate: 0.7, rollRate: 1.3, yawRate: 0.3, turn: 0.7, missions: ['large', 'bomb'], kind: 'bomber',
-      hp: 220, slots: 14, bmb: [6, 12, 18, 24], gunnerUpg: true
+      hp: 220, slots: 14, mods: 8, modMax: 5, bombBase: 6
     }
   };
   const MTYPES = {
@@ -69,7 +69,9 @@
   /* ================= Speicher ================= */
   let save = { coins: 0, owned: { prop: true }, plane: 'prop', counter: 0 };
   try { const s = JSON.parse(localStorage.getItem('flewby.save')); if (s && s.owned) save = s; } catch (e) { }
-  save.gear = save.gear || {}; save.upg = save.upg || {}; save.inv = save.inv || {}; save.hp = save.hp || {};
+  save.inv = save.inv || {}; save.hp = save.hp || {}; save.parts = save.parts || {}; save.fit = save.fit || {}; save.extra = save.extra || {};
+  if (save.gear) { for (const g in save.gear) if (save.gear[g]) save.parts[g] = (save.parts[g] || 0) + 1; delete save.gear; }
+  delete save.upg;
   function persist() { try { localStorage.setItem('flewby.save', JSON.stringify(save)); } catch (e) { } }
 
   /* ================= Renderer ================= */
@@ -121,40 +123,45 @@
     flare: { name: 'Leuchtfackeln', stack: 6, price: 12, pack: 6, desc: '6 Fackeln (1 Slot). F wirft eine, lenkt die Entität ab.' },
     repair: { name: 'Reparaturkit', stack: 2, price: 25, pack: 1, desc: 'Stellt 40 % Hülle wieder her. Taste T. Zwei pro Slot.' }
   };
-  const GEAR = {
-    radar: { name: 'Radar', price: 60, desc: 'Radarschirm im Cockpit. Zeigt Ziele, Plattformen und manchmal Dinge, die nicht da sind.' },
-    horizon: { name: 'Künstlicher Horizont', price: 40, desc: 'Lage-Anzeige für Nick- und Rollwinkel.' },
-    gpws: { name: 'Bodenwarnsystem', price: 50, desc: 'Warnt vor Gelände und Wasser vor dir.' }
+  const PARTS = {
+    mg: { name: 'MG-Pod', slots: 1, price: 30, desc: 'Starres MG: +120 Schuss (Leertaste).' },
+    cannon: { name: 'Bordkanone', slots: 2, price: 60, desc: 'Kanone: +200 Schuss, hoher Schaden.' },
+    missiles: { name: 'Raketenrack', slots: 1, price: 45, desc: '+2 Raketen (R). Zielsuche in Flugrichtung.' },
+    bombs: { name: 'Bombenschacht', slots: 2, price: 70, desc: '+6 Bomben (B) mit Bombenvisier.' },
+    gunner: { name: 'Heckschütze', slots: 2, price: 90, desc: 'Schießt automatisch auf die Entität.' },
+    engine: { name: 'Turbolader', slots: 1, price: 70, desc: '+6 % Tempo je Stück.' },
+    armor: { name: 'Panzerplatte', slots: 1, price: 50, desc: '+20 % Hülle je Stück.' },
+    hold: { name: 'Frachtmodul', slots: 1, price: 35, desc: '+2 Inventar-Slots je Stück.' },
+    radar: { name: 'Radar', slots: 1, price: 60, desc: 'Radarschirm im Cockpit. Zeigt Ziele – und manchmal Dinge, die nicht da sind.' },
+    horizon: { name: 'Künstlicher Horizont', slots: 1, price: 40, desc: 'Lage-Anzeige für Nick- und Rollwinkel.' },
+    gpws: { name: 'Bodenwarnsystem', slots: 1, price: 50, desc: 'Warnt vor Gelände und Wasser voraus.' }
   };
-  const UPG_BASE = { gun: 40, missiles: 55, bombs: 50, gunner: 90, engine: 70, armor: 50, cargo: 35 };
-  const UPG_NAMES = { gun: 'Bordwaffe', missiles: 'Raketen', bombs: 'Bomben', gunner: 'Heckschütze', engine: 'Triebwerk', armor: 'Panzerung', cargo: 'Frachtraum' };
-  const GUN_AM = [1, 1.6, 2.4, 3.4], GUN_DM = [1, 1.12, 1.25, 1.4], POD_AM = [0, 1, 1.8, 2.6], POD_DM = [0, 1, 1.15, 1.3];
   const effCache = {};
-  const lvl = (key, id) => ((save.upg[key] || {})[id]) || 0;
-  function upgradesFor(key) {
-    const b = PLANES[key], out = [];
-    if (b.gunBase || b.gunPod) out.push({ id: 'gun', max: 3 });
-    if (b.msl) out.push({ id: 'missiles', max: b.msl.length - 1 });
-    if (b.bmb) out.push({ id: 'bombs', max: b.bmb.length - 1 });
-    if (b.gunnerUpg) out.push({ id: 'gunner', max: 1 });
-    out.push({ id: 'engine', max: 3 }, { id: 'armor', max: 3 }, { id: 'cargo', max: 3 });
-    return out;
-  }
-  function upgCost(key, id, level) { const m = 0.6 + PLANES[key].price / 200; return Math.max(10, Math.round(UPG_BASE[id] * (level + 1) * m / 5) * 5); }
+  const fitOf = (key) => save.fit[key] || (save.fit[key] = []);
+  const partCount = (key, id) => fitOf(key).filter((x) => x === id).length;
+  const modSlots = (key) => PLANES[key].mods + (save.extra[key] || 0);
+  const modUsed = (key) => fitOf(key).reduce((n, id) => n + PARTS[id].slots, 0);
+  const installedTotal = (id) => { let n = 0; for (const k in save.fit) for (const x of save.fit[k]) if (x === id) n++; return n; };
+  const availParts = (id) => (save.parts[id] || 0) - installedTotal(id);
+  const slotCost = (key) => Math.round((25 + 20 * (save.extra[key] || 0)) * (0.6 + PLANES[key].price / 200) / 5) * 5;
+  const gearOn = (id) => partCount(P.key, id) > 0;
   function eff(key) {
     if (effCache[key]) return effCache[key];
-    const b = PLANES[key], e = Object.assign({}, b), en = lvl(key, 'engine'), sc = PW * (1 + 0.06 * en);
+    const b = PLANES[key], e = Object.assign({}, b), en = partCount(key, 'engine'), sc = PW * (1 + 0.06 * en);
     e.maxSpeed = b.maxSpeed * sc; e.cruise = b.cruise * sc; e.stall = b.stall * PW; e.takeoff = b.takeoff * PW; e.accel = b.accel * (0.85 + 0.05 * en);
     if (b.heli) { e.maxFwd = b.maxFwd * sc; e.climb = b.climb * (0.9 + 0.03 * en); }
-    e.maxHp = Math.round(b.hp * [1, 1.25, 1.5, 1.8][lvl(key, 'armor')]);
-    e.slots = b.slots + [0, 1, 2, 4][lvl(key, 'cargo')];
-    const gl = lvl(key, 'gun');
-    if (b.gunBase) { e.gun = Object.assign({}, b.gunBase, { ammo: Math.round(b.gunBase.ammo * GUN_AM[gl]), dmg: b.gunBase.dmg * GUN_DM[gl] }); }
-    else if (b.gunPod && gl > 0) e.gun = { cd: 0.1, dmg: 9 * POD_DM[gl], ammo: Math.round(120 * POD_AM[gl]), spread: 16, name: 'MG' };
-    else e.gun = null;
-    e.missiles = b.msl ? b.msl[lvl(key, 'missiles')] : 0;
-    e.bombs = b.bmb ? b.bmb[lvl(key, 'bombs')] : 0;
-    e.gunner = !!b.gunnerUpg && lvl(key, 'gunner') > 0;
+    e.maxHp = Math.round(b.hp * (1 + 0.2 * partCount(key, 'armor')));
+    e.slots = b.slots + 2 * partCount(key, 'hold');
+    const mg = partCount(key, 'mg'), ca = partCount(key, 'cannon');
+    let gun = b.gunBase ? Object.assign({}, b.gunBase) : null;
+    if (mg || ca) {
+      if (!gun) gun = { cd: ca ? 0.08 : 0.1, dmg: 0, ammo: 0, spread: ca ? 12 : 16, name: ca ? 'KANONE' : 'MG' };
+      gun.ammo += mg * 120 + ca * 200; gun.dmg = Math.max(gun.dmg, mg ? 9 : 0, ca ? 18 : 0);
+      if (ca && gun.name === 'MG') { gun.name = 'KANONE'; gun.cd = Math.min(gun.cd, 0.08); }
+    }
+    e.gun = gun;
+    e.missiles = 2 * partCount(key, 'missiles'); e.bombs = (b.bombBase || 0) + 6 * partCount(key, 'bombs'); e.gunner = partCount(key, 'gunner') > 0;
+    e.modTotal = modSlots(key); e.modUsed = modUsed(key);
     return (effCache[key] = e);
   }
   function invOf(key) { return save.inv[key] || (save.inv[key] = {}); }
@@ -498,33 +505,24 @@
   }
 
   /* ----- Menü ----- */
-  const upgEffect = (key, id, l) => {
-    const b = PLANES[key];
-    if (id === 'gun') return b.gunBase ? 'Munition ×' + GUN_AM[l] + ' · Schaden ×' + GUN_DM[l] : 'MG-Pod: ' + Math.round(120 * POD_AM[l]) + ' Schuss, Schaden ' + (9 * POD_DM[l]).toFixed(0);
-    if (id === 'missiles') return b.msl[l] + ' Raketen';
-    if (id === 'bombs') return b.bmb[l] + ' Bomben';
-    if (id === 'gunner') return 'Automatischer Heckschütze gegen die Entität';
-    if (id === 'engine') return '+' + (l * 6) + ' % Tempo';
-    if (id === 'armor') return '+' + Math.round(([1, 1.25, 1.5, 1.8][l] - 1) * 100) + ' % Hülle';
-    return '+' + [0, 1, 2, 4][l] + ' Inventar-Slots';
-  };
   function statsBox(key) {
     const e = eff(key), b = PLANES[key];
-    return '<div id="hvStats"><h3>' + b.name + '</h3><div>Reisetempo ' + Math.round(e.cruise * 3) + ' km/h · Höchst ' + Math.round(e.maxSpeed * 3) + '</div><div>Hülle ' + e.maxHp + ' · Inventar ' + e.slots + ' Slots</div>' +
+    return '<div id="hvStats"><h3>' + b.name + '</h3><div>Reisetempo ' + Math.round(e.cruise * 3) + ' km/h · Höchst ' + Math.round(e.maxSpeed * 3) + '</div><div>Hülle ' + e.maxHp + ' · Inventar ' + e.slots + ' Slots · Module ' + e.modUsed + '/' + e.modTotal + '</div>' +
       '<div>Bordwaffe: ' + (e.gun ? e.gun.name + ' ' + e.gun.ammo + ' Schuss' : '—') + '</div><div>Raketen: ' + (e.missiles || '—') + ' · Bomben: ' + (e.bombs || '—') + (e.gunner ? ' · Heckschütze' : '') + '</div>' +
       '<div style="opacity:.7;margin-top:4px">' + b.missions.map((m) => MTYPES[m].name).join(', ') + '</div></div>';
   }
   function renderMenu() {
     const ap = menuAp, el = $('menu'), hv = menuTab !== 'jobs';
     el.classList.toggle('hv', hv); document.body.classList.toggle('hv', hv);
-    const prevKey = menuTab === 'hangar' ? (hvKey || P.key) : P.key;
+    if (!save.owned[wsKey]) wsKey = P.key;
+    const prevKey = menuTab === 'hangar' ? (hvKey || P.key) : menuTab === 'ws' ? wsKey : P.key;
     if (hv) hangarShow(prevKey);
     const cost = Math.ceil((P.maxHp - P.hp) / 6);
     let h = '<div class="panel"><div class="top"><h2>' + ap.name.toUpperCase() + '</h2><div><span style="color:#f1d36a">● ' + save.coins + '</span> &nbsp; ' + spec().name + ' &nbsp; HÜLLE ' + Math.round(P.hp) + '/' + P.maxHp +
       (P.hp < P.maxHp - 0.5 ? ' <button data-a="repair" style="font-size:11px;padding:2px 8px"' + (save.coins < cost ? ' disabled' : '') + '>REPARIEREN ● ' + cost + '</button>' : '') + '</div></div>';
     if (menuNote) h += '<div class="card sel"><div>' + menuNote + '</div></div>';
     const tb = (id, n) => '<button data-a="tab" data-v="' + id + '" class="' + (menuTab === id ? 'on' : '') + '">' + n + '</button>';
-    h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button></div><div class="tabs">' + tb('jobs', 'AUFTRÄGE') + tb('hangar', 'HANGAR') + tb('shop', 'SHOP') + tb('inv', 'INVENTAR') + '<button data-a="go">STARTEN ▶</button></div>';
+    h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button></div><div class="tabs">' + tb('jobs', 'AUFTRÄGE') + tb('hangar', 'HANGAR') + tb('ws', 'WERKSTATT') + tb('shop', 'SHOP') + tb('inv', 'INVENTAR') + '<button data-a="go">STARTEN ▶</button></div>';
     if (menuTab === 'jobs') {
       if (mission) {
         const mt = MTYPES[mission.type];
@@ -550,18 +548,33 @@
             : '<span class="rw">● ' + p.price + '</span><button data-a="buy" data-v="' + k + '"' + (save.coins < p.price ? ' disabled' : '') + '>KAUFEN</button>') + '</div></div>';
       }
       if (mission) h += '<small style="opacity:.6">Flugzeugwechsel ist während eines Auftrags gesperrt.</small>';
-    } else if (menuTab === 'shop') {
-      h += '<h4>AUSRÜSTUNG (für alle Flugzeuge)</h4>';
-      for (const id in GEAR) { const g = GEAR[id], own = save.gear[id]; h += '<div class="card"><div><h3>' + g.name + '</h3><small>' + g.desc + '</small></div><div class="row">' + (own ? '<span>GEKAUFT</span>' : '<span class="rw">● ' + g.price + '</span><button data-a="gear" data-v="' + id + '"' + (save.coins < g.price ? ' disabled' : '') + '>KAUFEN</button>') + '</div></div>'; }
-      const fs = freeSlots(P.key);
-      h += '<h4>VERBRAUCHSGÜTER (Inventar ' + spec().name + ': ' + (spec().slots - freeSlots(P.key) - (mission ? CARGO_NEED[mission.type] : 0)) + '/' + spec().slots + ' belegt)</h4>';
-      for (const id in ITEMS) { const it = ITEMS[id]; h += '<div class="card"><div><h3>' + it.name + ' <small>(im Inventar: ' + (invOf(P.key)[id] || 0) + ')</small></h3><small>' + it.desc + '</small></div><div class="row"><span class="rw">● ' + it.price + '</span><button data-a="item" data-v="' + id + '"' + (save.coins < it.price || fs < 1 && ((invOf(P.key)[id] || 0) % it.stack === 0) ? ' disabled' : '') + '>KAUFEN</button></div></div>'; }
-      h += '<h4>UMBAUTEN für ' + spec().name + '</h4>';
-      for (const u of upgradesFor(P.key)) {
-        const l = lvl(P.key, u.id), full = l >= u.max, c = full ? 0 : upgCost(P.key, u.id, l);
-        h += '<div class="card"><div><h3>' + (u.id === 'gun' && PLANES[P.key].gunPod ? 'MG-Pod' : UPG_NAMES[u.id]) + ' <small>Stufe ' + l + '/' + u.max + '</small></h3><small>' + (l ? 'Jetzt: ' + upgEffect(P.key, u.id, l) : 'Nicht verbaut') + (full ? '' : '<br>Nächste Stufe: ' + upgEffect(P.key, u.id, l + 1)) + '</small></div><div class="row">' +
-          (full ? '<span>MAX</span>' : '<span class="rw">● ' + c + '</span><button data-a="upg" data-v="' + u.id + '"' + (save.coins < c ? ' disabled' : '') + '>EINBAUEN</button>') + '</div></div>';
+    } else if (menuTab === 'ws') {
+      const k = wsKey, e = eff(k), fit = fitOf(k), total = modSlots(k), used = modUsed(k);
+      h += '<h4>FLUGZEUG WÄHLEN</h4><div class="tabs" style="margin-bottom:6px">';
+      for (const pk of Object.keys(PLANES).filter((x) => save.owned[x])) h += '<button data-a="wsel" data-v="' + pk + '" class="' + (pk === k ? 'on' : '') + '" style="padding:6px 12px;font-size:12px">' + PLANES[pk].name.split(' ')[0] + '</button>';
+      h += '</div><h4>MODUL-SLOTS ' + used + '/' + total + ' – ' + PLANES[k].name + '</h4><div class="slots">';
+      fit.forEach((id, i) => { h += '<div class="slot full part" data-a="unequip" data-v="' + i + '" style="grid-column:span ' + PARTS[id].slots + ';width:auto;cursor:pointer" title="Klicken zum Ausbauen"><b>' + PARTS[id].name + '</b><span style="font-size:10px">ausbauen</span></div>'; });
+      for (let i = used; i < total; i++) h += '<div class="slot"></div>';
+      h += '</div>';
+      const extra = save.extra[k] || 0, can = extra < PLANES[k].modMax;
+      h += '<div class="card"><div><h3>Zusätzliche Modul-Slots</h3><small>' + extra + ' von ' + PLANES[k].modMax + ' dazugekauft · Basis ' + PLANES[k].mods + '</small></div><div class="row">' + (can ? '<span class="rw">● ' + slotCost(k) + '</span><button data-a="xslot"' + (save.coins < slotCost(k) ? ' disabled' : '') + '>+1 SLOT</button>' : '<span>MAX</span>') + '</div></div>';
+      h += '<h4>LAGER (gekaufte Teile)</h4>';
+      let any = false;
+      for (const id in PARTS) {
+        const have = save.parts[id] || 0; if (!have) continue; any = true;
+        const av = availParts(id), room = total - used >= PARTS[id].slots;
+        h += '<div class="card"><div><h3>' + PARTS[id].name + ' <small>(' + PARTS[id].slots + ' Slot' + (PARTS[id].slots > 1 ? 's' : '') + ' · verfügbar ' + av + ' von ' + have + ')</small></h3><small>' + PARTS[id].desc + '</small></div><button data-a="equip" data-v="' + id + '"' + (av < 1 || !room ? ' disabled' : '') + '>' + (av < 1 ? 'VERBAUT' : room ? 'EINBAUEN' : 'KEIN PLATZ') + '</button></div>';
       }
+      if (!any) h += '<div class="card"><div>Noch keine Teile. Im Shop kaufen.</div></div>';
+    } else if (menuTab === 'shop') {
+      h += '<h4>TEILE (frei auf Flugzeuge verbaubar – Werkstatt)</h4>';
+      for (const id in PARTS) {
+        const pt = PARTS[id], have = save.parts[id] || 0;
+        h += '<div class="card"><div><h3>' + pt.name + ' <small>(' + pt.slots + ' Slot' + (pt.slots > 1 ? 's' : '') + (have ? ' · im Besitz ' + have + ', frei ' + availParts(id) : '') + ')</small></h3><small>' + pt.desc + '</small></div><div class="row"><span class="rw">● ' + pt.price + '</span><button data-a="part" data-v="' + id + '"' + (save.coins < pt.price ? ' disabled' : '') + '>KAUFEN</button></div></div>';
+      }
+      const fs = freeSlots(P.key);
+      h += '<h4>VERBRAUCHSGÜTER (Inventar ' + spec().name + ': ' + usedSlots(P.key) + '/' + spec().slots + ' belegt)</h4>';
+      for (const id in ITEMS) { const it = ITEMS[id]; h += '<div class="card"><div><h3>' + it.name + ' <small>(im Inventar: ' + (invOf(P.key)[id] || 0) + ')</small></h3><small>' + it.desc + '</small></div><div class="row"><span class="rw">● ' + it.price + '</span><button data-a="item" data-v="' + id + '"' + (save.coins < it.price || fs < 1 && ((invOf(P.key)[id] || 0) % it.stack === 0) ? ' disabled' : '') + '>KAUFEN</button></div></div>'; }
     } else {
       const e = spec(), inv = invOf(P.key), used = usedSlots(P.key), cargo = mission ? CARGO_NEED[mission.type] : 0;
       h += '<h4>INVENTAR – ' + e.name + ' (' + (used + cargo) + '/' + e.slots + ' Slots)</h4><div class="slots">';
@@ -578,9 +591,10 @@
     if (hv) h += statsBox(prevKey);
     el.innerHTML = h;
   }
-  let hvKey = null;
+  let hvKey = null, wsKey = P.key;
+  function refit(key) { delete effCache[key]; if (key === P.key) refreshStats(); else persist(); }
   $('menu').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
+    const b = e.target.closest('button, .part');
     if (!b) { const c = e.target.closest('[data-view]'); if (c && menuTab === 'hangar') { hvKey = c.dataset.view; renderMenu(); } return; }
     if (b.disabled) return;
     Snd.click();
@@ -592,9 +606,12 @@
     else if (a === 'take') { if (freeSlots(P.key) < CARGO_NEED[makeOffers(menuAp, P.key)[+v].type]) { menuNote = 'Nicht genug freie Slots im Inventar.'; renderMenu(); return; } const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
     else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); hvKey = v; menuNote = p.name + ' gekauft. Mit „Wählen“ aktivieren.'; updateCoins(); renderMenu(); } }
     else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); hvKey = v; P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
-    else if (a === 'gear') { const g = GEAR[v]; if (save.coins >= g.price) { save.coins -= g.price; save.gear[v] = true; persist(); Snd.coin(); updateCoins(); menuNote = g.name + ' eingebaut.'; renderMenu(); } }
+    else if (a === 'wsel') { wsKey = v; renderMenu(); }
+    else if (a === 'part') { const pt = PARTS[v]; if (save.coins >= pt.price) { save.coins -= pt.price; save.parts[v] = (save.parts[v] || 0) + 1; persist(); Snd.coin(); updateCoins(); menuNote = pt.name + ' gekauft – in der Werkstatt einbauen.'; renderMenu(); } }
+    else if (a === 'xslot') { const c = slotCost(wsKey); if (save.coins >= c && (save.extra[wsKey] || 0) < PLANES[wsKey].modMax) { save.coins -= c; save.extra[wsKey] = (save.extra[wsKey] || 0) + 1; persist(); Snd.coin(); updateCoins(); refit(wsKey); renderMenu(); } }
+    else if (a === 'equip') { if (availParts(v) > 0 && modUsed(wsKey) + PARTS[v].slots <= modSlots(wsKey)) { fitOf(wsKey).push(v); refit(wsKey); menuNote = PARTS[v].name + ' eingebaut.'; renderMenu(); } }
+    else if (a === 'unequip') { const arr = fitOf(wsKey), id = arr[+v]; if (id) { arr.splice(+v, 1); refit(wsKey); menuNote = PARTS[id].name + ' ausgebaut.'; renderMenu(); } }
     else if (a === 'item') { const it = ITEMS[v]; if (save.coins >= it.price && (freeSlots(P.key) >= 1 || (invOf(P.key)[v] || 0) % it.stack !== 0)) { save.coins -= it.price; invOf(P.key)[v] = (invOf(P.key)[v] || 0) + it.pack; persist(); Snd.coin(); updateCoins(); menuNote = it.name + ' im Inventar.'; renderMenu(); } }
-    else if (a === 'upg') { const l = lvl(P.key, v); const c = upgCost(P.key, v, l); if (save.coins >= c) { save.coins -= c; (save.upg[P.key] = save.upg[P.key] || {})[v] = l + 1; Snd.coin(); updateCoins(); refreshStats(); menuNote = UPG_NAMES[v] + ' Stufe ' + (l + 1) + ' eingebaut.'; renderMenu(); } }
     else if (a === 'drop') { const inv = invOf(P.key); if (inv[v]) { inv[v]--; if (!inv[v]) delete inv[v]; persist(); renderMenu(); } }
     else if (a === 'repair') { const c = Math.ceil((P.maxHp - P.hp) / 6); if (save.coins >= c) { save.coins -= c; P.hp = P.maxHp; save.hp[P.key] = P.hp; persist(); Snd.coin(); updateCoins(); menuNote = 'Repariert.'; renderMenu(); } }
   });
@@ -1032,9 +1049,9 @@
   }
 
   // Ereignis-Regisseur
-  const EVENTS = [['smile', 1.6], ['radar', save.gear.radar ? 3 : 0], ['lights', 2], ['phantom', 1.5], ['silence', 1.5], ['glitch', 2], ['echo', 2]];
+  const EVENTS = [['smile', 1.6], ['radar', gearOn('radar') ? 3 : 0], ['lights', 2], ['phantom', 1.5], ['silence', 1.5], ['glitch', 2], ['echo', 2]];
   function directEvent() {
-    const pool = EVENTS.filter((e) => e[0] !== lastEv && !(e[0] === 'radar' && !save.gear.radar) && !(e[0] === 'smile' && smile.state) && !(e[0] === 'phantom' && phantom));
+    const pool = EVENTS.filter((e) => e[0] !== lastEv && !(e[0] === 'radar' && !gearOn('radar')) && !(e[0] === 'smile' && smile.state) && !(e[0] === 'phantom' && phantom));
     let r = Math.random() * pool.reduce((a, e) => a + e[1], 0), pick = pool[0][0];
     for (const e of pool) { r -= e[1]; if (r <= 0) { pick = e[0]; break; } }
     lastEv = pick;
@@ -1494,7 +1511,7 @@
     // Warnungen
     let warn = '';
     if (mode === 'flying') {
-      if (gpws && save.gear.gpws) warn = 'BODEN! HOCH!';
+      if (gpws && gearOn('gpws')) warn = 'BODEN! HOCH!';
       else if (borderK > 0.02) warn = 'STURMFRONT – UMKEHREN';
       else if (danger > 0.55) warn = 'ES IST NAH';
       else if (P.speed < sp.stall && !P.onGround) warn = 'ABRISS';
@@ -1661,11 +1678,11 @@
       scene.fog.far = Math.max(330, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8));
       scene.fog.near = 150 - Math.max(fogK * 0.9, stormK * 0.6) * 135;
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
-      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && !!save.gear.gpws });
+      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && !!gearOn('gpws') });
       updateHUD(dt, dangerSm);
-      $('radar').style.display = save.gear.radar ? '' : 'none'; $('horizon').style.display = save.gear.horizon ? '' : 'none';
-      if (save.gear.radar) { updateRadar(dt); drawRadar(); }
-      if (save.gear.horizon) drawHorizon();
+      $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
+      if (gearOn('radar')) { updateRadar(dt); drawRadar(); }
+      if (gearOn('horizon')) drawHorizon();
       fullT += dt; if (fullT > 0.4 && !$('fullmapWrap').classList.contains('hidden')) { drawFull(); fullT = 0; }
       if (showMap) drawMap(big, 18000, false, false);
       drawMap(mini, 7000, true, true);
