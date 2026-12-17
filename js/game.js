@@ -13,41 +13,41 @@
     },
     biplane: {
       name: 'Sperling Dr-2', desc: 'Offener Doppeldecker mit Maschinengewehr. Etwas schneller als der Raider. Passagier, Paket oder Abschuss.',
-      price: 25, maxSpeed: 102, cruise: 74, stall: 24, takeoff: 30, accel: 16, grav: 24,
+      price: 20, maxSpeed: 102, cruise: 74, stall: 24, takeoff: 30, accel: 16, grav: 24,
       pitchRate: 1.15, rollRate: 2.4, yawRate: 0.5, turn: 1.0, missions: ['passenger', 'small', 'shoot'], kind: 'prop',
       gun: { cd: 0.1, dmg: 12, ammo: 400, spread: 16, name: 'MG' }
     },
     jet: {
       name: 'Gespenst PH-4', desc: 'Schneller Jäger. Kleine Fracht liefern oder Stellungen mit Kanone und Raketen zerstören.',
-      price: 10, maxSpeed: 185, cruise: 130, stall: 55, takeoff: 72, accel: 38, grav: 30,
+      price: 90, maxSpeed: 185, cruise: 130, stall: 55, takeoff: 72, accel: 38, grav: 30,
       pitchRate: 1.15, rollRate: 2.6, yawRate: 0.35, turn: 0.85, missions: ['small', 'shoot'], kind: 'jet',
       gun: { cd: 0.07, dmg: 22, ammo: 500, spread: 12, name: 'KANONE' }, missiles: 8
     },
     stealth: {
       name: 'Nachtfalke N-117', desc: 'Eckiger Tarnkappenjäger. Extrem schnell, aber ohne jede Bewaffnung. Kleine Fracht, so schnell wie nie.',
-      price: 40, maxSpeed: 235, cruise: 170, stall: 70, takeoff: 88, accel: 46, grav: 32,
+      price: 230, maxSpeed: 235, cruise: 170, stall: 70, takeoff: 88, accel: 46, grav: 32,
       pitchRate: 1.1, rollRate: 2.4, yawRate: 0.3, turn: 0.85, missions: ['small'], kind: 'jet'
     },
     huey: {
       name: 'Huey UH-1', desc: 'Transporthubschrauber-Klassiker. Passagier, Paket oder große Fracht. Schweben, drehen, überall landen.',
-      price: 30, maxSpeed: 72, cruise: 54, maxFwd: 72, climb: 20, stall: 0, takeoff: 0, accel: 0, grav: 0,
+      price: 45, maxSpeed: 72, cruise: 54, maxFwd: 72, climb: 20, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true
     },
     tiger: {
       name: 'Tiger KH-9', desc: 'Kampfhubschrauber. Die Kanone folgt deiner Maus, dazu Raketen. Abschuss oder Pakete.',
-      price: 90, maxSpeed: 88, cruise: 64, maxFwd: 88, climb: 24, stall: 0, takeoff: 0, accel: 0, grav: 0,
+      price: 130, maxSpeed: 88, cruise: 64, maxFwd: 88, climb: 24, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['shoot', 'small'], kind: 'prop', heli: true,
       gun: { cd: 0.07, dmg: 20, ammo: 500, spread: 7, name: 'KANONE (Maus)', turret: true }, missiles: 14
     },
     sr71: {
       name: 'Schwarzvogel SR-71', desc: 'Extrem schnell und voll bewaffnet: Kanone, Raketen und Bomben. Fliegt alle Auftragsarten.',
-      price: 150, maxSpeed: 330, cruise: 250, stall: 85, takeoff: 100, accel: 60, grav: 36,
+      price: 320, maxSpeed: 330, cruise: 250, stall: 85, takeoff: 100, accel: 60, grav: 36,
       pitchRate: 0.95, rollRate: 2.0, yawRate: 0.3, turn: 0.8, missions: ['passenger', 'small', 'large', 'shoot', 'bomb'], kind: 'jet',
       gun: { cd: 0.06, dmg: 24, ammo: 600, spread: 10, name: 'KANONE' }, missiles: 12, bombs: 10
     },
     bomber: {
       name: 'Festung B-17', desc: 'Schwerer Bomber. Große Fracht oder Bombenteppiche auf feindliche Stellungen.',
-      price: 100, maxSpeed: 108, cruise: 78, stall: 36, takeoff: 44, accel: 10, grav: 22,
+      price: 170, maxSpeed: 108, cruise: 78, stall: 36, takeoff: 44, accel: 10, grav: 22,
       pitchRate: 0.7, rollRate: 1.3, yawRate: 0.3, turn: 0.7, missions: ['large', 'bomb'], kind: 'bomber', bombs: 18
     }
   };
@@ -58,7 +58,7 @@
     shoot: { name: 'Abschuss', desc: 'Zerstöre 4 Stellungen mit Kanone, MG oder Raketen, dann zurück zum Flughafen.', targets: 4 },
     bomb: { name: 'Bombardement', desc: 'Lösche 6 Stellungen aus der Luft aus, dann zurück zum Flughafen.', targets: 6 }
   };
-  const REWARD = 10;
+  const MREWARD = { passenger: 10, small: 10, large: 15, shoot: 20, bomb: 20 };
   const GB = 46; // Bombenfall
 
   /* ================= Speicher ================= */
@@ -102,7 +102,7 @@
     key: save.plane, vel: new THREE.Vector3(), airTime: 0,
     ammo: { cannon: 0, missiles: 0, bombs: 0 }, flareCd: 0, quat: new THREE.Quaternion()
   };
-  let stormK = 0, stormT = 0, lightT = 3, stormWarned = false;
+  let stormK = 0, borderK = 0, stormT = 0, lightT = 3, stormWarned = false;
   let mode = 'title'; // title | docked | flying | dead
   let paused = false, T = 0, started = false;
   let model = null, mission = null, lastDock = null, dockLock = false, cockpit = false, invertY = false, showMap = false;
@@ -124,8 +124,10 @@
     P.ammo.bombs = spec().bombs || 0;
   }
   function runwayStart(ap) {
+    if (ap.sea && ap.shape === 'circle') return { x: ap.x, z: ap.z, yaw: 0 };
+    const off = ap.sea ? ap.len / 2 - 120 : 420;
     const dx = Math.cos(ap.ang), dz = -Math.sin(ap.ang);
-    return { x: ap.x - dx * 420, z: ap.z - dz * 420, yaw: Math.atan2(-Math.cos(ap.ang), Math.sin(ap.ang)) };
+    return { x: ap.x - dx * off, z: ap.z - dz * off, yaw: Math.atan2(-Math.cos(ap.ang), Math.sin(ap.ang)) };
   }
   function placeAtAirport(ap) {
     const s = runwayStart(ap);
@@ -299,6 +301,7 @@
     if (e.repeat) return;
     if (e.code === 'KeyC') cockpit = !cockpit;
     if (e.code === 'KeyY') { invertY = !invertY; say('Steuerung ' + (invertY ? 'invertiert' : 'normal'), 'SYSTEM', 2); }
+    if (e.code === 'KeyG' && started) { const w = $('fullmapWrap'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) { drawFull(); fullT = 0; } }
     if (e.code === 'KeyM' && started) { showMap = !showMap; $('bigmapWrap').classList.toggle('hidden', !showMap); }
     if ((e.code === 'KeyP' || e.code === 'Escape') && started && !(e.code === 'Escape' && document.pointerLockElement)) togglePause();
     if (e.code === 'KeyV') { look.y = 0; look.p = 0; }
@@ -348,7 +351,7 @@
   function makeOffers(ap, key) {
     const sp = PLANES[key], rnd = rngFrom(ap.id + '|' + key + '|' + save.counter);
     const target = Math.min(sp.cruise * 240, 30000);
-    const all = World.airportsNear(ap.x, ap.z, Math.max(target * 1.7, 26000)).filter((a) => a.id !== ap.id && !a.mimic)
+    const all = World.airportsNear(ap.x, ap.z, Math.max(target * 1.7, 26000)).filter((a) => a.id !== ap.id && !a.mimic && (!a.heliOnly || sp.heli))
       .map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) }));
     let c = all.filter((o) => o.d > target * 0.55 && o.d < target * 1.5);
     if (c.length < 3) c = all.slice().sort((p, q) => Math.abs(p.d - target) - Math.abs(q.d - target)).slice(0, 6);
@@ -412,14 +415,14 @@
         offers.forEach((o, i) => {
           const mt = MTYPES[o.type];
           h += '<div class="card"><div><h3>' + mt.name + ' → ' + o.dest.name + '</h3><small>' + mt.desc + '<br>' + (o.dist / 1000).toFixed(1) + ' km · ca. ' + o.minutes.toFixed(1).replace('.', ',') + ' Min · kein Zeitlimit</small></div>' +
-            '<div class="row"><span class="rw">● ' + REWARD + '</span><button data-a="take" data-v="' + i + '">ANNEHMEN</button></div></div>';
+            '<div class="row"><span class="rw">● ' + MREWARD[o.type] + '</span><button data-a="take" data-v="' + i + '">ANNEHMEN</button></div></div>';
         });
       }
     } else {
       h += '<div class="grid2">';
-      for (const k of Object.keys(PLANES)) {
+      for (const k of Object.keys(PLANES).sort((a, b) => PLANES[a].price - PLANES[b].price)) {
         const p = PLANES[k], owned = save.owned[k], active = P.key === k;
-        const blocked = mission && !active;
+        const blocked = (mission && !active) || (menuAp.heliOnly && !p.heli);
         h += '<div class="card ' + (active ? 'sel' : '') + '"><div><h3>' + p.name + '</h3><small>' + p.desc + '<br>Aufträge: ' + p.missions.map((m) => MTYPES[m].name).join(', ') +
           ' · Tempo ' + Math.round(p.cruise * 3) + ' km/h</small></div><div class="row">' +
           (owned ? (active ? '<span>AKTIV</span>' : '<button data-a="pick" data-v="' + k + '"' + (blocked ? ' disabled' : '') + '>WÄHLEN</button>')
@@ -454,8 +457,8 @@
     if (mission && mission.dest.id === ap.id) {
       if (targetsLeft() > 0) note = 'Du bist am Ziel-Flughafen, aber es sind noch ' + targetsLeft() + ' Stellungen übrig.';
       else {
-        save.coins += REWARD; save.counter++; persist(); Snd.coin(); updateCoins();
-        note = 'AUFTRAG ABGESCHLOSSEN: ' + MTYPES[mission.type].name + ' · +' + REWARD + ' Coins';
+        const rew = MREWARD[mission.type]; save.coins += rew; save.counter++; persist(); Snd.coin(); updateCoins();
+        note = 'AUFTRAG ABGESCHLOSSEN: ' + MTYPES[mission.type].name + ' · +' + rew + ' Coins';
         clearMission();
       }
     } else if (mission) note = 'Dein Auftrag führt nach ' + mission.dest.name + '.';
@@ -571,6 +574,7 @@
     }
   }
   function damageCreature(d) {
+    if (cr.mode === 'pass') { cr.mode = 'hunt'; cr.dir.copy(P.pos).sub(cr.pos).normalize(); say('Es hat dich bemerkt.', '', 3.5); }
     cr.hp -= d; cr.hit = 0.5;
     if (cr.hp <= 0 && cr.mode !== 'retreat') { cr.mode = 'retreat'; say('Es schreit – und weicht zurück.', '', 4); Snd.scare(); }
   }
@@ -639,11 +643,20 @@
     const a = (Math.random() - 0.5) * 2.2;
     const back = new THREE.Vector3(-f.x, 0, -f.z);
     back.applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
-    cr.pos.copy(P.pos).addScaledVector(back, 2600);
-    cr.pos.y = Math.max(P.pos.y + (Math.random() - 0.3) * 160, World.heightAt(cr.pos.x, cr.pos.z) + 220);
-    cr.dir.copy(back).multiplyScalar(-1);
-    cr.active = true; cr.mode = 'hunt'; cr.age = 0; cr.gunnerMsg = false; cr.hp = cr.maxHp = cr.maxHp * 1.0; cr.hp = cr.maxHp; cr.mesh.visible = true;
-    if (!cr.seen) { cr.seen = true; say('…zwei Lichter im Nebel. Sie bewegen sich nicht wie Sterne.', '', 5); }
+    const pass = Math.random() < (cr.seen ? 0.5 : 0.8);
+    if (pass) {
+      const th = Math.random() * 6.283, sg = Math.random() < 0.5 ? 1 : -1;
+      cr.pos.set(P.pos.x + Math.cos(th) * 3500, 0, P.pos.z + Math.sin(th) * 3500);
+      cr.pos.y = Math.max(P.pos.y + 150 + Math.random() * 350, World.surfaceAt(cr.pos.x, cr.pos.z) + 400);
+      cr.dir.set(-Math.sin(th) * sg - Math.cos(th) * 0.12, 0, Math.cos(th) * sg - Math.sin(th) * 0.12).normalize();
+    } else {
+      cr.pos.copy(P.pos).addScaledVector(back, 2600);
+      cr.pos.y = Math.max(P.pos.y + (Math.random() - 0.3) * 160, World.surfaceAt(cr.pos.x, cr.pos.z) + 220);
+      cr.dir.copy(back).multiplyScalar(-1);
+    }
+    cr.active = true; cr.mode = pass ? 'pass' : 'hunt'; cr.age = 0; cr.gunnerMsg = false; cr.hp = cr.maxHp = cr.maxHp * 1.0; cr.hp = cr.maxHp; cr.mesh.visible = true;
+    if (pass) { cr.seen = true; return; }
+    if (!cr.seen) { cr.seen = true; say('…Lichter im Nebel. Sie bewegen sich nicht wie Sterne.', '', 5); }
     else say(bagPick('radio', LINES.radio), 'FUNK', 4.5);
   }
   const _t = new THREE.Vector3();
@@ -655,6 +668,16 @@
     }
     cr.age += dt; cr.hit -= dt;
     const sp = spec();
+    if (cr.mode === 'pass') {
+      cr.pos.addScaledVector(cr.dir, 52 * dt);
+      const dd = cr.pos.distanceTo(P.pos); cr.dist = dd;
+      if ((cr.age > 14 && dd > 4400) || cr.age > 160) { cr.active = false; cr.mesh.visible = false; cr.cool = 130 + Math.random() * 120; return 0; }
+      const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir));
+      const u = m.userData;
+      u.rings.forEach((r, i) => { r.rotation.z += dt * (0.3 + 0.22 * i) * (i % 2 ? -1 : 1); });
+      u.wings.forEach((o, i) => { o.w.rotation.z = o.rz * o.sx + Math.sin(T * 0.7 + i) * 0.1 * o.sx; });
+      return 0;
+    }
     // Ziel: Leuchtfackel oder Spieler
     let target = P.pos;
     for (const f of flares) if (f.t < 10 && f.g.position.distanceTo(cr.pos) < 1800) { target = f.g.position; break; }
@@ -685,8 +708,8 @@
     // Darstellung
     const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir));
     const u = m.userData;
-    u.segs.forEach((s, i) => s.position.set(Math.sin(T * 2.2 - i * 0.7) * (1 + i * 0.6), Math.cos(T * 1.7 - i * 0.5) * 1.6, -i * 9 - 4));
-    u.wl.rotation.z = Math.sin(T * 2.0) * 0.4; u.wr.rotation.z = -Math.sin(T * 2.0) * 0.4;
+    u.rings.forEach((r, i) => { r.rotation.z += dt * (0.5 + 0.3 * i) * (i % 2 ? -1 : 1); });
+    u.wings.forEach((o, i) => { o.w.rotation.z = o.rz * o.sx + Math.sin(T * 1.1 + i) * 0.16 * o.sx; });
     const flick = cr.hit > 0 ? (Math.random() < 0.5) : true;
     u.eyes.forEach((e) => { e.visible = flick; });
     return cr.mode === 'hunt' ? Math.max(0, Math.min(1, 1 - dist / 2000)) : 0;
@@ -733,25 +756,26 @@
     for (let i = -9; i <= 9; i++) { x.beginPath(); const px = 256 + i * 19; x.moveTo(px, 60 + Math.abs(i) * 4); x.lineTo(px, 230); x.stroke(); }
     const t = new THREE.CanvasTexture(c);
     smile.s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false, transparent: true, opacity: 0, depthWrite: false, color: 0xe8f0ff }));
-    smile.s.scale.set(1100, 550, 1); smile.s.visible = false; scene.add(smile.s);
+    smile.s.scale.set(700, 350, 1); smile.s.visible = false; scene.add(smile.s);
     return smile.s;
   }
-  function evSmile(behind) {
+  function evSmile() {
     const s = smileSprite();
-    const f = fwdFlat().applyAxisAngle(Y, behind ? Math.PI + (Math.random() - 0.5) * 1.2 : (Math.random() - 0.5) * 1.1);
-    s.position.copy(P.pos).addScaledVector(f, behind ? 1600 : 2300); s.position.y = P.pos.y + Math.random() * 220 - 60;
-    s.material.opacity = 0; s.visible = true; smile.state = 1; smile.t = 0; smile.again = !behind && Math.random() < 0.4;
+    const f = fwdFlat().applyAxisAngle(Y, (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.7));
+    s.position.copy(P.pos).addScaledVector(f, 2200); s.position.y = P.pos.y + Math.random() * 160 - 70;
+    s.material.opacity = 0; s.visible = true; smile.state = 1; smile.t = 0;
   }
+  const _sv = new THREE.Vector3(), _sd = new THREE.Vector3();
   function updateSmile(dt) {
-    if (smile.wait > 0) { smile.wait -= dt; if (smile.wait <= 0) evSmile(true); }
     if (!smile.state) return;
     const s = smile.s; smile.t += dt;
     if (smile.state === 1) {
-      s.material.opacity = Math.min(0.5, smile.t / 5 * 0.5) * (0.85 + 0.15 * Math.sin(T * 3));
-      if (s.position.distanceTo(P.pos) < 1150 || smile.t > 45) smile.state = 2;
+      s.material.opacity = Math.min(0.09, smile.t / 1.6 * 0.09) * (0.55 + 0.45 * Math.sin(T * 9) * Math.sin(T * 3.1));
+      camera.getWorldDirection(_sv); _sd.copy(s.position).sub(camera.position).normalize();
+      if (_sv.dot(_sd) > 0.95 || s.position.distanceTo(P.pos) < 1500 || smile.t > 3.4) smile.state = 2;
     } else {
-      s.material.opacity -= dt * 2.2;
-      if (s.material.opacity <= 0) { s.visible = false; smile.state = 0; if (smile.again) smile.wait = 5 + Math.random() * 4; smile.again = false; }
+      s.material.opacity -= dt * 0.35;
+      if (s.material.opacity <= 0) { s.visible = false; smile.state = 0; }
     }
   }
 
@@ -805,23 +829,98 @@
     if (phantom.t > 14 || mode !== 'flying') { scene.remove(phantom.g); phantom = null; Snd.scare(); }
   }
   function clearEvents() {
+    radar.ghosts.length = 0; radar.noise = 0;
     smile.state = 0; smile.wait = 0; if (smile.s) smile.s.visible = false;
     clearLights(); if (phantom) { scene.remove(phantom.g); phantom = null; } hudGlitch = 0;
   }
 
   // Ereignis-Regisseur
-  const EVENTS = [['smile', 3], ['lights', 2], ['phantom', 1.5], ['silence', 1.5], ['glitch', 2], ['echo', 2]];
+  const EVENTS = [['smile', 1.6], ['radar', 3], ['lights', 2], ['phantom', 1.5], ['silence', 1.5], ['glitch', 2], ['echo', 2]];
   function directEvent() {
     const pool = EVENTS.filter((e) => e[0] !== lastEv && !(e[0] === 'smile' && smile.state) && !(e[0] === 'phantom' && phantom));
     let r = Math.random() * pool.reduce((a, e) => a + e[1], 0), pick = pool[0][0];
     for (const e of pool) { r -= e[1]; if (r <= 0) { pick = e[0]; break; } }
     lastEv = pick;
-    if (pick === 'smile') evSmile(false);
+    if (pick === 'smile') evSmile();
+    else if (pick === 'radar') evRadarGhost();
     else if (pick === 'lights') evLights();
     else if (pick === 'phantom') evPhantom();
     else if (pick === 'silence') { Snd.duck(5 + Math.random() * 3); if (Math.random() < 0.5) setTimeout(() => { if (mode === 'flying') Snd.scare(); }, 7000); }
     else if (pick === 'glitch') hudGlitch = 4 + Math.random() * 3;
     else if (pick === 'echo') say(bagPick('echo', LINES.echo), 'FUNK', 5);
+  }
+
+  /* ================= Radar (Cockpit) ================= */
+  const radar = { sweep: 0, ghosts: [], noise: 0 };
+  function evRadarGhost() {
+    if (radar.ghosts.length) return;
+    const b = Math.random() * 6.283, d = 1100 + Math.random() * 700;
+    radar.ghosts.push({ x: P.pos.x + Math.cos(b) * d, z: P.pos.z + Math.sin(b) * d, vx: -Math.cos(b) * 16, vz: -Math.sin(b) * 16, t: 0, life: 9 + Math.random() * 4, looked: 0 });
+    Snd.ping();
+  }
+  function updateRadar(dt) {
+    radar.sweep += dt * 1.7; if (radar.noise > 0) radar.noise -= dt;
+    for (let i = radar.ghosts.length - 1; i >= 0; i--) {
+      const g = radar.ghosts[i]; g.t += dt; g.x += g.vx * dt; g.z += g.vz * dt;
+      const dx = g.x - P.pos.x, dz = g.z - P.pos.z, d = Math.hypot(dx, dz), f = fwdFlat();
+      if (d < 1600 && (dx * f.x + dz * f.z) / (d || 1) > 0.8) g.looked += dt; else g.looked = Math.max(0, g.looked - dt);
+      if (g.looked > 0.8 || g.t > g.life || d < 250) { radar.ghosts.splice(i, 1); radar.noise = 3 + Math.random() * 3; Snd.ping(); }
+    }
+  }
+  function drawRadar() {
+    const cv = $('radar'), c = cv.getContext('2d'), W = cv.width, cx = W / 2, R = 3200, s = (W / 2 - 4) / R;
+    c.clearRect(0, 0, W, W);
+    c.save(); c.beginPath(); c.arc(cx, cx, cx - 1, 0, 6.3); c.clip();
+    c.fillStyle = 'rgba(4,20,12,.82)'; c.fillRect(0, 0, W, W);
+    c.strokeStyle = 'rgba(90,220,150,.25)'; c.lineWidth = 1;
+    for (let r = 1; r <= 3; r++) { c.beginPath(); c.arc(cx, cx, (cx - 4) * r / 3, 0, 6.3); c.stroke(); }
+    c.beginPath(); c.moveTo(cx, 4); c.lineTo(cx, W - 4); c.moveTo(4, cx); c.lineTo(W - 4, cx); c.stroke();
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+    const sw = radar.sweep % 6.283;
+    for (let k = 0; k < 14; k++) { const a = sw - k * 0.06; c.strokeStyle = 'rgba(110,255,170,' + (0.5 - k * 0.035) + ')'; c.beginPath(); c.moveTo(cx, cx); c.lineTo(cx + Math.cos(a) * (cx - 2), cx + Math.sin(a) * (cx - 2)); c.stroke(); }
+    if (radar.noise > 0) {
+      for (let i = 0; i < 160; i++) { c.fillStyle = 'rgba(120,255,170,' + Math.random() * 0.5 + ')'; c.fillRect(Math.random() * W, Math.random() * W, 2, 2); }
+      c.fillStyle = 'rgba(120,255,170,.7)'; c.font = '10px Courier New'; c.fillText('KEIN SIGNAL', cx - 32, cx + 4);
+    } else {
+      const blip = (wx, wz, size, col, always) => {
+        const dx = wx - P.pos.x, dz = wz - P.pos.z;
+        const sx = (dx * rx + dz * rz) * s, sy = -(dx * fx + dz * fz) * s;
+        if (Math.hypot(sx, sy) > cx - 3) return;
+        let a = 1;
+        if (!always) { const ang = Math.atan2(sy, sx); let d = (sw - ang) % 6.283; if (d < 0) d += 6.283; a = Math.max(0.08, 1 - d / 6.283); }
+        c.fillStyle = col.replace('A', a.toFixed(2)); c.beginPath(); c.arc(cx + sx, cx + sy, size, 0, 6.3); c.fill();
+      };
+      if (mission) for (const t of mission.targets) if (t.alive) blip(t.pos.x, t.pos.z, 2.2, 'rgba(255,90,70,A)');
+      blip(World.PLATFORM.x, World.PLATFORM.z, 2.6, 'rgba(255,170,70,A)');
+      for (const o of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) blip(World.MEGA.x + o[0] * 330, World.MEGA.z + o[1] * 330, 3.4, 'rgba(255,170,70,A)');
+      if (cr.active && cr.dist < R) blip(cr.pos.x, cr.pos.z, 9 + Math.random() * 2, 'rgba(255,60,50,A)', true);
+      for (const g of radar.ghosts) blip(g.x + (Math.random() - 0.5) * 30, g.z + (Math.random() - 0.5) * 30, 11 + Math.random() * 4, 'rgba(255,70,60,A)', Math.random() < 0.8);
+    }
+    c.restore();
+    c.fillStyle = '#9fffc6'; c.beginPath(); c.moveTo(cx, cx - 5); c.lineTo(cx + 3.5, cx + 4); c.lineTo(cx - 3.5, cx + 4); c.closePath(); c.fill();
+  }
+
+  /* ================= Gesamtkarte (G) ================= */
+  let fullT = 0;
+  function drawFull() {
+    const cv = $('fullmap'), c = cv.getContext('2d'), W = cv.width, R = World.BORDER * 1.04, s = W / (2 * R);
+    const t = ensureTopo('full', R, 320);
+    c.imageSmoothingEnabled = false; c.fillStyle = '#0d1822'; c.fillRect(0, 0, W, W); c.drawImage(t.cv, 0, 0, W, W);
+    const tf = (x, z) => [(x + R) * s, (z + R) * s];
+    c.strokeStyle = 'rgba(255,90,70,.9)'; c.lineWidth = 2; c.setLineDash([14, 8]); const [bx, by] = tf(-World.BORDER, -World.BORDER); c.strokeRect(bx, by, 2 * World.BORDER * s, 2 * World.BORDER * s); c.setLineDash([]);
+    c.font = '13px Courier New';
+    const NMS = { forest: 'DICHTER WALD', fog: 'NEBELMOOR', spires: 'ZACKENGRAT', storm: 'STURMMEER' };
+    for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm], [x, y] = tf(bz.x, bz.z); c.strokeStyle = 'rgba(235,242,250,.55)'; c.beginPath(); c.arc(x, y, bz.r * 0.8 * s, 0, 6.3); c.stroke(); c.fillStyle = 'rgba(235,242,250,.9)'; c.fillText(NMS[nm] || nm, x - 40, y + 4); }
+    for (let i = -7; i <= 6; i++) for (let j = -7; j <= 6; j++) {
+      const ap = World.airportInCell(i, j); if (!ap || ap.gone) continue;
+      const [x, y] = tf(ap.x, ap.z); c.fillStyle = mission && mission.dest.id === ap.id ? '#f1d36a' : '#e4eef6'; c.fillRect(x - 2.5, y - 2.5, 5, 5);
+      c.font = '10px Courier New'; c.fillText(ap.name, x + 5, y + 3);
+    }
+    for (const e of World.EXTRA) { const [x, y] = tf(e.x, e.z); c.fillStyle = '#ffb860'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '11px Courier New'; c.fillText(e.name, x + 6, y + 4); }
+    { const [x, y] = tf(World.PLATFORM.x, World.PLATFORM.z); c.fillStyle = '#ff9a3a'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '11px Courier New'; c.fillText('ÖLPLATTFORM', x + 6, y + 14); }
+    { const [x, y] = tf(World.MEGA.x, World.MEGA.z); c.fillStyle = '#ff5a3a'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '12px Courier New'; c.fillText('MEGASTRUKTUR', x - 40, y - 10); }
+    { const zz = 4000, [x, y] = tf(World.coastX(zz) - 4000, zz); c.fillStyle = 'rgba(160,200,230,.9)'; c.font = '14px Courier New'; c.fillText('OFFENES MEER', x - 50, y); }
+    c.save(); { const [x, y] = tf(P.pos.x, P.pos.z); c.translate(x, y); c.rotate(-P.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); } c.restore();
   }
 
   /* ================= Absturz ================= */
@@ -839,6 +938,7 @@
       illusion: ['ES WAR NIE EIN FLUGHAFEN', 'Der Schnee wusste es von Anfang an.'],
       platform: ['AN DER PLATTFORM ZERSCHELLT', 'Das Stahlskelett stand schon immer dort.'],
       storm: ['DER STURM HAT DICH ZERRISSEN', 'Hinter den Grenzen der Karte endet der Himmel.'],
+      water: ['IM MEER VERSUNKEN', 'Das Wasser ist kälter, als es aussieht.'],
       terrain: ['ABGESTÜRZT', 'Der Schnee deckt alles zu.']
     }[reason] || ['ABGESTÜRZT', 'Der Schnee deckt alles zu.'];
     setTimeout(() => {
@@ -847,13 +947,21 @@
       $('btnRespawn').onclick = () => {
         $('dead').classList.add('hidden'); model.group.visible = true;
         stormT = 0; clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 150; if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
-        const ap = lastDock || World.airportInCell(0, 0); placeAtAirport(ap);
+        let ap = lastDock || World.airportInCell(0, 0); if (ap.heliOnly && !spec().heli) ap = World.airportInCell(0, 0); placeAtAirport(ap);
         $('fade').style.opacity = 0; mode = 'docked'; dock(ap);
         menuNote = 'Auftrag fehlgeschlagen. Die Maschine wurde aus dem Schnee gezogen.'; renderMenu();
       };
     }, 900);
   }
 
+  function padInfo() {
+    let dk = World.deckAt(P.pos.x, P.pos.y, P.pos.z);
+    if (dk && dk.heliOnly && !spec().heli) dk = null;
+    if (dk) return { h: dk.h, ap: dk, pad: true };
+    const n = World.nearestAirport(P.pos.x, P.pos.z, 900);
+    return { h: World.surfaceAt(P.pos.x, P.pos.z), ap: n && n.ap, pad: !!(n && !n.ap.sea && n.d < World.FLAT_IN - 20) };
+  }
+  function groundCrash() { crash(P.pos.x - World.coastX(P.pos.z) < 0 && !World.deckAt(P.pos.x, P.pos.y, P.pos.z) ? 'water' : 'terrain'); }
   /* ================= Hubschrauber ================= */
   const _hv = new THREE.Vector3();
   function aimDir(out) {
@@ -881,7 +989,7 @@
     P.vel.x += (tvx - P.vel.x) * k; P.vel.z += (tvz - P.vel.z) * k;
     let vyT = upIn * sp.climb;
     if (was && vyT < 0) vyT = 0;
-    { const gc = P.pos.y - model.gearY - World.heightAt(P.pos.x, P.pos.z); if (vyT < 0 && gc < 35) vyT = Math.max(vyT, -(1.5 + gc * 0.22)); }
+    { const gc = P.pos.y - model.gearY - padInfo().h; if (vyT < 0 && gc < 35) vyT = Math.max(vyT, -(1.5 + gc * 0.22)); }
     P.vel.y += (vyT - P.vel.y) * (1 - Math.exp(-2 * dt));
     if (stormK > 0 && !was) { P.vel.x += (Math.random() - 0.5) * stormK * 90 * dt; P.vel.z += (Math.random() - 0.5) * stormK * 90 * dt; P.vel.y += (Math.random() - 0.5) * stormK * 60 * dt; }
     P.pitch += ((was ? 0 : -th * 0.32) - P.pitch) * Math.min(1, 3 * dt);
@@ -889,11 +997,11 @@
     P.quat.setFromEuler(new THREE.Euler(P.pitch, P.yaw, P.roll, 'YXZ'));
     P.pos.addScaledVector(P.vel, dt);
     P.speed = Math.hypot(P.vel.x, P.vel.z);
-    const h = World.heightAt(P.pos.x, P.pos.z), clear = P.pos.y - model.gearY - h;
-    const nearAp = World.nearestAirport(P.pos.x, P.pos.z, 900), inPad = nearAp && nearAp.d < World.FLAT_IN - 20;
+    const pi = padInfo(), h = pi.h, clear = P.pos.y - model.gearY - h;
+    const nearAp = pi.ap ? { ap: pi.ap, d: 0 } : null, inPad = pi.pad;
     if (clear <= 0.05 && P.vel.y <= 0.3) {
       const vyDown = -P.vel.y;
-      if (vyDown > 11 || (!was && P.speed > 38)) crash('terrain');
+      if (vyDown > 11 || (!was && P.speed > 38) || (!pi.pad && P.pos.x - World.coastX(P.pos.z) < 0)) groundCrash();
       else {
         P.pos.y = h + model.gearY; P.vel.y = 0; P.vel.x *= 1 - Math.min(1, 3 * dt); P.vel.z *= 1 - Math.min(1, 3 * dt);
         if (!was) Snd.land();
@@ -956,10 +1064,10 @@
     P.pos.addScaledVector(P.vel, dt);
 
     // Boden
-    const h = World.heightAt(P.pos.x, P.pos.z);
+    const pi = padInfo(), h = pi.h;
     const clear = P.pos.y - model.gearY - h;
-    const nearAp = World.nearestAirport(P.pos.x, P.pos.z, 900);
-    const inPad = nearAp && nearAp.d < World.FLAT_IN - 20;
+    const nearAp = pi.ap ? { ap: pi.ap, d: 0 } : null;
+    const inPad = pi.pad;
     if (clear <= 0.05) {
       const vyDown = -P.vel.y;
       const okAttitude = P.pitch > -0.22 && Math.abs(P.roll) < 0.6;
@@ -968,7 +1076,7 @@
         if (!wasGround) { Snd.land(); P.roll *= 0.3; }
         P.onGround = true;
         if (P.pitch < 0) P.pitch = 0;
-      } else crash('terrain');
+      } else groundCrash();
     } else P.onGround = false;
 
     // Andocken
@@ -979,10 +1087,11 @@
     gpwsTimer -= dt;
     if (gpwsTimer <= 0) {
       gpwsTimer = 0.15; gpws = false;
-      if (!P.onGround && !(nearAp && nearAp.d < 1800 && P.pos.y - nearAp.ap.h < 320)) {
+      const nearG = World.nearestAirport(P.pos.x, P.pos.z, 1800);
+      if (!P.onGround && !(nearG && P.pos.y - nearG.ap.h < 320)) {
         for (let t = 1.5; t <= 5; t += 1.75) {
           const x = P.pos.x + fw.x * P.speed * t, z = P.pos.z + fw.z * P.speed * t, y = P.pos.y + fw.y * P.speed * t;
-          if (y - World.heightAt(x, z) < 25) { gpws = true; break; }
+          if (y - World.surfaceAt(x, z) < 25) { gpws = true; break; }
         }
       }
     }
@@ -1111,7 +1220,7 @@
     let warn = '';
     if (mode === 'flying') {
       if (gpws) warn = 'BODEN! HOCH!';
-      else if (stormK > 0.02) warn = 'STURMFRONT – UMKEHREN';
+      else if (borderK > 0.02) warn = 'STURMFRONT – UMKEHREN';
       else if (danger > 0.55) warn = 'ES IST NAH';
       else if (P.speed < sp.stall && !P.onGround) warn = 'ABRISS';
     }
@@ -1130,18 +1239,19 @@
   /* ----- topografische Karte ----- */
   const topo = {};
   function ensureTopo(key, R, N) {
+    const fixed = key === 'full';
     let t = topo[key];
-    if (t && Math.hypot(P.pos.x - t.cx, P.pos.z - t.cz) < R * 0.12) return t;
+    if (t && (fixed || Math.hypot(P.pos.x - t.cx, P.pos.z - t.cz) < R * 0.12)) return t;
     const cv = t ? t.cv : document.createElement('canvas'); cv.width = cv.height = N;
     const c = cv.getContext('2d'), img = c.createImageData(N, N), H = new Float32Array(N * N);
-    const cx0 = P.pos.x, cz0 = P.pos.z, step = 2 * R / N;
+    const cx0 = fixed ? 0 : P.pos.x, cz0 = fixed ? 0 : P.pos.z, step = 2 * R / N;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = World.mapHeight(cx0 - R + (i + 0.5) * step, cz0 - R + (j + 0.5) * step);
     const sea = (i, j) => (cx0 - R + (i + 0.5) * step) - World.coastX(cz0 - R + (j + 0.5) * step) < 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * N + i, h = H[k], x = cx0 - R + (i + 0.5) * step, z = cz0 - R + (j + 0.5) * step;
       let r, g, b;
       const isSea = sea(i, j);
-      if (isSea) { r = 30; g = 100; b = 140; }
+      if (isSea) { const st = World.biomeAt(x, z).storm; r = 30 - st * 14; g = 100 - st * 55; b = 140 - st * 70; }
       else if (h <= 8.5) { r = 66; g = 96; b = 118; }
       else {
         const u = Math.min(1, (h - 8) / 950);
@@ -1169,7 +1279,7 @@
     if (circle) { c.beginPath(); c.arc(cx, cx, cx - 1, 0, 6.3); c.clip(); }
     c.fillStyle = 'rgba(18,28,38,.95)'; c.fillRect(0, 0, W, W);
     {
-      const t = ensureTopo(circle ? 'mini' : 'big', circle ? 8800 : 32000, circle ? 110 : 256);
+      const t = ensureTopo(circle ? 'mini' : 'big', circle ? 8800 : 20000, circle ? 110 : 220);
       c.save(); c.translate(cx, cx); if (headingUp) c.rotate(P.yaw); c.scale(s, s); c.imageSmoothingEnabled = false;
       c.globalAlpha = circle ? 0.85 : 1;
       c.drawImage(t.cv, t.cx - t.R - P.pos.x, t.cz - t.R - P.pos.z, 2 * t.R, 2 * t.R);
@@ -1199,7 +1309,7 @@
     }
     if (!circle) {
       c.font = '15px Courier New'; c.fillStyle = 'rgba(235,242,250,.85)';
-      const NMS = { forest: 'DICHTER WALD', fog: 'NEBELMOOR', spires: 'ZACKENGRAT' };
+      const NMS = { forest: 'DICHTER WALD', fog: 'NEBELMOOR', spires: 'ZACKENGRAT', storm: 'STURMMEER' };
       for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm]; const [x, y] = tf(bz.x, bz.z); c.fillText(NMS[nm], x - 50, y); }
       { const zz = P.pos.z; const [x, y] = tf(World.coastX(zz) - 2500, zz); c.fillStyle = 'rgba(150,185,215,.9)'; c.fillText('KÜSTE / MEER', x - 50, y); }
       { const [x, y] = tf(0, -World.BORDER); c.fillStyle = 'rgba(255,120,100,.9)'; c.fillText('STURMGRENZE', x - 50, y - 6); }
@@ -1257,9 +1367,10 @@
       updateMsg(dt);
       // Atmosphäre
       const bm = World.biomeAt(P.pos.x, P.pos.z), bdist = Math.max(Math.abs(P.pos.x), Math.abs(P.pos.z));
-      stormK = mode === 'flying' ? Math.max(0, Math.min(1, (bdist - 27000) / 3000)) : 0;
-      if (stormK > 0.05 && !stormWarned) { stormWarned = true; say('…Sturmfront an der Kartengrenze. Wer dahinter fliegt, kommt nicht zurück…', 'FUNK', 6); }
-      if (stormK === 0) stormWarned = false;
+      borderK = mode === 'flying' ? Math.max(0, Math.min(1, (bdist - (World.BORDER - 3000)) / 3000)) : 0;
+      stormK = mode === 'flying' ? Math.max(borderK, bm.storm * 0.85) : 0;
+      if (borderK > 0.05 && !stormWarned) { stormWarned = true; say('…Sturmfront an der Kartengrenze. Wer dahinter fliegt, kommt nicht zurück…', 'FUNK', 6); }
+      if (borderK === 0) stormWarned = false;
       if (bdist > World.BORDER && mode === 'flying' && !eat) { stormT += dt; if (stormT > 9) crash('storm'); } else stormT = Math.max(0, stormT - dt);
       lightT -= dt;
       if (stormK > 0.15 && lightT <= 0) {
@@ -1269,12 +1380,15 @@
       }
       scene.fog.color.setHex(FOG).lerp(new THREE.Color(0x3a2a2c), dangerSm * 0.55).lerp(new THREE.Color(0x9aa6af), bm.fog * 0.5).lerp(new THREE.Color(0x20252c), stormK * 0.8);
       scene.background.copy(scene.fog.color);
-      scene.fog.far = Math.max(380, (2500 - dangerSm * 900) * (1 - bm.fog * 0.8) * (1 - stormK * 0.8));
-      scene.fog.near = 150 - Math.max(bm.fog * 0.9, stormK * 0.6) * 135;
+      const fogK = Math.max(bm.fog, bm.storm * 0.95);
+      scene.fog.far = Math.max(330, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8));
+      scene.fog.near = 150 - Math.max(fogK * 0.9, stormK * 0.6) * 135;
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
       Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, gpws: gpws && mode === 'flying' });
       updateHUD(dt, dangerSm);
-      if (showMap) drawMap(big, 33000, false, false);
+      updateRadar(dt); drawRadar();
+      fullT += dt; if (fullT > 0.4 && !$('fullmapWrap').classList.contains('hidden')) { drawFull(); fullT = 0; }
+      if (showMap) drawMap(big, 18000, false, false);
       drawMap(mini, 7000, true, true);
     }
     if (started) renderer.render(scene, camera);

@@ -14,3 +14,6 @@ Start: `index.html` im Browser öffnen (oder `python3 -m http.server` und http:/
 - Mimic-Flughäfen (wieder da): erkennbar an genau einem fehlenden Pistenlicht. Landen = verschlungen; mit Waffen beschießen und zerstören lässt sie verschwinden.
 - Hubschrauber: W/S steigen/sinken, A/D seitwärts, Maus dreht und zielt (Tiger-Kanone), Mausrad = Schub nach vorne
 - Küste mit Sandstrand und Schaumkante, deutlich blaues Meer mit Wellen, Offshore-Ölbohrplattform (auf Karte: ÖLPLATTFORM)
+- Karte ±48 km. G = Gesamtkarte, M = Umgebungskarte. Cockpit-Radar (rechts oben) mit Auftragszielen, Plattformen und gelegentlichen Phantomsignalen.
+- Ölplattform (Heli-Landeplatz zum Andocken), Megastruktur im Sturmmeer weit im Westen (4 Plattformen mit Ketten, Offshore-Piste „Arsenal-Piste“ zum Landen, Schlachtschiffe und Zerstörer), Entität jetzt als Engel mit Augenrädern; sie zieht manchmal nur in der Ferne vorbei.
+- Preise: Raider 0, Sperling 20, Huey 45, Gespenst 90, Tiger 130, Festung 170, Nachtfalke 230, SR-71 320; Aufträge: 10 (Passagier/klein), 15 (groß), 20 (Abschuss/Bombardement).

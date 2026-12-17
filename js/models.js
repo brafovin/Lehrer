@@ -416,6 +416,12 @@ const Models = (function () {
       d.position.set(-RUNWAY_LEN / 2 + i * (RUNWAY_LEN / 25), 0.9, s * (RUNWAY_W / 2 + 2)); d.updateMatrix(); lights.setMatrixAt(n++, d.matrix);
     }
     lights.count = n; lights.frustumCulled = false; inner.add(lights);
+    let flick = null, flickG = null;
+    if (ap.mimic) {
+      flick = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), bas(0xffe0aa, { fog: false }));
+      flick.position.set(-RUNWAY_LEN / 2 + 13 * (RUNWAY_LEN / 25), 1.1, RUNWAY_W / 2 + 2); inner.add(flick);
+      flickG = glowSprite(0xffe0aa, 22); flickG.position.copy(flick.position); flickG.position.y += 1; inner.add(flickG);
+    }
     // Gebäude
     const wall = lam(0x59636d), roof = lam(0xcfd8e0), tw = lam(0x6b747d), woodDark = lam(0x30343a);
     function hangar(x, z, w) {
@@ -466,6 +472,7 @@ const Models = (function () {
       mawG.visible = a > 0.02; mawG.scale.y = 0.2 + a * 0.8;
     };
     g.userData.tick = function (t) {
+      if (flick) { const on = Math.sin(t * 31) * Math.sin(t * 5.3 + ap.z) > 0.3 || (Math.sin(t * 2.1) > 0.97); flick.visible = on; flickG.visible = on; }
       if (dyingStart !== null && !dyingDone) {
         if (dyingStart === -1) dyingStart = t;
         const k = Math.min(1, (t - dyingStart) / 0.7), e = 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
@@ -589,44 +596,170 @@ const Models = (function () {
     return g;
   }
 
-  /* ---------- Das Wesen ---------- */
-  function buildCreature() {
+  /* ---------- Schiffe ---------- */
+  function hullGeo(L, W, H, bowFrac) {
+    const sh = new THREE.Shape();
+    sh.moveTo(-W / 2, L / 2); sh.lineTo(W / 2, L / 2); sh.lineTo(W / 2, -L * (0.5 - bowFrac)); sh.lineTo(0, -L / 2); sh.lineTo(-W / 2, -L * (0.5 - bowFrac)); sh.lineTo(-W / 2, L / 2);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: H, bevelEnabled: false }); g.rotateX(-Math.PI / 2); return g;
+  }
+  function turret(mat, dark, barrels, len, r) {
+    const t = new THREE.Group();
+    t.add(box(r * 1.9, r * 0.8, r * 2.2, mat, 0, r * 0.4, 0));
+    for (let i = 0; i < barrels; i++) t.add(cylZ(0.45 * r / 3, 0.45 * r / 3, len, 5, dark, (i - (barrels - 1) / 2) * r * 0.55, r * 0.5, -len / 2 - r * 0.8));
+    return t;
+  }
+  function buildBattleship() {
     const g = new THREE.Group();
-    const skin = new THREE.MeshLambertMaterial({ color: 0x0a0c10, flatShading: true });
-    const segs = [];
-    for (let i = 0; i < 9; i++) {
-      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), skin);
-      const s = 11 - i * 0.95;
-      m.scale.set(s, s * 0.85, s * 1.5);
-      g.add(m); segs.push(m);
-    }
-    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), skin); head.scale.set(7, 6, 11); head.position.z = 14; g.add(head);
-    const eyeM = bas(0xffffff, { fog: false });
-    const e1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 0.6), eyeM); e1.position.set(-3.2, 1.6, 24.6);
-    const e2 = e1.clone(); e2.position.x = 3.2; g.add(e1, e2);
-    const eg = glowSprite(0xdde8ff, 60); eg.position.set(0, 1.6, 26); g.add(eg);
-    const moreEyes = [];
-    for (let i = 0; i < 11; i++) {
-      const e = new THREE.Mesh(new THREE.BoxGeometry(1 + Math.random() * 1.8, 0.6 + Math.random() * 0.7, 0.5), eyeM);
-      const a = Math.random() * 6.28, r = 3 + Math.random() * 8;
-      e.position.set(Math.cos(a) * r * 1.2, Math.sin(a) * r * 0.9 + 1, 24.5 + Math.random() * 3); e.rotation.z = Math.random() - 0.5;
-      g.add(e); moreEyes.push(e);
-    }
-    // Flügel (zerrissene Dreiecke)
-    const wg = new THREE.BufferGeometry();
-    wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 8, 0, 0, -18, 46, 6, -26, 0, 0, 8, 46, 6, -26, 62, -4, -10, 0, 0, 8, 62, -4, -10, 38, -14, 6], 3));
-    wg.computeVertexNormals();
-    const wmat = new THREE.MeshLambertMaterial({ color: 0x07090c, side: THREE.DoubleSide, flatShading: true });
-    const wl = new THREE.Mesh(wg, wmat), wr = new THREE.Mesh(wg, wmat); wr.scale.x = -1;
-    const wlG = new THREE.Group(), wrG = new THREE.Group(); wlG.add(wl); wrG.add(wr); wlG.position.y = wrG.position.y = 3; g.add(wlG, wrG);
-    // Dürre Beine
-    const legG = new THREE.CylinderGeometry(0.5, 0.2, 34, 4);
-    for (const [lx, lz, rz] of [[-4, 6, 0.25], [4, 6, -0.25], [-3, -4, 0.2], [3, -4, -0.2]]) {
-      const l = new THREE.Mesh(legG, skin); l.position.set(lx, -15, lz); l.rotation.z = rz; g.add(l);
-    }
-    g.userData = { segs, wl: wlG, wr: wrG, eyes: [e1, e2, eg].concat(moreEyes) };
+    const gray = lam(0x59636b), dark = lam(0x262b30), light = lam(0x7a848c), red = lam(0x6a3030);
+    g.add(mesh(hullGeo(230, 30, 16, 0.22), gray, 0, 0, 0)); g.add(mesh(hullGeo(232, 31, 3, 0.22), red, 0, -1, 0));
+    g.add(box(24, 2, 150, light, 0, 16.5, 5));
+    g.add(box(15, 12, 20, gray, 0, 24, 10)); g.add(box(11, 10, 14, light, 0, 34, 10)); g.add(box(7, 8, 9, gray, 0, 43, 10)); g.add(box(1.2, 22, 1.2, dark, 0, 58, 10));
+    g.add(box(0.8, 0.8, 9, dark, 0, 62, 10)); g.add(cylZ(0.1, 0.1, 6, 4, dark, 0, 50, 6));
+    for (const z of [32, 46]) { g.add(mesh(new THREE.CylinderGeometry(4.5, 5.5, 18, 7), dark, 0, 26, z)); g.add(mesh(new THREE.CylinderGeometry(4.8, 4.8, 1.4, 7), gray, 0, 35.5, z)); }
+    for (const [z, f] of [[-62, 1], [-88, 1], [88, -1]]) { const t = turret(gray, dark, 3, 22, 7); t.position.set(0, 17, z); if (f < 0) t.rotation.y = Math.PI; g.add(t); }
+    for (const sx of [-1, 1]) for (const z of [-20, 18, 50]) { const t = turret(light, dark, 2, 9, 3.4); t.position.set(sx * 12, 17, z); t.rotation.y = sx * 1.5; g.add(t); }
+    g.add(box(2, 2, 2, bas(0xffc878, { fog: false }), 0, 44.5, 6.2));
+    return g;
+  }
+  function buildDestroyer() {
+    const g = new THREE.Group();
+    const gray = lam(0x66707a), dark = lam(0x262b30), light = lam(0x838d95);
+    g.add(mesh(hullGeo(120, 14, 9, 0.28), gray, 0, 0, 0));
+    g.add(box(10, 8, 24, light, 0, 12, 8)); g.add(box(7, 6, 9, gray, 0, 19, 5)); g.add(box(0.8, 14, 0.8, dark, 0, 29, 5));
+    g.add(mesh(new THREE.CylinderGeometry(2.4, 3, 10, 6), dark, 0, 17, 22));
+    const t = turret(gray, dark, 1, 12, 4.4); t.position.set(0, 9, -36); g.add(t);
+    const t2 = turret(gray, dark, 1, 12, 4.4); t2.position.set(0, 9, 40); t2.rotation.y = Math.PI; g.add(t2);
+    g.add(box(8, 3, 14, dark, 0, 10.5, -14));
     return g;
   }
 
-  return { buildPlatform, buildTiger, buildHuey, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  /* ---------- Megastruktur: 4 Plattformen mit Ketten, Offshore-Piste, Flotte ---------- */
+  const MEGA_OFF = 330, MEGA_HALF = 128;
+  function megaPlatform() {
+    const g = new THREE.Group();
+    const steel = lam(0x4a525a), dark = lam(0x23282d), white = lam(0x9aa3aa), rust = lam(0x6a463a), win = bas(0xffc878, { fog: false }), yellow = lam(0xb99a38);
+    g.add(box(2 * MEGA_HALF, 10, 2 * MEGA_HALF, steel, 0, 80, 0)); g.add(box(2 * MEGA_HALF - 20, 6, 2 * MEGA_HALF - 20, dark, 0, 87, 0));
+    g.add(box(2 * MEGA_HALF + 2, 2, 2 * MEGA_HALF + 2, yellow, 0, 74.5, 0));
+    for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) { g.add(mesh(new THREE.CylinderGeometry(9, 11, 86, 8), steel, sx * 100, 36, sz * 100)); g.add(mesh(new THREE.CylinderGeometry(13, 13, 8, 8), dark, sx * 100, -2, sz * 100)); }
+    for (const y of [22, 50]) for (const s of [-1, 1]) { g.add(box(2 * MEGA_HALF - 20, 3, 3, steel, 0, y, s * 100)); g.add(box(3, 3, 2 * MEGA_HALF - 20, steel, s * 100, y, 0)); }
+    g.add(box(60, 36, 50, white, -50, 108, -50)); g.add(box(40, 22, 36, steel, 60, 101, 50));
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) g.add(box(4, 3, 0.6, win, -76 + i * 6.5, 98 + r * 7, -75.5));
+    for (const [x, z] of [[-90, 90], [90, -90]]) { g.add(mesh(new THREE.CylinderGeometry(7, 7, 40, 8), rust, x, 110, z)); g.add(box(1.4, 50, 1.4, dark, x, 150, z)); }
+    for (let i = 0; i < 4; i++) g.add(box(30, 14, 22, i % 2 ? rust : steel, -80 + i * 40, 97, 98));
+    return g;
+  }
+  function chainsFor(grp, ox, oz, count, linkMat) {
+    const links = [], d = new THREE.Object3D();
+    for (let c = 0; c < count; c++) {
+      const side = c % 4, k = (c / 4) | 0, off = -90 + (k + 0.5) * (180 / Math.ceil(count / 4));
+      let sx = 0, sz = 0, nx = 0, nz = 0;
+      if (side === 0) { sx = MEGA_HALF; sz = off; nx = 1; } else if (side === 1) { sx = -MEGA_HALF; sz = off; nx = -1; } else if (side === 2) { sx = off; sz = MEGA_HALF; nz = 1; } else { sx = off; sz = -MEGA_HALF; nz = -1; }
+      const out = 150 + (c % 3) * 40, sag = 40;
+      const pts = [];
+      for (let i = 0; i <= 30; i++) { const u = i / 30; pts.push(new THREE.Vector3(ox + sx + nx * out * u, 76 - 86 * u - sag * 4 * u * (1 - u) * 0.0 + (-Math.sin(u * Math.PI) * 18), oz + sz + nz * out * u)); }
+      for (let i = 0; i < 30; i++) {
+        const a = pts[i], b = pts[i + 1], m = a.clone().add(b).multiplyScalar(0.5);
+        d.position.copy(m); d.lookAt(b); d.rotateZ((i % 2) * Math.PI / 2); d.updateMatrix(); links.push(d.matrix.clone());
+      }
+    }
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(4.6, 4.6, 9), linkMat, links.length);
+    links.forEach((m, i) => im.setMatrixAt(i, m)); im.frustumCulled = false; grp.add(im);
+  }
+  function buildMegastructure(center, strip) {
+    const g = new THREE.Group();
+    g.position.set(center.x, 0, center.z);
+    const dark = lam(0x20252a), steel = lam(0x4a525a);
+    const lights = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const p = megaPlatform(); p.position.set(sx * MEGA_OFF, 0, sz * MEGA_OFF); p.rotation.y = (sx * sz > 0 ? 0 : Math.PI / 2); g.add(p);
+      chainsFor(g, sx * MEGA_OFF, sz * MEGA_OFF, 16, dark);
+      const rl = new THREE.Mesh(new THREE.SphereGeometry(5, 6, 5), bas(0xff2a1a, { fog: false })); rl.position.set(sx * MEGA_OFF + 90 * sx, 160, sz * MEGA_OFF + 90 * -sz); g.add(rl);
+      const rg = glowSprite(0xff3322, 420); rg.position.copy(rl.position); g.add(rg); lights.push([rl, rg, (sx + 1) * 0.35 + (sz + 1) * 0.2]);
+    }
+    // Brücken zwischen den Plattformen und Zentralturm
+    const bl = 2 * MEGA_OFF - 2 * MEGA_HALF;
+    for (const s of [-1, 1]) { g.add(box(bl, 12, 40, steel, 0, 82, s * MEGA_OFF)); g.add(box(40, 12, bl, steel, s * MEGA_OFF, 82, 0)); }
+    g.add(box(2 * MEGA_OFF, 8, 34, dark, 0, 96, 0)); g.add(box(34, 8, 2 * MEGA_OFF, dark, 0, 96, 0));
+    g.add(box(60, 150, 60, steel, 0, 150, 0)); g.add(box(44, 60, 44, dark, 0, 260, 0)); g.add(box(8, 120, 8, dark, 0, 350, 0));
+    for (let r = 0; r < 6; r++) for (const [dx, dz, w, d2] of [[0, 30.4, 38, 0.6], [0, -30.4, 38, 0.6]]) g.add(box(w, 4, d2, bas(0xffc878, { fog: false }), dx, 100 + r * 20, dz));
+    const cl = new THREE.Mesh(new THREE.SphereGeometry(8, 6, 5), bas(0xff2a1a, { fog: false })); cl.position.set(0, 415, 0); g.add(cl);
+    const cg = glowSprite(0xff3322, 800); cg.position.copy(cl.position); g.add(cg); lights.push([cl, cg, 0]);
+    const wg = glowSprite(0xffb870, 900); wg.position.set(0, 140, 0); g.add(wg);
+    // Offshore-Piste
+    if (strip) {
+      const inner = new THREE.Group(); inner.position.set(strip.x - center.x, 0, strip.z - center.z); inner.rotation.y = strip.ang; g.add(inner);
+      const deckY = strip.h;
+      inner.add(box(strip.len + 20, 5, strip.wid + 36, steel, 0, deckY - 3, 0));
+      const rw = new THREE.Mesh(new THREE.PlaneGeometry(strip.len, strip.wid), new THREE.MeshLambertMaterial({ map: runwayTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      rw.rotation.x = -Math.PI / 2; rw.position.y = deckY - 0.4; inner.add(rw);
+      for (let x = -strip.len / 2; x <= strip.len / 2; x += 110) for (const s of [-1, 1]) {
+        inner.add(mesh(new THREE.CylinderGeometry(5, 6.5, deckY + 20, 7), steel, x, deckY / 2 - 10, s * (strip.wid / 2 + 8)));
+      }
+      for (let x = -strip.len / 2; x <= strip.len / 2; x += 220) { inner.add(box(3, 3, strip.wid + 30, steel, x, deckY - 18, 0)); }
+      const lt = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), bas(0xffe0aa, { fog: false }), 64); const dm = new THREE.Object3D(); let n = 0;
+      for (let i = 0; i <= 31; i++) for (const s of [-1, 1]) { dm.position.set(-strip.len / 2 + i * (strip.len / 31), deckY + 0.6, s * (strip.wid / 2 + 2)); dm.updateMatrix(); lt.setMatrixAt(n++, dm.matrix); }
+      lt.frustumCulled = false; inner.add(lt);
+      // Kontrollturm und Hangars
+      const tw = new THREE.Group(); tw.add(box(18, 50, 18, steel, 0, 25, 0)); tw.add(box(32, 12, 32, dark, 0, 56, 0));
+      for (const [wx, wz, ry] of [[0, 16.2, 0], [0, -16.2, 0], [16.2, 0, 1.57], [-16.2, 0, 1.57]]) tw.add(box(24, 6, 0.6, bas(0xffc878, { fog: false }), wx, 56, wz, 0, ry, 0));
+      tw.add(box(36, 2, 36, white0(), 0, 63, 0)); tw.position.set(-strip.len * 0.18, deckY, strip.wid / 2 + 60); inner.add(tw);
+      inner.add(box(40, 22, 70, steel, strip.len * 0.12, deckY + 10, strip.wid / 2 + 60)); inner.add(box(40, 22, 70, steel, strip.len * 0.2, deckY + 10, strip.wid / 2 + 60));
+      inner.add(box(40, 3, strip.wid + 90, steel, 0, deckY - 2, 0).clone());
+      const sg = glowSprite(0xffb870, 500); sg.position.set(0, deckY + 40, 0); inner.add(sg);
+    }
+    // Flotte
+    const ships = [];
+    const fleet = [['b', -1900, 900, 0.7], ['b', 1700, -2100, 2.2], ['b', -400, 2300, 4.0], ['d', -2600, -1200, 1.2], ['d', 1000, 2200, 3.0], ['d', 2500, 1400, 5.1], ['d', -1300, -2400, 0.1], ['d', 300, -1900, 2.6]];
+    for (const f of fleet) {
+      const s = f[0] === 'b' ? buildBattleship() : buildDestroyer(); s.position.set(f[1], 6, f[2]); s.rotation.y = f[3]; g.add(s);
+      const wk = box(f[0] === 'b' ? 18 : 10, 0.4, f[0] === 'b' ? 520 : 280, lam(0xdfe9f0), 0, 7.4, 0); wk.material.transparent = true; wk.material.opacity = 0.35;
+      ships.push({ mesh: s, x: center.x + f[1], z: center.z + f[2], big: f[0] === 'b' });
+    }
+    g.userData.ships = ships;
+    g.userData.tick = function (t) {
+      for (const L of lights) { const on = ((t + L[2] * 2) % 2.4) < 0.5; L[0].visible = on; L[1].visible = on; }
+    };
+    return g;
+  }
+  function white0() { return lam(0xcfd5d9); }
+
+  /* ---------- Engel (biblisch: Räder voller Augen, sechs Flügel) ---------- */
+  function buildCreature() {
+    const g = new THREE.Group();
+    const pale = new THREE.MeshLambertMaterial({ color: 0xe0d9c4, flatShading: true }), gold = bas(0xffe9a8, { fog: false }), ringM = new THREE.MeshLambertMaterial({ color: 0xcfc6a8, flatShading: true });
+    const eyeM = bas(0xffffff, { fog: false }), irisM = bas(0x6fa8ff, { fog: false });
+    const eyes = [];
+    // Körper: hohe, gesichtslose Gestalt
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), pale); core.scale.set(3.6, 11, 3.6); g.add(core);
+    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), pale); head.scale.set(3, 3.6, 3); head.position.set(0, 13, 0); g.add(head);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.45, 4, 14), gold); halo.position.set(0, 18, 0); halo.rotation.x = Math.PI / 2 - 0.25; g.add(halo);
+    // Räder (Ophanim) mit Augen
+    const rings = [];
+    [[16, 0], [23, 1], [31, 2]].forEach(([r, i]) => {
+      const holder = new THREE.Group(); holder.rotation.x = i * 0.9; holder.rotation.y = i * 0.6;
+      const spin = new THREE.Group(); holder.add(spin);
+      spin.add(new THREE.Mesh(new THREE.TorusGeometry(r, 1.0, 5, 18), ringM));
+      const n = 8 + i * 4;
+      for (let k = 0; k < n; k++) {
+        const a = k / n * Math.PI * 2, e = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 0.8), eyeM);
+        e.position.set(Math.cos(a) * r, Math.sin(a) * r, 0); e.rotation.z = a; spin.add(e); eyes.push(e);
+        const ir = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.9), irisM); ir.position.copy(e.position); spin.add(ir);
+      }
+      g.add(holder); rings.push(spin);
+    });
+    // sechs Flügel in drei Paaren
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 34, 6, -4, 30, -6, 6, 0, 0, 0, 30, -6, 6, 20, -14, 9, 0, 0, 0, 34, 6, -4, 24, 12, -8], 3)); fg.computeVertexNormals();
+    const wm = new THREE.MeshLambertMaterial({ color: 0xece6d4, side: THREE.DoubleSide, flatShading: true });
+    const wings = [];
+    for (const [y, sc, rz] of [[10, 1.35, 0.5], [3, 1.6, 0.05], [-6, 1.2, -0.5]]) for (const sx of [-1, 1]) {
+      const w = new THREE.Group(); const m = new THREE.Mesh(fg, wm); m.scale.set(sx * sc, sc, sc); w.add(m); w.position.set(0, y, 0); w.rotation.z = rz * sx; g.add(w); wings.push({ w, sx, rz });
+      for (let k = 0; k < 3; k++) { const e = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 0.6), eyeM); e.position.set(sx * (14 + k * 7) * sc, 1 - k, 0); w.add(e); eyes.push(e); }
+    }
+    const halo2 = glowSprite(0xfff0c0, 110); halo2.position.set(0, 18, 0); g.add(halo2);
+    g.userData = { segs: [], rings, wings, wl: new THREE.Group(), wr: new THREE.Group(), eyes: eyes.concat([halo2]) };
+    return g;
+  }
+
+  return { buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

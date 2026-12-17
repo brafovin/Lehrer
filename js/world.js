@@ -36,11 +36,14 @@ const World = (function () {
   function sstep(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
   /* ---------- Küste, Orte besonderer Stimmung ---------- */
-  const BORDER = 30000, SEA_H = 6, WATER_Y = 7.0;
+  const BORDER = 48000, SEA_H = 6, WATER_Y = 7.0;
+  const MEGA = { x: -38000, z: -9000 };
+  const PLAT_S = 2.2;
   const B = {
     forest: { x: 11500, z: -9500, r: 4300 },   // dichtes Waldgebiet
     fog: { x: -8500, z: 10500, r: 4400 },      // Nebelmoor
-    spires: { x: -6500, z: -13500, r: 3400 }   // Zackengrat
+    spires: { x: -6500, z: -13500, r: 3400 },  // Zackengrat
+    storm: { x: -38000, z: -9000, r: 7800 }    // Sturmmeer um die Megastruktur
   };
   function coastX(z) { return -15500 + 2300 * Math.sin(z / 5200 + 1) + 1500 * Math.sin(z / 1900) + (fbm(z * 0.00012 + 7, 3.3, 3) - 0.5) * 3500; }
   function regionK(b, x, z) {
@@ -49,7 +52,7 @@ const World = (function () {
     const d = Math.hypot(dx, dz) * (0.86 + 0.28 * vnoise(x * 0.0004 + b.x, z * 0.0004 + b.z));
     return 1 - sstep(b.r * 0.55, b.r, d);
   }
-  function biomeAt(x, z) { return { forest: regionK(B.forest, x, z), fog: regionK(B.fog, x, z), spires: regionK(B.spires, x, z) }; }
+  function biomeAt(x, z) { return { forest: regionK(B.forest, x, z), fog: regionK(B.fog, x, z), spires: regionK(B.spires, x, z), storm: regionK(B.storm, x, z) }; }
   function spireAdd(x, z) {
     const k = regionK(B.spires, x, z);
     if (k <= 0.01) return 0;
@@ -75,7 +78,7 @@ const World = (function () {
     const lk = fbm(x * 0.0005 + 90, z * 0.0005 - 40, 3);
     if (lk < 0.37) h -= (0.37 - lk) * 700;
     const u = x - coastX(z);
-    if (u < 0) return SEA_H;                                 // Meeresgrund (Wasserfläche darüber)
+    if (u < 0) return Math.max(-30, SEA_H + u * 0.05);        // Meeresgrund (Wasserfläche darüber)
     h = Math.max(h, LAKE);
     return LAKE + (h - LAKE) * sstep(0, 2300, u);            // flache Küste
   }
@@ -119,8 +122,26 @@ const World = (function () {
     apCache.set(key, ap);
     return ap;
   }
+  const EXTRA = [];
+  function initExtras() {
+    EXTRA.push({ id: 'platform', name: 'Ölplattform', sea: true, heliOnly: true, shape: 'circle', x: PLATFORM.x + 38 * PLAT_S, z: PLATFORM.z - 22 * PLAT_S, r: 9.5 * PLAT_S, h: 40.4 * PLAT_S, ang: 0, mimic: null, gone: false });
+    EXTRA.push({ id: 'seastrip', name: 'Arsenal-Piste', sea: true, shape: 'rect', x: MEGA.x + 2500, z: MEGA.z - 300, len: 1600, wid: 80, h: 46, ang: 0, mimic: null, gone: false });
+  }
+  function deckAt(x, y, z) {
+    for (const ap of EXTRA) {
+      if (y < ap.h - 6) continue;
+      const dx = x - ap.x, dz = z - ap.z;
+      if (ap.shape === 'circle') { if (Math.hypot(dx, dz) < ap.r) return ap; }
+      else {
+        const c = Math.cos(ap.ang), sn = Math.sin(ap.ang), al = dx * c - dz * sn, lt = dx * sn + dz * c;
+        if (Math.abs(al) < ap.len / 2 && Math.abs(lt) < ap.wid / 2 + 22) return ap;
+      }
+    }
+    return null;
+  }
   function airportsNear(x, z, range) {
     const out = [];
+    for (const ap of EXTRA) if (Math.hypot(ap.x - x, ap.z - z) <= range) out.push(ap);
     const i0 = Math.floor((x - range) / CELL), i1 = Math.floor((x + range) / CELL);
     const j0 = Math.floor((z - range) / CELL), j1 = Math.floor((z + range) / CELL);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -134,7 +155,7 @@ const World = (function () {
     if (h > LAKE + 1) h += spireAdd(x, z);
     for (let k = 0; k < aps.length; k++) {
       const ap = aps[k];
-      if (ap.mimic === 'illusion') continue;
+      if (ap.mimic === 'illusion' || ap.sea) continue;
       const d = Math.hypot(x - ap.x, z - ap.z);
       if (d < FLAT_OUT) {
         const s = 1 - sstep(FLAT_IN, FLAT_OUT, d);
@@ -159,7 +180,7 @@ const World = (function () {
     let r, g, b;
     const v = 0.94 + rnd * 0.12;
     const fk = regionK(B.forest, x, z), sk = regionK(B.spires, x, z), cu = x - coastX(z);
-    if (avgH <= SEA_H + 1.2 && cu < 40) { out[0] = 0.12; out[1] = 0.3; out[2] = 0.38; return; }                 // Meeresgrund (unter Wasser)
+    if (avgH < 7.3 && cu < 30) { out[0] = 0.12; out[1] = 0.3; out[2] = 0.38; return; }                 // Meeresgrund (unter Wasser)
     if (cu < 170 && avgH < 14 && ny > 0.8) { out[0] = 0.93; out[1] = 0.97; out[2] = 0.98; return; }            // Brandung / Schaumkante
     if (avgH <= LAKE + 0.6 && ny > 0.97) {
       r = 0.58; g = 0.68; b = 0.77;                                                     // Eis
@@ -395,7 +416,7 @@ const World = (function () {
     const near = airportsNear(px, pz, 4300);
     const ids = new Set();
     for (const ap of near) {
-      if (ap.gone) continue;
+      if (ap.gone || ap.sea) continue;
       ids.add(ap.id);
       if (!apGroups.has(ap.id)) { const g = Models.buildAirport(ap); scene.add(g); apGroups.set(ap.id, g); }
     }
@@ -405,9 +426,19 @@ const World = (function () {
     }
     updateWater(px, pz, t);
     const pd = Math.hypot(px - PLATFORM.x, pz - PLATFORM.z);
-    if (pd < 5200 && !platform) { platform = Models.buildPlatform(); platform.position.set(PLATFORM.x, 0, PLATFORM.z); scene.add(platform); }
+    if (pd < 5200 && !platform) { platform = Models.buildPlatform(); platform.position.set(PLATFORM.x, 0, PLATFORM.z); platform.scale.setScalar(PLAT_S); scene.add(platform); }
     else if (pd >= 5200 && platform) { scene.remove(platform); platform = null; }
     if (platform) platform.userData.tick(t);
+    const md = Math.hypot(px - MEGA.x, pz - MEGA.z);
+    if (md < 9500 && !mega) { mega = Models.buildMegastructure(MEGA, EXTRA[1]); scene.add(mega); }
+    else if (md >= 9500 && mega) { scene.remove(mega); mega = null; }
+    if (mega) {
+      mega.userData.tick(t);
+      for (const sh of mega.userData.ships) {
+        const w = waveAt(sh.x, sh.z, t), w2 = waveAt(sh.x + 30, sh.z, t), w3 = waveAt(sh.x, sh.z + 30, t);
+        sh.mesh.position.y = WATER_Y + w * 0.9 - 1; sh.mesh.rotation.x = (w3 - w) * 0.02; sh.mesh.rotation.z = -(w2 - w) * 0.02;
+      }
+    }
     // Gestalten blicken zum Flugzeug
     for (const f of figures) {
       const dx = px - f.position.x, dz = pz - f.position.z;
@@ -426,32 +457,56 @@ const World = (function () {
   }
   function airportGroup(id) { return apGroups.get(id); }
 
-  let water = null, wBase = null, platform = null;
+  let water = null, wBase = null, platform = null, mega = null, waveT = 0;
   const PLATFORM = { x: 0, z: 3000 };
   const WSEG = 44, WSIZE = 6400;
+  function waveAt(x, z, t) {
+    const s = regionK(B.storm, x, z);
+    let w = 0.35 * Math.sin(x * 0.012 + t * 0.8) + 0.25 * Math.sin(z * 0.017 - t * 1.1) + 0.18 * Math.sin((x + z) * 0.03 + t * 1.7);
+    if (s > 0) w += s * (9 * Math.sin(x * 0.0045 + t * 0.9) + 6 * Math.sin(z * 0.006 - t * 1.2) + 3.5 * Math.sin((x * 0.7 + z) * 0.011 + t * 2.1));
+    return w;
+  }
+  function surfaceAt(x, z) { return x - coastX(z) < 0 ? WATER_Y + waveAt(x, z, waveT) : heightAt(x, z); }
   function initWater() {
     const wg = new THREE.PlaneGeometry(WSIZE, WSIZE, WSEG, WSEG); wg.rotateX(-Math.PI / 2);
     wBase = wg.attributes.position.array.slice();
-    water = new THREE.Mesh(wg, new THREE.MeshPhongMaterial({ color: 0x3b88a8, specular: 0xb8dcf0, shininess: 80, flatShading: true }));
+    wg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(wBase.length), 3));
+    water = new THREE.Mesh(wg, new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, specular: 0xb8dcf0, shininess: 80, flatShading: true }));
     water.frustumCulled = false; scene.add(water);
     PLATFORM.x = coastX(PLATFORM.z) - 3300;
+    initExtras();
   }
+  const WC0 = [0.23, 0.53, 0.66], WC1 = [0.07, 0.15, 0.2];
   function updateWater(px, pz, t) {
+    waveT = t;
     const S = WSIZE / WSEG, ox = Math.round(px / S) * S, oz = Math.round(pz / S) * S;
     water.position.set(ox, 0, oz);
-    const a = water.geometry.attributes.position.array;
+    const a = water.geometry.attributes.position.array, col = water.geometry.attributes.color.array;
     for (let i = 0; i < a.length; i += 3) {
-      const wx = ox + wBase[i], wz = oz + wBase[i + 2];
-      a[i + 1] = WATER_Y + 0.35 * Math.sin(wx * 0.012 + t * 0.8) + 0.25 * Math.sin(wz * 0.017 - t * 1.1) + 0.18 * Math.sin((wx + wz) * 0.03 + t * 1.7);
+      const wx = ox + wBase[i], wz = oz + wBase[i + 2], s = regionK(B.storm, wx, wz), w = waveAt(wx, wz, t);
+      a[i + 1] = WATER_Y + w;
+      const f = Math.max(0, Math.min(1, (w - 3 - s * 4) / 7)) * s;
+      col[i] = WC0[0] + (WC1[0] - WC0[0]) * s + (0.9 - WC1[0]) * f; col[i + 1] = WC0[1] + (WC1[1] - WC0[1]) * s + (0.95 - WC1[1]) * f; col[i + 2] = WC0[2] + (WC1[2] - WC0[2]) * s + (0.97 - WC1[2]) * f;
     }
-    water.geometry.attributes.position.needsUpdate = true;
+    water.geometry.attributes.position.needsUpdate = true; water.geometry.attributes.color.needsUpdate = true;
   }
-  function platformHit(x, y, z) { return Math.hypot(x - PLATFORM.x, z - PLATFORM.z) < 46 && y < 125 && y > -5; }
+  function platformHit(x, y, z) {
+    const lx = (x - PLATFORM.x) / PLAT_S, lz = (z - PLATFORM.z) / PLAT_S, ly = y / PLAT_S;
+    if (Math.abs(lx) < 34 && Math.abs(lz) < 34 && ly < 62 && ly > -3) return true;
+    if (Math.abs(lx) < 8 && lz > -2 && lz < 14 && ly < 125 && ly > -3) return true;
+    const dx = x - MEGA.x, dz = z - MEGA.z;
+    if (Math.abs(dx) < 800 && Math.abs(dz) < 800) {
+      if (Math.abs(dx) < 36 && Math.abs(dz) < 36 && y < 440) return true;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) if (Math.abs(dx - sx * Models.MEGA_OFF) < Models.MEGA_HALF + 6 && Math.abs(dz - sz * Models.MEGA_OFF) < Models.MEGA_HALF + 6 && y < 140 && y > -3) return true;
+      if (y < 110 && y > 70 && (Math.abs(dz) < 22 || Math.abs(dx) < 22)) return true;
+    }
+    return false;
+  }
 
   function init(sc) {
     scene = sc;
     initShared(); initWater();
   }
 
-  return { init, update, PLATFORM, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
+  return { init, update, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
 })();
