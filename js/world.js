@@ -166,9 +166,131 @@ const World = (function () {
     }
     return out;
   }
+  /* ---------- Fluss mit Staudamm, Steinbruch, stillgelegte Gleise ---------- */
+  const RIVER = { pts: [], bed: [], w: [], wl: [], ready: false, dam: null, L: 0 };
+  const RG = 1400, riverGrid = new Map();
+  const Q = { x: 0, z: 0, r: 1000, h: 0, depth: 150, ang: 0, ready: false };
+  const TRACK = { tiles: [], mapPts: [], ready: false };
+  function genRiver() {
+    const S = { x: 26000, z: -16000 }, cz = -9000, E = { x: coastX(cz) + 300, z: cz };
+    const n = 140, dx = E.x - S.x, dz = E.z - S.z, L0 = Math.hypot(dx, dz), ux = dx / L0, uz = dz / L0, px = -uz, pz = ux;
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, off = Math.sin(t * 15) * 380 + Math.sin(t * 6.3 + 1.2) * 900 * Math.sin(Math.PI * t);
+      pts.push({ x: S.x + dx * t + px * off, z: S.z + dz * t + pz * off });
+    }
+    const id = Math.round(n * 0.42);
+    const A = pts[id], B = pts[id + 1], sl = Math.hypot(B.x - A.x, B.z - A.z), fx = (B.x - A.x) / sl, fz = (B.z - A.z) / sl;
+    pts.splice(id + 1, 0, { x: A.x + fx * 90, z: A.z + fz * 90 });
+    const Hres = Math.max(150, rawHeight(A.x, A.z, true) + 28), bed = [], w = [], wl = [], rs = id - 9, m = pts.length;
+    for (let i = 0; i < m; i++) {
+      if (i <= id) {
+        if (i >= rs) { bed.push(Hres - 15); w.push(i === rs ? 120 : 200); wl.push(Hres); }
+        else { bed.push(Hres - 15 + (rs - i) * 3.6); w.push(55); wl.push(bed[i] + 2); }
+      } else {
+        let b = i === id + 1 ? Hres - 80 : Math.min(bed[i - 1] - 0.25, rawHeight(pts[i].x, pts[i].z, true) - 8);
+        if (i >= m - 3) b = [8.4, 7.2, 6.0][i - (m - 3)];
+        b = Math.max(b, i >= m - 3 ? 5.5 : 9.6);
+        bed.push(b); w.push(i >= m - 3 ? 70 : 55); wl.push(Math.max(b + 2, i >= m - 3 ? 7.2 : 0));
+      }
+    }
+    RIVER.pts = pts; RIVER.bed = bed; RIVER.w = w; RIVER.wl = wl; RIVER.id = id;
+    const cx = (A.x + pts[id + 1].x) / 2, cz2 = (A.z + pts[id + 1].z) / 2;
+    RIVER.dam = { x: cx, z: cz2, fx, fz, crest: Hres + 8, base: bed[id + 1] - 4, len: 720, thick: 70, ang: Math.atan2(-fx, fz) };   // lokale x-Achse quer zum Fluss
+    // Raster
+    for (let i = 0; i < m - 1; i++) {
+      const P0 = pts[i], P1 = pts[i + 1], l = Math.hypot(P1.x - P0.x, P1.z - P0.z), steps = Math.max(1, Math.ceil(l / (RG / 2)));
+      for (let s = 0; s <= steps; s++) {
+        const x = P0.x + (P1.x - P0.x) * s / steps, z = P0.z + (P1.z - P0.z) * s / steps;
+        for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
+          const key = (Math.floor(x / RG) + ox + 200) * 1000 + (Math.floor(z / RG) + oz + 200);
+          let lst = riverGrid.get(key); if (!lst) { lst = []; riverGrid.set(key, lst); }
+          if (lst[lst.length - 1] !== i) lst.push(i);
+        }
+      }
+    }
+    RIVER.ready = true;
+  }
+  function riverQuery(x, z) {
+    const lst = riverGrid.get((Math.floor(x / RG) + 200) * 1000 + (Math.floor(z / RG) + 200)); if (!lst) return null;
+    let bd = 1e9, bi = -1, bt = 0;
+    for (let k = 0; k < lst.length; k++) {
+      const i = lst[k], A = RIVER.pts[i], B = RIVER.pts[i + 1], dx = B.x - A.x, dz = B.z - A.z, l2 = dx * dx + dz * dz || 1;
+      let t = ((x - A.x) * dx + (z - A.z) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.hypot(x - (A.x + dx * t), z - (A.z + dz * t));
+      if (d < bd) { bd = d; bi = i; bt = t; }
+    }
+    if (bi < 0) return null;
+    return { d: bd, bed: RIVER.bed[bi] + (RIVER.bed[bi + 1] - RIVER.bed[bi]) * bt, w: RIVER.w[bi] + (RIVER.w[bi + 1] - RIVER.w[bi]) * bt, i: bi, t: bt };
+  }
+  function distToRiver(x, z) { const q = riverQuery(x, z); return q ? q.d - q.w : 1e9; }
+  function pickQuarry() {
+    const bz = [B.spires, B.fog, B.forest];
+    let best = null, bs = 1e9;
+    for (let gx = 8000; gx <= 38000; gx += 2500) for (let gz = -30000; gz <= 30000; gz += 2500) {
+      if (Math.hypot(gx, gz) < 9000) continue;
+      let bad = false;
+      for (const r of bz) if (Math.hypot(gx - r.x, gz - r.z) < r.r + 2500) bad = true;
+      if (bad) continue;
+      const h = rawHeight(gx, gz, true); if (h < 170 || h > 430) continue;
+      let sd = 0; for (let k = 0; k < 8; k++) { const a = k * 0.785; sd += Math.abs(rawHeight(gx + Math.cos(a) * 1500, gz + Math.sin(a) * 1500, true) - h); }
+      let nearRiver = false; for (const p of RIVER.pts) if (Math.hypot(p.x - gx, p.z - gz) < 3000) { nearRiver = true; break; }
+      let nearTrack = false; for (const p of TRACK.mapPts) if (Math.hypot(p[0] - gx, p[1] - gz) < 3200) { nearTrack = true; break; }
+      if (nearRiver || nearTrack || airportsNear(gx, gz, 3000).length) continue;
+      if (sd < bs) { bs = sd; best = { x: gx, z: gz, h }; }
+    }
+    return best || { x: 22000, z: 9000, h: 250 };
+  }
+  function genTrack() {
+    const rv = RIVER.pts[Math.floor(RIVER.pts.length * 0.55)];
+    const wp = [[coastX(-2000) + 1600, -2000], [-6000, -5200], [rv.x - 2500, rv.z + 1300], [rv.x, rv.z], [rv.x + 2600, rv.z + 1700], [30000, -5200], [BORDER - 1200, -9500]];
+    const STEP = 26, pts = [];
+    let carry = 0;
+    for (let i = 0; i < wp.length - 1; i++) {
+      const a = wp[i], b = wp[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+      for (let d = carry; d < L; d += STEP) { const w = Math.sin((pts.length * STEP) * 0.0011) * 160 * Math.sin(Math.PI * Math.min(1, d / L)); pts.push([a[0] + ux * d - uz * w, a[1] + uz * d + ux * w]); }
+      carry = ((Math.ceil((L - carry) / STEP)) * STEP) - (L - carry);
+      if (carry >= STEP) carry = 0;
+    }
+    const tiles = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i], q = pts[i + 1];
+      tiles.push({ x: p[0], z: p[1], yaw: Math.atan2(-(q[0] - p[0]), -(q[1] - p[1])), y: 0, river: false, skip: false });
+    }
+    TRACK.mapPts = pts.filter((_, i) => i % 55 === 0);
+    TRACK.tiles = tiles; TRACK.pts = pts; TRACK.ready = false;
+  }
+  function finishTrack() {
+    const tiles = TRACK.tiles;
+    for (const t of tiles) {
+      t.y = heightAt(t.x, t.z) + 0.45;
+      const rq = riverQuery(t.x, t.z); t.river = !!(rq && rq.d < rq.w + 26);
+      t.skip = (t.x - coastX(t.z) < 150) || Math.hypot(t.x - Q.x, t.z - Q.z) < Q.r * 1.25 || airportsNear(t.x, t.z, 700).some((a) => !a.sea);
+    }
+    // Brücken: Höhe zwischen den Ufern interpolieren
+    for (let i = 0; i < tiles.length; i++) {
+      if (!tiles[i].river) continue;
+      let a = i; while (a > 0 && tiles[a].river) a--; let b = i; while (b < tiles.length - 1 && tiles[b].river) b++;
+      a = Math.max(0, a - 3); b = Math.min(tiles.length - 1, b + 3);
+      const ya = tiles[a].y, yb = tiles[b].y;
+      for (let k = a; k <= b; k++) { const f = (k - a) / Math.max(1, b - a); tiles[k].y = ya + (yb - ya) * f + 3; tiles[k].bridge = true; }
+      tiles[a].bridgeEdge = tiles[b].bridgeEdge = true; i = b;
+    }
+    for (let i = 0; i < tiles.length; i++) { const n = tiles[Math.min(tiles.length - 1, i + 1)]; tiles[i].pitch = Math.atan2(n.y - tiles[i].y, 26) * 0.9; }
+    TRACK.ready = true;
+  }
+
   function heightWith(x, z, aps) {
     let h = rawHeight(x, z);
     if (h > LAKE + 1) h += spireAdd(x, z);
+    if (RIVER.ready) {
+      const rq = riverQuery(x, z);
+      if (rq) { const ll = rq.d - rq.w; if (ll <= 0) h = rq.bed; else if (ll < 900) { const bank = rq.bed + ll * 0.16, f = 1 - sstep(450, 900, ll); h += (Math.max(h, bank) - h) * f; } }
+    }
+    if (Q.ready) {
+      const dq = Math.hypot(x - Q.x, z - Q.z);
+      if (dq < Q.r * 1.8) { const s2 = 1 - sstep(Q.r * 1.15, Q.r * 1.8, dq); h += (Q.h - h) * s2; if (dq < Q.r * 1.05) { const raw = Q.depth * (1 - sstep(0.15 * Q.r, 0.98 * Q.r, dq)); h -= Math.floor(raw / 22 + 0.5) * 22; } }
+    }
     for (let k = 0; k < aps.length; k++) {
       const ap = aps[k];
       if (ap.mimic === 'illusion' || ap.sea) continue;
@@ -196,6 +318,7 @@ const World = (function () {
     let r, g, b;
     const v = 0.94 + rnd * 0.12;
     const fk = regionK(B.forest, x, z), sk = regionK(B.spires, x, z), cu = x - coastX(z);
+    if (Q.ready && Math.hypot(x - Q.x, z - Q.z) < Q.r * 1.5) { const qv = 0.92 + rnd * 0.16; out[0] = 0.5 * qv; out[1] = 0.48 * qv; out[2] = 0.46 * qv; if (ny < 0.6) { out[0] = 0.36 * qv; out[1] = 0.34 * qv; out[2] = 0.33 * qv; } return; }
     if (avgH < 7.3 && cu < 30) { out[0] = 0.12; out[1] = 0.3; out[2] = 0.38; return; }                 // Meeresgrund (unter Wasser)
     if (cu < 170 && avgH < 14 && ny > 0.8) { out[0] = 0.93; out[1] = 0.97; out[2] = 0.98; return; }            // Brandung / Schaumkante
     if (avgH <= LAKE + 0.6 && ny > 0.97) {
@@ -309,6 +432,8 @@ const World = (function () {
       if (fkx >= 0.12 && hash2(cx * 1000 + k, cz, 25) > 0.25 + fkx * 0.75) continue;
       const h = heightWith(x, z, aps);
       if (h < LAKE + 2 || h > 540) continue;
+      if (RIVER.ready && riverQuery(x, z) && distToRiver(x, z) < 120) continue;
+      if (Q.ready && Math.hypot(x - Q.x, z - Q.z) < Q.r * 1.7) continue;
       let ok = true;
       for (const ap of aps) if (ap.mimic !== 'illusion' && Math.hypot(ap.x - x, ap.z - z) < FLAT_IN + 120) { ok = false; break; }
       if (ok) trees.push([x, h, z, 0.8 + hash2(cx + k, cz, 23) * (0.9 + fkx * 1.0)]);
@@ -442,6 +567,12 @@ const World = (function () {
     }
     updateWater(px, pz, t);
     updateSeaShips(px, pz, t);
+    const dmd = RIVER.dam ? Math.hypot(px - RIVER.dam.x, pz - RIVER.dam.z) : 1e9;
+    if (dmd < 9000 && !damGroup) { damGroup = Models.buildDam(RIVER.dam); scene.add(damGroup); } else if (dmd >= 9000 && damGroup) { scene.remove(damGroup); damGroup = null; }
+    if (damGroup) damGroup.userData.tick(t);
+    const qd = Math.hypot(px - Q.x, pz - Q.z);
+    if (qd < 9000 && !quarryGroup) { quarryGroup = Models.buildQuarry(Q, heightAt); scene.add(quarryGroup); } else if (qd >= 9000 && quarryGroup) { scene.remove(quarryGroup); quarryGroup = null; }
+    if (quarryGroup) quarryGroup.userData.tick(t);
     const pd = Math.hypot(px - PLATFORM.x, pz - PLATFORM.z);
     if (pd < 5200 && !platform) { platform = Models.buildPlatform(); platform.position.set(PLATFORM.x, 0, PLATFORM.z); platform.scale.setScalar(PLAT_S); scene.add(platform); }
     else if (pd >= 5200 && platform) { scene.remove(platform); platform = null; }
@@ -548,6 +679,7 @@ const World = (function () {
     return Math.max(1 - sstep(1500, 4800, d), 0.6 * regionK(B.storm, x, z), stormProfile(x, z));
   }
   function platformHit(x, y, z) {
+    if (damHit(x, y, z) || quarryHit(x, y, z)) return true;
     const lx = (x - PLATFORM.x) / PLAT_S, lz = (z - PLATFORM.z) / PLAT_S, ly = y / PLAT_S;
     if (Math.abs(lx) < 34 && Math.abs(lz) < 34 && ly < 62 && ly > -3) return true;
     if (Math.abs(lx) < 8 && lz > -2 && lz < 14 && ly < 125 && ly > -3) return true;
@@ -558,10 +690,51 @@ const World = (function () {
     return false;
   }
 
+  let damGroup = null, quarryGroup = null;
+  function buildRiverMesh() {
+    const pts = RIVER.pts, m = pts.length, pos = [], idx = [];
+    for (let i = 0; i < m; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(m - 1, i + 1)];
+      let tx = b.x - a.x, tz = b.z - a.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      const w = RIVER.w[i] * 0.94, y = RIVER.wl[i], nx = -tz, nz = tx;
+      pos.push(pts[i].x + nx * w, y, pts[i].z + nz * w, pts[i].x - nx * w, y, pts[i].z - nz * w);
+    }
+    for (let i = 0; i < m - 1; i++) { const a = 2 * i, b = 2 * i + 1, c = 2 * i + 2, d = 2 * i + 3; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color: 0x4a8fae, specular: 0xb8dcf0, shininess: 70, flatShading: true, side: THREE.DoubleSide }));
+    mesh.frustumCulled = false; scene.add(mesh);
+  }
+  function initFeatures() {
+    genRiver(); genTrack();
+    const q = pickQuarry(); Q.x = q.x; Q.z = q.z; Q.h = q.h; Q.ang = hash2(Math.floor(q.x), Math.floor(q.z), 55) * 6.28; Q.ready = true;
+    finishTrack();
+    buildRiverMesh();
+    const T = TRACK.tiles, wagons = [], signals = [];
+    for (const f of [0.16, 0.33, 0.5, 0.71, 0.86]) {
+      let i = Math.floor(T.length * f); while (i < T.length - 2 && (T[i].skip || T[i].bridge)) i++;
+      const t = T[i]; wagons.push({ x: t.x + Math.cos(t.yaw) * 7.5, y: t.y - 0.6, z: t.z - Math.sin(t.yaw) * 7.5, rx: 0.1, ry: t.yaw + (f * 7 % 1 - 0.5) * 0.5, rz: 0.35 + (f * 5 % 1) * 0.5 });
+    }
+    for (let i = 40; i < T.length; i += 74) { const t = T[i]; if (t.skip || t.bridge) continue; signals.push({ x: t.x + Math.cos(t.yaw) * 6, y: t.y, z: t.z - Math.sin(t.yaw) * 6, ry: t.yaw, rz: (i % 3 - 1) * 0.5, tilt: (hash2(i, 3, 9) - 0.5) * 0.4 }); }
+    const tg = Models.buildTrack(T, { groundAt: heightAt, wagons, signals }); scene.add(tg);
+    Q.exY = heightAt(Q.x + Math.cos(Q.ang) * 330 + Math.sin(Q.ang) * -250, Q.z - Math.sin(Q.ang) * 330 + Math.cos(Q.ang) * -250);
+  }
+  function damHit(x, y, z) {
+    const D = RIVER.dam; if (!D) return false;
+    const dx = x - D.x, dz = z - D.z, c = Math.cos(D.ang), sn = Math.sin(D.ang), lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    return Math.abs(lx) < D.len / 2 && Math.abs(lz) < D.thick / 2 + 12 && y < D.crest + 10 && y > D.base - 6;
+  }
+  function quarryHit(x, y, z) {
+    if (!Q.ready) return false; const dx = x - Q.x, dz = z - Q.z; if (dx * dx + dz * dz > 1600 * 1600) return false;
+    const c = Math.cos(Q.ang), sn = Math.sin(Q.ang), lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    if (Math.abs(lx - 1217) < 56 && Math.abs(lz) < 166 && y < Q.h + 110) return true;
+    if (Math.abs(lx - 1010) < 42 && Math.abs(lz + 150) < 32 && y < Q.h + 90) return true;
+    if (Math.abs(lx - 330) < 105 && Math.abs(lz + 250) < 105 && y < Q.exY + 105) return true;
+    return false;
+  }
   function init(sc) {
     scene = sc;
-    initShared(); initWater();
+    initShared(); initWater(); initFeatures();
   }
 
-  return { init, update, rainAt, seaCell, shipMimicNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
+  return { init, update, RIVER, TRACK, Q, rainAt, seaCell, shipMimicNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
 })();

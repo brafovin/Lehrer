@@ -1,6 +1,10 @@
 'use strict';
 /* FLEW BY – Low-Poly-Modelle: Flugzeuge, Flughäfen, Ziele, das Wesen */
 const Models = (function () {
+  function hash2(x, z, sd) {
+    let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul((sd | 0) + 1, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296;
+  }
   const lam = (c, ex) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, ex || {}));
   const bas = (c, ex) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, ex || {}));
   function mesh(geo, mat, x, y, z, rx, ry, rz) {
@@ -617,6 +621,188 @@ const Models = (function () {
     return g;
   }
 
+  /* ---------- Staudamm ---------- */
+  function buildDam(D) {
+    const g = new THREE.Group(); g.position.set(D.x, 0, D.z); g.rotation.y = D.ang;
+    const conc = lam(0x9aa0a4), dark = lam(0x30363c), steel = lam(0x56606a), win = bas(0xffc878, { fog: false });
+    const H = D.crest - D.base, cy = D.base + H / 2;
+    g.add(box(D.len, H, D.thick, conc, 0, cy, 0));
+    g.add(box(D.len + 4, 4, D.thick + 10, steel, 0, D.crest + 1, 0));                      // Krone mit Fahrbahn
+    for (let x = -D.len / 2 + 30; x <= D.len / 2 - 30; x += 60) g.add(box(10, H * 0.9, 14, conc, x, cy - H * 0.05, D.thick / 2 + 5));   // Strebepfeiler talseitig
+    // Wehr-Tore in der Mitte
+    for (let i = -3; i <= 3; i++) { g.add(box(26, 30, 6, dark, i * 34, D.crest - 22, -D.thick / 2 - 2)); g.add(box(4, 40, 8, steel, i * 34 + 17, D.crest - 16, -D.thick / 2 - 2)); }
+    // beleuchtete Fenster talseitig und auf der Krone
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 28; i++) { if ((i + r * 3) % 7 === 0) continue; g.add(box(5, 3.2, 0.6, win, -D.len / 2 + 40 + i * 24, D.crest - 14 - r * 14, D.thick / 2 + 10.3)); }
+    // Turm, Kraftwerk, Lampen
+    const tw = new THREE.Group(); tw.add(box(40, 46, 40, conc, 0, 23, 0)); tw.add(box(46, 8, 46, dark, 0, 48, 0));
+    for (let r = 0; r < 3; r++) for (const [wx, wz, ry] of [[0, 20.4, 0], [0, -20.4, 0], [20.4, 0, 1.57], [-20.4, 0, 1.57]]) tw.add(box(26, 4, 0.6, win, wx, 14 + r * 12, wz, 0, ry, 0));
+    tw.position.set(-D.len / 2 + 120, D.crest, 0); g.add(tw);
+    const ph = new THREE.Group(); ph.add(box(150, 40, 80, conc, 0, 20, 0)); ph.add(box(154, 5, 84, steel, 0, 42, 0));
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 10; i++) ph.add(box(7, 6, 0.6, win, -64 + i * 14, 14 + r * 14, -40.4));
+    ph.position.set(D.len / 2 - 220, D.base, D.thick / 2 + 90); g.add(ph);
+    for (let x = -D.len / 2 + 20; x <= D.len / 2 - 20; x += 80) { g.add(box(1.2, 14, 1.2, dark, x, D.crest + 9, 0)); const l = glowSprite(0xffc878, 36); l.position.set(x, D.crest + 17, 0); g.add(l); }
+    const gl = glowSprite(0xffb870, 700); gl.position.set(0, D.crest - 20, D.thick / 2 + 30); g.add(gl);
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(3, 6, 5), bas(0xff2a1a, { fog: false })); b1.position.set(-D.len / 2 + 120, D.crest + 56, 0); g.add(b1);
+    const b1g = glowSprite(0xff3322, 120); b1g.position.copy(b1.position); g.add(b1g);
+    g.userData.tick = function (t) { b1.visible = b1g.visible = (t % 2.0) < 0.4; };
+    return g;
+  }
+
+  /* ---------- Steinbruch ---------- */
+  function buildExcavator() {
+    const g = new THREE.Group();
+    const yel = lam(0xc7a22b), dark = lam(0x25292d), steel = lam(0x5b636b), rust = lam(0x7a4a32), win = bas(0xffc878, { fog: false });
+    for (const sx of [-1, 1]) { g.add(box(18, 12, 90, dark, sx * 24, 6, 0)); g.add(box(14, 4, 84, steel, sx * 24, 13, 0)); }
+    g.add(box(70, 16, 70, yel, 0, 24, 0)); g.add(box(44, 26, 44, yel, 0, 45, -6)); g.add(box(14, 10, 14, steel, 14, 64, -18)); g.add(box(12, 6, 0.6, win, 14, 64, -25.3));
+    // Hauptausleger zum Schaufelrad
+    const a = new THREE.Vector3(0, 60, -20), b = new THREE.Vector3(0, 52, -150);
+    g.add(strut(a, b, 5, yel)); g.add(strut(new THREE.Vector3(0, 74, -10), b, 2, steel)); g.add(strut(new THREE.Vector3(-8, 56, -20), new THREE.Vector3(-4, 52, -148), 2, steel)); g.add(strut(new THREE.Vector3(8, 56, -20), new THREE.Vector3(4, 52, -148), 2, steel));
+    g.add(box(4, 44, 4, steel, 0, 78, 4)); g.add(strut(new THREE.Vector3(0, 98, 4), a.clone().add(new THREE.Vector3(0, 4, -40)), 1.2, steel));
+    // Gegenausleger mit Gewicht
+    g.add(strut(new THREE.Vector3(0, 52, 20), new THREE.Vector3(0, 44, 110), 4, yel)); g.add(box(26, 22, 30, rust, 0, 34, 118));
+    // Abwurfausleger
+    g.add(strut(new THREE.Vector3(10, 40, 24), new THREE.Vector3(90, 30, 50), 5, steel)); g.add(box(8, 2, 70, dark, 60, 36, 40, 0, 0.35, 0));
+    // Schaufelrad (dreht um die Querachse)
+    const wheel = new THREE.Group(); wheel.position.set(0, 52, -156);
+    const R = 30;
+    for (let i = 0; i < 14; i++) {
+      const an = i / 14 * Math.PI * 2, c = new THREE.Group(); c.position.set(0, Math.cos(an) * R, Math.sin(an) * R); c.rotation.x = an;
+      c.add(box(12, 7, 10, rust, 0, 0, 0)); c.add(box(14, 2, 12, dark, 0, 4, 0)); wheel.add(c);
+    }
+    for (let i = 0; i < 6; i++) { const sp = box(3, 2 * R, 3, steel, 0, 0, 0); sp.rotation.x = i * Math.PI / 6; wheel.add(sp); }
+    wheel.add(mesh(new THREE.CylinderGeometry(7, 7, 20, 10).rotateZ(Math.PI / 2), steel, 0, 0, 0));
+    g.add(wheel); g.userData.wheel = wheel;
+    return g;
+  }
+  function buildSilo() {
+    const g = new THREE.Group();
+    const conc = lam(0xb4b2ab), band = lam(0x8c8a84), dark = lam(0x2a2e32);
+    g.add(mesh(new THREE.CylinderGeometry(22, 22, 62, 12), conc, 0, 45, 0));
+    for (const y of [24, 44, 64]) g.add(mesh(new THREE.CylinderGeometry(22.6, 22.6, 2.4, 12), band, 0, y, 0));
+    g.add(mesh(new THREE.CylinderGeometry(22, 6, 18, 12), band, 0, 5, 0));
+    g.add(mesh(new THREE.ConeGeometry(23, 12, 12), dark, 0, 82, 0));
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; g.add(box(3, 22, 3, band, Math.cos(a) * 17, -2, Math.sin(a) * 17)); }
+    g.add(box(4, 30, 3, dark, 24, 40, 0));
+    return g;
+  }
+  function buildHaulTruck() {
+    const g = new THREE.Group();
+    const yel = lam(0xc8a02a), dark = lam(0x1e2124), steel = lam(0x5b636b), win = bas(0xffc878, { fog: false });
+    g.add(box(18, 3, 40, dark, 0, 7, 0)); g.add(box(20, 9, 26, yel, 0, 12, 8, 0.0, 0, 0));
+    const bed = box(20, 6, 32, yel, 0, 17, 6, -0.22, 0, 0); g.add(bed); g.add(box(16, 10, 14, yel, 0, 15, -16)); g.add(box(14, 5, 0.5, win, 0, 17, -23.3));
+    for (const sx of [-1, 1]) for (const z of [-14, 10]) g.add(mesh(new THREE.CylinderGeometry(6.5, 6.5, 5, 10).rotateZ(Math.PI / 2), dark, sx * 11, 6.5, z));
+    return g;
+  }
+  function buildCrusher() {
+    const g = new THREE.Group();
+    const conc = lam(0x8f9296), dark = lam(0x2a2e32), rust = lam(0x7a4a32), win = bas(0xffc878, { fog: false });
+    g.add(box(70, 36, 50, conc, 0, 18, 0)); g.add(box(60, 20, 40, dark, 6, 46, 0)); g.add(box(24, 30, 24, rust, -26, 51, 0));
+    g.add(mesh(new THREE.CylinderGeometry(16, 6, 20, 8), dark, -26, 76, 0));
+    for (let i = 0; i < 6; i++) g.add(box(5, 4, 0.6, win, -26 + i * 10, 24, 25.4));
+    g.add(box(2, 60, 2, dark, 32, 30, 22)); for (let y = 6; y < 56; y += 6) g.add(box(5, 0.6, 0.6, dark, 32, y, 22));
+    return g;
+  }
+  function flood(h) { const g = new THREE.Group(); g.add(box(1.6, h, 1.6, lam(0x3a4047), 0, h / 2, 0)); g.add(box(7, 3, 2, bas(0xfff0c0, { fog: false }), 0, h + 1, 0)); const s = glowSprite(0xffe0a0, 90); s.position.y = h + 2; g.add(s); return g; }
+  function buildQuarry(Q, gf) {
+    const g = new THREE.Group(); const th = Q.ang, c = Math.cos(th), s = Math.sin(th);
+    const W = (lx, lz) => [Q.x + lx * c + lz * s, Q.z - lx * s + lz * c];
+    const put = (obj, lx, lz, dy, ry) => { const [wx, wz] = W(lx, lz); obj.position.set(wx, gf(wx, wz) + (dy || 0), wz); obj.rotation.y = th + (ry || 0); g.add(obj); return obj; };
+    const exc = put(buildExcavator(), 330, -250, -2, Math.PI * 0.9);
+    const silos = []; for (const [lx, lz] of [[1180, -130], [1180, 0], [1180, 130], [1255, -130], [1255, 0], [1255, 130]]) silos.push(put(buildSilo(), lx, lz, -1));
+    put(buildCrusher(), 1010, -150, -1, 0);
+    // Förderband: von der Grubensohle zu den Silos
+    const [ax, az] = W(420, -210), [bx, bz] = W(1160, -20);
+    const A = new THREE.Vector3(ax, gf(ax, az) + 26, az), Bv = new THREE.Vector3(bx, Q.h + 70, bz), dark = lam(0x23272b), steel = lam(0x666e76), belt = lam(0x111214);
+    g.add(strut(A, Bv, 7, steel)); g.add(strut(A.clone().add(new THREE.Vector3(0, 5, 0)), Bv.clone().add(new THREE.Vector3(0, 5, 0)), 4, belt));
+    const len = A.distanceTo(Bv), dir = Bv.clone().sub(A).normalize();
+    for (let d = 20; d < len; d += 42) { const p = A.clone().addScaledVector(dir, d), gg = gf(p.x, p.z); g.add(strut(new THREE.Vector3(p.x, p.y - 3, p.z), new THREE.Vector3(p.x, gg, p.z), 2.4, steel)); }
+    const rocks = new THREE.InstancedMesh(new THREE.BoxGeometry(5, 4, 5), lam(0x7e7b75), 46); rocks.frustumCulled = false; g.add(rocks);
+    // Oberes Verteilband über den Silos
+    const [sx, sz] = W(1180, -150), [ex, ez] = W(1255, 150), tp = Q.h + 92;
+    g.add(strut(new THREE.Vector3(sx, tp, sz), new THREE.Vector3(ex, tp, ez), 5, steel));
+    // Halden, Muldenkipper, Flutlicht, Container
+    for (const [lx, lz, r] of [[960, 170, 42], [1050, 230, 36], [900, 250, 30]]) { const pile = new THREE.Mesh(new THREE.ConeGeometry(r, r * 0.8, 8), lam(0x77746e)); put(pile, lx, lz, r * 0.4); }
+    for (const [lx, lz, ry] of [[520, 330, 0.6], [-430, 450, 2.1], [160, -590, 4.0], [-380, -430, 1.0]]) put(buildHaulTruck(), lx, lz, 0, ry);
+    const towers = []; for (const [lx, lz] of [[1010, 320], [-1010, 60], [30, 1010], [20, -1020], [-700, -740], [700, 760]]) towers.push(put(flood(38), lx, lz, 0));
+    for (let i = 0; i < 4; i++) put(box(14, 8, 6, lam(i % 2 ? 0x3d6a8a : 0x9a4a3a), 0, 0, 0), 1140 + i * 16, 280, 4);
+    const glow = glowSprite(0xffd890, 700); put(glow, 1100, 0, 90);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(2.5, 6, 5), bas(0xff2a1a, { fog: false })); put(beacon, 1180, 0, 94);
+    const bg = glowSprite(0xff3322, 90); bg.position.copy(beacon.position); g.add(bg);
+    const m4 = new THREE.Object3D();
+    g.userData.tick = function (t) {
+      exc.userData.wheel.rotation.x += 0.012;
+      for (let i = 0; i < 46; i++) { const f = ((i / 46) + t * 0.035) % 1; m4.position.copy(A).addScaledVector(dir, f * len); m4.position.y += 9; m4.updateMatrix(); rocks.setMatrixAt(i, m4.matrix); }
+      rocks.instanceMatrix.needsUpdate = true;
+      beacon.visible = bg.visible = (t % 1.7) < 0.35;
+    };
+    return g;
+  }
+
+  /* ---------- Stillgelegte Gleise ---------- */
+  function buildBoxcar() {
+    const g = new THREE.Group();
+    const rust = lam(0x6a4634), dark = lam(0x2a2321), snow = lam(0xe6edf3);
+    g.add(box(3.2, 3.4, 11, rust, 0, 2.6, 0)); g.add(box(3.4, 0.5, 11.4, dark, 0, 4.5, 0)); g.add(box(3.0, 0.3, 10.4, snow, 0, 4.9, 0));
+    g.add(box(0.3, 2.4, 3.2, dark, 1.65, 2.6, 0)); g.add(box(3.2, 0.5, 11, dark, 0, 0.8, 0));
+    for (const z of [-3.6, 3.6]) for (const sx of [-1, 1]) g.add(mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.35, 8).rotateZ(Math.PI / 2), dark, sx * 1.1, 0.55, z));
+    return g;
+  }
+  function buildTrack(tiles, extra) {
+    const G = new THREE.Group();
+    const railMat = lam(0x6c4c38), sleeperMat = lam(0x4a3a2e), ballastMat = lam(0x5d5a55), snowMat = lam(0xe8eef4);
+    const rails = [], sleepers = [], ballast = [], snows = [], d = new THREE.Object3D();
+    const rnd = (i, k) => hash2(i, k, 401);
+    const gapIdx = new Set();
+    // Zusammenbruch der Brücke: mittlere Kacheln der ersten Brücke fehlen
+    let bi = tiles.findIndex((t) => t.bridge);
+    if (bi >= 0) { let be = bi; while (be < tiles.length && tiles[be].bridge) be++; const mid = (bi + be) >> 1; for (let k = mid - 3; k <= mid + 3; k++) gapIdx.add(k); }
+    let runGap = 0;
+    tiles.forEach((t, i) => {
+      if (t.skip) return;
+      if (runGap > 0) { runGap--; return; }
+      if (!t.bridge && rnd(i, 1) < 0.012) { runGap = 4 + Math.floor(rnd(i, 2) * 8); return; }   // längere fehlende Abschnitte
+      if (gapIdx.has(i)) return;
+      const place = (arr, x, y, z, rx, ry, rz, sx, sy, sz) => { d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx || 1, sy || 1, sz || 1); d.updateMatrix(); arr.push(d.matrix.clone()); };
+      const cy = Math.cos(t.yaw), sy = Math.sin(t.yaw);     // Vorwärts (−Z) und Seite (+X)
+      const side = (o) => [t.x + cy * o, t.z - sy * o];
+      const base = [t.x, t.y, t.z];
+      const bent = rnd(i, 3) < 0.07, ruined = !!t.bridgeEdge;
+      if (!t.bridge) place(ballast, base[0], base[1] - 0.15, base[2], t.pitch, t.yaw, 0);
+      for (let k = -1; k <= 1; k++) {
+        if (rnd(i, 10 + k) < 0.22) continue;                                   // fehlende Schwelle
+        const ox = k * 8.6, p = [t.x + sy * ox, t.z + cy * ox];                 // entlang der Fahrtrichtung versetzt
+        place(sleepers, p[0], t.y + 0.25 - Math.sin(t.pitch) * ox * 0.0, p[1], t.pitch, t.yaw + (rnd(i, 20 + k) - 0.5) * 0.18, 0);
+        if (rnd(i, 30 + k) < 0.5) place(snows, p[0], t.y + 0.5, p[1], t.pitch, t.yaw, 0);
+      }
+      for (const so of [-1.8, 1.8]) {
+        if (rnd(i, so > 0 ? 40 : 41) < 0.1) continue;                         // fehlende Schiene
+        const sp = side(so);
+        const tilt = bent ? (rnd(i, 50) - 0.5) * 0.5 : 0, twist = ruined ? 0.5 * so : 0;
+        place(rails, sp[0], t.y + 0.55, sp[1], t.pitch + (ruined ? 0.25 : 0), t.yaw + tilt, twist);
+        if (rnd(i, 60) < 0.45) place(snows, sp[0], t.y + 0.88, sp[1], t.pitch, t.yaw, 0, 0.5, 1, 1);
+      }
+    });
+    const mk = (geo, mat, arr) => { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, arr.length)); arr.forEach((m, i) => im.setMatrixAt(i, m)); im.count = arr.length; im.frustumCulled = false; G.add(im); return im; };
+    mk(new THREE.BoxGeometry(0.34, 0.5, 26), railMat, rails);
+    mk(new THREE.BoxGeometry(6.4, 0.38, 1.2), sleeperMat, sleepers);
+    mk(new THREE.BoxGeometry(8.6, 0.4, 26.4), ballastMat, ballast);
+    mk(new THREE.BoxGeometry(6.0, 0.14, 1.1), snowMat, snows);
+    // Brückenpfeiler und Trägerreste
+    const pierM = lam(0x6e6a64), beamM = lam(0x4e4640);
+    tiles.forEach((t, i) => {
+      if (!t.bridge || t.skip) return;
+      if (i % 6 === 0 && extra && extra.groundAt) { const gy = extra.groundAt(t.x, t.z); const h = t.y - gy; if (h > 2) { const pier = mesh(new THREE.CylinderGeometry(2.6, 3.4, h, 7), pierM, t.x, gy + h / 2, t.z); G.add(pier); } }
+      if (!gapIdx.has(i) && i % 2 === 0) G.add(box(1.0, 1.6, 52, beamM, t.x, t.y - 1.1, t.z, 0, t.yaw, 0).translateX(0));
+    });
+    // Waggons (entgleist) und Signale
+    if (extra && extra.wagons) for (const w of extra.wagons) { const bc = buildBoxcar(); bc.position.set(w.x, w.y, w.z); bc.rotation.set(w.rx, w.ry, w.rz); G.add(bc); }
+    if (extra && extra.signals) for (const sg of extra.signals) {
+      const s = new THREE.Group(); s.add(box(0.5, 10, 0.5, lam(0x3a3f45), 0, 5, 0)); const arm = box(5, 0.5, 0.5, lam(0x7a4a32), 2, 9, 0, 0, 0, sg.rz); s.add(arm); s.add(box(1, 1.6, 0.6, lam(0x2a2e32), -0.8, 7.5, 0.3));
+      s.position.set(sg.x, sg.y, sg.z); s.rotation.y = sg.ry; s.rotation.z = sg.tilt; G.add(s);
+    }
+    return G;
+  }
+
   /* ---------- Ziele ---------- */
   function buildTarget() {
     const g = new THREE.Group();
@@ -850,5 +1036,5 @@ const Models = (function () {
     return g;
   }
 
-  return { buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  return { buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

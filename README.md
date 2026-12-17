@@ -23,3 +23,4 @@ Start: `index.html` im Browser öffnen (oder `python3 -m http.server` und http:/
 - Hangar mit 3D-Ansicht (Drehteller), Shop (Radar, Horizont und Bodenwarnung sind keine Standardausrüstung mehr; Fackeln, Reparaturkits; Umbauten: Waffen, Raketen, Bomben, Triebwerk, Panzerung, Frachtraum), Inventar mit Slots je nach Flugzeuggröße, Hülle/Reparatur, Flak bei Abschuss-Aufträgen. Leistung aller Flugzeuge generell gesenkt (Standardbewaffnung minimal).
 - Hinweis: Das Teile-System/Werkstatt wurde wieder entfernt; der Shop verkauft Ausrüstung, Verbrauchsgüter und Stufen-Umbauten.
 - Reparatursystem entfernt (Hülle wird beim Andocken kostenlos instand gesetzt); alle Flugzeuge haben Fackeln (F), Anzahl je nach Flugzeug.
+- Neue Orte: großer Steinbruch (Schaufelradbagger, Förderband, Silos, Brecher, Muldenkipper), Fluss mit beleuchtetem Staudamm samt Stausee, stillgelegte Bahnlinie mit Lücken, entgleisten Waggons und eingestürzter Brücke; alles auf Karte (M/G).

@@ -1178,6 +1178,13 @@
       const [x, y] = tf(ap.x, ap.z); c.fillStyle = mission && mission.dest.id === ap.id ? '#f1d36a' : '#e4eef6'; c.fillRect(x - 2.5, y - 2.5, 5, 5);
       c.font = '10px Courier New'; c.fillText(ap.name, x + 5, y + 3);
     }
+    c.lineJoin = 'round'; c.strokeStyle = 'rgba(90,170,220,.95)'; c.lineWidth = 2; c.beginPath();
+    World.RIVER.pts.forEach((q, i) => { const [x, y] = tf(q.x, q.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke();
+    c.strokeStyle = 'rgba(200,160,115,.95)'; c.lineWidth = 1.6; c.setLineDash([5, 4]); c.beginPath();
+    World.TRACK.mapPts.forEach((q, i) => { const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
+    { const [x, y] = tf(World.Q.x, World.Q.z); c.fillStyle = '#c9c1b0'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '12px Courier New'; c.fillStyle = '#e8e0d0'; c.fillText('STEINBRUCH', x + 8, y + 4); }
+    { const D = World.RIVER.dam, [x, y] = tf(D.x, D.z); c.fillStyle = '#9ad0ee'; c.fillRect(x - 6, y - 2, 12, 4); c.font = '12px Courier New'; c.fillText('STAUDAMM', x + 8, y - 4); }
+    { const q = World.TRACK.mapPts[Math.floor(World.TRACK.mapPts.length * 0.2)], [x, y] = tf(q[0], q[1]); c.fillStyle = 'rgba(210,175,135,.95)'; c.font = '11px Courier New'; c.fillText('STILLGELEGTE BAHNLINIE', x - 20, y - 6); }
     for (const e of World.EXTRA) { const [x, y] = tf(e.x, e.z); c.fillStyle = '#ffb860'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '11px Courier New'; c.fillText(e.name, x + 6, y + 4); }
     { const [x, y] = tf(World.PLATFORM.x, World.PLATFORM.z); c.fillStyle = '#ff9a3a'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '11px Courier New'; c.fillText('ÖLPLATTFORM', x + 6, y + 14); }
     { const [x, y] = tf(World.MEGA.x, World.MEGA.z); c.fillStyle = '#ff5a3a'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '12px Courier New'; c.fillText('MEGASTRUKTUR', x - 40, y - 10); }
@@ -1609,6 +1616,16 @@
       for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm]; const [x, y] = tf(bz.x, bz.z); c.fillText(NMS[nm] || 'NEBEL', x - 50, y); }
       { const zz = P.pos.z; const [x, y] = tf(World.coastX(zz) - 2500, zz); c.fillStyle = 'rgba(150,185,215,.9)'; c.fillText('KÜSTE / MEER', x - 50, y); }
       { const [x, y] = tf(0, -World.BORDER); c.fillStyle = 'rgba(255,120,100,.9)'; c.fillText('STURMGRENZE', x - 50, y - 6); }
+    }
+    {
+      c.lineJoin = 'round';
+      c.strokeStyle = 'rgba(90,170,220,.95)'; c.lineWidth = circle ? 1.5 : 2.5; c.beginPath();
+      World.RIVER.pts.forEach((q, i) => { const [x, y] = tf(q.x, q.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke();
+      c.strokeStyle = 'rgba(190,150,110,.9)'; c.lineWidth = circle ? 1 : 2; c.setLineDash([6, 4]); c.beginPath();
+      World.TRACK.mapPts.forEach((q, i) => { const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
+      const [qx, qy] = tf(World.Q.x, World.Q.z); c.fillStyle = '#b8b0a0'; c.fillRect(qx - 4, qy - 4, 8, 8);
+      const D = World.RIVER.dam, [dx2, dy2] = tf(D.x, D.z); c.fillStyle = '#9ad0ee'; c.fillRect(dx2 - 5, dy2 - 2, 10, 4);
+      if (!circle) { c.font = '13px Courier New'; c.fillStyle = '#d8d0c0'; c.fillText('STEINBRUCH', qx + 8, qy + 4); c.fillStyle = '#b0dcf5'; c.fillText('STAUDAMM', dx2 + 8, dy2 + 4); }
     }
     {
       const [x, y] = tf(World.PLATFORM.x, World.PLATFORM.z);
