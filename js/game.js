@@ -69,7 +69,8 @@
   /* ================= Speicher ================= */
   let save = { coins: 0, owned: { prop: true }, plane: 'prop', counter: 0 };
   try { const s = JSON.parse(localStorage.getItem('flewby.save')); if (s && s.owned) save = s; } catch (e) { }
-  save.gear = save.gear || {}; save.upg = save.upg || {}; save.inv = save.inv || {}; save.hp = save.hp || {};
+  save.gear = save.gear || {}; save.gearOff = save.gearOff || {}; save.upg = save.upg || {}; save.inv = save.inv || {}; save.hp = save.hp || {};
+  const gearOn = (id) => !!save.gear[id] && !save.gearOff[id];
   function persist() { try { localStorage.setItem('flewby.save', JSON.stringify(save)); } catch (e) { } }
 
   /* ================= Renderer ================= */
@@ -363,6 +364,8 @@
     if (e.code === 'KeyH' && started) { $('title').classList.toggle('hidden'); $('btnStart').textContent = 'WEITER'; }
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
     if (e.code === 'KeyT' && mode === 'flying') useRepair();
+    const gk = { Digit1: 'radar', Digit2: 'horizon', Digit3: 'gpws' }[e.code];
+    if (gk && started && save.gear[gk]) { save.gearOff[gk] = !save.gearOff[gk]; persist(); say(GEAR[gk].name + (save.gearOff[gk] ? ' aus' : ' an'), 'SYSTEM', 1.8); }
     if (e.code === 'KeyR' && mode === 'flying') fireMissile();
     if (e.code === 'KeyB' && mode === 'flying') dropBomb();
   });
@@ -554,7 +557,7 @@
       if (mission) h += '<small style="opacity:.6">Flugzeugwechsel ist während eines Auftrags gesperrt.</small>';
     } else if (menuTab === 'shop') {
       h += '<h4>AUSRÜSTUNG (für alle Flugzeuge)</h4>';
-      for (const id in GEAR) { const g = GEAR[id], own = save.gear[id]; h += '<div class="card"><div><h3>' + g.name + '</h3><small>' + g.desc + '</small></div><div class="row">' + (own ? '<span>GEKAUFT</span>' : '<span class="rw">● ' + g.price + '</span><button data-a="gear" data-v="' + id + '"' + (save.coins < g.price ? ' disabled' : '') + '>KAUFEN</button>') + '</div></div>'; }
+      for (const id in GEAR) { const g = GEAR[id], own = save.gear[id]; h += '<div class="card"><div><h3>' + g.name + '</h3><small>' + g.desc + '</small></div><div class="row">' + (own ? '<span style="opacity:.7">' + (gearOn(id) ? 'AN' : 'AUS') + '</span><button data-a="gtoggle" data-v="' + id + '">' + (gearOn(id) ? 'ABSCHALTEN' : 'EINSCHALTEN') + '</button>' : '<span class="rw">● ' + g.price + '</span><button data-a="gear" data-v="' + id + '"' + (save.coins < g.price ? ' disabled' : '') + '>KAUFEN</button>') + '</div></div>'; }
       const fs = freeSlots(P.key);
       h += '<h4>VERBRAUCHSGÜTER (Inventar ' + spec().name + ': ' + (spec().slots - freeSlots(P.key) - (mission ? CARGO_NEED[mission.type] : 0)) + '/' + spec().slots + ' belegt)</h4>';
       for (const id in ITEMS) { const it = ITEMS[id]; h += '<div class="card"><div><h3>' + it.name + ' <small>(im Inventar: ' + (invOf(P.key)[id] || 0) + ')</small></h3><small>' + it.desc + '</small></div><div class="row"><span class="rw">● ' + it.price + '</span><button data-a="item" data-v="' + id + '"' + (save.coins < it.price || fs < 1 && ((invOf(P.key)[id] || 0) % it.stack === 0) ? ' disabled' : '') + '>KAUFEN</button></div></div>'; }
@@ -596,6 +599,7 @@
     else if (a === 'take') { if (freeSlots(P.key) < CARGO_NEED[makeOffers(menuAp, P.key)[+v].type]) { menuNote = 'Nicht genug freie Slots im Inventar.'; renderMenu(); return; } const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
     else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); hvKey = v; menuNote = p.name + ' gekauft. Mit „Wählen“ aktivieren.'; updateCoins(); renderMenu(); } }
     else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); hvKey = v; P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
+    else if (a === 'gtoggle') { save.gearOff[v] = !save.gearOff[v]; persist(); menuNote = GEAR[v].name + (save.gearOff[v] ? ' abgeschaltet.' : ' eingeschaltet.'); renderMenu(); }
     else if (a === 'gear') { const g = GEAR[v]; if (save.coins >= g.price) { save.coins -= g.price; save.gear[v] = true; persist(); Snd.coin(); updateCoins(); menuNote = g.name + ' eingebaut.'; renderMenu(); } }
     else if (a === 'item') { const it = ITEMS[v]; if (save.coins >= it.price && (freeSlots(P.key) >= 1 || (invOf(P.key)[v] || 0) % it.stack !== 0)) { save.coins -= it.price; invOf(P.key)[v] = (invOf(P.key)[v] || 0) + it.pack; persist(); Snd.coin(); updateCoins(); menuNote = it.name + ' im Inventar.'; renderMenu(); } }
     else if (a === 'upg') { const l = lvl(P.key, v); const c = upgCost(P.key, v, l); if (save.coins >= c) { save.coins -= c; (save.upg[P.key] = save.upg[P.key] || {})[v] = l + 1; Snd.coin(); updateCoins(); refreshStats(); menuNote = UPG_NAMES[v] + ' Stufe ' + (l + 1) + ' eingebaut.'; renderMenu(); } }
@@ -1036,9 +1040,9 @@
   }
 
   // Ereignis-Regisseur
-  const EVENTS = [['smile', 1.6], ['radar', save.gear.radar ? 3 : 0], ['lights', 2], ['phantom', 1.5], ['silence', 1.5], ['glitch', 2], ['echo', 2]];
+  const EVENTS = [['smile', 1.6], ['radar', 3], ['lights', 2], ['phantom', 1.5], ['silence', 1.5], ['glitch', 2], ['echo', 2]];
   function directEvent() {
-    const pool = EVENTS.filter((e) => e[0] !== lastEv && !(e[0] === 'radar' && !save.gear.radar) && !(e[0] === 'smile' && smile.state) && !(e[0] === 'phantom' && phantom));
+    const pool = EVENTS.filter((e) => e[0] !== lastEv && !(e[0] === 'radar' && !gearOn('radar')) && !(e[0] === 'smile' && smile.state) && !(e[0] === 'phantom' && phantom));
     let r = Math.random() * pool.reduce((a, e) => a + e[1], 0), pick = pool[0][0];
     for (const e of pool) { r -= e[1]; if (r <= 0) { pick = e[0]; break; } }
     lastEv = pick;
@@ -1498,7 +1502,7 @@
     // Warnungen
     let warn = '';
     if (mode === 'flying') {
-      if (gpws && save.gear.gpws) warn = 'BODEN! HOCH!';
+      if (gpws && gearOn('gpws')) warn = 'BODEN! HOCH!';
       else if (borderK > 0.02) warn = 'STURMFRONT – UMKEHREN';
       else if (danger > 0.55) warn = 'ES IST NAH';
       else if (P.speed < sp.stall && !P.onGround) warn = 'ABRISS';
@@ -1665,11 +1669,11 @@
       scene.fog.far = Math.max(330, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8));
       scene.fog.near = 150 - Math.max(fogK * 0.9, stormK * 0.6) * 135;
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
-      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && !!save.gear.gpws });
+      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
-      $('radar').style.display = save.gear.radar ? '' : 'none'; $('horizon').style.display = save.gear.horizon ? '' : 'none';
-      if (save.gear.radar) { updateRadar(dt); drawRadar(); }
-      if (save.gear.horizon) drawHorizon();
+      $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
+      if (gearOn('radar')) { updateRadar(dt); drawRadar(); }
+      if (gearOn('horizon')) drawHorizon();
       fullT += dt; if (fullT > 0.4 && !$('fullmapWrap').classList.contains('hidden')) { drawFull(); fullT = 0; }
       if (showMap) drawMap(big, 18000, false, false);
       drawMap(mini, 7000, true, true);
