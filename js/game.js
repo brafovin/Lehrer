@@ -107,7 +107,7 @@
   const P = {
     pos: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0, speed: 0, throttle: 0, onGround: true,
     key: save.plane, vel: new THREE.Vector3(), airTime: 0,
-    ammo: { cannon: 0, missiles: 0, bombs: 0 }, flareCd: 0, quat: new THREE.Quaternion(), hp: 60, maxHp: 60
+    ammo: { cannon: 0, missiles: 0, bombs: 0 }, flares: 4, flareCd: 0, quat: new THREE.Quaternion(), hp: 60, maxHp: 60
   };
   let stormK = 0, borderK = 0, stormT = 0, lightT = 3, stormWarned = false;
   let mode = 'title'; // title | docked | flying | dead
@@ -118,10 +118,8 @@
 
   /* ----- Aufrüstung, Inventar, Gesundheit ----- */
   const BUILD = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber };
-  const ITEMS = {
-    flare: { name: 'Leuchtfackeln', stack: 6, price: 12, pack: 6, desc: '6 Fackeln (1 Slot). Taste F wirft eine. Sie brennen hell.' },
-    repair: { name: 'Reparaturkit', stack: 2, price: 25, pack: 1, desc: 'Stellt 40 % Hülle wieder her. Taste T. Zwei pro Slot.' }
-  };
+  const ITEMS = {};   // keine Verbrauchsgüter mehr
+  const FLARES = { prop: 4, biplane: 4, huey: 8, tiger: 10, jet: 8, stealth: 6, bomber: 12, sr71: 10 };
   const GEAR = {
     radar: { name: 'Radar', price: 60, desc: 'Radarschirm für das Cockpit.' },
     horizon: { name: 'Künstlicher Horizont', price: 40, desc: 'Lage-Anzeige für Nick- und Rollwinkel.' },
@@ -156,6 +154,7 @@
     e.missiles = b.msl ? b.msl[lvl(key, 'missiles')] : 0;
     e.bombs = b.bmb ? b.bmb[lvl(key, 'bombs')] : 0;
     e.gunner = !!b.gunnerUpg && lvl(key, 'gunner') > 0;
+    e.flares = FLARES[key] || 4;
     return (effCache[key] = e);
   }
   function invOf(key) { return save.inv[key] || (save.inv[key] = {}); }
@@ -178,6 +177,7 @@
     P.ammo.cannon = spec().gun ? spec().gun.ammo : 0;
     P.ammo.missiles = spec().missiles || 0;
     P.ammo.bombs = spec().bombs || 0;
+    P.flares = spec().flares || 0;
   }
   function runwayStart(ap) {
     if (ap.sea && ap.shape === 'circle') return { x: ap.x, z: ap.z, yaw: 0 };
@@ -364,7 +364,6 @@
     if (e.code === 'KeyV') { look.y = 0; look.p = 0; }
     if (e.code === 'KeyH' && started) { $('title').classList.toggle('hidden'); $('btnStart').textContent = 'WEITER'; }
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
-    if (e.code === 'KeyT' && mode === 'flying') useRepair();
     const gk = { Digit1: 'radar', Digit2: 'horizon', Digit3: 'gpws' }[e.code];
     if (gk && started && save.gear[gk]) { save.gearOff[gk] = !save.gearOff[gk]; persist(); say(GEAR[gk].name + (save.gearOff[gk] ? ' aus' : ' an'), 'SYSTEM', 1.8); }
     if (e.code === 'KeyR' && mode === 'flying') fireMissile();
@@ -525,9 +524,8 @@
     el.classList.toggle('hv', hv); document.body.classList.toggle('hv', hv);
     const prevKey = hvKey || P.key;
     if (hv) hangarShow(prevKey);
-    const cost = Math.ceil((P.maxHp - P.hp) / 6);
     let h = '<div class="panel"><div class="top"><h2>' + ap.name.toUpperCase() + '</h2><div><span style="color:#f1d36a">● ' + save.coins + '</span> &nbsp; ' + spec().name + ' &nbsp; HÜLLE ' + Math.round(P.hp) + '/' + P.maxHp +
-      (P.hp < P.maxHp - 0.5 ? ' <button data-a="repair" style="font-size:11px;padding:2px 8px"' + (save.coins < cost ? ' disabled' : '') + '>REPARIEREN ● ' + cost + '</button>' : '') + '</div></div>';
+      '</div></div>';
     if (menuNote) h += '<div class="card sel"><div>' + menuNote + '</div></div>';
     const tb = (id, n) => '<button data-a="tab" data-v="' + id + '" class="' + (menuTab === id ? 'on' : '') + '">' + n + '</button>';
     h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button></div><div class="tabs">' + tb('jobs', 'AUFTRÄGE') + tb('hangar', 'HANGAR') + tb('shop', 'SHOP') + tb('inv', 'INVENTAR') + '<button data-a="go">STARTEN ▶</button></div>';
@@ -559,9 +557,6 @@
     } else if (menuTab === 'shop') {
       h += '<h4>AUSRÜSTUNG (für alle Flugzeuge)</h4>';
       for (const id in GEAR) { const g = GEAR[id], own = save.gear[id]; h += '<div class="card"><div><h3>' + g.name + '</h3><small>' + g.desc + '</small></div><div class="row">' + (own ? '<span style="opacity:.7">' + (gearOn(id) ? 'AN' : 'AUS') + '</span><button data-a="gtoggle" data-v="' + id + '">' + (gearOn(id) ? 'ABSCHALTEN' : 'EINSCHALTEN') + '</button>' : '<span class="rw">● ' + g.price + '</span><button data-a="gear" data-v="' + id + '"' + (save.coins < g.price ? ' disabled' : '') + '>KAUFEN</button>') + '</div></div>'; }
-      const fs = freeSlots(P.key);
-      h += '<h4>VERBRAUCHSGÜTER (Inventar ' + spec().name + ': ' + (spec().slots - freeSlots(P.key) - (mission ? CARGO_NEED[mission.type] : 0)) + '/' + spec().slots + ' belegt)</h4>';
-      for (const id in ITEMS) { const it = ITEMS[id]; h += '<div class="card"><div><h3>' + it.name + ' <small>(im Inventar: ' + (invOf(P.key)[id] || 0) + ')</small></h3><small>' + it.desc + '</small></div><div class="row"><span class="rw">● ' + it.price + '</span><button data-a="item" data-v="' + id + '"' + (save.coins < it.price || fs < 1 && ((invOf(P.key)[id] || 0) % it.stack === 0) ? ' disabled' : '') + '>KAUFEN</button></div></div>'; }
       h += '<h4>UMBAUTEN für ' + spec().name + '</h4>';
       for (const u of upgradesFor(P.key)) {
         const l = lvl(P.key, u.id), full = l >= u.max, c = full ? 0 : upgCost(P.key, u.id, l);
@@ -578,7 +573,7 @@
       h += '</div>';
       if (mission) h += '<small style="opacity:.7">Auftragsfracht belegt ' + cargo + ' Slot(s).</small>';
       for (const id in inv) h += '<div class="card"><div><h3>' + ITEMS[id].name + ' × ' + inv[id] + '</h3><small>' + ITEMS[id].desc + '</small></div><button data-a="drop" data-v="' + id + '">1 ABLEGEN</button></div>';
-      if (!Object.keys(inv).length) h += '<div class="card"><div>Das Inventar ist leer. Im Shop gibt es Fackeln und Reparaturkits.</div></div>';
+      if (!Object.keys(inv).length) h += '<div class="card"><div>Hier liegt nur deine Auftragsfracht. Sonst ist der Laderaum leer.</div></div>';
     }
     h += '</div>';
     if (hv) h += statsBox(prevKey);
@@ -602,17 +597,15 @@
     else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); hvKey = v; P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
     else if (a === 'gtoggle') { save.gearOff[v] = !save.gearOff[v]; persist(); menuNote = GEAR[v].name + (save.gearOff[v] ? ' abgeschaltet.' : ' eingeschaltet.'); renderMenu(); }
     else if (a === 'gear') { const g = GEAR[v]; if (save.coins >= g.price) { save.coins -= g.price; save.gear[v] = true; persist(); Snd.coin(); updateCoins(); menuNote = g.name + ' eingebaut.'; renderMenu(); } }
-    else if (a === 'item') { const it = ITEMS[v]; if (save.coins >= it.price && (freeSlots(P.key) >= 1 || (invOf(P.key)[v] || 0) % it.stack !== 0)) { save.coins -= it.price; invOf(P.key)[v] = (invOf(P.key)[v] || 0) + it.pack; persist(); Snd.coin(); updateCoins(); menuNote = it.name + ' im Inventar.'; renderMenu(); } }
     else if (a === 'upg') { const l = lvl(P.key, v); const c = upgCost(P.key, v, l); if (save.coins >= c) { save.coins -= c; (save.upg[P.key] = save.upg[P.key] || {})[v] = l + 1; Snd.coin(); updateCoins(); refreshStats(); menuNote = UPG_NAMES[v] + ' Stufe ' + (l + 1) + ' eingebaut.'; renderMenu(); } }
     else if (a === 'drop') { const inv = invOf(P.key); if (inv[v]) { inv[v]--; if (!inv[v]) delete inv[v]; persist(); renderMenu(); } }
-    else if (a === 'repair') { const c = Math.ceil((P.maxHp - P.hp) / 6); if (save.coins >= c) { save.coins -= c; P.hp = P.maxHp; save.hp[P.key] = P.hp; persist(); Snd.coin(); updateCoins(); menuNote = 'Repariert.'; renderMenu(); } }
   });
   function undock() {
     mode = 'flying'; dockLock = true; look.y = 0; look.p = 0; lookBlock = performance.now() + 300; lockPtr();
     $('fade').style.opacity = 0;
   }
   function dock(ap) {
-    mode = 'docked'; unlockPtr(); P.speed = 0; P.throttle = 0; lastDock = ap; refill(); clearFlak(); save.hp[P.key] = P.hp; persist();
+    mode = 'docked'; unlockPtr(); P.speed = 0; P.throttle = 0; lastDock = ap; refill(); clearFlak(); P.hp = P.maxHp; save.hp[P.key] = P.hp; persist();
     cr.active = false; cr.cool = 110 + Math.random() * 90; cr.mesh.visible = false; clearEvents();
     let note = '';
     if (mission && mission.dest.id === ap.id) {
@@ -639,12 +632,6 @@
   function refreshStats() {
     const old = P.maxHp; delete effCache[P.key]; const e = eff(P.key);
     P.maxHp = e.maxHp; P.hp = Math.min(P.maxHp, P.hp + Math.max(0, P.maxHp - old)); save.hp[P.key] = P.hp; refill(); persist();
-  }
-  function useRepair() {
-    if (mode !== 'flying') return;
-    if (P.hp >= P.maxHp) { say('Hülle ist intakt.', 'SYSTEM', 2); return; }
-    if (!invTake('repair')) { say('Kein Reparaturkit im Inventar.', 'SYSTEM', 2); return; }
-    P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.4); say('Notreparatur: Hülle ' + Math.round(P.hp) + '/' + P.maxHp, 'SYSTEM', 3);
   }
   // Flak der Stellungen
   const flak = [];
@@ -724,7 +711,8 @@
   }
   function fireFlare() {
     if (P.flareCd > 0 || mode !== 'flying') return;
-    if (!invTake('flare')) { say('Keine Leuchtfackeln im Inventar.', 'SYSTEM', 2); return; }
+    if (P.flares <= 0) { say('Keine Leuchtfackeln mehr.', 'SYSTEM', 2); return; }
+    P.flares--;
     P.flareCd = 5;
     const g = Models.glowSprite(0xffe0a0, 90); g.position.copy(P.pos).addScaledVector(forward(new THREE.Vector3()), -12);
     scene.add(g);
@@ -1511,7 +1499,7 @@
     if (spec().missiles) sw.push('RAKETEN ' + P.ammo.missiles);
     if (spec().bombs) sw.push('BOMBEN ' + P.ammo.bombs);
     w = sw.join('<br>');
-    w += (w ? '<br>' : '') + 'FACKELN ' + invCount('flare') + (P.flareCd > 0 ? ' (' + Math.ceil(P.flareCd) + 's)' : '') + '<br>REPARATUR ' + invCount('repair');
+    w += (w ? '<br>' : '') + 'FACKELN ' + P.flares + (P.flareCd > 0 ? ' (' + Math.ceil(P.flareCd) + 's)' : '');
     $('weapons').innerHTML = w;
     // Auftrag
     let mb = '<b>KEIN AUFTRAG</b><br>Landen und Menü öffnen.';
