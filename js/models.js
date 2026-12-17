@@ -337,12 +337,24 @@ const Models = (function () {
     const pg = new THREE.ExtrudeGeometry(ps, { depth: 0.2, bevelEnabled: false }); pg.rotateX(-Math.PI / 2);
     g.add(mesh(pg, skin, 0, 0.12, 0));
     g.add(box(4.4, 0.1, 0.9, dark, 0, 0.36, 8.0)); g.add(box(4.6, 0.08, 0.3, metal, 0, 0.34, 9.0));
-    // --- Kanzel: mehrere flache Scheiben mit Rahmen ---
-    g.add(box(1.5, 0.08, 2.0, glass, 0, 1.78, -6.1, 0.55, 0, 0));
-    g.add(box(1.5, 0.08, 1.4, glass, 0, 2.05, -4.5, 0.12, 0, 0));
-    for (const sx of [-1, 1]) { g.add(box(0.08, 0.7, 2.6, glass, sx * 0.9, 1.7, -4.6, 0, 0, sx * -0.55)); g.add(box(0.08, 0.5, 1.6, glass, sx * 0.55, 1.95, -6.2, 0.35, sx * 0.4, sx * -0.35)); }
-    for (const [z, y, r] of [[-5.4, 1.95, 0.35], [-3.7, 2.06, 0.1]]) g.add(box(1.7, 0.06, 0.1, dark, 0, y, z, r, 0, 0));
-    g.add(box(0.07, 0.07, 3.6, dark, 0, 2.08, -4.6, 0.12, 0, 0));
+    // --- Kanzel: erhabene, facettierte Verglasung (goldgetönt) mit Rahmen ---
+    {
+      const gold = new THREE.MeshLambertMaterial({ color: 0x4a3c14, flatShading: true, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
+      const bY = 1.55, tY = 2.5;
+      const b = { FL: [-0.55, bY, -6.8], FR: [0.55, bY, -6.8], MR: [1.2, bY, -4.8], RR: [1.0, bY, -2.8], RL: [-1.0, bY, -2.8], ML: [-1.2, bY, -4.8] };
+      const t = { FL: [-0.42, tY, -5.5], FR: [0.42, tY, -5.5], RR: [0.6, tY + 0.04, -3.5], RL: [-0.6, tY + 0.04, -3.5] };
+      const polys = [[b.FL, b.FR, t.FR, t.FL], [b.FR, b.MR, t.FR], [b.MR, b.RR, t.RR, t.FR], [b.RR, b.RL, t.RL, t.RR], [b.RL, b.ML, t.FL, t.RL], [b.ML, b.FL, t.FL], [t.FL, t.FR, t.RR, t.RL]];
+      const pv = [], pi = [];
+      polys.forEach((poly) => { const base = pv.length / 3; poly.forEach((q) => pv.push(q[0], q[1], q[2])); for (let k = 1; k < poly.length - 1; k++) pi.push(base, base + k, base + k + 1); });
+      const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pv, 3)); cg.setIndex(pi); cg.computeVertexNormals();
+      g.add(new THREE.Mesh(cg, gold));
+      const V = (q) => new THREE.Vector3(q[0], q[1], q[2]);
+      const fr = [[b.FL, t.FL], [b.FR, t.FR], [b.MR, t.FR], [b.MR, t.RR], [b.RR, t.RR], [b.RL, t.RL], [b.ML, t.RL], [b.ML, t.FL], [t.FL, t.FR], [t.FR, t.RR], [t.RR, t.RL], [t.RL, t.FL], [b.FL, b.FR], [b.FR, b.MR], [b.MR, b.RR], [b.RR, b.RL], [b.RL, b.ML], [b.ML, b.FL]];
+      for (const [p1, p2] of fr) g.add(strut(V(p1), V(p2), 0.07, dark));
+      g.add(strut(V([0, bY, -6.8]), V([0, tY, -5.5]), 0.06, dark));                         // Mittelstrebe der Frontscheibe
+      g.add(box(2.0, 0.5, 1.7, panel, 0, 1.75, -2.1, -0.28, 0, 0));                         // Kanzelverkleidung dahinter
+      g.add(box(1.2, 0.06, 0.8, dark, 0, 1.58, -7.3, 0.12, 0, 0));
+    }
     // --- Einlassgitter (Schlitze) beidseits hinter der Kanzel ---
     for (const sx of [-1, 1]) {
       g.add(box(1.05, 0.05, 3.4, dark, sx * 1.75, 1.5, -0.1, 0, 0, sx * 0.3));
@@ -365,7 +377,7 @@ const Models = (function () {
     }
     g.add(box(0.12, 1.1, 0.12, dark, 0, -0.9, -6.2)); g.add(wheel(0.4, 0.25, dark, 0, -1.45, -6.2));
     g.add(box(1.1, 0.04, 4.6, metal, 0, -0.78, -0.2));
-    return { group: g, props: [], propSpeed: 0, gearY: 2.0, afterburner: null, radius: 10, camDist: 34, camUp: 9, eye: [0, 2.1, -5.2] };
+    return { group: g, props: [], propSpeed: 0, gearY: 2.0, afterburner: null, radius: 10, camDist: 34, camUp: 9, eye: [0, 2.2, -5.4] };
   }
 
   /* ---------- Flughafen ---------- */
