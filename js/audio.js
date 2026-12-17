@@ -105,6 +105,7 @@ const Snd = (function () {
     coin() { if (!ctx) return; const t = ctx.currentTime; tone(880, t, 0.25, 0.08, 'triangle', true); tone(1320, t + 0.1, 0.4, 0.08, 'triangle', true); },
     duck(sec) { if (!ctx) return; const t = ctx.currentTime; master.gain.setTargetAtTime(0.02, t, 0.15); master.gain.setTargetAtTime(0.7, t + sec, 0.6); },
     ping() { if (!ctx) return; const t = ctx.currentTime; tone(98, t, 1.8, 0.09, 'sine', true); },
+    hit() { burst(0.25, 0.35, 900, 120, 'lowpass'); },
     thunder() { burst(3.2, 0.55, 700, 35, 'lowpass'); },
     mute(on) { if (master) master.gain.value = on ? 0 : 0.7; }
   };

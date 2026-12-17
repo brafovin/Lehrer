@@ -5,50 +5,55 @@
   const $ = (id) => document.getElementById(id);
 
   /* ================= Daten ================= */
+  const PW = 0.82;   // allgemeine Leistungsdämpfung aller Flugzeuge
   const PLANES = {
     prop: {
-      name: 'Raider R-1', desc: 'Kleines Propellerflugzeug. Passagiere (immer nur einer) und Pakete. Robust, langsam, treu.',
+      name: 'Raider R-1', desc: 'Kleines Propellerflugzeug. Passagiere und Pakete. Robust, langsam, unbewaffnet.',
       price: 0, maxSpeed: 90, cruise: 64, stall: 26, takeoff: 34, accel: 14, grav: 24,
-      pitchRate: 1.0, rollRate: 2.1, yawRate: 0.45, turn: 0.95, missions: ['passenger', 'small'], kind: 'prop'
+      pitchRate: 1.0, rollRate: 2.1, yawRate: 0.45, turn: 0.95, missions: ['passenger', 'small'], kind: 'prop',
+      hp: 60, slots: 2, gunPod: true
     },
     biplane: {
-      name: 'Sperling Dr-2', desc: 'Offener Doppeldecker mit Maschinengewehr. Etwas schneller als der Raider. Passagier, Paket oder Abschuss.',
+      name: 'Sperling Dr-2', desc: 'Offener Doppeldecker mit leichtem MG. Etwas schneller als der Raider.',
       price: 20, maxSpeed: 102, cruise: 74, stall: 24, takeoff: 30, accel: 16, grav: 24,
       pitchRate: 1.15, rollRate: 2.4, yawRate: 0.5, turn: 1.0, missions: ['passenger', 'small', 'shoot'], kind: 'prop',
-      gun: { cd: 0.1, dmg: 12, ammo: 400, spread: 16, name: 'MG' }
+      hp: 55, slots: 2, gunBase: { cd: 0.11, dmg: 10, ammo: 160, spread: 16, name: 'MG' }
     },
     jet: {
-      name: 'Gespenst PH-4', desc: 'Schneller Jäger. Kleine Fracht liefern oder Stellungen mit Kanone und Raketen zerstören.',
+      name: 'Gespenst PH-4', desc: 'Schneller Jäger mit Bordkanone. Raketen sind nachrüstbar.',
       price: 90, maxSpeed: 185, cruise: 130, stall: 55, takeoff: 72, accel: 38, grav: 30,
       pitchRate: 1.15, rollRate: 2.6, yawRate: 0.35, turn: 0.85, missions: ['small', 'shoot'], kind: 'jet',
-      gun: { cd: 0.07, dmg: 22, ammo: 500, spread: 12, name: 'KANONE' }, missiles: 8
+      hp: 80, slots: 3, gunBase: { cd: 0.08, dmg: 18, ammo: 260, spread: 12, name: 'KANONE' }, msl: [0, 2, 4, 8]
     },
     stealth: {
-      name: 'Nachtfalke N-117', desc: 'Eckiger Tarnkappenjäger. Extrem schnell, aber ohne jede Bewaffnung. Kleine Fracht, so schnell wie nie.',
+      name: 'Nachtfalke N-117', desc: 'Eckiger Tarnkappenjäger. Sehr schnell, ohne Waffen; interne Raketenschächte nachrüstbar.',
       price: 230, maxSpeed: 235, cruise: 170, stall: 70, takeoff: 88, accel: 46, grav: 32,
-      pitchRate: 1.1, rollRate: 2.4, yawRate: 0.3, turn: 0.85, missions: ['small'], kind: 'jet'
+      pitchRate: 1.1, rollRate: 2.4, yawRate: 0.3, turn: 0.85, missions: ['small'], kind: 'jet',
+      hp: 70, slots: 3, msl: [0, 2, 4, 6]
     },
     huey: {
-      name: 'Huey UH-1', desc: 'Transporthubschrauber-Klassiker. Passagier, Paket oder große Fracht. Schweben, drehen, überall landen.',
+      name: 'Huey UH-1', desc: 'Transporthubschrauber-Klassiker mit großem Laderaum. Schweben, drehen, überall landen.',
       price: 45, maxSpeed: 72, cruise: 54, maxFwd: 72, climb: 20, stall: 0, takeoff: 0, accel: 0, grav: 0,
-      pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true
+      pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true,
+      hp: 100, slots: 8, gunPod: true, msl: [0, 4, 8, 12]
     },
     tiger: {
-      name: 'Tiger KH-9', desc: 'Kampfhubschrauber. Die Kanone folgt deiner Maus, dazu Raketen. Abschuss oder Pakete.',
+      name: 'Tiger KH-9', desc: 'Kampfhubschrauber. Die Kanone folgt deiner Maus; Raketen nachrüstbar.',
       price: 130, maxSpeed: 88, cruise: 64, maxFwd: 88, climb: 24, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['shoot', 'small'], kind: 'prop', heli: true,
-      gun: { cd: 0.07, dmg: 20, ammo: 500, spread: 7, name: 'KANONE (Maus)', turret: true }, missiles: 14
+      hp: 120, slots: 3, gunBase: { cd: 0.08, dmg: 16, ammo: 220, spread: 8, name: 'KANONE (Maus)', turret: true }, msl: [0, 4, 8, 14]
     },
     sr71: {
-      name: 'Schwarzvogel SR-71', desc: 'Extrem schnell und voll bewaffnet: Kanone, Raketen und Bomben. Fliegt alle Auftragsarten.',
+      name: 'Schwarzvogel SR-71', desc: 'Extrem schnell. Leichte Kanone ab Werk; Raketen und Bomben nachrüstbar. Fliegt alle Auftragsarten.',
       price: 320, maxSpeed: 330, cruise: 250, stall: 85, takeoff: 100, accel: 60, grav: 36,
       pitchRate: 0.95, rollRate: 2.0, yawRate: 0.3, turn: 0.8, missions: ['passenger', 'small', 'large', 'shoot', 'bomb'], kind: 'jet',
-      gun: { cd: 0.06, dmg: 24, ammo: 600, spread: 10, name: 'KANONE' }, missiles: 12, bombs: 10
+      hp: 130, slots: 6, gunBase: { cd: 0.07, dmg: 20, ammo: 260, spread: 10, name: 'KANONE' }, msl: [0, 4, 8, 12], bmb: [0, 3, 6, 10]
     },
     bomber: {
-      name: 'Festung B-17', desc: 'Schwerer Bomber. Große Fracht oder Bombenteppiche auf feindliche Stellungen.',
+      name: 'Festung B-17', desc: 'Schwerer Bomber mit riesigem Frachtraum. Heckschütze und mehr Bomben nachrüstbar.',
       price: 170, maxSpeed: 108, cruise: 78, stall: 36, takeoff: 44, accel: 10, grav: 22,
-      pitchRate: 0.7, rollRate: 1.3, yawRate: 0.3, turn: 0.7, missions: ['large', 'bomb'], kind: 'bomber', bombs: 18
+      pitchRate: 0.7, rollRate: 1.3, yawRate: 0.3, turn: 0.7, missions: ['large', 'bomb'], kind: 'bomber',
+      hp: 220, slots: 14, bmb: [6, 12, 18, 24], gunnerUpg: true
     }
   };
   const MTYPES = {
@@ -64,6 +69,7 @@
   /* ================= Speicher ================= */
   let save = { coins: 0, owned: { prop: true }, plane: 'prop', counter: 0 };
   try { const s = JSON.parse(localStorage.getItem('flewby.save')); if (s && s.owned) save = s; } catch (e) { }
+  save.gear = save.gear || {}; save.upg = save.upg || {}; save.inv = save.inv || {}; save.hp = save.hp || {};
   function persist() { try { localStorage.setItem('flewby.save', JSON.stringify(save)); } catch (e) { } }
 
   /* ================= Renderer ================= */
@@ -100,7 +106,7 @@
   const P = {
     pos: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0, speed: 0, throttle: 0, onGround: true,
     key: save.plane, vel: new THREE.Vector3(), airTime: 0,
-    ammo: { cannon: 0, missiles: 0, bombs: 0 }, flareCd: 0, quat: new THREE.Quaternion()
+    ammo: { cannon: 0, missiles: 0, bombs: 0 }, flareCd: 0, quat: new THREE.Quaternion(), hp: 60, maxHp: 60
   };
   let stormK = 0, borderK = 0, stormT = 0, lightT = 3, stormWarned = false;
   let mode = 'title'; // title | docked | flying | dead
@@ -109,13 +115,62 @@
   const camQuat = new THREE.Quaternion();
   const keys = {};
 
-  function spec() { return PLANES[P.key]; }
+  /* ----- Aufrüstung, Inventar, Gesundheit ----- */
+  const BUILD = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber };
+  const ITEMS = {
+    flare: { name: 'Leuchtfackeln', stack: 6, price: 12, pack: 6, desc: '6 Fackeln (1 Slot). F wirft eine, lenkt die Entität ab.' },
+    repair: { name: 'Reparaturkit', stack: 2, price: 25, pack: 1, desc: 'Stellt 40 % Hülle wieder her. Taste T. Zwei pro Slot.' }
+  };
+  const GEAR = {
+    radar: { name: 'Radar', price: 60, desc: 'Radarschirm im Cockpit. Zeigt Ziele, Plattformen und manchmal Dinge, die nicht da sind.' },
+    horizon: { name: 'Künstlicher Horizont', price: 40, desc: 'Lage-Anzeige für Nick- und Rollwinkel.' },
+    gpws: { name: 'Bodenwarnsystem', price: 50, desc: 'Warnt vor Gelände und Wasser vor dir.' }
+  };
+  const UPG_BASE = { gun: 40, missiles: 55, bombs: 50, gunner: 90, engine: 70, armor: 50, cargo: 35 };
+  const UPG_NAMES = { gun: 'Bordwaffe', missiles: 'Raketen', bombs: 'Bomben', gunner: 'Heckschütze', engine: 'Triebwerk', armor: 'Panzerung', cargo: 'Frachtraum' };
+  const GUN_AM = [1, 1.6, 2.4, 3.4], GUN_DM = [1, 1.12, 1.25, 1.4], POD_AM = [0, 1, 1.8, 2.6], POD_DM = [0, 1, 1.15, 1.3];
+  const effCache = {};
+  const lvl = (key, id) => ((save.upg[key] || {})[id]) || 0;
+  function upgradesFor(key) {
+    const b = PLANES[key], out = [];
+    if (b.gunBase || b.gunPod) out.push({ id: 'gun', max: 3 });
+    if (b.msl) out.push({ id: 'missiles', max: b.msl.length - 1 });
+    if (b.bmb) out.push({ id: 'bombs', max: b.bmb.length - 1 });
+    if (b.gunnerUpg) out.push({ id: 'gunner', max: 1 });
+    out.push({ id: 'engine', max: 3 }, { id: 'armor', max: 3 }, { id: 'cargo', max: 3 });
+    return out;
+  }
+  function upgCost(key, id, level) { const m = 0.6 + PLANES[key].price / 200; return Math.max(10, Math.round(UPG_BASE[id] * (level + 1) * m / 5) * 5); }
+  function eff(key) {
+    if (effCache[key]) return effCache[key];
+    const b = PLANES[key], e = Object.assign({}, b), en = lvl(key, 'engine'), sc = PW * (1 + 0.06 * en);
+    e.maxSpeed = b.maxSpeed * sc; e.cruise = b.cruise * sc; e.stall = b.stall * PW; e.takeoff = b.takeoff * PW; e.accel = b.accel * (0.85 + 0.05 * en);
+    if (b.heli) { e.maxFwd = b.maxFwd * sc; e.climb = b.climb * (0.9 + 0.03 * en); }
+    e.maxHp = Math.round(b.hp * [1, 1.25, 1.5, 1.8][lvl(key, 'armor')]);
+    e.slots = b.slots + [0, 1, 2, 4][lvl(key, 'cargo')];
+    const gl = lvl(key, 'gun');
+    if (b.gunBase) { e.gun = Object.assign({}, b.gunBase, { ammo: Math.round(b.gunBase.ammo * GUN_AM[gl]), dmg: b.gunBase.dmg * GUN_DM[gl] }); }
+    else if (b.gunPod && gl > 0) e.gun = { cd: 0.1, dmg: 9 * POD_DM[gl], ammo: Math.round(120 * POD_AM[gl]), spread: 16, name: 'MG' };
+    else e.gun = null;
+    e.missiles = b.msl ? b.msl[lvl(key, 'missiles')] : 0;
+    e.bombs = b.bmb ? b.bmb[lvl(key, 'bombs')] : 0;
+    e.gunner = !!b.gunnerUpg && lvl(key, 'gunner') > 0;
+    return (effCache[key] = e);
+  }
+  function invOf(key) { return save.inv[key] || (save.inv[key] = {}); }
+  function usedSlots(key) { let n = 0; const inv = invOf(key); for (const id in inv) n += Math.ceil(inv[id] / ITEMS[id].stack); return n; }
+  const CARGO_NEED = { passenger: 1, small: 1, large: 4, shoot: 0, bomb: 0 };
+  function freeSlots(key) { return eff(key).slots - usedSlots(key) - (mission ? CARGO_NEED[mission.type] : 0); }
+  function invCount(id) { return invOf(P.key)[id] || 0; }
+  function invTake(id) { const inv = invOf(P.key); if (!inv[id]) return false; inv[id]--; if (!inv[id]) delete inv[id]; persist(); return true; }
+  function spec() { return eff(P.key); }
   function setPlane(key) {
     if (model) scene.remove(model.group);
     P.key = key; save.plane = key; persist();
-    model = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber }[key]();
+    model = BUILD[key]();
     scene.add(model.group);
     refill();
+    P.maxHp = eff(key).maxHp; P.hp = Math.min(save.hp[key] === undefined ? P.maxHp : save.hp[key], P.maxHp);
     $('planeName').textContent = spec().name;
   }
   function refill() {
@@ -307,6 +362,7 @@
     if (e.code === 'KeyV') { look.y = 0; look.p = 0; }
     if (e.code === 'KeyH' && started) { $('title').classList.toggle('hidden'); $('btnStart').textContent = 'WEITER'; }
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
+    if (e.code === 'KeyT' && mode === 'flying') useRepair();
     if (e.code === 'KeyR' && mode === 'flying') fireMissile();
     if (e.code === 'KeyB' && mode === 'flying') dropBomb();
   });
@@ -349,15 +405,16 @@
     };
   }
   function makeOffers(ap, key) {
-    const sp = PLANES[key], rnd = rngFrom(ap.id + '|' + key + '|' + save.counter);
+    const sp = eff(key), rnd = rngFrom(ap.id + '|' + key + '|' + save.counter);
+    const okTypes = sp.missions.filter((t) => (t !== 'shoot' || sp.gun || sp.missiles || sp.bombs) && (t !== 'bomb' || sp.bombs > 0));
     const target = Math.min(sp.cruise * 240, 30000);
     const all = World.airportsNear(ap.x, ap.z, Math.max(target * 1.7, 26000)).filter((a) => a.id !== ap.id && !a.mimic && (!a.heliOnly || sp.heli))
       .map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) }));
     let c = all.filter((o) => o.d > target * 0.55 && o.d < target * 1.5);
     if (c.length < 3) c = all.slice().sort((p, q) => Math.abs(p.d - target) - Math.abs(q.d - target)).slice(0, 6);
-    const offers = [], start = Math.floor(rnd() * sp.missions.length);
-    for (let i = 0; i < 4; i++) {
-      const type = sp.missions[(i + start) % sp.missions.length];
+    const offers = [], start = Math.floor(rnd() * Math.max(1, okTypes.length));
+    for (let i = 0; i < 4 && okTypes.length; i++) {
+      const type = okTypes[(i + start) % okTypes.length];
       const o = c[Math.floor(rnd() * c.length)];
       if (!o) continue;
       offers.push({ type, dest: o.a, dist: o.d, minutes: o.d / sp.cruise / 60 });
@@ -398,12 +455,76 @@
   /* ================= Menü ================= */
   let menuTab = 'jobs', menuAp = null, menuNote = '';
   function openMenu(ap, note) { menuAp = ap; menuNote = note || ''; $('menu').classList.remove('hidden'); renderMenu(); }
-  function closeMenu() { $('menu').classList.add('hidden'); }
+  function closeMenu() { $('menu').classList.add('hidden'); $('menu').classList.remove('hv'); document.body.classList.remove('hv'); }
+
+  /* ----- Hangar-Ansicht (3D) ----- */
+  const hangar = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(42, 1, 0.5, 400), group: null, key: null, model: null };
+  (function initHangar() {
+    const sc = hangar.scene; sc.background = new THREE.Color(0x0a0d12); sc.fog = new THREE.Fog(0x0a0d12, 60, 200);
+    sc.add(new THREE.HemisphereLight(0xb4c4d4, 0x3a4450, 1.15));
+    const key = new THREE.DirectionalLight(0xffe6c0, 1.1); key.position.set(-30, 50, 40); sc.add(key);
+    const fill = new THREE.DirectionalLight(0x7aa4d4, 0.55); fill.position.set(40, 20, -10); sc.add(fill);
+    const rim = new THREE.DirectionalLight(0xffa860, 0.5); rim.position.set(-20, 14, -50); sc.add(rim);
+    const mat = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), mat(0x1c232a)); floor.rotation.x = -Math.PI / 2; sc.add(floor);
+    const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); sc.add(o); return o; };
+    add(new THREE.BoxGeometry(300, 80, 2), mat(0x232a32), 0, 40, -70);
+    add(new THREE.BoxGeometry(2, 80, 300), mat(0x20272e), -75, 40, 0);
+    add(new THREE.BoxGeometry(2, 80, 300), mat(0x20272e), 80, 40, 0);
+    for (let i = -3; i <= 3; i++) add(new THREE.BoxGeometry(2, 3, 160), mat(0x2d353d), i * 22, 56, 0);
+    for (let i = -2; i <= 2; i++) add(new THREE.BoxGeometry(160, 2, 3), mat(0x2d353d), 0, 58, i * 24);
+    for (let i = 0; i < 6; i++) { add(new THREE.BoxGeometry(6, 0.8, 2.4), new THREE.MeshBasicMaterial({ color: 0xfff0d0 }), -50 + i * 20, 54, (i % 2 ? 14 : -14)); }
+    for (let i = -4; i <= 4; i++) add(new THREE.BoxGeometry(2, 0.05, 90), mat(0x6e6a32), i * 14, 0.05, 0);
+    for (let i = 0; i < 6; i++) { add(new THREE.CylinderGeometry(2, 2, 4.4, 8), mat(i % 2 ? 0x7a3a2a : 0x3a4a6a), -48 + i * 4.5, 2.2, -52); }
+    add(new THREE.BoxGeometry(9, 5, 6), mat(0x35402f), 56, 2.5, -50); add(new THREE.BoxGeometry(7, 4, 5), mat(0x40382a), 56, 2, -44);
+    add(new THREE.CylinderGeometry(15, 15.5, 0.6, 24), mat(0x2c343c), 0, 0.3, 0); add(new THREE.TorusGeometry(15.3, 0.25, 4, 32), new THREE.MeshBasicMaterial({ color: 0x6a8fb8 }), 0, 0.62, 0).rotation.x = Math.PI / 2;
+  })();
+  function hangarShow(key) {
+    if (hangar.key === key && hangar.group) return;
+    hangar.key = key; if (hangar.group) hangar.scene.remove(hangar.group);
+    const m = BUILD[key](), sc = 11 / Math.max(m.radius, 6);
+    m.group.scale.setScalar(sc); m.group.position.set(0, 0.6 + m.gearY * sc, 0);
+    const holder = new THREE.Group(); holder.add(m.group); hangar.scene.add(holder); hangar.group = holder; hangar.model = m;
+  }
+  function hangarActive() { return started && mode === 'docked' && !$('menu').classList.contains('hidden') && menuTab !== 'jobs' && !!hangar.group; }
+  function hangarFrame(dt) {
+    hangar.group.rotation.y += dt * 0.32;
+    const m = hangar.model;
+    for (const p of m.props) p.rotation.z += 0.3 * dt;
+    if (m.rotors) for (const r of m.rotors) r.g.rotation[r.axis] += r.w * 0.12 * dt;
+    const W = innerWidth, H = innerHeight;
+    hangar.cam.aspect = W / H; hangar.cam.setViewOffset(W, H, -W * 0.17, 0, W, H);
+    hangar.cam.position.set(24, 10, 32); hangar.cam.lookAt(0, 4.2, 0);
+  }
+
+  /* ----- Menü ----- */
+  const upgEffect = (key, id, l) => {
+    const b = PLANES[key];
+    if (id === 'gun') return b.gunBase ? 'Munition ×' + GUN_AM[l] + ' · Schaden ×' + GUN_DM[l] : 'MG-Pod: ' + Math.round(120 * POD_AM[l]) + ' Schuss, Schaden ' + (9 * POD_DM[l]).toFixed(0);
+    if (id === 'missiles') return b.msl[l] + ' Raketen';
+    if (id === 'bombs') return b.bmb[l] + ' Bomben';
+    if (id === 'gunner') return 'Automatischer Heckschütze gegen die Entität';
+    if (id === 'engine') return '+' + (l * 6) + ' % Tempo';
+    if (id === 'armor') return '+' + Math.round(([1, 1.25, 1.5, 1.8][l] - 1) * 100) + ' % Hülle';
+    return '+' + [0, 1, 2, 4][l] + ' Inventar-Slots';
+  };
+  function statsBox(key) {
+    const e = eff(key), b = PLANES[key];
+    return '<div id="hvStats"><h3>' + b.name + '</h3><div>Reisetempo ' + Math.round(e.cruise * 3) + ' km/h · Höchst ' + Math.round(e.maxSpeed * 3) + '</div><div>Hülle ' + e.maxHp + ' · Inventar ' + e.slots + ' Slots</div>' +
+      '<div>Bordwaffe: ' + (e.gun ? e.gun.name + ' ' + e.gun.ammo + ' Schuss' : '—') + '</div><div>Raketen: ' + (e.missiles || '—') + ' · Bomben: ' + (e.bombs || '—') + (e.gunner ? ' · Heckschütze' : '') + '</div>' +
+      '<div style="opacity:.7;margin-top:4px">' + b.missions.map((m) => MTYPES[m].name).join(', ') + '</div></div>';
+  }
   function renderMenu() {
-    const ap = menuAp, el = $('menu');
-    let h = '<div class="panel"><div class="top"><h2>' + ap.name.toUpperCase() + '</h2><div><span style="color:#f1d36a">● ' + save.coins + '</span> &nbsp; ' + spec().name + '</div></div>';
+    const ap = menuAp, el = $('menu'), hv = menuTab !== 'jobs';
+    el.classList.toggle('hv', hv); document.body.classList.toggle('hv', hv);
+    const prevKey = menuTab === 'hangar' ? (hvKey || P.key) : P.key;
+    if (hv) hangarShow(prevKey);
+    const cost = Math.ceil((P.maxHp - P.hp) / 6);
+    let h = '<div class="panel"><div class="top"><h2>' + ap.name.toUpperCase() + '</h2><div><span style="color:#f1d36a">● ' + save.coins + '</span> &nbsp; ' + spec().name + ' &nbsp; HÜLLE ' + Math.round(P.hp) + '/' + P.maxHp +
+      (P.hp < P.maxHp - 0.5 ? ' <button data-a="repair" style="font-size:11px;padding:2px 8px"' + (save.coins < cost ? ' disabled' : '') + '>REPARIEREN ● ' + cost + '</button>' : '') + '</div></div>';
     if (menuNote) h += '<div class="card sel"><div>' + menuNote + '</div></div>';
-    h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button></div><div class="tabs"><button data-a="tab" data-v="jobs" class="' + (menuTab === 'jobs' ? 'on' : '') + '">AUFTRÄGE</button><button data-a="tab" data-v="hangar" class="' + (menuTab === 'hangar' ? 'on' : '') + '">HANGAR</button><button data-a="go">STARTEN ▶</button></div>';
+    const tb = (id, n) => '<button data-a="tab" data-v="' + id + '" class="' + (menuTab === id ? 'on' : '') + '">' + n + '</button>';
+    h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button></div><div class="tabs">' + tb('jobs', 'AUFTRÄGE') + tb('hangar', 'HANGAR') + tb('shop', 'SHOP') + tb('inv', 'INVENTAR') + '<button data-a="go">STARTEN ▶</button></div>';
     if (menuTab === 'jobs') {
       if (mission) {
         const mt = MTYPES[mission.type];
@@ -411,47 +532,78 @@
           (mission.total ? ' · Ziele übrig: ' + targetsLeft() + '/' + mission.total : '') + '</small></div><button data-a="abort">ABBRECHEN</button></div>';
       } else {
         const offers = makeOffers(ap, P.key);
-        if (!offers.length) h += '<div class="card"><div>Keine Aufträge für dieses Flugzeug.</div></div>';
+        if (!offers.length) h += '<div class="card"><div>Keine Aufträge für dieses Flugzeug. Rüste Waffen nach (Shop).</div></div>';
+        const free = freeSlots(P.key);
         offers.forEach((o, i) => {
-          const mt = MTYPES[o.type];
-          h += '<div class="card"><div><h3>' + mt.name + ' → ' + o.dest.name + '</h3><small>' + mt.desc + '<br>' + (o.dist / 1000).toFixed(1) + ' km · ca. ' + o.minutes.toFixed(1).replace('.', ',') + ' Min · kein Zeitlimit</small></div>' +
-            '<div class="row"><span class="rw">● ' + MREWARD[o.type] + '</span><button data-a="take" data-v="' + i + '">ANNEHMEN</button></div></div>';
+          const mt = MTYPES[o.type], need = CARGO_NEED[o.type], bad = free < need;
+          h += '<div class="card"><div><h3>' + mt.name + ' → ' + o.dest.name + '</h3><small>' + mt.desc + '<br>' + (o.dist / 1000).toFixed(1) + ' km · ca. ' + o.minutes.toFixed(1).replace('.', ',') + ' Min · kein Zeitlimit' + (need ? ' · braucht ' + need + ' Slot' + (need > 1 ? 's' : '') : '') + '</small></div>' +
+            '<div class="row"><span class="rw">● ' + MREWARD[o.type] + '</span><button data-a="take" data-v="' + i + '"' + (bad ? ' disabled title="Inventar voll"' : '') + '>' + (bad ? 'ZU VOLL' : 'ANNEHMEN') + '</button></div></div>';
         });
       }
-    } else {
-      h += '<div class="grid2">';
+    } else if (menuTab === 'hangar') {
+      h += '<div class="hint2">Karte anklicken, um das Flugzeug in der Halle anzusehen.</div>';
       for (const k of Object.keys(PLANES).sort((a, b) => PLANES[a].price - PLANES[b].price)) {
-        const p = PLANES[k], owned = save.owned[k], active = P.key === k;
+        const p = PLANES[k], e = eff(k), owned = save.owned[k], active = P.key === k;
         const blocked = (mission && !active) || (menuAp.heliOnly && !p.heli);
-        h += '<div class="card ' + (active ? 'sel' : '') + '"><div><h3>' + p.name + '</h3><small>' + p.desc + '<br>Aufträge: ' + p.missions.map((m) => MTYPES[m].name).join(', ') +
-          ' · Tempo ' + Math.round(p.cruise * 3) + ' km/h</small></div><div class="row">' +
+        h += '<div class="card ' + (active ? 'sel' : '') + (prevKey === k ? ' view' : '') + '" data-view="' + k + '"><div><h3>' + p.name + '</h3><small>' + p.desc + '<br>Hülle ' + e.maxHp + ' · Inventar ' + e.slots + ' · Tempo ' + Math.round(e.cruise * 3) + ' km/h</small></div><div class="row">' +
           (owned ? (active ? '<span>AKTIV</span>' : '<button data-a="pick" data-v="' + k + '"' + (blocked ? ' disabled' : '') + '>WÄHLEN</button>')
             : '<span class="rw">● ' + p.price + '</span><button data-a="buy" data-v="' + k + '"' + (save.coins < p.price ? ' disabled' : '') + '>KAUFEN</button>') + '</div></div>';
       }
-      h += '</div>';
       if (mission) h += '<small style="opacity:.6">Flugzeugwechsel ist während eines Auftrags gesperrt.</small>';
+    } else if (menuTab === 'shop') {
+      h += '<h4>AUSRÜSTUNG (für alle Flugzeuge)</h4>';
+      for (const id in GEAR) { const g = GEAR[id], own = save.gear[id]; h += '<div class="card"><div><h3>' + g.name + '</h3><small>' + g.desc + '</small></div><div class="row">' + (own ? '<span>GEKAUFT</span>' : '<span class="rw">● ' + g.price + '</span><button data-a="gear" data-v="' + id + '"' + (save.coins < g.price ? ' disabled' : '') + '>KAUFEN</button>') + '</div></div>'; }
+      const fs = freeSlots(P.key);
+      h += '<h4>VERBRAUCHSGÜTER (Inventar ' + spec().name + ': ' + (spec().slots - freeSlots(P.key) - (mission ? CARGO_NEED[mission.type] : 0)) + '/' + spec().slots + ' belegt)</h4>';
+      for (const id in ITEMS) { const it = ITEMS[id]; h += '<div class="card"><div><h3>' + it.name + ' <small>(im Inventar: ' + (invOf(P.key)[id] || 0) + ')</small></h3><small>' + it.desc + '</small></div><div class="row"><span class="rw">● ' + it.price + '</span><button data-a="item" data-v="' + id + '"' + (save.coins < it.price || fs < 1 && ((invOf(P.key)[id] || 0) % it.stack === 0) ? ' disabled' : '') + '>KAUFEN</button></div></div>'; }
+      h += '<h4>UMBAUTEN für ' + spec().name + '</h4>';
+      for (const u of upgradesFor(P.key)) {
+        const l = lvl(P.key, u.id), full = l >= u.max, c = full ? 0 : upgCost(P.key, u.id, l);
+        h += '<div class="card"><div><h3>' + (u.id === 'gun' && PLANES[P.key].gunPod ? 'MG-Pod' : UPG_NAMES[u.id]) + ' <small>Stufe ' + l + '/' + u.max + '</small></h3><small>' + (l ? 'Jetzt: ' + upgEffect(P.key, u.id, l) : 'Nicht verbaut') + (full ? '' : '<br>Nächste Stufe: ' + upgEffect(P.key, u.id, l + 1)) + '</small></div><div class="row">' +
+          (full ? '<span>MAX</span>' : '<span class="rw">● ' + c + '</span><button data-a="upg" data-v="' + u.id + '"' + (save.coins < c ? ' disabled' : '') + '>EINBAUEN</button>') + '</div></div>';
+      }
+    } else {
+      const e = spec(), inv = invOf(P.key), used = usedSlots(P.key), cargo = mission ? CARGO_NEED[mission.type] : 0;
+      h += '<h4>INVENTAR – ' + e.name + ' (' + (used + cargo) + '/' + e.slots + ' Slots)</h4><div class="slots">';
+      let n = 0;
+      for (const id in inv) { const st = Math.ceil(inv[id] / ITEMS[id].stack); for (let i = 0; i < st; i++) { const c = Math.min(ITEMS[id].stack, inv[id] - i * ITEMS[id].stack); h += '<div class="slot full"><b>' + ITEMS[id].name.split(' ')[0] + '</b><span>' + c + '</span></div>'; n++; } }
+      for (let i = 0; i < cargo; i++) { h += '<div class="slot cargo"><b>FRACHT</b></div>'; n++; }
+      for (; n < e.slots; n++) h += '<div class="slot"></div>';
+      h += '</div>';
+      if (mission) h += '<small style="opacity:.7">Auftragsfracht belegt ' + cargo + ' Slot(s).</small>';
+      for (const id in inv) h += '<div class="card"><div><h3>' + ITEMS[id].name + ' × ' + inv[id] + '</h3><small>' + ITEMS[id].desc + '</small></div><button data-a="drop" data-v="' + id + '">1 ABLEGEN</button></div>';
+      if (!Object.keys(inv).length) h += '<div class="card"><div>Das Inventar ist leer. Im Shop gibt es Fackeln und Reparaturkits.</div></div>';
     }
     h += '</div>';
+    if (hv) h += statsBox(prevKey);
     el.innerHTML = h;
   }
+  let hvKey = null;
   $('menu').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const b = e.target.closest('button');
+    if (!b) { const c = e.target.closest('[data-view]'); if (c && menuTab === 'hangar') { hvKey = c.dataset.view; renderMenu(); } return; }
+    if (b.disabled) return;
     Snd.click();
     const a = b.dataset.a, v = b.dataset.v;
     if (a === 'tab') { menuTab = v; menuNote = ''; renderMenu(); }
     else if (a === 'go') { closeMenu(); undock(); }
     else if (a === 'dev') { save.coins += 500; persist(); Snd.coin(); updateCoins(); renderMenu(); }
     else if (a === 'abort') { clearMission(); menuNote = 'Auftrag abgebrochen.'; renderMenu(); }
-    else if (a === 'take') { const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
-    else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); menuNote = p.name + ' gekauft. Im Hangar wählen.'; updateCoins(); renderMenu(); } }
-    else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
+    else if (a === 'take') { if (freeSlots(P.key) < CARGO_NEED[makeOffers(menuAp, P.key)[+v].type]) { menuNote = 'Nicht genug freie Slots im Inventar.'; renderMenu(); return; } const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
+    else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); hvKey = v; menuNote = p.name + ' gekauft. Mit „Wählen“ aktivieren.'; updateCoins(); renderMenu(); } }
+    else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); hvKey = v; P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
+    else if (a === 'gear') { const g = GEAR[v]; if (save.coins >= g.price) { save.coins -= g.price; save.gear[v] = true; persist(); Snd.coin(); updateCoins(); menuNote = g.name + ' eingebaut.'; renderMenu(); } }
+    else if (a === 'item') { const it = ITEMS[v]; if (save.coins >= it.price && (freeSlots(P.key) >= 1 || (invOf(P.key)[v] || 0) % it.stack !== 0)) { save.coins -= it.price; invOf(P.key)[v] = (invOf(P.key)[v] || 0) + it.pack; persist(); Snd.coin(); updateCoins(); menuNote = it.name + ' im Inventar.'; renderMenu(); } }
+    else if (a === 'upg') { const l = lvl(P.key, v); const c = upgCost(P.key, v, l); if (save.coins >= c) { save.coins -= c; (save.upg[P.key] = save.upg[P.key] || {})[v] = l + 1; Snd.coin(); updateCoins(); refreshStats(); menuNote = UPG_NAMES[v] + ' Stufe ' + (l + 1) + ' eingebaut.'; renderMenu(); } }
+    else if (a === 'drop') { const inv = invOf(P.key); if (inv[v]) { inv[v]--; if (!inv[v]) delete inv[v]; persist(); renderMenu(); } }
+    else if (a === 'repair') { const c = Math.ceil((P.maxHp - P.hp) / 6); if (save.coins >= c) { save.coins -= c; P.hp = P.maxHp; save.hp[P.key] = P.hp; persist(); Snd.coin(); updateCoins(); menuNote = 'Repariert.'; renderMenu(); } }
   });
   function undock() {
     mode = 'flying'; dockLock = true; look.y = 0; look.p = 0; lookBlock = performance.now() + 300; lockPtr();
     $('fade').style.opacity = 0;
   }
   function dock(ap) {
-    mode = 'docked'; unlockPtr(); P.speed = 0; P.throttle = 0; lastDock = ap; refill();
+    mode = 'docked'; unlockPtr(); P.speed = 0; P.throttle = 0; lastDock = ap; refill(); clearFlak(); save.hp[P.key] = P.hp; persist();
     cr.active = false; cr.cool = 110 + Math.random() * 90; cr.mesh.visible = false; clearEvents();
     let note = '';
     if (mission && mission.dest.id === ap.id) {
@@ -467,6 +619,48 @@
     openMenu(ap, note);
   }
   function updateCoins() { $('coins').textContent = save.coins; }
+
+  /* ================= Schaden & Gesundheit ================= */
+  let hurt = 0, grace = 0;
+  function damagePlayer(d, reason) {
+    if (mode !== 'flying' || grace > 0 || d <= 0) return;
+    P.hp -= d; hurt = Math.min(1, hurt + 0.25 + d / 40); Snd.hit();
+    if (P.hp <= 0) { P.hp = 0; crash(reason || 'terrain'); }
+  }
+  function refreshStats() {
+    const old = P.maxHp; delete effCache[P.key]; const e = eff(P.key);
+    P.maxHp = e.maxHp; P.hp = Math.min(P.maxHp, P.hp + Math.max(0, P.maxHp - old)); save.hp[P.key] = P.hp; refill(); persist();
+  }
+  function useRepair() {
+    if (mode !== 'flying') return;
+    if (P.hp >= P.maxHp) { say('Hülle ist intakt.', 'SYSTEM', 2); return; }
+    if (!invTake('repair')) { say('Kein Reparaturkit im Inventar.', 'SYSTEM', 2); return; }
+    P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.4); say('Notreparatur: Hülle ' + Math.round(P.hp) + '/' + P.maxHp, 'SYSTEM', 3);
+  }
+  // Flak der Stellungen
+  const flak = [];
+  function clearFlak() { for (const f of flak) scene.remove(f.g); flak.length = 0; }
+  function updateFlak(dt) {
+    if (mode !== 'flying') { if (flak.length) clearFlak(); return; }
+    if (mission) for (const t of mission.targets) {
+      if (!t.alive) continue;
+      const d = Math.hypot(t.pos.x - P.pos.x, t.pos.z - P.pos.z);
+      if (d > 1500) continue;
+      t.cd = (t.cd === undefined ? Math.random() * 2 : t.cd) - dt;
+      if (t.cd <= 0) {
+        t.cd = 1.4 + Math.random() * 1.6;
+        const tt = t.pos.distanceTo(P.pos) / 460, aim = P.pos.clone().addScaledVector(P.vel, tt * 0.8);
+        aim.x += (Math.random() - 0.5) * 70; aim.y += (Math.random() - 0.5) * 50; aim.z += (Math.random() - 0.5) * 70;
+        const g = Models.glowSprite(0xffa050, 16); g.position.copy(t.pos).add(new THREE.Vector3(0, 8, 0)); scene.add(g);
+        flak.push({ g, v: aim.sub(g.position).normalize().multiplyScalar(460), life: 4 });
+      }
+    }
+    for (let i = flak.length - 1; i >= 0; i--) {
+      const f = flak[i]; f.life -= dt; f.g.position.addScaledVector(f.v, dt);
+      if (f.g.position.distanceTo(P.pos) < model.radius * 1.1 + 5) { damagePlayer(5 + Math.random() * 6, 'flak'); f.life = 0; }
+      if (f.life <= 0) { scene.remove(f.g); flak.splice(i, 1); }
+    }
+  }
 
   /* ================= Waffen ================= */
   const bullets = [], missiles = [], bombs = [], booms = [], flares = [];
@@ -521,7 +715,8 @@
   }
   function fireFlare() {
     if (P.flareCd > 0 || mode !== 'flying') return;
-    P.flareCd = 10;
+    if (!invTake('flare')) { say('Keine Leuchtfackeln im Inventar.', 'SYSTEM', 2); return; }
+    P.flareCd = 5;
     const g = Models.glowSprite(0xffe0a0, 90); g.position.copy(P.pos).addScaledVector(forward(new THREE.Vector3()), -12);
     scene.add(g);
     flares.push({ g, v: forward(new THREE.Vector3()).multiplyScalar(P.speed * 0.4).add(new THREE.Vector3(0, -6, 0)), t: 0 });
@@ -636,7 +831,7 @@
   const cr = { active: false, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), hp: 200, maxHp: 200, mode: 'hunt', cool: 110, age: 0, hit: 0, seen: false, mesh: Models.buildCreature(), dist: 9999 };
   cr.mesh.visible = false; cr.mesh.scale.setScalar(4.5); scene.add(cr.mesh);
   function trySpawn() {
-    if (P.speed > 118) { cr.cool = 20; return; }
+    if (P.speed > 100) { cr.cool = 20; return; }
     const near = World.nearestAirport(P.pos.x, P.pos.z, 2300);
     if (near) return;
     const f = forward(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 0.01) f.set(0, 0, -1); f.normalize();
@@ -688,23 +883,23 @@
       want = _t.copy(cr.pos).sub(P.pos).setY(0.15).normalize(); speed = 130;
     } else {
       want = _t.copy(target).sub(cr.pos).normalize();
-      speed = Math.min(108, sp.cruise * 0.9 + 6 + Math.min(26, cr.age * 0.16));
+      speed = Math.min(92, sp.cruise * 0.9 + 6 + Math.min(22, cr.age * 0.14));
       const d = cr.pos.distanceTo(P.pos);
-      if (d < 800 && target === P.pos) speed = Math.min(118, speed * 1.18);
+      if (d < 800 && target === P.pos) speed = Math.min(100, speed * 1.18);
     }
     cr.dir.lerp(want, Math.min(1, (cr.mode === 'retreat' ? 2 : 1.1) * dt)).normalize();
     cr.pos.addScaledVector(cr.dir, speed * dt);
     const gh = World.heightAt(cr.pos.x, cr.pos.z) + 170;
     if (cr.pos.y < gh) cr.pos.y += (gh - cr.pos.y) * Math.min(1, 3 * dt);
     const dist = cr.pos.distanceTo(P.pos); cr.dist = dist;
-    if (P.key === 'bomber' && cr.mode === 'hunt' && dist < 1000) {
+    if (spec().gunner && cr.mode === 'hunt' && dist < 1000) {
       damageCreature(12 * dt);
       if (!cr.gunnerMsg) { cr.gunnerMsg = true; say('Heckschütze: Ich habe es! Feuer frei!', 'BORDFUNK', 3); }
       if (Math.random() < 0.3) Snd.cannon();
     }
     if (cr.mode === 'retreat' && (dist > 3600 || (cr.hp <= 0 && dist > 2400))) { cr.active = false; cr.mesh.visible = false; cr.cool = 170 + Math.random() * 150; cr.maxHp = Math.min(500, cr.maxHp + 60); return 0; }
     if (cr.mode === 'hunt' && dist > 4600) { cr.active = false; cr.mesh.visible = false; cr.cool = 120 + Math.random() * 90; say('Du hast es abgehängt. Vorerst.', '', 4); return 0; }
-    if (cr.mode === 'hunt' && dist < 130 + model.radius * 0.5) crash('creature');
+    if (cr.mode === 'hunt' && dist < 300) damagePlayer((22 + (1 - dist / 300) * 100) * dt, 'creature');
     // Darstellung
     const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir));
     const u = m.userData;
@@ -837,9 +1032,9 @@
   }
 
   // Ereignis-Regisseur
-  const EVENTS = [['smile', 1.6], ['radar', 3], ['lights', 2], ['phantom', 1.5], ['silence', 1.5], ['glitch', 2], ['echo', 2]];
+  const EVENTS = [['smile', 1.6], ['radar', save.gear.radar ? 3 : 0], ['lights', 2], ['phantom', 1.5], ['silence', 1.5], ['glitch', 2], ['echo', 2]];
   function directEvent() {
-    const pool = EVENTS.filter((e) => e[0] !== lastEv && !(e[0] === 'smile' && smile.state) && !(e[0] === 'phantom' && phantom));
+    const pool = EVENTS.filter((e) => e[0] !== lastEv && !(e[0] === 'radar' && !save.gear.radar) && !(e[0] === 'smile' && smile.state) && !(e[0] === 'phantom' && phantom));
     let r = Math.random() * pool.reduce((a, e) => a + e[1], 0), pick = pool[0][0];
     for (const e of pool) { r -= e[1]; if (r <= 0) { pick = e[0]; break; } }
     lastEv = pick;
@@ -987,6 +1182,7 @@
       platform: ['AN DER PLATTFORM ZERSCHELLT', 'Das Stahlskelett stand schon immer dort.'],
       storm: ['DER STURM HAT DICH ZERRISSEN', 'Hinter den Grenzen der Karte endet der Himmel.'],
       shipmimic: ['DAS SCHIFF HAT DICH VERSCHLUNGEN', 'Die Container waren nie Fracht.'],
+      flak: ['ABGESCHOSSEN', 'Sie haben dich schon erwartet.'],
       water: ['IM MEER VERSUNKEN', 'Das Wasser ist kälter, als es aussieht.'],
       terrain: ['ABGESTÜRZT', 'Der Schnee deckt alles zu.']
     }[reason] || ['ABGESTÜRZT', 'Der Schnee deckt alles zu.'];
@@ -996,6 +1192,7 @@
       $('btnRespawn').onclick = () => {
         $('dead').classList.add('hidden'); model.group.visible = true;
         stormT = 0; clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 150; if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
+        P.hp = P.maxHp; save.hp[P.key] = P.hp; clearFlak(); grace = 3;
         let ap = lastDock || World.airportInCell(0, 0); if (ap.heliOnly && !spec().heli) ap = World.airportInCell(0, 0); placeAtAirport(ap);
         $('fade').style.opacity = 0; mode = 'docked'; dock(ap);
         menuNote = 'Auftrag fehlgeschlagen. Die Maschine wurde aus dem Schnee gezogen.'; renderMenu();
@@ -1050,7 +1247,8 @@
     const nearAp = pi.ap ? { ap: pi.ap, d: 0 } : null, inPad = pi.pad;
     if (clear <= 0.05 && P.vel.y <= 0.3) {
       const vyDown = -P.vel.y;
-      if (vyDown > 11 || (!was && P.speed > 38) || (!pi.pad && P.pos.x - World.coastX(P.pos.z) < 0)) groundCrash();
+      if (vyDown > 17 || (!was && P.speed > 42) || (!pi.pad && P.pos.x - World.coastX(P.pos.z) < 0)) groundCrash();
+      else if (!was && vyDown > 8) { damagePlayer((vyDown - 7) * 4, 'terrain'); }
       else {
         P.pos.y = h + model.gearY; P.vel.y = 0; P.vel.x *= 1 - Math.min(1, 3 * dt); P.vel.z *= 1 - Math.min(1, 3 * dt);
         if (!was) Snd.land();
@@ -1120,7 +1318,8 @@
     if (clear <= 0.05) {
       const vyDown = -P.vel.y;
       const okAttitude = P.pitch > -0.22 && Math.abs(P.roll) < 0.6;
-      if (inPad && vyDown < 18 && okAttitude) {
+      if (inPad && vyDown < 30 && okAttitude) {
+        if (!wasGround && vyDown > 10) damagePlayer((vyDown - 9) * 3.2, 'terrain');
         P.pos.y = h + model.gearY;
         if (!wasGround) { Snd.land(); P.roll *= 0.3; }
         P.onGround = true;
@@ -1268,6 +1467,7 @@
     $('gAlt').textContent = Math.round(P.pos.y);
     const hdg = ((-P.yaw * 180 / Math.PI) % 360 + 360) % 360; $('gHdg').textContent = String(Math.round(hdg)).padStart(3, '0');
     $('gThr').style.height = (P.throttle * 100) + '%';
+    $('gHull').textContent = Math.round(P.hp); $('gHull').style.color = P.hp < P.maxHp * 0.35 ? '#ff6a5a' : '';
     if (hudGlitch > 0) {
       $('gHdg').textContent = String(Math.floor(Math.random() * 360)).padStart(3, '0');
       $('gAlt').textContent = '-' + Math.floor(Math.random() * 999);
@@ -1279,7 +1479,7 @@
     if (spec().missiles) sw.push('RAKETEN ' + P.ammo.missiles);
     if (spec().bombs) sw.push('BOMBEN ' + P.ammo.bombs);
     w = sw.join('<br>');
-    w += (w ? '<br>' : '') + 'FACKEL ' + (P.flareCd > 0 ? Math.ceil(P.flareCd) + 's' : 'bereit');
+    w += (w ? '<br>' : '') + 'FACKELN ' + invCount('flare') + (P.flareCd > 0 ? ' (' + Math.ceil(P.flareCd) + 's)' : '') + '<br>REPARATUR ' + invCount('repair');
     $('weapons').innerHTML = w;
     // Auftrag
     let mb = '<b>KEIN AUFTRAG</b><br>Landen und Menü öffnen.';
@@ -1294,7 +1494,7 @@
     // Warnungen
     let warn = '';
     if (mode === 'flying') {
-      if (gpws) warn = 'BODEN! HOCH!';
+      if (gpws && save.gear.gpws) warn = 'BODEN! HOCH!';
       else if (borderK > 0.02) warn = 'STURMFRONT – UMKEHREN';
       else if (danger > 0.55) warn = 'ES IST NAH';
       else if (P.speed < sp.stall && !P.onGround) warn = 'ABRISS';
@@ -1423,7 +1623,7 @@
       if (model.rotors) { const rf = mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }
       if (model.turret && mode === 'flying') aimDir(new THREE.Vector3());
       if (mode === 'flying' && World.platformHit(P.pos.x, P.pos.y, P.pos.z)) crash('platform');
-      updateWeapons(dt);
+      updateWeapons(dt); updateFlak(dt);
       if (mode === 'flying') danger = updateCreature(dt);
       if (eat) danger = Math.max(danger, 0.9);
       dangerSm += (danger - dangerSm) * Math.min(1, 3 * dt);
@@ -1446,7 +1646,9 @@
       stormK = mode === 'flying' ? Math.max(borderK, bm.storm * 0.85) : 0;
       if (borderK > 0.05 && !stormWarned) { stormWarned = true; say('…Sturmfront an der Kartengrenze. Wer dahinter fliegt, kommt nicht zurück…', 'FUNK', 6); }
       if (borderK === 0) stormWarned = false;
-      if (bdist > World.BORDER && mode === 'flying' && !eat) { stormT += dt; if (stormT > 9) crash('storm'); } else stormT = Math.max(0, stormT - dt);
+      if (bdist > World.BORDER && mode === 'flying' && !eat) damagePlayer(15 * dt, 'storm'); else if (borderK > 0.5) damagePlayer(1.2 * borderK * dt, 'storm');
+      if (hurt > 0) hurt = Math.max(0, hurt - dt * 1.2); if (grace > 0) grace -= dt;
+      $('hurt').style.opacity = hurt;
       lightT -= dt;
       if (stormK > 0.15 && lightT <= 0) {
         lightT = 1.2 + Math.random() * 4 / (stormK + 0.3);
@@ -1459,14 +1661,17 @@
       scene.fog.far = Math.max(330, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8));
       scene.fog.near = 150 - Math.max(fogK * 0.9, stormK * 0.6) * 135;
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
-      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' });
+      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && !!save.gear.gpws });
       updateHUD(dt, dangerSm);
-      updateRadar(dt); drawRadar(); drawHorizon();
+      $('radar').style.display = save.gear.radar ? '' : 'none'; $('horizon').style.display = save.gear.horizon ? '' : 'none';
+      if (save.gear.radar) { updateRadar(dt); drawRadar(); }
+      if (save.gear.horizon) drawHorizon();
       fullT += dt; if (fullT > 0.4 && !$('fullmapWrap').classList.contains('hidden')) { drawFull(); fullT = 0; }
       if (showMap) drawMap(big, 18000, false, false);
       drawMap(mini, 7000, true, true);
     }
-    if (started) renderer.render(scene, camera);
+    if (hangarActive()) { hangarFrame(dt); renderer.render(hangar.scene, hangar.cam); }
+    else if (started) renderer.render(scene, camera);
   }
 
   /* ================= Start ================= */
@@ -1506,5 +1711,5 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look };
+  window.World = World; window.__flewby = { P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, damagePlayer, get mission() { return mission; }, eff };
 })();
