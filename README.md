@@ -19,3 +19,4 @@ Start: `index.html` im Browser öffnen (oder `python3 -m http.server` und http:/
 - Preise: Raider 0, Sperling 20, Huey 45, Gespenst 90, Tiger 130, Festung 170, Nachtfalke 230, SR-71 320; Aufträge: 10 (Passagier/klein), 15 (groß), 20 (Abschuss/Bombardement).
 - Sturm: von außen langsam stärker werdend, im Auge um die Megastruktur windstill (Landung auf der Arsenal-Piste möglich).
 - Meeresverkehr: Fischerboote, selten Tanker und Containerschiffe (manche sind Mimics: zu nah = gefressen; Tell: flackerndes rotes Licht am Bug). Künstlicher Horizont im HUD, mehr extrem neblige Gebiete, Radar-Phantome verschwinden sofort, wenn man sich ihnen zuwendet.
+- Megastruktur: vier getrennte Plattformen, Flotte dicht daneben, Landekomplex etwas außerhalb; Regen an der Ölplattform und im Sturmmeer.

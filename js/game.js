@@ -912,7 +912,7 @@
       };
       if (mission) for (const t of mission.targets) if (t.alive) blip(t.pos.x, t.pos.z, 2.2, 'rgba(255,90,70,A)');
       blip(World.PLATFORM.x, World.PLATFORM.z, 2.6, 'rgba(255,170,70,A)');
-      for (const o of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) blip(World.MEGA.x + o[0] * 330, World.MEGA.z + o[1] * 330, 3.4, 'rgba(255,170,70,A)');
+      for (const o of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) blip(World.MEGA.x + o[0] * 330, World.MEGA.z + o[1] * 330, 3.4, 'rgba(255,170,70,A)');
       if (cr.active && cr.dist < R) blip(cr.pos.x, cr.pos.z, 9 + Math.random() * 2, 'rgba(255,60,50,A)', true);
       for (const g of radar.ghosts) blip(g.x + (Math.random() - 0.5) * 30, g.z + (Math.random() - 0.5) * 30, 11 + Math.random() * 4, 'rgba(255,70,60,A)', Math.random() < 0.8);
     }
@@ -1175,6 +1175,32 @@
     }
   }
   let snowVel = new THREE.Vector3();
+  const RN = 900, RL = 380, RH = 260;
+  const rainPos = new Float32Array(RN * 3), rainSeg = new Float32Array(RN * 6);
+  for (let i = 0; i < RN; i++) { rainPos[i * 3] = (Math.random() * 2 - 1) * RL; rainPos[i * 3 + 1] = (Math.random() * 2 - 1) * RH; rainPos[i * 3 + 2] = (Math.random() * 2 - 1) * RL; }
+  const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainSeg, 3));
+  const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xa9bccb, transparent: true, opacity: 0, depthWrite: false }));
+  rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+  let rainK = 0;
+  function updateRain(dt) {
+    rainK = mode === 'title' ? 0 : World.rainAt(P.pos.x, P.pos.z);
+    rain.visible = rainK > 0.03; flakes.material.opacity = 0.85 * (1 - 0.7 * rainK);
+    if (!rain.visible) return;
+    rain.material.opacity = 0.6 * Math.min(1, rainK * 1.4);
+    const wx = 10 + stormK * 70, wz = 4 + stormK * 25, fall = 85 + rainK * 40;
+    const rvx = P.vel.x - wx, rvy = P.vel.y + fall, rvz = P.vel.z - wz;   // Tropfen relativ zur Kamera (nach unten)
+    for (let i = 0; i < RN; i++) {
+      const j = i * 3;
+      rainPos[j] -= rvx * dt; rainPos[j + 1] -= (P.vel.y - (-fall)) * dt; rainPos[j + 2] -= rvz * dt;
+      if (rainPos[j] < -RL) rainPos[j] += 2 * RL; else if (rainPos[j] > RL) rainPos[j] -= 2 * RL;
+      if (rainPos[j + 1] < -RH) rainPos[j + 1] += 2 * RH; else if (rainPos[j + 1] > RH) rainPos[j + 1] -= 2 * RH;
+      if (rainPos[j + 2] < -RL) rainPos[j + 2] += 2 * RL; else if (rainPos[j + 2] > RL) rainPos[j + 2] -= 2 * RL;
+      const L = Math.min(30, 6 + Math.hypot(rvx, rvy, rvz) * 0.05), k = L / (Math.hypot(rvx, rvy, rvz) || 1), q = i * 6;
+      rainSeg[q] = rainPos[j]; rainSeg[q + 1] = rainPos[j + 1]; rainSeg[q + 2] = rainPos[j + 2];
+      rainSeg[q + 3] = rainPos[j] + rvx * k; rainSeg[q + 4] = rainPos[j + 1] + rvy * k * 0.0 + (P.vel.y + fall) * k * 0 + (fall + P.vel.y) * k; rainSeg[q + 5] = rainPos[j + 2] + rvz * k;
+    }
+    rainGeo.attributes.position.needsUpdate = true; rain.position.copy(camera.position);
+  }
   function updateSnow(dt) {
     snowVel.copy(P.vel); const a = flakeGeo.attributes.position.array;
     const wx = 6 + stormK * 170, wy = -16 - stormK * 25, wz = 3 + stormK * 60;
@@ -1412,7 +1438,7 @@
       updateSmile(dt); updateLights(dt); updatePhantom(dt);
       updateCamera(dt, dangerSm * dangerSm * 3.5 + stormK * stormK * 6 + (mode === 'flying' && !P.onGround ? 0.06 : 0));
       World.update(P.pos.x, P.pos.z, T, false);
-      updateSnow(dt);
+      updateSnow(dt); updateRain(dt);
       updateMsg(dt);
       // Atmosphäre
       const bm = World.biomeAt(P.pos.x, P.pos.z), bdist = Math.max(Math.abs(P.pos.x), Math.abs(P.pos.z));
@@ -1433,7 +1459,7 @@
       scene.fog.far = Math.max(330, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8));
       scene.fog.near = 150 - Math.max(fogK * 0.9, stormK * 0.6) * 135;
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
-      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, gpws: gpws && mode === 'flying' });
+      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' });
       updateHUD(dt, dangerSm);
       updateRadar(dt); drawRadar(); drawHorizon();
       fullT += dt; if (fullT > 0.4 && !$('fullmapWrap').classList.contains('hidden')) { drawFull(); fullT = 0; }

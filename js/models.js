@@ -738,15 +738,8 @@ const Models = (function () {
       const rl = new THREE.Mesh(new THREE.SphereGeometry(5, 6, 5), bas(0xff2a1a, { fog: false })); rl.position.set(sx * MEGA_OFF + 90 * sx, 160, sz * MEGA_OFF + 90 * -sz); g.add(rl);
       const rg = glowSprite(0xff3322, 420); rg.position.copy(rl.position); g.add(rg); lights.push([rl, rg, (sx + 1) * 0.35 + (sz + 1) * 0.2]);
     }
-    // Brücken zwischen den Plattformen und Zentralturm
-    const bl = 2 * MEGA_OFF - 2 * MEGA_HALF;
-    for (const s of [-1, 1]) { g.add(box(bl, 12, 40, steel, 0, 82, s * MEGA_OFF)); g.add(box(40, 12, bl, steel, s * MEGA_OFF, 82, 0)); }
-    g.add(box(2 * MEGA_OFF, 8, 34, dark, 0, 96, 0)); g.add(box(34, 8, 2 * MEGA_OFF, dark, 0, 96, 0));
-    g.add(box(60, 150, 60, steel, 0, 150, 0)); g.add(box(44, 60, 44, dark, 0, 260, 0)); g.add(box(8, 120, 8, dark, 0, 350, 0));
-    for (let r = 0; r < 6; r++) for (const [dx, dz, w, d2] of [[0, 30.4, 38, 0.6], [0, -30.4, 38, 0.6]]) g.add(box(w, 4, d2, bas(0xffc878, { fog: false }), dx, 100 + r * 20, dz));
-    const cl = new THREE.Mesh(new THREE.SphereGeometry(8, 6, 5), bas(0xff2a1a, { fog: false })); cl.position.set(0, 415, 0); g.add(cl);
-    const cg = glowSprite(0xff3322, 800); cg.position.copy(cl.position); g.add(cg); lights.push([cl, cg, 0]);
-    const wg = glowSprite(0xffb870, 900); wg.position.set(0, 140, 0); g.add(wg);
+    // vier getrennt stehende Plattformen: nur Ketten ins Wasser, keine Brücken
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const wg = glowSprite(0xffb870, 520); wg.position.set(sx * MEGA_OFF, 110, sz * MEGA_OFF); g.add(wg); }
     // Offshore-Piste
     if (strip) {
       const inner = new THREE.Group(); inner.position.set(strip.x - center.x, 0, strip.z - center.z); inner.rotation.y = strip.ang; g.add(inner);
@@ -771,7 +764,7 @@ const Models = (function () {
     }
     // Flotte
     const ships = [];
-    const fleet = [['b', -1900, 900, 0.7], ['b', 1700, -2100, 2.2], ['b', -400, 2300, 4.0], ['d', -2600, -1200, 1.2], ['d', 1000, 2200, 3.0], ['d', 2500, 1400, 5.1], ['d', -1300, -2400, 0.1], ['d', 300, -1900, 2.6]];
+    const fleet = [['b', -1000, 650, 0.7], ['b', 900, -1100, 2.2], ['b', -250, 1300, 4.0], ['d', -1350, -650, 1.2], ['d', 650, 1050, 3.0], ['d', 1250, 700, 5.1], ['d', -700, -1250, 0.1], ['d', 150, -950, 2.6]];
     for (const f of fleet) {
       const s = f[0] === 'b' ? buildBattleship() : buildDestroyer(); s.position.set(f[1], 6, f[2]); s.rotation.y = f[3]; g.add(s);
       const wk = box(f[0] === 'b' ? 18 : 10, 0.4, f[0] === 'b' ? 520 : 280, lam(0xdfe9f0), 0, 7.4, 0); wk.material.transparent = true; wk.material.opacity = 0.35;

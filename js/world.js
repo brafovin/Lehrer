@@ -141,7 +141,7 @@ const World = (function () {
   const EXTRA = [];
   function initExtras() {
     EXTRA.push({ id: 'platform', name: 'Ölplattform', sea: true, heliOnly: true, shape: 'circle', x: PLATFORM.x + 38 * PLAT_S, z: PLATFORM.z - 22 * PLAT_S, r: 9.5 * PLAT_S, h: 40.4 * PLAT_S, ang: 0, mimic: null, gone: false });
-    EXTRA.push({ id: 'seastrip', name: 'Arsenal-Piste', sea: true, shape: 'rect', x: MEGA.x + 2500, z: MEGA.z - 300, len: 1600, wid: 80, h: 46, ang: 0, mimic: null, gone: false });
+    EXTRA.push({ id: 'seastrip', name: 'Arsenal-Piste', sea: true, shape: 'rect', x: MEGA.x + 1500, z: MEGA.z - 200, len: 1600, wid: 80, h: 46, ang: 0, mimic: null, gone: false });
   }
   function deckAt(x, y, z) {
     for (const ap of EXTRA) {
@@ -543,15 +543,17 @@ const World = (function () {
     }
     return null;
   }
+  function rainAt(x, z) {
+    const d = Math.hypot(x - PLATFORM.x, z - PLATFORM.z);
+    return Math.max(1 - sstep(1500, 4800, d), 0.6 * regionK(B.storm, x, z), stormProfile(x, z));
+  }
   function platformHit(x, y, z) {
     const lx = (x - PLATFORM.x) / PLAT_S, lz = (z - PLATFORM.z) / PLAT_S, ly = y / PLAT_S;
     if (Math.abs(lx) < 34 && Math.abs(lz) < 34 && ly < 62 && ly > -3) return true;
     if (Math.abs(lx) < 8 && lz > -2 && lz < 14 && ly < 125 && ly > -3) return true;
     const dx = x - MEGA.x, dz = z - MEGA.z;
     if (Math.abs(dx) < 800 && Math.abs(dz) < 800) {
-      if (Math.abs(dx) < 36 && Math.abs(dz) < 36 && y < 440) return true;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) if (Math.abs(dx - sx * Models.MEGA_OFF) < Models.MEGA_HALF + 6 && Math.abs(dz - sz * Models.MEGA_OFF) < Models.MEGA_HALF + 6 && y < 140 && y > -3) return true;
-      if (y < 110 && y > 70 && (Math.abs(dz) < 22 || Math.abs(dx) < 22)) return true;
     }
     return false;
   }
@@ -561,5 +563,5 @@ const World = (function () {
     initShared(); initWater();
   }
 
-  return { init, update, seaCell, shipMimicNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
+  return { init, update, rainAt, seaCell, shipMimicNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
 })();
