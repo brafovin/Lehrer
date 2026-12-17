@@ -64,3 +64,6 @@ button.big{font-size:20px;padding:14px 34px}
 #radar{position:absolute;right:34px;top:202px;border:1px solid rgba(110,255,170,.45);border-radius:50%;background:rgba(4,20,12,.5)}
 #fullmapWrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,15,22,.82);z-index:5}
 #fullmap{border:1px solid #9fb6c9;max-height:94vh;max-width:94vw;background:#0d1822}
+#horizon{position:absolute;left:50%;bottom:14px;margin-left:-65px;border-radius:50%;background:rgba(10,15,22,.5)}
+#msg{bottom:160px!important}
+#hint{bottom:150px!important}

@@ -43,7 +43,13 @@ const World = (function () {
     forest: { x: 11500, z: -9500, r: 4300 },   // dichtes Waldgebiet
     fog: { x: -8500, z: 10500, r: 4400 },      // Nebelmoor
     spires: { x: -6500, z: -13500, r: 3400 },  // Zackengrat
-    storm: { x: -38000, z: -9000, r: 7800 }    // Sturmmeer um die Megastruktur
+    storm: { x: -38000, z: -9000, r: 7800 },   // Sturmmeer um die Megastruktur
+    fog2: { x: 19000, z: 16000, r: 4300 },
+    fog3: { x: 4000, z: -31000, r: 4600 },
+    fog4: { x: 28000, z: -24000, r: 4200 },
+    fog5: { x: -14000, z: 33000, r: 4500 },
+    fog6: { x: -27000, z: 21000, r: 4800 },
+    fog7: { x: 33000, z: 30000, r: 4000 }
   };
   function coastX(z) { return -15500 + 2300 * Math.sin(z / 5200 + 1) + 1500 * Math.sin(z / 1900) + (fbm(z * 0.00012 + 7, 3.3, 3) - 0.5) * 3500; }
   function regionK(b, x, z) {
@@ -52,7 +58,17 @@ const World = (function () {
     const d = Math.hypot(dx, dz) * (0.86 + 0.28 * vnoise(x * 0.0004 + b.x, z * 0.0004 + b.z));
     return 1 - sstep(b.r * 0.55, b.r, d);
   }
-  function biomeAt(x, z) { return { forest: regionK(B.forest, x, z), fog: regionK(B.fog, x, z), spires: regionK(B.spires, x, z), storm: regionK(B.storm, x, z) }; }
+  function stormProfile(x, z) {
+    const dx = x - B.storm.x, dz = z - B.storm.z;
+    if (Math.abs(dx) > 8600 || Math.abs(dz) > 8600) return 0;
+    const d = Math.hypot(dx, dz) * (0.94 + 0.12 * vnoise(x * 0.0006 + 3, z * 0.0006));
+    return (1 - sstep(4600, 8000, d)) * sstep(2600, 4600, d);         // innen ruhig (Auge), nach außen abklingend
+  }
+  function biomeAt(x, z) {
+    let fog = 0;
+    for (const k in B) if (k.indexOf('fog') === 0) { const v = regionK(B[k], x, z); if (v > fog) fog = v; }
+    return { forest: regionK(B.forest, x, z), fog, spires: regionK(B.spires, x, z), storm: stormProfile(x, z) };
+  }
   function spireAdd(x, z) {
     const k = regionK(B.spires, x, z);
     if (k <= 0.01) return 0;
@@ -425,6 +441,7 @@ const World = (function () {
       else g.userData.tick && g.userData.tick(t);
     }
     updateWater(px, pz, t);
+    updateSeaShips(px, pz, t);
     const pd = Math.hypot(px - PLATFORM.x, pz - PLATFORM.z);
     if (pd < 5200 && !platform) { platform = Models.buildPlatform(); platform.position.set(PLATFORM.x, 0, PLATFORM.z); platform.scale.setScalar(PLAT_S); scene.add(platform); }
     else if (pd >= 5200 && platform) { scene.remove(platform); platform = null; }
@@ -461,7 +478,7 @@ const World = (function () {
   const PLATFORM = { x: 0, z: 3000 };
   const WSEG = 44, WSIZE = 6400;
   function waveAt(x, z, t) {
-    const s = regionK(B.storm, x, z);
+    const s = stormProfile(x, z);
     let w = 0.35 * Math.sin(x * 0.012 + t * 0.8) + 0.25 * Math.sin(z * 0.017 - t * 1.1) + 0.18 * Math.sin((x + z) * 0.03 + t * 1.7);
     if (s > 0) w += s * (9 * Math.sin(x * 0.0045 + t * 0.9) + 6 * Math.sin(z * 0.006 - t * 1.2) + 3.5 * Math.sin((x * 0.7 + z) * 0.011 + t * 2.1));
     return w;
@@ -483,12 +500,48 @@ const World = (function () {
     water.position.set(ox, 0, oz);
     const a = water.geometry.attributes.position.array, col = water.geometry.attributes.color.array;
     for (let i = 0; i < a.length; i += 3) {
-      const wx = ox + wBase[i], wz = oz + wBase[i + 2], s = regionK(B.storm, wx, wz), w = waveAt(wx, wz, t);
+      const wx = ox + wBase[i], wz = oz + wBase[i + 2], s = stormProfile(wx, wz), w = waveAt(wx, wz, t);
       a[i + 1] = WATER_Y + w;
       const f = Math.max(0, Math.min(1, (w - 3 - s * 4) / 7)) * s;
       col[i] = WC0[0] + (WC1[0] - WC0[0]) * s + (0.9 - WC1[0]) * f; col[i + 1] = WC0[1] + (WC1[1] - WC0[1]) * s + (0.95 - WC1[1]) * f; col[i + 2] = WC0[2] + (WC1[2] - WC0[2]) * s + (0.97 - WC1[2]) * f;
     }
     water.geometry.attributes.position.needsUpdate = true; water.geometry.attributes.color.needsUpdate = true;
+  }
+  const SEA_S = 2400, seaCache = new Map(), seaShips = new Map();
+  function seaCell(i, j) {
+    const key = i + ',' + j; if (seaCache.has(key)) return seaCache.get(key);
+    let c = null;
+    const r = hash2(i, j, 301), x = (i + 0.15 + 0.7 * hash2(i, j, 302)) * SEA_S, z = (j + 0.15 + 0.7 * hash2(i, j, 303)) * SEA_S;
+    if (x - coastX(z) < -1100 && Math.abs(x) < BORDER - 1500 && Math.abs(z) < BORDER - 1500 && Math.hypot(x - MEGA.x, z - MEGA.z) > 9500 && Math.hypot(x - PLATFORM.x, z - PLATFORM.z) > 800) {
+      const ang = hash2(i, j, 304) * 6.283;
+      if (r < 0.3) c = { kind: 'fish', x, z, ang, id: key };
+      else if (r < 0.335) c = { kind: 'tanker', x, z, ang, id: key };
+      else if (r < 0.375) c = { kind: 'container', x, z, ang, id: key, mimic: hash2(i, j, 305) < 0.45 };
+    }
+    seaCache.set(key, c); return c;
+  }
+  function updateSeaShips(px, pz, t) {
+    const i0 = Math.floor((px - 4600) / SEA_S), i1 = Math.floor((px + 4600) / SEA_S), j0 = Math.floor((pz - 4600) / SEA_S), j1 = Math.floor((pz + 4600) / SEA_S);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const c = seaCell(i, j); if (!c || c.dead || seaShips.has(c.id)) continue;
+      if (Math.hypot(c.x - px, c.z - pz) > 4500) continue;
+      const g = c.kind === 'fish' ? Models.buildFishingBoat() : c.kind === 'tanker' ? Models.buildTanker() : Models.buildContainerShip(c.mimic);
+      g.rotation.y = c.ang; g.position.set(c.x, WATER_Y, c.z); scene.add(g); seaShips.set(c.id, { g, c });
+    }
+    for (const [id, o] of Array.from(seaShips)) {
+      const d = Math.hypot(o.c.x - px, o.c.z - pz);
+      if (d > 5600 || o.c.dead) { scene.remove(o.g); seaShips.delete(id); continue; }
+      const w = waveAt(o.c.x, o.c.z, t), w2 = waveAt(o.c.x + 20, o.c.z, t), w3 = waveAt(o.c.x, o.c.z + 20, t);
+      o.g.position.y = WATER_Y + w * 0.9 - 1; o.g.rotation.x = (w3 - w) * 0.03 * (o.c.kind === 'fish' ? 2.5 : 1); o.g.rotation.z = -(w2 - w) * 0.03 * (o.c.kind === 'fish' ? 2.5 : 1);
+      if (o.g.userData.tick) o.g.userData.tick(t);
+    }
+  }
+  function shipMimicNear(x, z, range) {
+    for (const o of seaShips.values()) {
+      if (!o.c.mimic || o.c.dead) continue;
+      if (Math.hypot(o.c.x - x, o.c.z - z) < range) return { x: o.c.x, z: o.c.z, h: WATER_Y + 22, g: o.g, c: o.c };
+    }
+    return null;
   }
   function platformHit(x, y, z) {
     const lx = (x - PLATFORM.x) / PLAT_S, lz = (z - PLATFORM.z) / PLAT_S, ly = y / PLAT_S;
@@ -508,5 +561,5 @@ const World = (function () {
     initShared(); initWater();
   }
 
-  return { init, update, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
+  return { init, update, seaCell, shipMimicNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
 })();

@@ -633,6 +633,68 @@ const Models = (function () {
     return g;
   }
 
+  /* ---------- Meeresverkehr: Fischerboote, Tanker, Containerschiffe ---------- */
+  function buildFishingBoat() {
+    const g = new THREE.Group();
+    const hull = lam(0x3c5a6e), white = lam(0xd8dde0), dark = lam(0x23272b), orange = lam(0xc4622a);
+    g.add(mesh(hullGeo(24, 7, 3.4, 0.3), hull, 0, 0, 0)); g.add(box(7.4, 0.4, 20, orange, 0, 3.5, 0.5));
+    g.add(box(4.6, 3.6, 5.5, white, 0, 5.4, 5)); g.add(box(4.8, 0.5, 5.7, dark, 0, 7.3, 5));
+    g.add(box(0.3, 9, 0.3, dark, 0, 8, -3)); g.add(strutBoom(0, 11, -3, 0, 4, 9));
+    g.add(box(0.2, 0.2, 7, dark, 2.6, 5, -6, 0, 0.4, 0));
+    const l = glowSprite(0xffcf88, 20); l.position.set(0, 9, 5); g.add(l);
+    g.userData.lamp = l;
+    return g;
+  }
+  function strutBoom(x0, y0, z0, x1, y1, z1) { return strut(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1), 0.25, lam(0x23272b)); }
+  function buildTanker() {
+    const g = new THREE.Group();
+    const hull = lam(0x2a2f35), red = lam(0x7a2c26), deck = lam(0x5a6168), white = lam(0xd6dadc), dark = lam(0x1c2024);
+    g.add(mesh(hullGeo(300, 44, 22, 0.16), hull, 0, 0, 0)); g.add(mesh(hullGeo(302, 45, 6, 0.16), red, 0, -1, 0));
+    g.add(box(40, 1.2, 230, deck, 0, 22.6, -10));
+    for (let i = 0; i < 9; i++) g.add(mesh(new THREE.CylinderGeometry(3.4, 3.4, 4, 7), dark, (i % 2 ? 9 : -9), 24, -100 + i * 22));
+    g.add(box(1.4, 1.4, 215, dark, 0, 25.5, -10));
+    g.add(box(30, 20, 24, white, 0, 33, 128)); g.add(box(26, 8, 20, dark, 0, 47, 128)); g.add(box(30, 2, 24, white, 0, 52, 128));
+    g.add(mesh(new THREE.CylinderGeometry(4, 5, 14, 7), red, 0, 60, 136));
+    const l = glowSprite(0xffcf88, 60); l.position.set(0, 48, 118); g.add(l);
+    return g;
+  }
+  function buildContainerShip(mimic) {
+    const g = new THREE.Group();
+    const hull = lam(0x2c3238), red = lam(0x3a2a2a), white = lam(0xd6dadc), dark = lam(0x1c2024);
+    g.add(mesh(hullGeo(310, 42, 20, 0.17), hull, 0, 0, 0)); g.add(mesh(hullGeo(312, 43, 6, 0.17), red, 0, -1, 0));
+    g.add(box(40, 1, 250, dark, 0, 20.5, -8));
+    const cols = [0xb64a3a, 0x3a6a9a, 0xd0a23a, 0x4f8a5a, 0xc8c2b4, 0x8a4a2a, 0x5a5f8c, 0xa84e6e];
+    const layers = 3, nx = 6, nz = 18, total = nx * nz * (mimic ? layers - 1 : layers);
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(6.2, 5.2, 12.4), new THREE.MeshLambertMaterial({ flatShading: true }), total);
+    const d = new THREE.Object3D(), col = new THREE.Color(); let n = 0;
+    const lids = new THREE.Group(); g.add(lids);
+    const lidMat = lam(0x9a4a3a);
+    for (let L = 0; L < layers; L++) for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) {
+      const x = (a - (nx - 1) / 2) * 6.6, z = -112 + b * 12.8 + (L % 2) * 0.0, y = 23.3 + L * 5.4;
+      if (mimic && L === layers - 1) { const lid = box(6.2, 5.2, 12.4, lam(cols[(a * 3 + b * 5 + L) % cols.length]), x, y, z); lid.userData.bx = x; lids.add(lid); continue; }
+      d.position.set(x, y, z); d.updateMatrix(); im.setMatrixAt(n, d.matrix); col.setHex(cols[(a * 3 + b * 5 + L * 2) % cols.length]); im.setColorAt(n, col); n++;
+    }
+    im.count = n; im.instanceColor.needsUpdate = true; im.frustumCulled = false; g.add(im);
+    g.add(box(30, 22, 22, white, 0, 31, 135)); g.add(box(26, 8, 18, dark, 0, 46, 135)); g.add(box(1, 14, 1, dark, 0, 56, 135));
+    const l = glowSprite(0xffcf88, 60); l.position.set(0, 47, 124); g.add(l);
+    let maw = null, mg = null;
+    if (mimic) {
+      maw = new THREE.Group(); maw.visible = false;
+      maw.add(box(38, 1, 230, bas(0x080204), 0, 26.5, -8));
+      const tooth = lam(0xe8e2cc);
+      for (let i = 0; i < 26; i++) for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.ConeGeometry(2.2, 9, 4), tooth); t.position.set(s * 17, 31, -112 + i * 9); t.rotation.z = -s * 0.25; maw.add(t); }
+      mg = glowSprite(0xff2010, 320); mg.position.set(0, 40, -8); maw.add(mg); g.add(maw);
+      const red2 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 2.4), bas(0xff3a2a, { fog: false })); red2.position.set(0, 22, -138); g.add(red2); g.userData.redLamp = red2;
+      g.userData.setOpen = (a) => {
+        maw.visible = a > 0.02; maw.scale.y = 0.3 + a * 0.7;
+        lids.children.forEach((lid, i) => { lid.position.x = lid.userData.bx + Math.sign(lid.userData.bx || 1) * a * 14; lid.position.y = 33.9 + a * 5 * (1 + (i % 3) * 0.3); lid.rotation.z = a * 0.7 * Math.sign(lid.userData.bx || 1); });
+      };
+      g.userData.mimic = true;
+    }
+    g.userData.tick = function (t) { if (g.userData.redLamp) g.userData.redLamp.visible = Math.sin(t * 31) * Math.sin(t * 5.3) > 0.3 || Math.sin(t * 2.3) > 0.96; };
+    return g;
+  }
+
   /* ---------- Megastruktur: 4 Plattformen mit Ketten, Offshore-Piste, Flotte ---------- */
   const MEGA_OFF = 330, MEGA_HALF = 128;
   function megaPlatform() {
@@ -761,5 +823,5 @@ const Models = (function () {
     return g;
   }
 
-  return { buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  return { buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

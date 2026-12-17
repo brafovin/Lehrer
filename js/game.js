@@ -722,6 +722,8 @@
 
   // Mimic-Flughafen
   function checkMimic() {
+    const sm = World.shipMimicNear(P.pos.x, P.pos.z, 700);
+    if (sm && P.pos.y < sm.h + 320) { eat = { ap: sm, g: sm.g, t: 0, ship: true }; Snd.scare(); say('Das Schiff… die Container öffnen sich.', '', 3); return; }
     const mm = World.mimicNear(P.pos.x, P.pos.z, 1000);
     if (!mm) return;
     const ap = mm.ap, g = World.airportGroup(ap.id), alt = P.pos.y - ap.h;
@@ -742,7 +744,7 @@
     P.pitch += (-0.3 - P.pitch) * Math.min(1, 2 * dt); P.roll += (0 - P.roll) * Math.min(1, 2 * dt);
     P.speed = Math.max(15, P.speed - 20 * dt);
     P.quat.setFromEuler(new THREE.Euler(P.pitch, P.yaw, P.roll, 'YXZ')); P.vel.set(0, 0, 0);
-    if (eat.t > 2.6) crash('mimic');
+    if (eat.t > 2.6) crash(eat.ship ? 'shipmimic' : 'mimic');
   }
 
   // Lächeln im Nebel
@@ -854,8 +856,8 @@
   const radar = { sweep: 0, ghosts: [], noise: 0 };
   function evRadarGhost() {
     if (radar.ghosts.length) return;
-    const b = Math.random() * 6.283, d = 1100 + Math.random() * 700;
-    radar.ghosts.push({ x: P.pos.x + Math.cos(b) * d, z: P.pos.z + Math.sin(b) * d, vx: -Math.cos(b) * 16, vz: -Math.sin(b) * 16, t: 0, life: 9 + Math.random() * 4, looked: 0 });
+    const f = fwdFlat(), b = Math.atan2(-f.z, -f.x) + (Math.random() - 0.5) * 1.6, d = 1100 + Math.random() * 700;   // meist hinter dir
+    radar.ghosts.push({ x: P.pos.x + Math.cos(b) * d, z: P.pos.z + Math.sin(b) * d, vx: -Math.cos(b) * 16, vz: -Math.sin(b) * 16, t: 0, life: 14 + Math.random() * 6, gone: 0 });
     Snd.ping();
   }
   function updateRadar(dt) {
@@ -863,8 +865,9 @@
     for (let i = radar.ghosts.length - 1; i >= 0; i--) {
       const g = radar.ghosts[i]; g.t += dt; g.x += g.vx * dt; g.z += g.vz * dt;
       const dx = g.x - P.pos.x, dz = g.z - P.pos.z, d = Math.hypot(dx, dz), f = fwdFlat();
-      if (d < 1600 && (dx * f.x + dz * f.z) / (d || 1) > 0.8) g.looked += dt; else g.looked = Math.max(0, g.looked - dt);
-      if (g.looked > 0.8 || g.t > g.life || d < 250) { radar.ghosts.splice(i, 1); radar.noise = 3 + Math.random() * 3; Snd.ping(); }
+      const turned = (dx * f.x + dz * f.z) / (d || 1) > 0.35;          // Signal liegt jetzt vor dir: man hat sich umgedreht
+      if (turned) g.gone += dt; else g.gone = 0;
+      if (g.gone > 0.12 || g.t > g.life || d < 250) { radar.ghosts.splice(i, 1); radar.noise = 2.5 + Math.random() * 2.5; Snd.ping(); }
     }
   }
   function drawRadar() {
@@ -900,6 +903,27 @@
     c.fillStyle = '#9fffc6'; c.beginPath(); c.moveTo(cx, cx - 5); c.lineTo(cx + 3.5, cx + 4); c.lineTo(cx - 3.5, cx + 4); c.closePath(); c.fill();
   }
 
+  /* ================= Künstlicher Horizont ================= */
+  function drawHorizon() {
+    const cv = $('horizon'), c = cv.getContext('2d'), W = cv.width, cx = W / 2, K = W * 0.5;
+    c.clearRect(0, 0, W, W);
+    c.save(); c.beginPath(); c.arc(cx, cx, cx - 2, 0, 6.3); c.clip();
+    c.translate(cx, cx); c.rotate(P.roll); c.translate(0, P.pitch * K);
+    c.fillStyle = '#4f7a99'; c.fillRect(-W, -W * 2, W * 2, W * 2);
+    c.fillStyle = '#5b4a3a'; c.fillRect(-W, 0, W * 2, W * 2);
+    c.strokeStyle = '#f2f6fa'; c.lineWidth = 2; c.beginPath(); c.moveTo(-W, 0); c.lineTo(W, 0); c.stroke();
+    c.lineWidth = 1.2; c.font = '9px Courier New'; c.fillStyle = '#f2f6fa';
+    for (let n = -6; n <= 6; n++) { if (!n) continue; const y = -n * 0.1745 * K * 1.0, w = n % 2 ? 12 : 22; c.beginPath(); c.moveTo(-w, y); c.lineTo(w, y); c.stroke(); if (!(n % 2)) c.fillText(String(Math.abs(n) * 10), w + 3, y + 3); }
+    c.restore();
+    c.strokeStyle = 'rgba(240,245,250,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(cx, cx, cx - 2, 0, 6.3); c.stroke();
+    c.save(); c.translate(cx, cx); c.rotate(P.roll);
+    for (const a of [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]) { const r = a * Math.PI / 180; c.strokeStyle = 'rgba(240,245,250,.8)'; c.beginPath(); c.moveTo(Math.sin(r) * (cx - 2), -Math.cos(r) * (cx - 2)); c.lineTo(Math.sin(r) * (cx - (a % 30 ? 7 : 11)), -Math.cos(r) * (cx - (a % 30 ? 7 : 11))); c.stroke(); }
+    c.restore();
+    c.strokeStyle = '#ffb04a'; c.lineWidth = 3; c.beginPath(); c.moveTo(cx - 34, cx); c.lineTo(cx - 12, cx); c.lineTo(cx - 12, cx + 6); c.moveTo(cx + 34, cx); c.lineTo(cx + 12, cx); c.lineTo(cx + 12, cx + 6); c.stroke();
+    c.fillStyle = '#ffb04a'; c.fillRect(cx - 2, cx - 2, 4, 4);
+    c.fillStyle = '#ffb04a'; c.beginPath(); c.moveTo(cx, 3); c.lineTo(cx - 5, 12); c.lineTo(cx + 5, 12); c.closePath(); c.fill();
+  }
+
   /* ================= Gesamtkarte (G) ================= */
   let fullT = 0;
   function drawFull() {
@@ -910,7 +934,7 @@
     c.strokeStyle = 'rgba(255,90,70,.9)'; c.lineWidth = 2; c.setLineDash([14, 8]); const [bx, by] = tf(-World.BORDER, -World.BORDER); c.strokeRect(bx, by, 2 * World.BORDER * s, 2 * World.BORDER * s); c.setLineDash([]);
     c.font = '13px Courier New';
     const NMS = { forest: 'DICHTER WALD', fog: 'NEBELMOOR', spires: 'ZACKENGRAT', storm: 'STURMMEER' };
-    for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm], [x, y] = tf(bz.x, bz.z); c.strokeStyle = 'rgba(235,242,250,.55)'; c.beginPath(); c.arc(x, y, bz.r * 0.8 * s, 0, 6.3); c.stroke(); c.fillStyle = 'rgba(235,242,250,.9)'; c.fillText(NMS[nm] || nm, x - 40, y + 4); }
+    for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm], [x, y] = tf(bz.x, bz.z); c.strokeStyle = 'rgba(235,242,250,.55)'; c.beginPath(); c.arc(x, y, bz.r * 0.8 * s, 0, 6.3); c.stroke(); c.fillStyle = 'rgba(235,242,250,.9)'; c.fillText(NMS[nm] || 'NEBEL', x - 30, y + 4); }
     for (let i = -7; i <= 6; i++) for (let j = -7; j <= 6; j++) {
       const ap = World.airportInCell(i, j); if (!ap || ap.gone) continue;
       const [x, y] = tf(ap.x, ap.z); c.fillStyle = mission && mission.dest.id === ap.id ? '#f1d36a' : '#e4eef6'; c.fillRect(x - 2.5, y - 2.5, 5, 5);
@@ -938,6 +962,7 @@
       illusion: ['ES WAR NIE EIN FLUGHAFEN', 'Der Schnee wusste es von Anfang an.'],
       platform: ['AN DER PLATTFORM ZERSCHELLT', 'Das Stahlskelett stand schon immer dort.'],
       storm: ['DER STURM HAT DICH ZERRISSEN', 'Hinter den Grenzen der Karte endet der Himmel.'],
+      shipmimic: ['DAS SCHIFF HAT DICH VERSCHLUNGEN', 'Die Container waren nie Fracht.'],
       water: ['IM MEER VERSUNKEN', 'Das Wasser ist kälter, als es aussieht.'],
       terrain: ['ABGESTÜRZT', 'Der Schnee deckt alles zu.']
     }[reason] || ['ABGESTÜRZT', 'Der Schnee deckt alles zu.'];
@@ -1310,7 +1335,7 @@
     if (!circle) {
       c.font = '15px Courier New'; c.fillStyle = 'rgba(235,242,250,.85)';
       const NMS = { forest: 'DICHTER WALD', fog: 'NEBELMOOR', spires: 'ZACKENGRAT', storm: 'STURMMEER' };
-      for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm]; const [x, y] = tf(bz.x, bz.z); c.fillText(NMS[nm], x - 50, y); }
+      for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm]; const [x, y] = tf(bz.x, bz.z); c.fillText(NMS[nm] || 'NEBEL', x - 50, y); }
       { const zz = P.pos.z; const [x, y] = tf(World.coastX(zz) - 2500, zz); c.fillStyle = 'rgba(150,185,215,.9)'; c.fillText('KÜSTE / MEER', x - 50, y); }
       { const [x, y] = tf(0, -World.BORDER); c.fillStyle = 'rgba(255,120,100,.9)'; c.fillText('STURMGRENZE', x - 50, y - 6); }
     }
@@ -1386,7 +1411,7 @@
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
       Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, gpws: gpws && mode === 'flying' });
       updateHUD(dt, dangerSm);
-      updateRadar(dt); drawRadar();
+      updateRadar(dt); drawRadar(); drawHorizon();
       fullT += dt; if (fullT > 0.4 && !$('fullmapWrap').classList.contains('hidden')) { drawFull(); fullT = 0; }
       if (showMap) drawMap(big, 18000, false, false);
       drawMap(mini, 7000, true, true);
