@@ -513,6 +513,8 @@
   }
   function renderMenu() {
     const ap = menuAp, el = $('menu'), hv = menuTab !== 'jobs';
+    const oldPanel = el.querySelector('.panel'), keepScroll = (oldPanel ? oldPanel.scrollTop : 0), keepOuter = el.scrollTop, sameTab = (renderedTab === menuTab);
+    renderedTab = menuTab;
     el.classList.toggle('hv', hv); document.body.classList.toggle('hv', hv);
     if (!save.owned[wsKey]) wsKey = P.key;
     const prevKey = menuTab === 'hangar' ? (hvKey || P.key) : menuTab === 'ws' ? wsKey : P.key;
@@ -590,7 +592,9 @@
     h += '</div>';
     if (hv) h += statsBox(prevKey);
     el.innerHTML = h;
+    if (sameTab) { const np = el.querySelector('.panel'); if (np) np.scrollTop = keepScroll; el.scrollTop = keepOuter; }
   }
+  let renderedTab = null;
   let hvKey = null, wsKey = P.key;
   function refit(key) { delete effCache[key]; if (key === P.key) refreshStats(); else persist(); }
   $('menu').addEventListener('click', (e) => {
