@@ -71,6 +71,7 @@
   try { const s = JSON.parse(localStorage.getItem('flewby.save')); if (s && s.owned) save = s; } catch (e) { }
   save.gear = save.gear || {}; save.gearOff = save.gearOff || {}; save.upg = save.upg || {}; save.inv = save.inv || {}; save.hp = save.hp || {};
   const gearOn = (id) => !!save.gear[id] && !save.gearOff[id];
+  save.inv = {};   // alte Verbrauchsgüter (Fackeln/Reparaturkits) gibt es nicht mehr
   function persist() { try { localStorage.setItem('flewby.save', JSON.stringify(save)); } catch (e) { } }
 
   /* ================= Renderer ================= */
@@ -158,7 +159,7 @@
     return (effCache[key] = e);
   }
   function invOf(key) { return save.inv[key] || (save.inv[key] = {}); }
-  function usedSlots(key) { let n = 0; const inv = invOf(key); for (const id in inv) n += Math.ceil(inv[id] / ITEMS[id].stack); return n; }
+  function usedSlots(key) { let n = 0; const inv = invOf(key); for (const id in inv) if (ITEMS[id]) n += Math.ceil(inv[id] / ITEMS[id].stack); return n; }
   const CARGO_NEED = { passenger: 1, small: 1, large: 4, shoot: 0, bomb: 0 };
   function freeSlots(key) { return eff(key).slots - usedSlots(key) - (mission ? CARGO_NEED[mission.type] : 0); }
   function invCount(id) { return invOf(P.key)[id] || 0; }
