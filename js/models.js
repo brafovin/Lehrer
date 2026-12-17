@@ -519,6 +519,63 @@ const Models = (function () {
     return g;
   }
 
+  /* ---------- Offshore-Ölbohrplattform ---------- */
+  function strut(a, b, t, mat) {
+    const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+    const m = new THREE.Mesh(new THREE.BoxGeometry(t, t, len), mat);
+    m.position.copy(a).addScaledVector(d, 0.5); m.lookAt(b); return m;
+  }
+  function buildPlatform() {
+    const g = new THREE.Group();
+    const steel = lam(0x707982), dark = lam(0x2b3036), orange = lam(0xc8602a), white = lam(0xd8dde0), yellow = lam(0xd8b43c), rust = lam(0x7a4a34);
+    const win = bas(0xffc878, { fog: false });
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      g.add(mesh(new THREE.CylinderGeometry(3.4, 4.0, 42, 8), orange, sx * 26, 14, sz * 26));
+      g.add(mesh(new THREE.CylinderGeometry(4.2, 4.2, 4, 8), dark, sx * 26, 1, sz * 26));
+    }
+    for (const y of [10, 24]) for (const s of [-1, 1]) { g.add(box(52, 1.2, 1.2, steel, 0, y, s * 26)); g.add(box(1.2, 1.2, 52, steel, s * 26, y, 0)); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { g.add(strut(V(sx * 26, 10, sz * 26), V(sx * 26, 24, -sz * 26), 0.7, steel)); g.add(strut(V(sx * 26, 10, sz * 26), V(-sx * 26, 24, sz * 26), 0.7, steel)); }
+    g.add(box(66, 3, 66, steel, 0, 37, 0)); g.add(box(50, 3, 50, dark, -2, 44, 0)); g.add(box(66, 1, 66, yellow, 0, 35.4, 0));
+    // Wohnblock mit beleuchteten Fenstern
+    g.add(box(24, 14, 18, white, -16, 53, -14));
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) g.add(box(2.2, 1.6, 0.3, win, -25 + i * 3.6, 49 + r * 4, -22.9));
+    g.add(box(26, 1, 20, orange, -16, 60.5, -14));
+    // Hubschrauberlandeplatz
+    g.add(box(8, 1.2, 8, steel, 32, 38, -22)); g.add(mesh(new THREE.CylinderGeometry(10, 10, 0.6, 12), dark, 38, 40, -22));
+    g.add(mesh(new THREE.CylinderGeometry(8.4, 8.4, 0.7, 12), yellow, 38, 40.05, -22)); g.add(mesh(new THREE.CylinderGeometry(7.4, 7.4, 0.8, 12), dark, 38, 40.1, -22));
+    g.add(box(1, 0.9, 7, white, 36, 40.4, -22)); g.add(box(1, 0.9, 7, white, 40, 40.4, -22)); g.add(box(4, 0.9, 1, white, 38, 40.4, -22));
+    // Bohrturm (Gitter)
+    const top = V(0, 118, 6), bases = [[-6, 45, 0], [6, 45, 0], [-6, 45, 12], [6, 45, 12]];
+    for (const b of bases) g.add(strut(V(b[0], b[1], b[2]), V(Math.sign(b[0]) * 1.6, 118, 6 + Math.sign(b[2] - 6) * 1.6), 0.9, steel));
+    for (let k = 1; k <= 7; k++) {
+      const y = 45 + k * 10, w = 6 - k * 0.6;
+      g.add(box(2 * w, 0.5, 0.5, steel, 0, y, 6 - w + 6 * 0.0 - 0.0 + (6 - 6))); g.add(box(2 * w, 0.5, 0.5, steel, 0, y, 6 + w)); g.add(box(0.5, 0.5, 2 * w, steel, -w, y, 6)); g.add(box(0.5, 0.5, 2 * w, steel, w, y, 6));
+      if (k < 7) { g.add(strut(V(-w, y, 6 - w), V(w * 0.9, y + 10, 6 - w), 0.35, steel)); g.add(strut(V(w, y, 6 + w), V(-w * 0.9, y + 10, 6 + w), 0.35, steel)); }
+    }
+    g.add(box(3, 3, 3, dark, 0, 120, 6));
+    const red = new THREE.Mesh(new THREE.SphereGeometry(1.4, 6, 5), bas(0xff2a1a, { fog: false })); red.position.set(0, 123, 6); g.add(red);
+    const rg = glowSprite(0xff3322, 170); rg.position.copy(red.position); g.add(rg);
+    // Kran
+    g.add(box(4, 10, 4, yellow, 22, 51, 18)); g.add(strut(V(22, 56, 18), V(52, 76, 34), 1.6, yellow)); g.add(strut(V(22, 56, 18), V(10, 66, 12), 1.0, yellow)); g.add(box(0.2, 14, 0.2, dark, 52, 69, 34));
+    // Fackelausleger mit Flamme
+    g.add(strut(V(-28, 46, 30), V(-60, 70, 56), 1.8, steel)); g.add(strut(V(-34, 40, 30), V(-58, 66, 54), 1.0, steel));
+    const flame = glowSprite(0xff8a30, 70); flame.position.set(-61, 76, 58); g.add(flame);
+    const flame2 = glowSprite(0xffd890, 34); flame2.position.set(-61, 75, 58); g.add(flame2);
+    // Tanks, Rohre, Container
+    for (let i = 0; i < 3; i++) g.add(mesh(new THREE.CylinderGeometry(4, 4, 12, 8), white, 22 + i * 9, 51, -6));
+    for (let i = 0; i < 5; i++) g.add(box(7, 5, 14, i % 2 ? rust : orange, -20 + i * 8, 49, 22 + (i % 2) * 1));
+    g.add(strut(V(-24, 47, 14), V(24, 47, 14), 1.2, yellow));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.9, 5, 4), bas(0xfff0c0, { fog: false })); l.position.set(sx * 32, 40, sz * 32); g.add(l); }
+    const glowL = glowSprite(0xffb870, 220); glowL.position.set(0, 50, 0); g.add(glowL);
+    g.userData.tick = function (t) {
+      red.visible = rg.visible = (t % 1.8) < 0.4;
+      const f = 0.75 + Math.sin(t * 17) * 0.15 + Math.sin(t * 7.3) * 0.12;
+      flame.scale.set(70 * f, 90 * f, 1); flame2.scale.set(34 * f, 46 * f, 1);
+    };
+    return g;
+  }
+
   /* ---------- Ziele ---------- */
   function buildTarget() {
     const g = new THREE.Group();
@@ -571,5 +628,5 @@ const Models = (function () {
     return g;
   }
 
-  return { buildTiger, buildHuey, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  return { buildPlatform, buildTiger, buildHuey, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

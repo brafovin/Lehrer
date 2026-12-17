@@ -13,3 +13,4 @@ Start: `index.html` im Browser öffnen (oder `python3 -m http.server` und http:/
 - Besondere Orte: Dichter Wald, Nebelmoor (sehr dichter Nebel), Zackengrat (spitze Steinnadeln)
 - Mimic-Flughäfen (wieder da): erkennbar an genau einem fehlenden Pistenlicht. Landen = verschlungen; mit Waffen beschießen und zerstören lässt sie verschwinden.
 - Hubschrauber: W/S steigen/sinken, A/D seitwärts, Maus dreht und zielt (Tiger-Kanone), Mausrad = Schub nach vorne
+- Küste mit Sandstrand und Schaumkante, deutlich blaues Meer mit Wellen, Offshore-Ölbohrplattform (auf Karte: ÖLPLATTFORM)

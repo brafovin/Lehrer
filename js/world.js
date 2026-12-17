@@ -36,7 +36,7 @@ const World = (function () {
   function sstep(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
   /* ---------- Küste, Orte besonderer Stimmung ---------- */
-  const BORDER = 30000;
+  const BORDER = 30000, SEA_H = 6, WATER_Y = 7.0;
   const B = {
     forest: { x: 11500, z: -9500, r: 4300 },   // dichtes Waldgebiet
     fog: { x: -8500, z: 10500, r: 4400 },      // Nebelmoor
@@ -75,7 +75,7 @@ const World = (function () {
     const lk = fbm(x * 0.0005 + 90, z * 0.0005 - 40, 3);
     if (lk < 0.37) h -= (0.37 - lk) * 700;
     const u = x - coastX(z);
-    if (u < 0) return LAKE;                                  // Meer
+    if (u < 0) return SEA_H;                                 // Meeresgrund (Wasserfläche darüber)
     h = Math.max(h, LAKE);
     return LAKE + (h - LAKE) * sstep(0, 2300, u);            // flache Küste
   }
@@ -159,17 +159,14 @@ const World = (function () {
     let r, g, b;
     const v = 0.94 + rnd * 0.12;
     const fk = regionK(B.forest, x, z), sk = regionK(B.spires, x, z), cu = x - coastX(z);
+    if (avgH <= SEA_H + 1.2 && cu < 40) { out[0] = 0.12; out[1] = 0.3; out[2] = 0.38; return; }                 // Meeresgrund (unter Wasser)
+    if (cu < 170 && avgH < 14 && ny > 0.8) { out[0] = 0.93; out[1] = 0.97; out[2] = 0.98; return; }            // Brandung / Schaumkante
     if (avgH <= LAKE + 0.6 && ny > 0.97) {
-      if (cu < 60) {                                                                    // offenes Meer
-        const w = 0.78 + rnd * 0.45;
-        if (rnd > 0.94) { out[0] = 0.55; out[1] = 0.64; out[2] = 0.7; } else { out[0] = 0.15 * w; out[1] = 0.22 * w; out[2] = 0.29 * w; }
-        return;
-      }
       r = 0.58; g = 0.68; b = 0.77;                                                     // Eis
     }
     else if (ny < 0.6) { r = 0.27; g = 0.3; b = 0.34; if (sk > 0.3) { r = 0.18; g = 0.19; b = 0.22; } }
     else if (ny < 0.72) { r = 0.52; g = 0.57; b = 0.62; if (sk > 0.3) { r = 0.34; g = 0.36; b = 0.4; } }
-    else if (cu < 420 && avgH < 45) { r = 0.6; g = 0.62; b = 0.6; }                      // Strand
+    else if (cu < 650 && avgH < 60) { r = 0.82; g = 0.76; b = 0.62; }                     // Sandstrand (dunkel gegen Schnee)
     else if (sk > 0.35) { r = 0.44; g = 0.47; b = 0.51; }                               // Zackengrat
     else if (fk > 0.25) { r = 0.4 + (1 - fk) * 0.2; g = 0.5 + (1 - fk) * 0.15; b = 0.5 + (1 - fk) * 0.15; } // dichter Wald
     else if (avgH < 520 && forestMask(x, z) > 0.52) { r = 0.68; g = 0.74; b = 0.78; }
@@ -406,6 +403,11 @@ const World = (function () {
       if (!ids.has(id)) { scene.remove(g); apGroups.delete(id); }
       else g.userData.tick && g.userData.tick(t);
     }
+    updateWater(px, pz, t);
+    const pd = Math.hypot(px - PLATFORM.x, pz - PLATFORM.z);
+    if (pd < 5200 && !platform) { platform = Models.buildPlatform(); platform.position.set(PLATFORM.x, 0, PLATFORM.z); scene.add(platform); }
+    else if (pd >= 5200 && platform) { scene.remove(platform); platform = null; }
+    if (platform) platform.userData.tick(t);
     // Gestalten blicken zum Flugzeug
     for (const f of figures) {
       const dx = px - f.position.x, dz = pz - f.position.z;
@@ -424,10 +426,32 @@ const World = (function () {
   }
   function airportGroup(id) { return apGroups.get(id); }
 
+  let water = null, wBase = null, platform = null;
+  const PLATFORM = { x: 0, z: 3000 };
+  const WSEG = 44, WSIZE = 6400;
+  function initWater() {
+    const wg = new THREE.PlaneGeometry(WSIZE, WSIZE, WSEG, WSEG); wg.rotateX(-Math.PI / 2);
+    wBase = wg.attributes.position.array.slice();
+    water = new THREE.Mesh(wg, new THREE.MeshPhongMaterial({ color: 0x3b88a8, specular: 0xb8dcf0, shininess: 80, flatShading: true }));
+    water.frustumCulled = false; scene.add(water);
+    PLATFORM.x = coastX(PLATFORM.z) - 3300;
+  }
+  function updateWater(px, pz, t) {
+    const S = WSIZE / WSEG, ox = Math.round(px / S) * S, oz = Math.round(pz / S) * S;
+    water.position.set(ox, 0, oz);
+    const a = water.geometry.attributes.position.array;
+    for (let i = 0; i < a.length; i += 3) {
+      const wx = ox + wBase[i], wz = oz + wBase[i + 2];
+      a[i + 1] = WATER_Y + 0.35 * Math.sin(wx * 0.012 + t * 0.8) + 0.25 * Math.sin(wz * 0.017 - t * 1.1) + 0.18 * Math.sin((wx + wz) * 0.03 + t * 1.7);
+    }
+    water.geometry.attributes.position.needsUpdate = true;
+  }
+  function platformHit(x, y, z) { return Math.hypot(x - PLATFORM.x, z - PLATFORM.z) < 46 && y < 125 && y > -5; }
+
   function init(sc) {
     scene = sc;
-    initShared();
+    initShared(); initWater();
   }
 
-  return { init, update, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
+  return { init, update, PLATFORM, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
 })();

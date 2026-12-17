@@ -837,6 +837,7 @@
       creature: ['ES HAT DICH', 'Die Lichter im Nebel waren nie Sterne.'],
       mimic: ['DIE PISTE HAT DICH GEFRESSEN', 'Ein einziges Licht fehlte.'],
       illusion: ['ES WAR NIE EIN FLUGHAFEN', 'Der Schnee wusste es von Anfang an.'],
+      platform: ['AN DER PLATTFORM ZERSCHELLT', 'Das Stahlskelett stand schon immer dort.'],
       storm: ['DER STURM HAT DICH ZERRISSEN', 'Hinter den Grenzen der Karte endet der Himmel.'],
       terrain: ['ABGESTÜRZT', 'Der Schnee deckt alles zu.']
     }[reason] || ['ABGESTÜRZT', 'Der Schnee deckt alles zu.'];
@@ -1140,7 +1141,7 @@
       const k = j * N + i, h = H[k], x = cx0 - R + (i + 0.5) * step, z = cz0 - R + (j + 0.5) * step;
       let r, g, b;
       const isSea = sea(i, j);
-      if (isSea) { r = 24; g = 40; b = 56; }
+      if (isSea) { r = 30; g = 100; b = 140; }
       else if (h <= 8.5) { r = 66; g = 96; b = 118; }
       else {
         const u = Math.min(1, (h - 8) / 950);
@@ -1152,7 +1153,7 @@
         const band = Math.floor(h / 120), major = band % 4 === 0;
         const nb = (i < N - 1 && Math.floor(H[k + 1] / 120) !== band) || (j < N - 1 && Math.floor(H[k + N] / 120) !== band);
         if (nb) { const f = major ? 0.42 : 0.7; r *= f; g *= f; b *= f; }
-        if ((i < N - 1 && sea(i + 1, j)) || (j < N - 1 && sea(i, j + 1))) { r = 190; g = 206; b = 214; }
+        if ((i < N - 1 && sea(i + 1, j)) || (j < N - 1 && sea(i, j + 1))) { r = 250; g = 253; b = 255; }
       }
       const q = k * 4; img.data[q] = r; img.data[q + 1] = g; img.data[q + 2] = b; img.data[q + 3] = 255;
     }
@@ -1203,6 +1204,11 @@
       { const zz = P.pos.z; const [x, y] = tf(World.coastX(zz) - 2500, zz); c.fillStyle = 'rgba(150,185,215,.9)'; c.fillText('KÜSTE / MEER', x - 50, y); }
       { const [x, y] = tf(0, -World.BORDER); c.fillStyle = 'rgba(255,120,100,.9)'; c.fillText('STURMGRENZE', x - 50, y - 6); }
     }
+    {
+      const [x, y] = tf(World.PLATFORM.x, World.PLATFORM.z);
+      c.fillStyle = '#ff9a3a'; c.fillRect(x - 3, y - 3, 6, 6); c.fillRect(x - 1, y - 6, 2, 12);
+      if (!circle) { c.font = '14px Courier New'; c.fillStyle = '#ffb860'; c.fillText('ÖLPLATTFORM', x + 8, y + 4); }
+    }
     if (mission) {
       for (const t of mission.targets) if (t.alive) { const [x, y] = tf(t.pos.x, t.pos.z); c.fillStyle = '#ff4a3a'; c.fillRect(x - 2, y - 2, 4, 4); }
       const d = mission.dest; const [x, y] = tf(d.x, d.z);
@@ -1231,6 +1237,7 @@
       if (mode !== 'dead' || true) applyPlane();
       if (model.rotors) { const rf = mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }
       if (model.turret && mode === 'flying') aimDir(new THREE.Vector3());
+      if (mode === 'flying' && World.platformHit(P.pos.x, P.pos.y, P.pos.z)) crash('platform');
       updateWeapons(dt);
       if (mode === 'flying') danger = updateCreature(dt);
       if (eat) danger = Math.max(danger, 0.9);
