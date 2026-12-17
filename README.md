@@ -12,3 +12,4 @@ Start: `index.html` im Browser öffnen (oder `python3 -m http.server` und http:/
 - Karte (M) und Minimap sind topografisch (Höhenlinien, Küste, Orte); westlich liegt das Meer, an der Kartengrenze (±30 km) tobt ein Sturm, der abstürzen lässt
 - Besondere Orte: Dichter Wald, Nebelmoor (sehr dichter Nebel), Zackengrat (spitze Steinnadeln)
 - Mimic-Flughäfen (wieder da): erkennbar an genau einem fehlenden Pistenlicht. Landen = verschlungen; mit Waffen beschießen und zerstören lässt sie verschwinden.
+- Hubschrauber: W/S steigen/sinken, A/D seitwärts, Maus dreht und zielt (Tiger-Kanone), Mausrad = Schub nach vorne

@@ -316,7 +316,8 @@
   addEventListener('mousemove', (e) => {
     if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
     if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
-    look.y -= (e.movementX || 0) * 0.0032; look.p -= (e.movementY || 0) * 0.0032;
+    if (spec().heli) { P.yaw -= (e.movementX || 0) * 0.0032; look.p -= (e.movementY || 0) * 0.0032; look.y *= 0.9; }
+    else { look.y -= (e.movementX || 0) * 0.0032; look.p -= (e.movementY || 0) * 0.0032; }
     look.p = Math.max(-0.7, Math.min(1.25, look.p));
     if (look.y > Math.PI) look.y -= 2 * Math.PI; if (look.y < -Math.PI) look.y += 2 * Math.PI;
   });
@@ -864,25 +865,25 @@
   }
   function updateHeli(dt) {
     const sp = spec();
-    const fwdIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    const upIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     const strafe = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
     const yawIn = (keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0);
     if (keys.ShiftLeft || keys.ShiftRight) P.throttle = Math.min(1, P.throttle + 0.5 * dt);
     if (keys.ControlLeft || keys.ControlRight) P.throttle = Math.max(0, P.throttle - 0.6 * dt);
-    if (dockLock && P.throttle > 0.3) dockLock = false;
+    if (dockLock && (!P.onGround || P.throttle > 0.2)) dockLock = false;
     const was = P.onGround;
     P.yaw += yawIn * 1.2 * dt;
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
     const k = 1 - Math.exp(-1.1 * dt), lift = was ? 0 : 1;
-    const tvx = (fx * fwdIn - rx * strafe * 0.55) * sp.maxFwd * lift, tvz = (fz * fwdIn - rz * strafe * 0.55) * sp.maxFwd * lift;
+    const th = P.throttle;
+    const tvx = (fx * th - rx * strafe * 0.55) * sp.maxFwd * lift, tvz = (fz * th - rz * strafe * 0.55) * sp.maxFwd * lift;
     P.vel.x += (tvx - P.vel.x) * k; P.vel.z += (tvz - P.vel.z) * k;
-    const c = P.throttle;
-    let vyT = Math.abs(c - 0.5) < 0.04 ? 0 : (c - 0.5) * 2 * sp.climb;
+    let vyT = upIn * sp.climb;
     if (was && vyT < 0) vyT = 0;
     { const gc = P.pos.y - model.gearY - World.heightAt(P.pos.x, P.pos.z); if (vyT < 0 && gc < 35) vyT = Math.max(vyT, -(1.5 + gc * 0.22)); }
     P.vel.y += (vyT - P.vel.y) * (1 - Math.exp(-2 * dt));
     if (stormK > 0 && !was) { P.vel.x += (Math.random() - 0.5) * stormK * 90 * dt; P.vel.z += (Math.random() - 0.5) * stormK * 90 * dt; P.vel.y += (Math.random() - 0.5) * stormK * 60 * dt; }
-    P.pitch += ((was ? 0 : -fwdIn * 0.32) - P.pitch) * Math.min(1, 3 * dt);
+    P.pitch += ((was ? 0 : -th * 0.32) - P.pitch) * Math.min(1, 3 * dt);
     P.roll += ((was ? 0 : strafe * 0.3) - P.roll) * Math.min(1, 3 * dt);
     P.quat.setFromEuler(new THREE.Euler(P.pitch, P.yaw, P.roll, 'YXZ'));
     P.pos.addScaledVector(P.vel, dt);
@@ -898,7 +899,7 @@
         P.onGround = true;
       }
     } else { P.onGround = false; P.airTime += dt; }
-    if (P.onGround && inPad && !dockLock && P.speed < 2.2 && P.throttle < 0.1) dock(nearAp.ap);
+    if (P.onGround && inPad && !dockLock && P.speed < 2.2 && P.throttle < 0.05) dock(nearAp.ap);
     gpws = false;
     if (!P.onGround && !eat) checkMimic();
     if (P.flareCd > 0) P.flareCd -= dt;
@@ -1115,7 +1116,7 @@
     }
     $('warn').textContent = warn;
     let hint = '';
-    if (mode === 'flying' && P.onGround && spec().heli) hint = 'Mausrad hoch: Auftrieb (Schweben ≈ 50 %) · W/S vor/zurück · A/D seitwärts · Q/E drehen';
+    if (mode === 'flying' && P.onGround && spec().heli) hint = 'W: steigen · S: sinken · Maus: drehen · Mausrad: Schub nach vorne · A/D: seitwärts';
     else if (mode === 'flying' && P.onGround) {
       const near = World.nearestAirport(P.pos.x, P.pos.z, 700);
       if (near && P.throttle < 0.12 && !dockLock) hint = '';
