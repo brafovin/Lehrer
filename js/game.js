@@ -852,6 +852,23 @@
     else if (pick === 'echo') say(bagPick('echo', LINES.echo), 'FUNK', 5);
   }
 
+  /* ---------- schmutziges, altes Instrumentenglas ---------- */
+  const grungeCache = {};
+  function grunge(W, seed) {
+    if (grungeCache[seed]) return grungeCache[seed];
+    let a = seed; const rnd = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
+    const cv = document.createElement('canvas'); cv.width = cv.height = W; const c = cv.getContext('2d'), m = W / 2;
+    c.save(); c.beginPath(); c.arc(m, m, m - 1, 0, 6.3); c.clip();
+    for (let i = 0; i < 26; i++) { const x = rnd() * W, y = rnd() * W, r = 6 + rnd() * 26, g = c.createRadialGradient(x, y, 0, x, y, r); const br = rnd() < 0.5; g.addColorStop(0, br ? 'rgba(70,52,30,0.22)' : 'rgba(10,10,8,0.2)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+    for (let i = 0; i < 60; i++) { const x = rnd() * W, y = rnd() * W, l = 6 + rnd() * 34, an = rnd() * 6.28; c.strokeStyle = 'rgba(220,225,215,' + (0.05 + rnd() * 0.14) + ')'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); c.stroke(); }
+    for (let i = 0; i < 90; i++) { c.fillStyle = 'rgba(' + (rnd() < 0.5 ? '0,0,0' : '210,200,170') + ',' + (0.1 + rnd() * 0.25) + ')'; c.fillRect(rnd() * W, rnd() * W, 1 + rnd() * 2, 1 + rnd() * 2); }
+    c.strokeStyle = 'rgba(235,240,235,0.32)'; c.lineWidth = 1; c.beginPath(); let x = rnd() * W * 0.4, y = 0; c.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (rnd() - 0.3) * 22; y += 10 + rnd() * 16; c.lineTo(x, y); } c.stroke();
+    const rim = c.createRadialGradient(m, m, m * 0.62, m, m, m); rim.addColorStop(0, 'rgba(0,0,0,0)'); rim.addColorStop(0.8, 'rgba(20,14,6,0.38)'); rim.addColorStop(1, 'rgba(60,34,14,0.78)'); c.fillStyle = rim; c.fillRect(0, 0, W, W);
+    const gl = c.createLinearGradient(0, 0, W, W * 0.6); gl.addColorStop(0, 'rgba(255,255,255,0.10)'); gl.addColorStop(0.35, 'rgba(255,255,255,0)'); c.fillStyle = gl; c.fillRect(0, 0, W, W);
+    c.restore();
+    return (grungeCache[seed] = cv);
+  }
+
   /* ================= Radar (Cockpit) ================= */
   const radar = { sweep: 0, ghosts: [], noise: 0 };
   function evRadarGhost() {
@@ -874,7 +891,7 @@
     const cv = $('radar'), c = cv.getContext('2d'), W = cv.width, cx = W / 2, R = 3200, s = (W / 2 - 4) / R;
     c.clearRect(0, 0, W, W);
     c.save(); c.beginPath(); c.arc(cx, cx, cx - 1, 0, 6.3); c.clip();
-    c.fillStyle = 'rgba(4,20,12,.82)'; c.fillRect(0, 0, W, W);
+    c.fillStyle = 'rgba(8,20,13,.92)'; c.fillRect(0, 0, W, W);
     c.strokeStyle = 'rgba(90,220,150,.25)'; c.lineWidth = 1;
     for (let r = 1; r <= 3; r++) { c.beginPath(); c.arc(cx, cx, (cx - 4) * r / 3, 0, 6.3); c.stroke(); }
     c.beginPath(); c.moveTo(cx, 4); c.lineTo(cx, W - 4); c.moveTo(4, cx); c.lineTo(W - 4, cx); c.stroke();
@@ -899,19 +916,25 @@
       if (cr.active && cr.dist < R) blip(cr.pos.x, cr.pos.z, 9 + Math.random() * 2, 'rgba(255,60,50,A)', true);
       for (const g of radar.ghosts) blip(g.x + (Math.random() - 0.5) * 30, g.z + (Math.random() - 0.5) * 30, 11 + Math.random() * 4, 'rgba(255,70,60,A)', Math.random() < 0.8);
     }
+    for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(130,200,150,' + Math.random() * 0.12 + ')'; c.fillRect(Math.random() * W, Math.random() * W, 2, 1); }
+    if (Math.random() < 0.05) { c.fillStyle = 'rgba(5,10,6,0.6)'; c.fillRect(0, Math.random() * W, W, 2 + Math.random() * 5); }
     c.restore();
-    c.fillStyle = '#9fffc6'; c.beginPath(); c.moveTo(cx, cx - 5); c.lineTo(cx + 3.5, cx + 4); c.lineTo(cx - 3.5, cx + 4); c.closePath(); c.fill();
+    c.drawImage(grunge(W, 7), 0, 0);
+    c.fillStyle = '#8fd8ac'; c.beginPath(); c.moveTo(cx, cx - 5); c.lineTo(cx + 3.5, cx + 4); c.lineTo(cx - 3.5, cx + 4); c.closePath(); c.fill();
   }
 
   /* ================= Künstlicher Horizont ================= */
+  const hz = { roll: 0, pitch: 0 };
   function drawHorizon() {
     const cv = $('horizon'), c = cv.getContext('2d'), W = cv.width, cx = W / 2, K = W * 0.5;
     c.clearRect(0, 0, W, W);
     c.save(); c.beginPath(); c.arc(cx, cx, cx - 2, 0, 6.3); c.clip();
-    c.translate(cx, cx); c.rotate(P.roll); c.translate(0, P.pitch * K);
-    c.fillStyle = '#4f7a99'; c.fillRect(-W, -W * 2, W * 2, W * 2);
-    c.fillStyle = '#5b4a3a'; c.fillRect(-W, 0, W * 2, W * 2);
-    c.strokeStyle = '#f2f6fa'; c.lineWidth = 2; c.beginPath(); c.moveTo(-W, 0); c.lineTo(W, 0); c.stroke();
+    hz.roll += (P.roll - hz.roll) * 0.07; hz.pitch += (P.pitch - hz.pitch) * 0.07;
+    const jr = (Math.random() - 0.5) * 0.012, jp = (Math.random() - 0.5) * 0.006;
+    c.translate(cx, cx); c.rotate(hz.roll + jr); c.translate(0, (hz.pitch + jp) * K);
+    c.fillStyle = '#4a6678'; c.fillRect(-W, -W * 2, W * 2, W * 2);
+    c.fillStyle = '#4e4034'; c.fillRect(-W, 0, W * 2, W * 2);
+    c.strokeStyle = '#cfd5d2'; c.lineWidth = 2; c.beginPath(); c.moveTo(-W, 0); c.lineTo(W, 0); c.stroke();
     c.lineWidth = 1.2; c.font = '9px Courier New'; c.fillStyle = '#f2f6fa';
     for (let n = -6; n <= 6; n++) { if (!n) continue; const y = -n * 0.1745 * K * 1.0, w = n % 2 ? 12 : 22; c.beginPath(); c.moveTo(-w, y); c.lineTo(w, y); c.stroke(); if (!(n % 2)) c.fillText(String(Math.abs(n) * 10), w + 3, y + 3); }
     c.restore();
@@ -919,7 +942,8 @@
     c.save(); c.translate(cx, cx); c.rotate(P.roll);
     for (const a of [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]) { const r = a * Math.PI / 180; c.strokeStyle = 'rgba(240,245,250,.8)'; c.beginPath(); c.moveTo(Math.sin(r) * (cx - 2), -Math.cos(r) * (cx - 2)); c.lineTo(Math.sin(r) * (cx - (a % 30 ? 7 : 11)), -Math.cos(r) * (cx - (a % 30 ? 7 : 11))); c.stroke(); }
     c.restore();
-    c.strokeStyle = '#ffb04a'; c.lineWidth = 3; c.beginPath(); c.moveTo(cx - 34, cx); c.lineTo(cx - 12, cx); c.lineTo(cx - 12, cx + 6); c.moveTo(cx + 34, cx); c.lineTo(cx + 12, cx); c.lineTo(cx + 12, cx + 6); c.stroke();
+    c.drawImage(grunge(W, 21), 0, 0);
+    c.strokeStyle = '#d99a4a'; c.lineWidth = 3; c.beginPath(); c.moveTo(cx - 34, cx); c.lineTo(cx - 12, cx); c.lineTo(cx - 12, cx + 6); c.moveTo(cx + 34, cx); c.lineTo(cx + 12, cx); c.lineTo(cx + 12, cx + 6); c.stroke();
     c.fillStyle = '#ffb04a'; c.fillRect(cx - 2, cx - 2, 4, 4);
     c.fillStyle = '#ffb04a'; c.beginPath(); c.moveTo(cx, 3); c.lineTo(cx - 5, 12); c.lineTo(cx + 5, 12); c.closePath(); c.fill();
   }
