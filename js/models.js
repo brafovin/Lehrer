@@ -314,48 +314,58 @@ const Models = (function () {
   /* ---------- Tarnkappenflugzeug (F-117-artig) ---------- */
   function buildStealth() {
     const g = new THREE.Group();
-    const skin = lamD(0x2c333b), panel = lamD(0x3a424b), dark = lam(0x101214), glass = lam(0x0c1218, { transparent: true, opacity: 0.88 }), metal = lam(0x3a4148);
-    // --- Flache Tragfläche mit Pfeilung und gezackter Hinterkante ---
-    const R = [[0, -9.6], [1.3, -8.0], [6.5, 3.0], [4.9, 5.2], [3.9, 4.2], [2.6, 6.5], [1.5, 5.5], [0, 6.9]];
-    const sh = new THREE.Shape(); sh.moveTo(0, 9.6);
+    const skin = lamD(0x383f47), panel = lamD(0x434b54), dark = lam(0x101214), edge = lam(0x4d565f), glass = lam(0x0b1117, { transparent: true, opacity: 0.9 }), metal = lam(0x3b4249);
+    // --- Tragfläche: flache Platte, 67,5° Pfeilung, gezackte Hinterkante ---
+    const R = [[0, -10.2], [0.8, -8.8], [6.5, 5.2], [6.5, 5.9], [5.1, 7.5], [4.2, 6.5], [2.9, 8.0], [2.0, 7.1], [0, 7.5]];
+    const sh = new THREE.Shape(); sh.moveTo(0, 10.2);
     for (let i = 1; i < R.length; i++) sh.lineTo(R[i][0], -R[i][1]);
-    for (let i = R.length - 2; i >= 1; i--) sh.lineTo(-R[i][0], -R[i][1]);
-    sh.lineTo(0, 9.6);
-    const wg = new THREE.ExtrudeGeometry(sh, { depth: 0.34, bevelEnabled: false }); wg.rotateX(-Math.PI / 2);
-    g.add(mesh(wg, skin, 0, -0.17, 0));
-    // --- Facettierter Rumpf aus Querschnitts-Ringen ---
-    const st = [[-9.4, 0.05, 0.05, 0.05], [-8.4, 0.6, 0.35, 0.2], [-6.3, 1.5, 0.95, 0.45], [-3.8, 2.2, 1.55, 0.65], [-0.8, 2.8, 1.65, 0.75], [2.2, 3.3, 1.25, 0.65], [4.8, 2.9, 0.75, 0.45], [6.5, 1.5, 0.38, 0.3]];
+    for (let i = R.length - 1; i >= 1; i--) sh.lineTo(-R[i][0], -R[i][1]);
+    sh.lineTo(0, 10.2);
+    const wg = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false }); wg.rotateX(-Math.PI / 2);
+    g.add(mesh(wg, skin, 0, -0.15, 0));
+    // --- Facettierter Rumpf (8-eckige Querschnitte) ---
+    const st = [[-10.0, 0.05, 0.05, 0.05], [-9.0, 0.6, 0.35, 0.2], [-7.0, 1.4, 0.95, 0.4], [-4.6, 2.2, 1.55, 0.6], [-2.0, 2.9, 1.8, 0.7], [1.0, 3.3, 1.6, 0.7], [4.0, 3.2, 1.2, 0.6], [6.8, 2.6, 0.8, 0.45], [8.5, 2.2, 0.5, 0.3]];
     const v = [], idx = [];
-    st.forEach(([z, w, h, hb]) => { v.push(-w, 0, z, -0.55 * w, h, z, 0.55 * w, h, z, w, 0, z, 0.5 * w, -hb, z, -0.5 * w, -hb, z); });
-    for (let i = 0; i < st.length - 1; i++) for (let k = 0; k < 6; k++) { const a = i * 6 + k, b = i * 6 + (k + 1) % 6, c = (i + 1) * 6 + k, d = (i + 1) * 6 + (k + 1) % 6; idx.push(a, b, c, b, d, c); }
-    const lastI = (st.length - 1) * 6; for (let k = 1; k < 5; k++) idx.push(lastI, lastI + k, lastI + k + 1);
+    st.forEach(([z, w, h, hb]) => { v.push(-w, 0, z, -0.6 * w, 0.85 * h, z, -0.22 * w, h, z, 0.22 * w, h, z, 0.6 * w, 0.85 * h, z, w, 0, z, 0.55 * w, -hb, z, -0.55 * w, -hb, z); });
+    for (let i = 0; i < st.length - 1; i++) for (let k = 0; k < 8; k++) { const a = i * 8 + k, b = i * 8 + (k + 1) % 8, c = (i + 1) * 8 + k, d = (i + 1) * 8 + (k + 1) % 8; idx.push(a, b, c, b, d, c); }
+    const li = (st.length - 1) * 8; for (let k = 1; k < 7; k++) idx.push(li, li + k, li + k + 1);
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); fg.setIndex(idx); fg.computeVertexNormals();
     g.add(new THREE.Mesh(fg, panel));
-    // --- Kanzel: Facetten mit Rahmen ---
-    g.add(box(1.6, 0.14, 2.4, glass, 0, 1.74, -3.9, 0.32, 0, 0));
-    for (const sx of [-1, 1]) g.add(box(0.12, 0.5, 2.6, glass, sx * 0.85, 1.45, -3.1, 0, 0, sx * 0.55));
-    g.add(box(1.7, 0.1, 0.12, dark, 0, 1.88, -2.75)); g.add(box(1.5, 0.1, 0.1, dark, 0, 1.62, -5.0));
-    // --- Lufteinlass-Gitter oben (Schlitze) ---
-    for (const sx of [-1, 1]) for (let i = 0; i < 9; i++) g.add(box(0.95, 0.05, 0.1, dark, sx * 1.55, 1.52 - i * 0.02, -1.6 + i * 0.28, 0, 0, sx * 0.25));
-    // --- Flache "Platypus"-Düsen hinten ---
-    g.add(box(4.6, 0.16, 1.5, dark, 0, 0.18, 6.9)); g.add(box(4.8, 0.05, 0.5, metal, 0, 0.24, 7.6));
-    // --- V-Leitwerk, schräg nach außen ---
+    // --- "Platypus"-Heckplatte mit Zacken und Düsenschlitz ---
+    const ps = new THREE.Shape(); ps.moveTo(-3.0, -6.4);
+    for (const [x, z] of [[3.0, 6.4], [3.3, 9.9], [2.2, 9.0], [1.1, 10.3], [0, 9.1], [-1.1, 10.3], [-2.2, 9.0], [-3.3, 9.9], [-3.0, 6.4]]) ps.lineTo(x, -z);
+    const pg = new THREE.ExtrudeGeometry(ps, { depth: 0.2, bevelEnabled: false }); pg.rotateX(-Math.PI / 2);
+    g.add(mesh(pg, skin, 0, 0.12, 0));
+    g.add(box(4.4, 0.1, 0.9, dark, 0, 0.36, 8.0)); g.add(box(4.6, 0.08, 0.3, metal, 0, 0.34, 9.0));
+    // --- Kanzel: mehrere flache Scheiben mit Rahmen ---
+    g.add(box(1.5, 0.08, 2.0, glass, 0, 1.78, -6.1, 0.55, 0, 0));
+    g.add(box(1.5, 0.08, 1.4, glass, 0, 2.05, -4.5, 0.12, 0, 0));
+    for (const sx of [-1, 1]) { g.add(box(0.08, 0.7, 2.6, glass, sx * 0.9, 1.7, -4.6, 0, 0, sx * -0.55)); g.add(box(0.08, 0.5, 1.6, glass, sx * 0.55, 1.95, -6.2, 0.35, sx * 0.4, sx * -0.35)); }
+    for (const [z, y, r] of [[-5.4, 1.95, 0.35], [-3.7, 2.06, 0.1]]) g.add(box(1.7, 0.06, 0.1, dark, 0, y, z, r, 0, 0));
+    g.add(box(0.07, 0.07, 3.6, dark, 0, 2.08, -4.6, 0.12, 0, 0));
+    // --- Einlassgitter (Schlitze) beidseits hinter der Kanzel ---
     for (const sx of [-1, 1]) {
-      const f = new THREE.Mesh(wingGeo(3.6, 2.8, 1.0, 0.16, 1.8, 0), skin);
-      f.rotation.z = Math.PI / 2 - sx * 0.62; f.position.set(sx * 1.6, 0.85, 4.0); g.add(f);
+      g.add(box(1.05, 0.05, 3.4, dark, sx * 1.75, 1.5, -0.1, 0, 0, sx * 0.3));
+      for (let i = 0; i < 16; i++) g.add(box(1.0, 0.045, 0.045, metal, sx * 1.75, 1.54, -1.7 + i * 0.21, 0, 0, sx * 0.3));
     }
-    // --- Sensoren, Pitotrohr, Wartungsklappen, Positionslichter ---
-    g.add(cylZ(0.05, 0.05, 2.2, 4, dark, 0, 0.12, -10.6));
-    g.add(box(0.5, 0.3, 0.6, glass, 0, -0.35, -7.4)); g.add(box(0.5, 0.3, 0.6, glass, 0, 1.0, -7.7));
+    // --- V-Leitwerk (≈30° zur Senkrechten) ---
     for (const sx of [-1, 1]) {
-      g.add(box(1.0, 0.04, 3.2, metal, sx * 1.0, -0.62, 0.8)); g.add(box(0.04, 0.04, 6.0, metal, sx * 2.3, 0.2, 2.5, 0, sx * 0.0, 0));
-      g.add(box(0.25, 0.25, 0.3, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 6.2, 0.05, 3.3));
-      g.add(box(3.6, 0.05, 0.14, metal, sx * 3.4, 0.2, -3.9, 0, sx * -1.1, 0));     // Vorderkanten-Facette
-      g.add(box(0.14, 1.3, 0.14, dark, sx * 1.6, -0.95, 1.2)); g.add(wheel(0.5, 0.3, dark, sx * 1.6, -1.55, 1.2)); g.add(box(0.05, 0.9, 0.9, skin, sx * 1.75, -0.8, 1.2));
+      const f = new THREE.Mesh(wingGeo(3.5, 4.4, 1.7, 0.15, 2.6, 0), skin);
+      f.rotation.z = Math.PI / 2 - sx * 0.55; f.position.set(sx * 1.2, 0.95, 4.6); g.add(f);
+      const fe = new THREE.Mesh(wingGeo(3.5, 0.1, 0.1, 0.18, 2.5, 0), edge); fe.rotation.z = Math.PI / 2 - sx * 0.55; fe.position.set(sx * 1.2, 0.95, 4.6 - 2.2); g.add(fe);
     }
-    g.add(box(0.12, 1.1, 0.12, dark, 0, -0.9, -5.6)); g.add(wheel(0.4, 0.25, dark, 0, -1.45, -5.6));
-    g.add(box(1.0, 0.04, 4.2, metal, 0, -0.78, 0.2));                                // Waffenschacht-Kontur
-    return { group: g, props: [], propSpeed: 0, gearY: 2.0, afterburner: null, radius: 8, camDist: 30, camUp: 8, eye: [0, 1.7, -4.3] };
+    // --- Kantenfacetten, Wartungsklappen, Sensoren ---
+    g.add(cylZ(0.05, 0.05, 2.0, 4, dark, 0, 0.15, -11.0));
+    g.add(box(0.5, 0.28, 0.6, glass, 0, -0.5, -8.0)); g.add(box(0.5, 0.28, 0.5, glass, 0, 0.8, -8.4, 0.5, 0, 0));
+    for (const sx of [-1, 1]) {
+      g.add(box(0.12, 0.12, 15.1, edge, sx * 3.65, 0.0, -1.8, 0, sx * 0.387, 0));                 // Vorderkantenband
+      g.add(box(1.3, 0.04, 3.4, metal, sx * 1.3, -0.62, 0.7));
+      g.add(box(0.3, 0.3, 0.35, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 6.3, 0.05, 5.4));
+      g.add(box(0.14, 1.3, 0.14, dark, sx * 1.9, -0.95, 1.0)); g.add(wheel(0.5, 0.32, dark, sx * 1.9, -1.55, 1.0)); g.add(box(0.05, 0.9, 1.1, skin, sx * 2.05, -0.8, 1.0));
+    }
+    g.add(box(0.12, 1.1, 0.12, dark, 0, -0.9, -6.2)); g.add(wheel(0.4, 0.25, dark, 0, -1.45, -6.2));
+    g.add(box(1.1, 0.04, 4.6, metal, 0, -0.78, -0.2));
+    return { group: g, props: [], propSpeed: 0, gearY: 2.0, afterburner: null, radius: 10, camDist: 34, camUp: 9, eye: [0, 2.1, -5.2] };
   }
 
   /* ---------- Flughafen ---------- */
