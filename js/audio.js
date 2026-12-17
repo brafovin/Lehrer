@@ -2,7 +2,7 @@
 /* FLEW BY – Klang: Wind, Motor, Melancholie, Herzschlag, Rauschen */
 const Snd = (function () {
   let ctx = null, master, wind, windG, eng1, eng2, engG, engF, noiseBuf, staticG, rumbleG, delay, fb;
-  let nextNote = 0, nextBeat = 0, beatPhase = 0, gpwsT = 0;
+  let lastEngF = 50, nextNote = 0, nextBeat = 0, beatPhase = 0, gpwsT = 0;
   const SCALE = [110, 130.8, 146.8, 164.8, 196, 220, 261.6, 293.7, 329.6, 392, 440];
 
   function noiseSource(loop) {
@@ -74,6 +74,7 @@ const Snd = (function () {
     else if (s.type === 'bomber') { f = 34 + s.throttle * 34; eng1.type = 'sawtooth'; eng2.type = 'sawtooth'; eng1.frequency.setTargetAtTime(f, t, 0.15); eng2.frequency.setTargetAtTime(f * 1.04, t, 0.15); engF.frequency.setTargetAtTime(260 + s.throttle * 320, t, 0.15); rumbleG.gain.setTargetAtTime(s.active ? 0.05 + s.throttle * 0.07 : 0, t, 0.2); g *= 1.2; }
     else { f = 40 + s.throttle * 30; eng1.type = 'sawtooth'; eng2.type = 'triangle'; eng1.frequency.setTargetAtTime(f, t, 0.1); eng2.frequency.setTargetAtTime(f * 2, t, 0.1); engF.frequency.setTargetAtTime(300 + s.throttle * 700, t, 0.1); rumbleG.gain.setTargetAtTime(s.active ? 0.08 + s.throttle * 0.16 : 0, t, 0.15); g *= 0.8; }
     engG.gain.setTargetAtTime(g, t, 0.2);
+    lastEngF = f || lastEngF;
     staticG.gain.setTargetAtTime(Math.max(0, s.danger - 0.15) * 0.1 * (0.6 + Math.random() * 0.8), t, 0.05);
     // Melancholische Töne
     if (t > nextNote) {
@@ -106,6 +107,23 @@ const Snd = (function () {
     duck(sec) { if (!ctx) return; const t = ctx.currentTime; master.gain.setTargetAtTime(0.02, t, 0.15); master.gain.setTargetAtTime(0.7, t + sec, 0.6); },
     ping() { if (!ctx) return; const t = ctx.currentTime; tone(98, t, 1.8, 0.09, 'sine', true); },
     hit() { burst(0.25, 0.35, 900, 120, 'lowpass'); },
+    breath() {
+      if (!ctx) return; const t = ctx.currentTime, src = noiseSource(true), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = 'bandpass'; f.Q.value = 1.3; f.frequency.setValueAtTime(600, t); g.gain.setValueAtTime(0, t);
+      for (let i = 0; i < 2; i++) { const t0 = t + i * 3.4; g.gain.linearRampToValueAtTime(0.06, t0 + 1.2); f.frequency.linearRampToValueAtTime(1100, t0 + 1.2); g.gain.linearRampToValueAtTime(0, t0 + 2.4); f.frequency.linearRampToValueAtTime(500, t0 + 2.4); }
+      src.connect(f); f.connect(g); g.connect(master); src.start(t, Math.random()); src.stop(t + 7);
+    },
+    knock() {
+      if (!ctx) return; let t = ctx.currentTime;
+      const n = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < n; i++) { thump(t, 0.16); t += 0.28 + Math.random() * 0.5; }
+    },
+    ghostEngine(sec) {
+      if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = lastEngF * 1.07; lp.type = 'lowpass'; lp.frequency.value = 260;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.028, t + sec * 0.4); g.gain.linearRampToValueAtTime(0, t + sec);
+      o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t + sec + 0.1);
+    },
     thunder() { burst(3.2, 0.55, 700, 35, 'lowpass'); },
     mute(on) { if (master) master.gain.value = on ? 0 : 0.7; }
   };

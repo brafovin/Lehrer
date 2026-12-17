@@ -119,11 +119,11 @@
   /* ----- Aufrüstung, Inventar, Gesundheit ----- */
   const BUILD = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber };
   const ITEMS = {
-    flare: { name: 'Leuchtfackeln', stack: 6, price: 12, pack: 6, desc: '6 Fackeln (1 Slot). F wirft eine, lenkt die Entität ab.' },
+    flare: { name: 'Leuchtfackeln', stack: 6, price: 12, pack: 6, desc: '6 Fackeln (1 Slot). Taste F wirft eine. Sie brennen hell.' },
     repair: { name: 'Reparaturkit', stack: 2, price: 25, pack: 1, desc: 'Stellt 40 % Hülle wieder her. Taste T. Zwei pro Slot.' }
   };
   const GEAR = {
-    radar: { name: 'Radar', price: 60, desc: 'Radarschirm im Cockpit. Zeigt Ziele, Plattformen und manchmal Dinge, die nicht da sind.' },
+    radar: { name: 'Radar', price: 60, desc: 'Radarschirm für das Cockpit.' },
     horizon: { name: 'Künstlicher Horizont', price: 40, desc: 'Lage-Anzeige für Nick- und Rollwinkel.' },
     gpws: { name: 'Bodenwarnsystem', price: 50, desc: 'Warnt vor Gelände und Wasser vor dir.' }
   };
@@ -347,6 +347,7 @@
     const arr = TALK[mission.type][stage];
     const who = mission.type === 'passenger' ? 'PASSAGIER' : (mission.type === 'small' || mission.type === 'large') ? 'FRACHTRAUM' : 'FUNK';
     say(bagPick(mission.type + stage, arr), who, 6.5);
+    if ((mission.type === 'small' || mission.type === 'large') && Math.random() < 0.55) setTimeout(() => Snd.knock(), 900 + Math.random() * 1500);
   }
 
   /* ================= Eingabe ================= */
@@ -506,7 +507,7 @@
     if (id === 'gun') return b.gunBase ? 'Munition ×' + GUN_AM[l] + ' · Schaden ×' + GUN_DM[l] : 'MG-Pod: ' + Math.round(120 * POD_AM[l]) + ' Schuss, Schaden ' + (9 * POD_DM[l]).toFixed(0);
     if (id === 'missiles') return b.msl[l] + ' Raketen';
     if (id === 'bombs') return b.bmb[l] + ' Bomben';
-    if (id === 'gunner') return 'Automatischer Heckschütze gegen die Entität';
+    if (id === 'gunner') return 'Automatischer Heckschütze';
     if (id === 'engine') return '+' + (l * 6) + ' % Tempo';
     if (id === 'armor') return '+' + Math.round(([1, 1.25, 1.5, 1.8][l] - 1) * 100) + ' % Hülle';
     return '+' + [0, 1, 2, 4][l] + ' Inventar-Slots';
@@ -1040,14 +1041,22 @@
   }
 
   // Ereignis-Regisseur
-  const EVENTS = [['smile', 1.6], ['radar', 3], ['lights', 2], ['phantom', 1.5], ['silence', 1.5], ['glitch', 2], ['echo', 2]];
+  const EVENTS = [['smile', 1.6], ['radar', 3], ['lights', 2], ['phantom', 1.5], ['silence', 1.5], ['glitch', 2], ['echo', 2], ['breath', 1.2], ['knock', 1.2], ['ghosteng', 1.2], ['compass', 1], ['handprint', 1], ['freeze', 1.2], ['radarflaw', 1], ['hzslip', 1]];
   function directEvent() {
-    const pool = EVENTS.filter((e) => e[0] !== lastEv && !(e[0] === 'radar' && !gearOn('radar')) && !(e[0] === 'smile' && smile.state) && !(e[0] === 'phantom' && phantom));
+    const pool = EVENTS.filter((e) => e[0] !== lastEv && !(e[0] === 'radar' && !gearOn('radar')) && !(e[0] === 'radarflaw' && !gearOn('radar')) && !(e[0] === 'hzslip' && !gearOn('horizon')) && !(e[0] === 'handprint' && !gearOn('radar') && !gearOn('horizon')) && !(e[0] === 'smile' && smile.state) && !(e[0] === 'phantom' && phantom));
     let r = Math.random() * pool.reduce((a, e) => a + e[1], 0), pick = pool[0][0];
     for (const e of pool) { r -= e[1]; if (r <= 0) { pick = e[0]; break; } }
     lastEv = pick;
     if (pick === 'smile') evSmile();
     else if (pick === 'radar') evRadarGhost();
+    else if (pick === 'breath') Snd.breath();
+    else if (pick === 'knock') Snd.knock();
+    else if (pick === 'ghosteng') Snd.ghostEngine(7);
+    else if (pick === 'compass') { hdgFx.t0 = T; hdgFx.dur = 5 + Math.random() * 3; hdgFx.amp = (Math.random() < 0.5 ? -1 : 1) * (25 + Math.random() * 25); }
+    else if (pick === 'handprint') { hand.t = hand.dur = 5; hand.x = 0.3 + Math.random() * 0.4; hand.y = 0.55 + Math.random() * 0.2; hand.inst = gearOn('radar') && (!gearOn('horizon') || Math.random() < 0.5) ? 'radar' : 'horizon'; }
+    else if (pick === 'freeze') { snowFreeze = 2.2; Snd.duck(2.4); }
+    else if (pick === 'radarflaw') radar.rev = 2.4;
+    else if (pick === 'hzslip') hz.slip = 1.6;
     else if (pick === 'lights') evLights();
     else if (pick === 'phantom') evPhantom();
     else if (pick === 'silence') { Snd.duck(5 + Math.random() * 3); if (Math.random() < 0.5) setTimeout(() => { if (mode === 'flying') Snd.scare(); }, 7000); }
@@ -1072,8 +1081,20 @@
     return (grungeCache[seed] = cv);
   }
 
+  function drawHand(c, W, inst) {
+    if (hand.t <= 0 || hand.inst !== inst) return;
+    const k = Math.sin(Math.PI * (1 - hand.t / hand.dur)), a = 0.2 * k, x = hand.x * W, y = hand.y * W;
+    c.save(); c.beginPath(); c.arc(W / 2, W / 2, W / 2 - 2, 0, 6.3); c.clip();
+    c.fillStyle = 'rgba(225,220,205,' + a + ')';
+    c.beginPath(); c.ellipse(x, y, W * 0.11, W * 0.14, 0.15, 0, 6.3); c.fill();
+    for (const [dx, dy, r] of [[-0.12, -0.19, 0.035], [-0.04, -0.24, 0.037], [0.05, -0.24, 0.037], [0.13, -0.19, 0.033]]) { c.beginPath(); c.ellipse(x + dx * W, y + dy * W, W * r, W * r * 1.9, dx * 0.6, 0, 6.3); c.fill(); }
+    c.restore();
+  }
+
   /* ================= Radar (Cockpit) ================= */
-  const radar = { sweep: 0, ghosts: [], noise: 0 };
+  const radar = { sweep: 0, ghosts: [], noise: 0, rev: 0 };
+  const hand = { t: 0, dur: 5, x: 0, y: 0, inst: 'radar' }, hdgFx = { t0: -99, dur: 6, amp: 38 };
+  let snowFreeze = 0;
   function evRadarGhost() {
     if (radar.ghosts.length) return;
     const f = fwdFlat(), b = Math.atan2(-f.z, -f.x) + (Math.random() - 0.5) * 1.6, d = 1100 + Math.random() * 700;   // meist hinter dir
@@ -1081,7 +1102,7 @@
     Snd.ping();
   }
   function updateRadar(dt) {
-    radar.sweep += dt * 1.7; if (radar.noise > 0) radar.noise -= dt;
+    radar.sweep += dt * 1.7 * (radar.rev > 0 ? -0.8 : 1); if (radar.rev > 0) radar.rev -= dt; if (radar.noise > 0) radar.noise -= dt;
     for (let i = radar.ghosts.length - 1; i >= 0; i--) {
       const g = radar.ghosts[i]; g.t += dt; g.x += g.vx * dt; g.z += g.vz * dt;
       const dx = g.x - P.pos.x, dz = g.z - P.pos.z, d = Math.hypot(dx, dz), f = fwdFlat();
@@ -1122,17 +1143,18 @@
     for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(130,200,150,' + Math.random() * 0.12 + ')'; c.fillRect(Math.random() * W, Math.random() * W, 2, 1); }
     if (Math.random() < 0.05) { c.fillStyle = 'rgba(5,10,6,0.6)'; c.fillRect(0, Math.random() * W, W, 2 + Math.random() * 5); }
     c.restore();
-    c.drawImage(grunge(W, 7), 0, 0);
+    c.drawImage(grunge(W, 7), 0, 0); drawHand(c, W, 'radar');
     c.fillStyle = '#8fd8ac'; c.beginPath(); c.moveTo(cx, cx - 5); c.lineTo(cx + 3.5, cx + 4); c.lineTo(cx - 3.5, cx + 4); c.closePath(); c.fill();
   }
 
   /* ================= Künstlicher Horizont ================= */
-  const hz = { roll: 0, pitch: 0 };
+  const hz = { roll: 0, pitch: 0, slip: 0 };
   function drawHorizon() {
     const cv = $('horizon'), c = cv.getContext('2d'), W = cv.width, cx = W / 2, K = W * 0.5;
     c.clearRect(0, 0, W, W);
     c.save(); c.beginPath(); c.arc(cx, cx, cx - 2, 0, 6.3); c.clip();
-    hz.roll += (P.roll - hz.roll) * 0.07; hz.pitch += (P.pitch - hz.pitch) * 0.07;
+    if (hz.slip > 0) hz.slip -= 0.016;
+    hz.roll += (P.roll + (hz.slip > 0 ? 0.32 : 0) - hz.roll) * 0.07; hz.pitch += (P.pitch - hz.pitch) * 0.07;
     const jr = (Math.random() - 0.5) * 0.012, jp = (Math.random() - 0.5) * 0.006;
     c.translate(cx, cx); c.rotate(hz.roll + jr); c.translate(0, (hz.pitch + jp) * K);
     c.fillStyle = '#4a6678'; c.fillRect(-W, -W * 2, W * 2, W * 2);
@@ -1145,7 +1167,7 @@
     c.save(); c.translate(cx, cx); c.rotate(P.roll);
     for (const a of [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]) { const r = a * Math.PI / 180; c.strokeStyle = 'rgba(240,245,250,.8)'; c.beginPath(); c.moveTo(Math.sin(r) * (cx - 2), -Math.cos(r) * (cx - 2)); c.lineTo(Math.sin(r) * (cx - (a % 30 ? 7 : 11)), -Math.cos(r) * (cx - (a % 30 ? 7 : 11))); c.stroke(); }
     c.restore();
-    c.drawImage(grunge(W, 21), 0, 0);
+    c.drawImage(grunge(W, 21), 0, 0); drawHand(c, W, 'horizon');
     c.strokeStyle = '#d99a4a'; c.lineWidth = 3; c.beginPath(); c.moveTo(cx - 34, cx); c.lineTo(cx - 12, cx); c.lineTo(cx - 12, cx + 6); c.moveTo(cx + 34, cx); c.lineTo(cx + 12, cx); c.lineTo(cx + 12, cx + 6); c.stroke();
     c.fillStyle = '#ffb04a'; c.fillRect(cx - 2, cx - 2, 4, 4);
     c.fillStyle = '#ffb04a'; c.beginPath(); c.moveTo(cx, 3); c.lineTo(cx - 5, 12); c.lineTo(cx + 5, 12); c.closePath(); c.fill();
@@ -1410,7 +1432,8 @@
   }
   function updateSnow(dt) {
     snowVel.copy(P.vel); const a = flakeGeo.attributes.position.array;
-    const wx = 6 + stormK * 170, wy = -16 - stormK * 25, wz = 3 + stormK * 60;
+    let wx = 6 + stormK * 170, wy = -16 - stormK * 25, wz = 3 + stormK * 60;
+    if (snowFreeze > 0) { snowFreeze -= dt; wx = wy = wz = 0; snowVel.set(0, 0, 0); }
     for (let i = 0; i < FLK; i++) {
       const j = i * 3;
       a[j] -= (snowVel.x - wx) * dt; a[j + 1] -= (snowVel.y - wy) * dt; a[j + 2] -= (snowVel.z - wz) * dt;
@@ -1473,7 +1496,8 @@
     const sp = spec();
     $('gSpeed').textContent = Math.round(P.speed * 3);
     $('gAlt').textContent = Math.round(P.pos.y);
-    const hdg = ((-P.yaw * 180 / Math.PI) % 360 + 360) % 360; $('gHdg').textContent = String(Math.round(hdg)).padStart(3, '0');
+    const hk = (T - hdgFx.t0) / hdgFx.dur, hoff = hk > 0 && hk < 1 ? Math.sin(Math.PI * hk) * hdgFx.amp : 0;
+    const hdg = ((-P.yaw * 180 / Math.PI + hoff) % 360 + 360) % 360; $('gHdg').textContent = String(Math.round(hdg)).padStart(3, '0');
     $('gThr').style.height = (P.throttle * 100) + '%';
     $('gHull').textContent = Math.round(P.hp); $('gHull').style.color = P.hp < P.maxHp * 0.35 ? '#ff6a5a' : '';
     if (hudGlitch > 0) {
@@ -1642,7 +1666,7 @@
         if (mission) { talkT -= dt; if (talkT <= 0) { talkT = 26 + Math.random() * 30; missionTalk(); } }
         if (danger < 0.25 && !eat) { evT -= dt; if (evT <= 0) { evT = 30 + Math.random() * 45; directEvent(); } }
       }
-      hudGlitch = Math.max(0, hudGlitch - dt);
+      hudGlitch = Math.max(0, hudGlitch - dt); if (hand.t > 0) hand.t -= dt;
       updateSmile(dt); updateLights(dt); updatePhantom(dt);
       updateCamera(dt, dangerSm * dangerSm * 3.5 + stormK * stormK * 6 + (mode === 'flying' && !P.onGround ? 0.06 : 0));
       World.update(P.pos.x, P.pos.z, T, false);
@@ -1667,6 +1691,7 @@
       scene.background.copy(scene.fog.color);
       const fogK = Math.max(bm.fog, bm.storm * 0.95);
       scene.fog.far = Math.max(330, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8));
+      scene.fog.far *= 1 + 0.035 * Math.sin(T * 0.31) + 0.015 * Math.sin(T * 0.83);
       scene.fog.near = 150 - Math.max(fogK * 0.9, stormK * 0.6) * 135;
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
       Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
@@ -1719,5 +1744,5 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, damagePlayer, get mission() { return mission; }, eff };
+  window.World = World; window.__flewby = { P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff };
 })();
