@@ -81,40 +81,37 @@ const Snd = (function () {
   let boomShape = null;
   function explosion(big, dist) {
     if (!ctx) return; boomChain();
-    if (!boomShape) { boomShape = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; boomShape[i] = Math.tanh(x * 3.2) / Math.tanh(3.2); } }
-    // Schall braucht seine Zeit: 340 m/s, hohe Anteile verlieren sich über die Strecke
-    const d = Math.max(0, dist || 0), near = Math.max(0.1, Math.min(1, 1 - d / 2200));
-    const t = ctx.currentTime + Math.min(d / 340, 3) + 0.01, size = big ? 1 : 0.6, rl = big ? 6 : 3.4;
-    const out = ctx.createGain(); out.gain.value = size * (0.32 + 0.78 * near);
-    const sh = ctx.createWaveShaper(); sh.curve = boomShape; sh.oversample = '2x';            // Übersteuerung wie bei einer echten Aufnahme
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 280 + 11000 * Math.pow(near, 2.5); lp.Q.value = 0.4;
-    const send = ctx.createGain(); send.gain.value = 0.3 + 0.55 * (1 - near);
+    if (!boomShape) { boomShape = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; boomShape[i] = Math.tanh(x * 2) / Math.tanh(2); } }
+    // Kinoartiger Einschlag: sofort da, satter Bauch, kurzer Feuerball, knappes Nachgrollen
+    const d = Math.max(0, dist || 0), near = Math.max(0.15, Math.min(1, 1 - d / 2500));
+    const t = ctx.currentTime + Math.min(d / 340 * 0.25, 0.5) + 0.01, size = big ? 1 : 0.65, rl = big ? 3.2 : 2.0;
+    const out = ctx.createGain(); out.gain.value = 0.42 * size * (0.4 + 0.6 * near);
+    const sh = ctx.createWaveShaper(); sh.curve = boomShape; sh.oversample = '2x';
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600 + 9000 * Math.pow(near, 2); lp.Q.value = 0.4;
+    const send = ctx.createGain(); send.gain.value = 0.22 + 0.4 * (1 - near);
     out.connect(sh); sh.connect(lp); lp.connect(boomBus); lp.connect(send); send.connect(boomVerb);
-    const noise = (start, dur, type, f0, f1, vol, att, q, dst) => {
+    const noise = (start, dur, type, f0, f1, vol, att, q) => {
       const s = noiseSource(false), f = ctx.createBiquadFilter(), g = ctx.createGain();
       f.type = type; f.Q.value = q || 0.7; f.frequency.setValueAtTime(f0, start); f.frequency.exponentialRampToValueAtTime(f1, start + dur);
       g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(vol, start + att); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-      s.connect(f); f.connect(g); g.connect(dst || out); s.start(start, Math.random() * 1.5); s.stop(start + dur + 0.05); return g;
+      s.connect(f); f.connect(g); g.connect(out); s.start(start, Math.random() * 1.5); s.stop(start + dur + 0.05); return g;
     };
     const sub = (start, f0, f1, dur, vol) => {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
       o.frequency.setValueAtTime(f0, start); o.frequency.exponentialRampToValueAtTime(f1, start + dur);
-      g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(vol, start + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(vol, start + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
       o.connect(g); g.connect(out); o.start(start); o.stop(start + dur + 0.05);
     };
-    noise(t, 0.035, 'highpass', 1500, 700, 1.3 * near * near, 0.001);                         // Detonationsknall
-    noise(t, 0.16, 'bandpass', 900, 260, 1.1 * near, 0.002, 0.6);                              // Druckwelle
-    sub(t, 52, 22, big ? 1.4 : 0.8, 1.2); sub(t, 95, 38, 0.32, 0.6);                          // Bauch-Schlag
-    noise(t + 0.01, big ? 1.6 : 0.9, 'lowpass', 2400, 140, 0.9, 0.012);                        // Feuerball-Rauschen
-    const rg = noise(t + 0.08, rl, 'lowpass', 380, 38, 0.55, 0.3);                             // Grollen, rollt unruhig nach
-    for (let k = 0.5; k < rl - 0.5; k += 0.12 + Math.random() * 0.22) rg.gain.setTargetAtTime(0.55 * Math.pow(1 - k / rl, 1.4) * (0.4 + Math.random() * 0.9), t + k, 0.05);
-    // Echos von Hängen und Wäldern: dunkle, verwaschene Wiederholungen
-    for (const [e, v] of [[0.55 + Math.random() * 0.3, 0.32], [1.3 + Math.random() * 0.5, 0.2], [2.3 + Math.random() * 0.8, 0.12]]) {
-      noise(t + e, big ? 1.4 : 0.8, 'lowpass', 520, 70, v * (big ? 1 : 0.7), 0.05);
-    }
-    if (near > 0.35) for (let i = 0, n = big ? 16 : 8; i < n; i++) {                          // Erdbrocken, Splitter, Trümmerregen
-      const st = t + 0.35 + Math.pow(Math.random(), 0.7) * (big ? 2.6 : 1.5);
-      noise(st, 0.03 + Math.random() * 0.08, 'bandpass', 400 + Math.random() * 2600, 200, (0.05 + Math.random() * 0.12) * near, 0.002, 1.4);
+    noise(t, 0.04, 'highpass', 2500, 1200, 0.9 * near * near, 0.001);                          // Knall
+    sub(t, 72, 34, big ? 0.75 : 0.5, 1.3); sub(t, 140, 55, 0.18, 0.7);                         // Punch
+    noise(t, big ? 0.75 : 0.5, 'bandpass', 700, 160, 1.2, 0.006, 0.9);                          // "Wumms" des Feuerballs
+    noise(t + 0.01, big ? 1.0 : 0.65, 'lowpass', 3000, 300, 0.55, 0.01);                         // Feuerball-Rauschen
+    const rg = noise(t + 0.1, rl, 'lowpass', 300, 45, 0.4, 0.2);                                 // kurzes Nachgrollen
+    for (let k = 0.4; k < rl - 0.3; k += 0.15 + Math.random() * 0.2) rg.gain.setTargetAtTime(0.4 * Math.pow(1 - k / rl, 1.5) * (0.6 + Math.random() * 0.6), t + k, 0.05);
+    noise(t + 0.6 + Math.random() * 0.3, big ? 1.0 : 0.6, 'lowpass', 450, 80, big ? 0.16 : 0.1, 0.05);   // ein Echo
+    if (near > 0.4) for (let i = 0, n = big ? 12 : 6; i < n; i++) {                           // Trümmer und Feuerknistern
+      const st = t + 0.2 + Math.pow(Math.random(), 0.8) * (big ? 1.8 : 1.1);
+      noise(st, 0.02 + Math.random() * 0.05, 'bandpass', 900 + Math.random() * 3000, 400, (0.05 + Math.random() * 0.1) * near, 0.002, 1.6);
     }
   }
 
