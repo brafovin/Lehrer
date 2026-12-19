@@ -857,9 +857,10 @@ const Models = (function () {
     const skin = lamD(0x5b6168), hi = lamD(0x656c74), deck = lamD(0x80868c), dark = lam(0x16191c), seam = lam(0x4b5056), lip = lamD(0x2a2e33), ti = lam(0x3a3f44);
     const glass = new THREE.MeshLambertMaterial({ color: 0x1d2a33, transparent: true, opacity: 0.94, side: THREE.DoubleSide });
     const LE = (x) => -11 + Math.min(x, 25.4) / 25.4 * 17.3;
-    const TE = (x) => x < 8 ? 12.6 - x * 0.5 : x < 14 ? 8.6 + (x - 8) * 0.5 : 11.6 - (x - 14) / 11.4 * 4.9;
+    // Hinterkante als doppeltes W, alle Kanten parallel zu den Vorderkanten (Steigung 0,681): Mitte → Kerbe → hintere Spitze → Knick → breites Flügelende
+    const SL = 17.3 / 25.4, TE = (x) => x < 5 ? 12.6 - SL * x : x < 10 ? 12.6 - SL * 10 + SL * x : x < 20.4 ? 12.6 - SL * (x - 10) : LE(x) + 2.6;
     const TH = (x) => 0.2 + 2.5 * Math.pow(Math.max(0, 1 - x / 7), 1.25) + 0.45 * Math.max(0, 1 - x / 25.4) + (x > 3 && x < 8 ? 0.55 * Math.sin((x - 3) / 5 * Math.PI) : 0);
-    const XS = [0, 0.6, 1.3, 2.1, 3, 4, 5, 6, 7, 8, 9.5, 11, 14, 17, 20, 23, 25.4];
+    const XS = [0, 0.6, 1.3, 2.1, 3, 4, 5, 6, 7, 8, 9, 10, 11.5, 13, 15, 17, 19, 20.4, 22, 23.7, 25.4];
     const CF = [0, 0.02, 0.06, 0.12, 0.2, 0.3, 0.42, 0.55, 0.68, 0.8, 0.9, 1];
     // Profil: spitzer "Schnabel" vorne in der Mitte, sonst flaches Flügelprofil
     const prof = (c) => c < 0.28 ? Math.pow(c / 0.28, 0.55) : 1 - Math.pow((c - 0.28) / 0.72, 1.5);
@@ -923,7 +924,7 @@ const Models = (function () {
       g.add(drape([[hx - 1.2, 5.35], [hx + 1.2, 5.35], [hx + 1.5, 8.5], [hx - 1.5, 8.5]], deck, 0.03));
       for (const dz of [6.1, 7.0, 7.9]) g.add(drape([[hx - 1.3, dz], [hx + 1.3, dz], [hx + 1.3, dz + 0.05], [hx - 1.3, dz + 0.05]], seam, 0.045));
       // Ruderflächen an der Hinterkante: Elevons und gespaltene Seitenruder an den Spitzen
-      for (const [x0, x1] of [[9.0, 13.6], [14.4, 19.2], [19.6, 24.6]]) {
+      for (const [x0, x1] of [[5.6, 9.6], [10.6, 15.3], [15.7, 20.0], [20.9, 24.9]]) {
         const t0 = TE(x0), t1 = TE(x1);
         g.add(drape([[sx * x0, t0 - 1.0], [sx * x1, t1 - 0.6], [sx * x1, t1 - 0.05], [sx * x0, t0 - 0.05]], hi, 0.02));
         g.add(drape([[sx * x0, t0 - 1.03], [sx * x1, t1 - 0.63], [sx * x1, t1 - 0.58], [sx * x0, t0 - 0.98]], seam, 0.035));
@@ -940,7 +941,7 @@ const Models = (function () {
       g.add(box(0.2, 0.18, 1.6, ti, gx, -2.0, 1.2));
       for (const [dx, dz] of [[-0.3, 0.6], [0.3, 0.6], [-0.3, 1.8], [0.3, 1.8]]) g.add(wheel(0.62, 0.36, dark, gx + dx, -2.0, dz));
       g.add(box(0.06, 1.15, 3.4, skin, sx * 5.15, -0.85, 1.4, 0, 0, sx * 0.12));
-      g.add(box(0.22, 0.08, 0.3, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 25.1, 0.05, 6.3));
+      g.add(box(0.22, 0.08, 0.3, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 25.2, 0.05, 7.6));
     }
     // Bugfahrwerk, Bauchsensor für den Laser
     g.add(box(0.16, 1.5, 0.2, ti, 0, -1.55, -5.4)); g.add(wheel(0.5, 0.3, dark, -0.17, -2.1, -5.4)); g.add(wheel(0.5, 0.3, dark, 0.17, -2.1, -5.4));
