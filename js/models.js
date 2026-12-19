@@ -193,8 +193,9 @@ const Models = (function () {
     g.add(seLoft(ST, 18, body, N));
     g.add(seShell(ST, N, -6.6, 10.8, Math.PI + 0.45, Math.PI * 2 - 0.45, white, 1.005));            // helle Unterseite
     g.add(seShell(ST, N, -6.68, -5.45, 0.75, Math.PI - 0.75, dark, 1.012));                          // Blendschutz vor der Kanzel
-    const nose = lathe([[0.02, -10.6], [0.26, -10.0], [0.46, -9.0], [0.58, -7.8], [0.66, -6.65]], 12, radome); nose.position.y = -0.1; nose.rotation.x = -0.04; g.add(nose);
-    g.add(cylZ(0.03, 0.03, 1.0, 4, dark, 0, -0.5, -11.0));
+    // hängende Radarnase: gleiche Querschnittsform wie der Rumpf, nahtlos angesetzt
+    g.add(seLoft([[-10.65, 0.03, 0.03, 0.03, -0.5], [-10.0, 0.27, 0.26, 0.27, -0.44], [-9.0, 0.47, 0.45, 0.47, -0.34], [-7.8, 0.6, 0.56, 0.58, -0.2], ST[0]], 18, radome, N, true));
+    g.add(cylZ(0.03, 0.03, 1.0, 4, dark, 0, -0.5, -11.1));
     // lange Tandemkanzel mit Rahmen, Rückenlinie dahinter
     g.add(seLoft([[-5.65, 0.12, 0.04, 0.02, 0.92], [-5.2, 0.5, 0.36, 0.02, 0.96], [-4.3, 0.6, 0.56, 0.02, 1.02], [-3.0, 0.62, 0.56, 0.02, 1.06], [-1.6, 0.6, 0.52, 0.02, 1.06], [-0.6, 0.52, 0.38, 0.02, 1.06], [0.25, 0.42, 0.22, 0.02, 1.05]], 14, glass, 2.2));
     for (const [z, w, h, y] of [[-4.95, 0.52, 0.4, 0.97], [-3.4, 0.6, 0.54, 1.04], [-1.7, 0.58, 0.5, 1.06]]) { const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 4, 14, Math.PI), dark); r.scale.set(w, h, 1); r.position.set(0, y, z); g.add(r); }
@@ -237,8 +238,8 @@ const Models = (function () {
     g.add(box(0.06, 0.4, 0.06, dark, 0, 1.3, -3.4));                                              // Mittelsteg zwischen den Hauben
     g.add(box(0.22, 0.08, 0.4, dark, 0, 1.25, 1.6));                                              // Betankungsstutzen
     // Kanonenverkleidung unter der Nase (F-4E)
-    g.add(lathe([[0.04, -9.4], [0.2, -9.05], [0.27, -8.3], [0.27, -6.2], [0.2, -5.1], [0.05, -4.5]], 10, body.clone(), 0, -0.62, 0));
-    g.add(cylZ(0.07, 0.07, 0.3, 6, dark, 0, -0.62, -9.45));
+    g.add(seLoft([[-9.3, 0.05, 0.04, 0.05, -0.76], [-9.0, 0.2, 0.12, 0.18, -0.8], [-8.0, 0.26, 0.15, 0.24, -0.86], [-6.2, 0.27, 0.15, 0.25, -0.9], [-5.0, 0.22, 0.1, 0.18, -0.9], [-4.4, 0.05, 0.04, 0.04, -0.86]], 12, body.clone(), 2.4));
+    g.add(cylZ(0.07, 0.07, 0.3, 6, dark, 0, -0.78, -9.35));
     for (const sx of [-1, 1]) g.add(box(0.05, 0.7, 1.2, body, sx * 0.22, -1.05, -5.0));            // Bugfahrwerksklappen
     // Klappen-, Querruder- und Vorflügellinien
     for (const sx of [-1, 1]) {
@@ -600,11 +601,11 @@ const Models = (function () {
   }
 
   /* ---------- Rumpf mit abgerundet-eckigem Querschnitt (Superellipse): [z, Halbbreite, Höhe oben, Tiefe unten, Mitte] ---------- */
-  function seLoft(st, seg, mat, n) {
+  function seLoft(st, seg, mat, n, noCap) {
     const e = 2 / (n || 3), v = [], idx = [];
     st.forEach(([z, rx, top, bot, yc, xc]) => { for (let k = 0; k < seg; k++) { const a = k / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); v.push((xc || 0) + rx * Math.sign(c) * Math.pow(Math.abs(c), e), (yc || 0) + (s >= 0 ? top : bot) * Math.sign(s) * Math.pow(Math.abs(s), e), z); } });
-    for (let i = 0; i < st.length - 1; i++) for (let k = 0; k < seg; k++) { const a = i * seg + k, b = i * seg + (k + 1) % seg, c = a + seg, d = b + seg; idx.push(a, c, b, b, c, d); }
-    const L = (st.length - 1) * seg; for (let k = 1; k < seg - 1; k++) idx.push(L, L + k + 1, L + k);
+    for (let i = 0; i < st.length - 1; i++) for (let k = 0; k < seg; k++) { const a = i * seg + k, b = i * seg + (k + 1) % seg, c = a + seg, d = b + seg; idx.push(a, b, c, b, d, c); }
+    const L = (st.length - 1) * seg; if (!noCap) for (let k = 1; k < seg - 1; k++) idx.push(L, L + k, L + k + 1);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(idx); g.computeVertexNormals();
     return new THREE.Mesh(g, mat);
   }
@@ -747,7 +748,7 @@ const Models = (function () {
   function ellLoft(st, seg, mat) {
     const v = [], idx = [];
     st.forEach(([z, rx, ry, yc]) => { for (let k = 0; k < seg; k++) { const a = k / seg * Math.PI * 2; v.push(Math.cos(a) * rx, yc + Math.sin(a) * ry, z); } });
-    for (let i = 0; i < st.length - 1; i++) for (let k = 0; k < seg; k++) { const a = i * seg + k, b = i * seg + (k + 1) % seg, c = a + seg, d = b + seg; idx.push(a, c, b, b, c, d); }
+    for (let i = 0; i < st.length - 1; i++) for (let k = 0; k < seg; k++) { const a = i * seg + k, b = i * seg + (k + 1) % seg, c = a + seg, d = b + seg; idx.push(a, b, c, b, d, c); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(idx); g.computeVertexNormals();
     mat.side = THREE.DoubleSide; return new THREE.Mesh(g, mat);
   }
