@@ -102,41 +102,85 @@ const Models = (function () {
     return { group: g, props: [prop], propSpeed: 38, gearY: 2.15, afterburner: null, radius: 8, camDist: 24, camUp: 7, eye: [0, 1.5, -1.5] };
   }
 
-  /* ---------- Doppeldecker ---------- */
+  /* ---------- Doppeldecker (Weltkriegs-Stil): Umlaufmotor mit Haube, gestaffelte Flügel mit runden Enden, Baldachin- und Flügelstreben, Spanndrähte ---------- */
   function buildBiplane() {
     const g = new THREE.Group();
-    const wood = lamD(0x6b5038), fabric = lamD(0xb9ad84), red = lamD(0x9a2f2f), dark = lam(0x2a2f34), glass = lam(0x9fc4dc, { transparent: true, opacity: 0.6 }), tan = lam(0xd2c79a), metal = lam(0x8a9096);
-    g.add(lathe([[0.1, -5.0], [0.95, -4.8], [1.1, -4.0], [1.0, -2.4], [0.92, -0.8], [0.8, 1], [0.55, 3.2], [0.32, 5], [0.12, 5.6]], 8, wood));
-    g.add(lathe([[1.0, -5.0], [1.1, -4.9], [1.12, -3.7], [1.0, -3.7]], 10, metal));
-    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; g.add(box(0.3, 0.3, 0.5, dark, Math.cos(a) * 1.05, Math.sin(a) * 1.05, -4.5)); }
-    const prop = propeller(2, 3.1, wood, 0.42); prop.position.set(0, 0, -5.2); g.add(prop);
-    g.add(mesh(new THREE.SphereGeometry(0.35, 6, 5), metal, 0, 0, -5.15));
-    // Oberer und unterer Flügel
-    wingPair(g, 6.6, 2.5, 2.3, 0.28, 0.0, 0.0, fabric, 0, 2.0, -1.0);
-    wingPair(g, 6.2, 2.3, 2.1, 0.26, 0.0, 0.1, fabric, 0, -0.6, -0.6);
+    const wood = lamD(0x6b5038), fabric = lamD(0xc2b48a), rib = lam(0xd3c79f), red = lamD(0x9a2f2f), dark = lam(0x26292c), metal = lam(0x8a9096), leather = lam(0x4a3426), tan = lam(0xd8cda4);
+    const glass = new THREE.MeshLambertMaterial({ color: 0xa9c6d6, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+    // waagerechte Platte aus einem Grundriss [[x, z]], Dicke t, Unterseite bei y
+    const hPlate = (pts, t, mat, x, y, z, bevel) => {
+      const s = new THREE.Shape(); s.moveTo(pts[0][0], -pts[0][1]); for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], -pts[i][1]);
+      const geo = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: !!bevel, bevelThickness: bevel || 0, bevelSize: bevel || 0, bevelSegments: 1 }); geo.rotateX(-Math.PI / 2);
+      return mesh(geo, mat, x || 0, y || 0, z || 0);
+    };
+    // Grundriss mit abgerundeten Ecken an der Außenkante (x = x0 … x1, Profiltiefe c)
+    const roundTip = (x0, x1, c, r, steps) => {
+      const p = [[x0, -c / 2], [x1 - r, -c / 2]];
+      for (let i = 1; i <= steps; i++) { const a = -Math.PI / 2 + i / steps * Math.PI; p.push([x1 - r + Math.cos(a) * r, Math.sin(a) * (c / 2 - 0.0) * (1 - 0.0) ]); }
+      p.push([x1 - r, c / 2]); p.push([x0, c / 2]); return p;
+    };
+    // Flügel einer Seite: Stoff innen, rotes Randstück außen, Rippenlinien
+    const wing = (sx, span, c, y, z, dih) => {
+      const w = new THREE.Group(), TIP = 1.0;
+      w.add(hPlate([[0, -c / 2], [span - TIP, -c / 2], [span - TIP, c / 2], [0, c / 2]], 0.18, fabric, 0, -0.09, 0, 0.04));
+      w.add(hPlate(roundTip(span - TIP, span, c, c / 2, 8), 0.18, red, 0, -0.09, 0, 0.04));
+      for (let x = 0.7; x < span - TIP; x += 0.62) w.add(box(0.05, 0.03, c * 0.96, rib, x, 0.13, 0));
+      w.add(box(span - TIP - 0.3, 0.03, 0.05, rib, (span - TIP) / 2 + 0.15, 0.13, -c / 2 + 0.25));
+      w.position.set(0, y, z); w.rotation.z = sx * dih; if (sx < 0) w.scale.x = -1; g.add(w); return w;
+    };
+    // Rumpf: abgerundeter Kasten, vorn rund für die Motorhaube
+    const ST = [[-3.75, 0.98, 0.98, 0.98, 0], [-2.9, 0.88, 0.88, 0.86, 0.02], [-1.5, 0.76, 0.8, 0.78, 0.04], [0.2, 0.68, 0.74, 0.72, 0.05], [1.8, 0.52, 0.6, 0.58, 0.1], [3.4, 0.36, 0.46, 0.42, 0.15], [5.0, 0.18, 0.32, 0.26, 0.2], [5.75, 0.05, 0.22, 0.16, 0.22]];
+    g.add(seLoft(ST, 16, wood, 2.6));
+    for (const sx of [-1, 1]) g.add(seBand(ST, 2.6, sx, -0.12, 0.08, -3.6, 5.5, red));            // roter Rumpfstreifen
+    // Umlaufmotor in offener Haube
+    g.add(lathe([[0.82, -4.75], [1.02, -4.6], [1.1, -4.2], [1.06, -3.75], [0.98, -3.6]], 14, metal));
+    g.add(cylZ(0.84, 0.84, 0.1, 14, dark, 0, 0, -4.66));
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; g.add(box(0.22, 0.22, 0.42, lam(0x5b5f63), Math.cos(a) * 0.6, Math.sin(a) * 0.6, -4.55)); }
+    const prop = propeller(2, 3.05, wood, 0.4); prop.position.set(0, 0, -4.95); g.add(prop);
+    g.add(mesh(new THREE.SphereGeometry(0.26, 8, 6), metal, 0, 0, -4.95));
+    // Zwillings-MG auf dem Rumpfrücken mit Buckel
+    g.add(box(0.9, 0.16, 1.7, wood, 0, 0.82, -1.9));
+    for (const sx of [-1, 1]) { g.add(cylZ(0.1, 0.1, 1.7, 6, dark, sx * 0.24, 0.98, -2.1)); g.add(cylZ(0.04, 0.04, 0.5, 4, dark, sx * 0.24, 0.98, -3.15)); }
+    // Cockpit: Lederrand, Pilot mit Fliegerhaube und Brille, kleine Windschutzscheibe, Kopfstütze
+    g.add(box(0.76, 0.06, 1.05, dark, 0, 0.78, 0.4));
+    for (const [w, d, x, z] of [[0.86, 0.1, 0, -0.14], [0.86, 0.1, 0, 0.94], [0.1, 1.08, -0.43, 0.4], [0.1, 1.08, 0.43, 0.4]]) g.add(box(w, 0.1, d, leather, x, 0.82, z));
+    g.add(box(0.5, 0.36, 0.04, glass, 0, 1.0, -0.25, -0.35, 0, 0));
+    g.add(mesh(new THREE.SphereGeometry(0.27, 8, 6), leather, 0, 1.12, 0.45));
+    g.add(box(0.42, 0.1, 0.12, lam(0x8fb7c9), 0, 1.15, 0.2));
+    g.add(box(0.12, 0.08, 0.5, tan, 0, 1.0, 0.65));                                          // Schal
+    g.add(box(0.3, 0.2, 1.3, wood, 0, 0.72, 1.55, -0.12, 0, 0));                                 // Kopfstütze, fällt nach hinten ab
+    // Flügel: oberer nach vorn gestaffelt, unterer mit V-Stellung
+    const TY = 2.05, TZ = -1.5, LY = -0.58, LZ = -0.75, BX = 4.75;
     for (const sx of [-1, 1]) {
-      g.add(box(0.45, 0.3, 2.4, red, sx * 6.5, 2.0, -1.0)); g.add(box(0.45, 0.28, 2.2, red, sx * 6.3, -0.5, -0.6));
-      g.add(roundel(0.85, red, sx * 4.3, 2.16, -1.0)); g.add(roundel(0.45, tan, sx * 4.3, 2.18, -1.0));
-      for (const bx of [2.3, 5.0]) {
-        g.add(box(0.1, 2.7, 0.12, dark, sx * bx, 0.7, -1.2, 0, 0, sx * 0.02)); g.add(box(0.1, 2.7, 0.12, dark, sx * bx, 0.7, -0.4, 0, 0, sx * -0.02));
-        g.add(box(0.03, 3.0, 0.03, dark, sx * (bx + 0.15), 0.7, -0.8, 0, 0, sx * 0.55));
+      wing(sx, 6.6, 2.4, TY, TZ, 0);
+      wing(sx, 6.0, 2.15, LY, LZ, 0.045);
+      g.add(roundel(0.78, red, sx * 4.0, TY + 0.11, TZ)); g.add(roundel(0.42, tan, sx * 4.0, TY + 0.12, TZ));
+      const ly = LY + BX * 0.045;
+      // Flügelstreben (ein Feld je Seite) und Baldachinstreben
+      g.add(strut(new THREE.Vector3(sx * BX, ly, LZ - 0.75), new THREE.Vector3(sx * BX, TY, TZ - 0.75), 0.08, wood));
+      g.add(strut(new THREE.Vector3(sx * BX, ly, LZ + 0.7), new THREE.Vector3(sx * BX, TY, TZ + 0.7), 0.08, wood));
+      g.add(strut(new THREE.Vector3(sx * 0.42, 0.72, -2.4), new THREE.Vector3(sx * 0.65, TY, TZ - 0.75), 0.06, dark));
+      g.add(strut(new THREE.Vector3(sx * 0.42, 0.72, -1.1), new THREE.Vector3(sx * 0.65, TY, TZ + 0.7), 0.06, dark));
+      // Spanndrähte über Kreuz im Feld und zur Rumpfwurzel
+      for (const dz of [-0.4, 0.35]) {
+        g.add(strut(new THREE.Vector3(sx * 0.7, LY + 0.05, LZ + dz), new THREE.Vector3(sx * BX, TY, TZ + dz), 0.022, dark));
+        g.add(strut(new THREE.Vector3(sx * 0.7, TY, TZ + dz), new THREE.Vector3(sx * BX, ly + 0.05, LZ + dz), 0.022, dark));
       }
-      g.add(box(0.1, 1.6, 0.1, dark, sx * 0.8, 1.3, -1.7, 0, 0, sx * -0.35));
-      g.add(cylZ(0.09, 0.09, 2.3, 5, dark, sx * 0.5, 1.0, -3.2));
-      g.add(box(0.14, 1.6, 0.14, dark, sx * 1.2, -1.0, -1.4, 0, 0, sx * 0.2)); g.add(wheel(0.62, 0.26, dark, sx * 1.35, -1.55, -1.4));
-      g.add(cylZ(0.1, 0.1, 0.9, 5, dark, sx * 1.85, -0.2, -3.7));
+      // Fahrwerk: V-Streben, Achse, bespannte Räder
+      g.add(strut(new THREE.Vector3(sx * 0.45, -0.68, -2.45), new THREE.Vector3(sx * 1.15, -1.62, -1.75), 0.07, wood));
+      g.add(strut(new THREE.Vector3(sx * 0.45, -0.68, -1.05), new THREE.Vector3(sx * 1.15, -1.62, -1.75), 0.07, wood));
+      g.add(wheel(0.62, 0.2, dark, sx * 1.35, -1.62, -1.75)); g.add(wheel(0.5, 0.22, tan, sx * 1.35, -1.62, -1.75));
     }
-    g.add(box(2.7, 0.06, 0.06, dark, 0, -1.5, -1.4));
-    g.add(box(1.1, 0.5, 1.4, wood, 0, 2.38, -1.0));
-    // Leitwerk
-    wingPair(g, 2.2, 1.6, 1.0, 0.14, 0.2, 0, fabric, 0, 0.35, 4.5);
-    fin(g, 1.9, 1.8, 0.9, 0.14, 0.4, red, 0, 0.35, 4.55);
-    g.add(box(0.1, 0.1, 0.9, dark, 0, -0.45, 5.0));
-    // Cockpit mit Pilot
-    g.add(box(0.95, 0.35, 1.5, dark, 0, 0.85, 0.5));
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 6, 5), glass); head.position.set(0, 1.3, 0.5); g.add(head);
-    g.add(box(0.8, 0.35, 0.06, glass, 0, 1.2, -0.3, -0.4, 0, 0));
-    return { group: g, props: [prop], propSpeed: 46, gearY: 2.15, afterburner: null, radius: 7, camDist: 22, camUp: 6, eye: [0, 1.5, -0.6] };
+    g.add(box(2.7, 0.07, 0.07, dark, 0, -1.62, -1.75));
+    g.add(box(2.4, 0.12, 0.3, wood, 0, -1.58, -1.75));                                         // Achsverkleidung (kleiner Hilfsflügel)
+    // Leitwerk: runde Höhenflosse, kommaförmiges Seitenruder
+    { const p = [[0, 4.45]]; for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI; p.push([1.05 + Math.sin(a) * 1.05, 5.0 - Math.cos(a) * 0.62]); } p.push([0, 5.75]);
+      for (const sx of [-1, 1]) { const m = hPlate(p.map(([x, z]) => [x, z]), 0.1, fabric, 0, 0.18, 0, 0.02); if (sx < 0) m.scale.x = -1; g.add(m); } }
+    { const s = new THREE.Shape(); s.moveTo(4.65, 0.25); s.lineTo(5.05, 0.25); s.quadraticCurveTo(5.15, 1.75, 5.4, 1.85); s.quadraticCurveTo(6.25, 1.85, 6.2, 0.9); s.quadraticCurveTo(6.15, 0.1, 5.75, 0.0); s.lineTo(4.65, 0.25);
+      const fg = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false }); fg.rotateY(-Math.PI / 2); g.add(mesh(fg, red, 0.05, 0, 0)); }
+    g.add(box(0.12, 0.5, 0.5, tan, 0, 1.05, 5.72));
+    g.add(strut(new THREE.Vector3(0, -0.2, 4.9), new THREE.Vector3(0, -0.62, 5.25), 0.06, wood));   // Schleifsporn
+    return { group: g, props: [prop], propSpeed: 46, gearY: 2.25, afterburner: null, radius: 7, camDist: 22, camUp: 6, eye: [0, 1.45, 0.3] };
   }
 
   /* ---------- Jet (Phantom-artig): Hängenase, Tandemkanzel, Einläufe mit Grenzschichtplatten, Knickflügel, Pfeil-Höhenruder ---------- */
