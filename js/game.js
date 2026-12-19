@@ -851,7 +851,7 @@
     m.position.copy(pos); scene.add(m);
     const g = Models.glowSprite(0xff9040, radius * 5); g.position.copy(pos); scene.add(g);
     booms.push({ m, g, t: 0, r: radius, dur: big ? 1.4 : 0.8 });
-    if (!quiet) Snd.explosion(big);
+    if (!quiet) Snd.explosion(big || radius >= 80, camera.position.distanceTo(pos));
     mimicHit(pos.x, pos.y, pos.z, dmg ? dmg * 1.5 : radius >= 80 ? 300 : 150, 80);
     // Schaden
     if (mission) for (const t of mission.targets) if (t.alive && t.pos.distanceTo(pos) < radius + 14) damageTarget(t, dmg || 100);

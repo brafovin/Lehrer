@@ -64,6 +64,51 @@ const Snd = (function () {
     o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.25);
   }
 
+  /* ---------- Einschlag: Knall, Druckstoß, Körper, Grollen, Trümmer, Hall – gedämpft und mit Entfernung verzögert ---------- */
+  let boomVerb = null, boomBus = null;
+  function boomChain() {
+    if (boomBus) return;
+    boomBus = ctx.createDynamicsCompressor(); boomBus.threshold.value = -14; boomBus.knee.value = 10; boomBus.ratio.value = 5; boomBus.attack.value = 0.003; boomBus.release.value = 0.4;
+    boomBus.connect(master);
+    // Hall: abklingendes, nach hinten dunkler werdendes Rauschen als Impulsantwort (offenes Gelände, Echo von Hügeln)
+    const len = Math.floor(ctx.sampleRate * 3.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c); let lp = 0;
+      for (let i = 0; i < len; i++) { const x = i / len, a = 0.12 + 0.6 * x; lp += (Math.random() * 2 - 1 - lp) * (0.5 - 0.47 * x); d[i] = lp * Math.pow(1 - x, 2.4) * (x < 0.02 ? x / 0.02 : 1) * (1 + 0.6 * Math.exp(-((x - 0.18) ** 2) / 0.002)) * (1 - a * 0.3); }
+    }
+    boomVerb = ctx.createConvolver(); boomVerb.buffer = ir; boomVerb.connect(boomBus);
+  }
+  function explosion(big, dist) {
+    if (!ctx) return; boomChain();
+    const d = Math.max(0, dist || 0), near = Math.max(0.12, Math.min(1, 1 - d / 1600));
+    const t = ctx.currentTime + Math.min(d / 340, 1.4) * 0.8 + 0.01, size = big ? 1 : 0.62;
+    const out = ctx.createGain(); out.gain.value = size * (0.3 + 0.7 * near);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 350 + 5200 * near * near; lp.Q.value = 0.5;
+    const send = ctx.createGain(); send.gain.value = 0.35 + 0.45 * (1 - near);
+    out.connect(lp); lp.connect(boomBus); lp.connect(send); send.connect(boomVerb);
+    const noise = (start, dur, type, f0, f1, vol, att, q) => {
+      const s = noiseSource(false), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = type; f.Q.value = q || 0.7; f.frequency.setValueAtTime(f0, start); f.frequency.exponentialRampToValueAtTime(f1, start + dur);
+      g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(vol, start + att); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      s.connect(f); f.connect(g); g.connect(out); s.start(start, Math.random() * 1.5); s.stop(start + dur + 0.05); return g;
+    };
+    const sub = (start, f0, f1, dur, vol) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(f0, start); o.frequency.exponentialRampToValueAtTime(f1, start + dur);
+      g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(vol, start + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      o.connect(g); g.connect(out); o.start(start); o.stop(start + dur + 0.05);
+    };
+    noise(t, 0.07, 'highpass', 2200, 900, 0.55 * near * near, 0.002);                        // Knall (verliert sich mit Entfernung)
+    sub(t, 62, 26, big ? 0.9 : 0.55, 0.95); sub(t, 110, 45, 0.22, 0.45);                    // Druckstoß
+    noise(t, big ? 1.1 : 0.7, 'lowpass', 1100, 130, 0.7, 0.008);                              // Körper
+    const rl = big ? 4.2 : 2.6, rg = noise(t + 0.05, rl, 'lowpass', 320, 45, 0.42, 0.25);       // Grollen, unruhig
+    for (let k = 0.4; k < rl - 0.4; k += 0.18 + Math.random() * 0.25) rg.gain.setTargetAtTime(0.42 * Math.pow(1 - k / rl, 1.6) * (0.55 + Math.random() * 0.6), t + k, 0.06);
+    if (near > 0.45) for (let i = 0, n = big ? 9 : 5; i < n; i++) {                           // Trümmer, Erdbrocken
+      const st = t + 0.25 + Math.random() * (big ? 1.6 : 1.0);
+      noise(st, 0.05 + Math.random() * 0.07, 'bandpass', 500 + Math.random() * 1400, 250, 0.05 + Math.random() * 0.08, 0.004, 1.2);
+    }
+  }
+
   // s: {type:'prop'|'jet'|'bomber', throttle, speed, maxSpeed, flying, danger, dt, gpws}
   function update(s) {
     if (!ctx) return;
@@ -219,7 +264,7 @@ const Snd = (function () {
     cannon() { burst(0.06, 0.12, 4000, 900, 'bandpass'); },
     missile() { burst(0.9, 0.2, 2500, 200, 'bandpass'); },
     bomb() { if (!ctx) return; const t = ctx.currentTime; const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(120, t + 2.5); const g = ctx.createGain(); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.5); o.connect(g); g.connect(master); o.start(t); o.stop(t + 2.6); },
-    explosion(big) { burst(big ? 2.2 : 1.1, big ? 0.7 : 0.45, 1400, 60, 'lowpass'); },
+    explosion,
     flare() { burst(0.8, 0.1, 3500, 500, 'bandpass'); },
     land() { burst(0.25, 0.3, 500, 80, 'lowpass'); },
     scare() { burst(1.6, 0.35, 1800, 90, 'bandpass'); if (ctx) thump(ctx.currentTime, 0.8); },
