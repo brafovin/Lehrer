@@ -96,21 +96,16 @@ const Snd = (function () {
       g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(vol, start + att); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
       s.connect(f); f.connect(g); g.connect(out); s.start(start, Math.random() * 1.5); s.stop(start + dur + 0.05); return g;
     };
-    const sub = (start, f0, f1, dur, vol) => {
-      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
-      o.frequency.setValueAtTime(f0, start); o.frequency.exponentialRampToValueAtTime(f1, start + dur);
-      g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(vol, start + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-      o.connect(g); g.connect(out); o.start(start); o.stop(start + dur + 0.05);
-    };
-    noise(t, 0.04, 'highpass', 2500, 1200, 0.9 * near * near, 0.001);                          // Knall
-    sub(t, 72, 34, big ? 0.75 : 0.5, 1.3); sub(t, 140, 55, 0.18, 0.7);                         // Punch
-    noise(t, big ? 0.75 : 0.5, 'bandpass', 700, 160, 1.2, 0.006, 0.9);                          // "Wumms" des Feuerballs
-    noise(t + 0.01, big ? 1.0 : 0.65, 'lowpass', 3000, 300, 0.55, 0.01);                         // Feuerball-Rauschen
-    const rg = noise(t + 0.1, rl, 'lowpass', 300, 45, 0.4, 0.2);                                 // kurzes Nachgrollen
-    for (let k = 0.4; k < rl - 0.3; k += 0.15 + Math.random() * 0.2) rg.gain.setTargetAtTime(0.4 * Math.pow(1 - k / rl, 1.5) * (0.6 + Math.random() * 0.6), t + k, 0.05);
-    noise(t + 0.6 + Math.random() * 0.3, big ? 1.0 : 0.6, 'lowpass', 450, 80, big ? 0.16 : 0.1, 0.05);   // ein Echo
-    if (near > 0.4) for (let i = 0, n = big ? 12 : 6; i < n; i++) {                           // Trümmer und Feuerknistern
-      const st = t + 0.2 + Math.pow(Math.random(), 0.8) * (big ? 1.8 : 1.1);
+    // nur Rauschen, keine Töne: tonale Sinus-Sweeps klangen nach Bassdrum
+    noise(t, 0.09, 'highpass', 400, 250, 1.0 * near, 0.001);                                 // breitbandiger Aufprall
+    noise(t, big ? 1.6 : 1.0, 'lowpass', 5500, 380, 1.0, 0.004);                                // Explosionsrauschen, dunkelt ab
+    noise(t, big ? 1.9 : 1.2, 'lowpass', 140, 110, 1.6, 0.01, 0.5);                             // Bassdruck als Rauschen
+    noise(t + 0.03, big ? 1.1 : 0.7, 'bandpass', 1400, 380, 0.5, 0.07, 0.8);                     // Feuer-Fauchen
+    const rg = noise(t + 0.15, rl, 'lowpass', 380, 60, 0.35, 0.25);                             // Nachgrollen
+    for (let k = 0.4; k < rl - 0.3; k += 0.15 + Math.random() * 0.2) rg.gain.setTargetAtTime(0.35 * Math.pow(1 - k / rl, 1.5) * (0.6 + Math.random() * 0.6), t + k, 0.05);
+    noise(t + 0.6 + Math.random() * 0.3, big ? 1.0 : 0.6, 'lowpass', 600, 120, big ? 0.13 : 0.08, 0.05);   // ein Echo
+    if (near > 0.4) for (let i = 0, n = big ? 26 : 14; i < n; i++) {                          // Trümmer und Feuerknistern
+      const st = t + 0.15 + Math.pow(Math.random(), 0.9) * (big ? 2.4 : 1.5);
       noise(st, 0.02 + Math.random() * 0.05, 'bandpass', 900 + Math.random() * 3000, 400, (0.05 + Math.random() * 0.1) * near, 0.002, 1.6);
     }
   }
