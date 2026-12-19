@@ -515,9 +515,22 @@ const Models = (function () {
     g.add(ellLoft([[-36.8, 0.5, 0.45, 0.3], [-36.0, 2.0, 1.8, 0.5], [-34.5, 3.3, 3.0, 0.6], [-32.0, 4.15, 4.0, 0.5], [-28.5, 4.45, 4.5, 0.35], [-20, 4.45, 4.55, 0.3], [10, 4.45, 4.45, 0], [16, 4.35, 4.25, 0.35], [22, 3.8, 3.4, 1.5], [28, 2.75, 2.35, 2.9], [33, 1.6, 1.35, 3.9], [36.5, 0.55, 0.5, 4.4]], 14, body));
     const hump = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), body); hump.scale.set(3.2, 1.7, 17); hump.position.set(0, 3.55, -15.5); g.add(hump);
     // Cockpitscheiben, Bugvisier-Fuge, Fenster
-    g.add(box(3.4, 0.8, 0.14, glass, 0, 3.15, -31.4, -0.75, 0, 0));
+    {
+      // Scheiben direkt auf der Bugrundung: Querschnitt an z interpolieren, Paneele entlang der Normalen ausrichten
+      const ST = [[-36.0, 2.0, 1.8, 0.5], [-34.5, 3.3, 3.0, 0.6], [-32.0, 4.15, 4.0, 0.5], [-28.5, 4.45, 4.5, 0.35]];
+      const sec = (z) => { for (let i = 0; i < ST.length - 1; i++) if (z <= ST[i + 1][0]) { const t = (z - ST[i][0]) / (ST[i + 1][0] - ST[i][0]); return ST[i].map((v, k) => v + (ST[i + 1][k] - v) * t); } return ST[ST.length - 1]; };
+      const frame = lam(0x2a2f34), win = lam(0x101820);
+      const pane = (a, z, w, h) => {
+        const [, rx, ry, yc] = sec(z), [, rx2, ry2] = sec(z + 0.5);
+        const c = Math.cos(a), sn = Math.sin(a), slope = ((rx2 - rx) * Math.abs(c) + (ry2 - ry) * sn) / 0.5;
+        const p = new THREE.Vector3(c * (rx + 0.04), yc + sn * (ry + 0.04), z), n = new THREE.Vector3(c * (ry / rx), sn, -slope).normalize();
+        const m = box(w, h, 0.07, win, 0, 0, 0); m.position.copy(p); m.lookAt(p.clone().add(n)); g.add(m);
+        const f = box(w + 0.16, h + 0.16, 0.04, frame, 0, 0, 0); f.position.copy(p).addScaledVector(n, -0.03); f.lookAt(p.clone().add(n)); g.add(f);
+      };
+      for (let i = -3; i <= 3; i++) pane(Math.PI / 2 + i * 0.27, -33.5 + Math.abs(i) * 0.12, 0.92, 0.6);   // umlaufendes Scheibenband
+      for (const sx of [-1, 1]) pane(Math.PI / 2 - sx * 1.2, -32.4, 0.7, 0.5);                            // seitliche Schiebefenster
+    }
     for (const sx of [-1, 1]) {
-      g.add(box(0.14, 0.75, 2.2, glass, sx * 2.35, 3.05, -30.3, 0, sx * 0.45, 0));
       for (let z = -27; z <= -6; z += 2.4) g.add(box(0.06, 0.32, 0.32, glass, sx * (3.2 + 0.02 * (z + 27) / 21), 4.8, z));
       for (let z = -2; z <= 12; z += 3.5) g.add(box(0.06, 0.32, 0.32, glass, sx * 4.47, 1.4, z));
       g.add(roundel(1.0, lam(0x2d4a7a), sx * 4.46, 0.6, 14, true)); g.add(roundel(0.45, lam(0xdfe3e6), sx * 4.5, 0.6, 14, true));
@@ -527,7 +540,9 @@ const Models = (function () {
     }
     g.add(box(0.06, 4.4, 0.06, dark, 0, 0.3, -34.8));                                         // Visierfuge
     g.add(box(0.3, 1.4, 0.3, dark, 0, -4.6, -27)); g.add(wheel(0.9, 0.7, dark, -0.5, -5.45, -27)); g.add(wheel(0.9, 0.7, dark, 0.5, -5.45, -27));
-    g.add(box(3.6, 0.06, 9, belly, 0, -0.6 + 1.2, 26.5, 0.42, 0, 0));                            // Heckrampe
+    // geschlossene Heckrampe: nur die Fugen liegen auf der Rumpfunterseite
+    for (const sx of [-1, 1]) g.add(strut(new THREE.Vector3(sx * 1.7, -2.5, 19.5), new THREE.Vector3(sx * 1.1, 1.75, 30.5), 0.07, dark));
+    g.add(strut(new THREE.Vector3(-1.1, 1.62, 30.5), new THREE.Vector3(1.1, 1.62, 30.5), 0.07, dark));
     // Schulterflügel: 25° Pfeilung, Hängeflügel
     const SPAN = 33, RX = 2.0, RY = 4.3, RZ = -4, RC = 13, TC = 4.6, LES = 15.4, DH = -2.0;
     const SW = LES + TC / 2 - RC / 2;
