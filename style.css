@@ -98,3 +98,27 @@ body.hv #hud{display:none}
 .endText .e4{opacity:0;pointer-events:none;margin-top:34px;animation:endIn 3s ease 9s forwards;background:rgba(8,12,18,.35)}
 @keyframes endIn{to{opacity:1}}
 .endText .e4.ready{pointer-events:auto}
+
+/* Kamera-Overlay (C) */
+#gl.cam{filter:grayscale(.55) contrast(1.15) brightness(.95)}
+#gl.tgt{filter:grayscale(1) contrast(1.45) brightness(1.05) sepia(.35) hue-rotate(55deg) saturate(1.6)}
+#camOv{position:absolute;inset:0;color:#e6eef4;font-size:12px;letter-spacing:1px}
+#camOv .scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);opacity:.7}
+#camOv .c{position:absolute;width:44px;height:44px;border:2px solid rgba(230,238,244,.75)}
+#camOv .tl{left:6%;top:9%;border-right:0;border-bottom:0}#camOv .tr{right:6%;top:9%;border-left:0;border-bottom:0}
+#camOv .bl{left:6%;bottom:9%;border-right:0;border-top:0}#camOv .br{right:6%;bottom:9%;border-left:0;border-top:0}
+#camTL{position:absolute;left:calc(6% + 54px);top:calc(9% + 4px)}
+#camTR{position:absolute;right:calc(6% + 54px);top:calc(9% + 4px)}
+#camTR i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3a2a;margin-right:6px;animation:rec 1s steps(2) infinite}
+@keyframes rec{50%{opacity:0}}
+#camBL{position:absolute;left:calc(6% + 54px);bottom:calc(9% + 4px);line-height:1.6}
+#camOv .ret{position:absolute;left:50%;top:50%;width:0;height:0}
+#camOv .ret i{position:absolute;background:rgba(230,238,244,.8)}
+#camOv .ret .h{height:1px;width:26px;top:0}#camOv .ret .l{left:-36px}#camOv .ret .r{left:10px}
+#camOv .ret .v{width:1px;height:26px;left:0}#camOv .ret .t{top:-36px}#camOv .ret .b{top:10px}
+#camOv.tgt{color:#d8ffd0}
+#camOv.tgt .c{border-color:rgba(200,255,190,.8)}
+#camOv.tgt .ret .h{width:60px;background:rgba(200,255,190,.9)}#camOv.tgt .ret .l{left:-74px}#camOv.tgt .ret .r{left:14px}
+#camOv.tgt .ret .v{height:60px;background:rgba(200,255,190,.9)}#camOv.tgt .ret .t{top:-74px}#camOv.tgt .ret .b{top:14px}
+#camOv.tgt .ret::after{content:"";position:absolute;left:-9px;top:-9px;width:18px;height:18px;border:1px solid rgba(255,90,70,.95)}
+#weapons .ap{color:#9fe0a8}#weapons .ap.man{color:#f1d36a}#weapons .ap.corr{color:#bfe9ff}#weapons .ap.off{opacity:.55}

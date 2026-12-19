@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>FLEW BY</title>
-<link rel="stylesheet" href="style.css?v=20270109">
+<link rel="stylesheet" href="style.css?v=20270110">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -28,6 +28,11 @@
   <canvas id="mini" width="180" height="180"></canvas>
   <canvas id="radar" width="140" height="140"></canvas>
   <canvas id="horizon" width="130" height="130"></canvas>
+  <div id="camOv" class="hidden">
+    <div class="scan"></div><b class="c tl"></b><b class="c tr"></b><b class="c bl"></b><b class="c br"></b>
+    <div id="camTL"></div><div id="camTR"></div><div id="camBL"></div>
+    <div class="ret"><i class="h l"></i><i class="h r"></i><i class="v t"></i><i class="v b"></i></div>
+  </div>
   <div id="cross"></div>
   <div id="sight"></div>
   <div id="bsight"></div>
@@ -47,9 +52,9 @@
     <b>CONTROLS</b><br>
     <span>Mouse</span> look around the aircraft &nbsp; <span>V</span> reset view &nbsp; <span>Wheel</span> up = throttle, down = less throttle / brake<br>
     <span>W / S</span> nose up / down &nbsp; <span>A / D</span> bank (turn) &nbsp; <span>Q / E</span> rudder &nbsp; <span>Y</span> invert W/S<br>
-    <span>Space</span> cannon / MG &nbsp; <span>R</span> missile &nbsp; <span>B</span> bomb &nbsp; <span>F</span> flare &nbsp; <span>1 / 2 / 3</span> radar / horizon / ground warning on-off &nbsp; <span>C</span> cockpit camera &nbsp; <span>M</span> local map &nbsp; <span>G</span> world map<br>
+    <span>Space</span> cannon / MG &nbsp; <span>R</span> missile &nbsp; <span>B</span> bomb &nbsp; <span>F</span> flare &nbsp; <span>1 / 2 / 3</span> radar / horizon / ground warning on-off &nbsp; <span>C</span> camera (Shroud S-2: laser bomb camera) &nbsp; <span>M</span> local map &nbsp; <span>G</span> world map<br>
     <b>Helicopters:</b> <span>W / S</span> climb / descend &nbsp; <span>A / D</span> sideways &nbsp; <span>Mouse</span> turn (up/down = Tiger cannon elevation) &nbsp; <span>Wheel</span> forward thrust<br>
-    <b>Airship:</b> <span>W</span> autopilot on / off &nbsp; <span>Up / Space</span> climb &nbsp; <span>S / Down</span> descend &nbsp; <span>A / D</span> turn &nbsp; <span>Wheel</span> thrust<br>
+    <b>Airship:</b> like a helicopter, <span>A / D</span> turn; release the keys and the autopilot holds course and altitude<br>
     <span>Esc</span> / <span>P</span> pause (also in the hangar) &nbsp; <span>H</span> help &nbsp; land &amp; throttle to 0 = airfield menu
   </div>
 </div>
@@ -58,11 +63,11 @@
 <div id="dead" class="overlay hidden"></div>
 <div id="pause" class="overlay hidden"><h1>PAUSED</h1><p class="sub">Esc or click to resume</p></div>
 
-<script src="js/three.min.js?v=20270109"></script>
-<script src="js/audio.js?v=20270109"></script>
-<script src="js/ending.js?v=20270109"></script>
-<script src="js/models.js?v=20270109"></script>
-<script src="js/world.js?v=20270109"></script>
-<script src="js/game.js?v=20270109"></script>
+<script src="js/three.min.js?v=20270110"></script>
+<script src="js/audio.js?v=20270110"></script>
+<script src="js/ending.js?v=20270110"></script>
+<script src="js/models.js?v=20270110"></script>
+<script src="js/world.js?v=20270110"></script>
+<script src="js/game.js?v=20270110"></script>
 </body>
 </html>

@@ -74,10 +74,10 @@
       hp: 320, slots: 30, bmb: [2, 3, 4, 6], bigBomb: true
     },
     b2: {
-      name: 'Shroud S-2', desc: 'Flying-wing stealth bomber. Long range, deep bomb bays, no guns.',
+      name: 'Shroud S-2', desc: 'Flying-wing stealth bomber. Deep bomb bays, no guns. Its belly camera (C) carries a laser designator that steers falling bombs.',
       price: 300, maxSpeed: 175, cruise: 135, stall: 50, takeoff: 66, accel: 22, grav: 26,
       pitchRate: 0.75, rollRate: 1.4, yawRate: 0.25, turn: 0.7, missions: ['large', 'small', 'bomb'], kind: 'jet',
-      hp: 180, slots: 8, bmb: [16, 24, 32, 40]
+      hp: 180, slots: 8, bmb: [16, 24, 32, 40], laser: true
     },
     blackhawk: {
       name: 'Shade SH-60', desc: 'Faceted stealth transport helicopter. Quiet, fast, door gun as standard; missiles can be fitted.',
@@ -86,7 +86,7 @@
       hp: 140, slots: 10, gunBase: { cd: 0.09, dmg: 13, ammo: 240, spread: 14, name: 'DOOR GUN' }, msl: [0, 4, 8, 12]
     },
     airship: {
-      name: 'Leviathan LZ-9', desc: 'Rigid airship. The largest thing in the sky. Press W to hold course and altitude.',
+      name: 'Leviathan LZ-9', desc: 'Rigid airship. The largest thing in the sky. The autopilot holds course and altitude whenever the controls are released.',
       price: 260, maxSpeed: 52, cruise: 42, maxFwd: 52, climb: 9, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true, airship: true,
       hp: 500, slots: 40
@@ -203,7 +203,7 @@
   function spec() { return eff(P.key); }
   function setPlane(key) {
     if (model) scene.remove(model.group);
-    P.key = key; save.plane = key; persist(); auto.on = false;
+    P.key = key; save.plane = key; persist(); auto.manual = false; auto.alt = -1;
     model = BUILD[key]();
     scene.add(model.group);
     refill();
@@ -398,10 +398,9 @@
     if (e.code === 'KeyG' && started) { const w = $('fullmapWrap'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) { drawFull(); fullT = 0; } }
     if (e.code === 'KeyM' && started) { showMap = !showMap; $('bigmapWrap').classList.toggle('hidden', !showMap); }
     if ((e.code === 'KeyP' || e.code === 'Escape') && started && !(e.code === 'Escape' && document.pointerLockElement)) togglePause();
-    if (e.code === 'KeyV') { look.y = 0; look.p = 0; }
+    if (e.code === 'KeyV') { look.y = 0; look.p = 0; laser.act = false; }
     if (e.code === 'KeyH' && started) { $('title').classList.toggle('hidden'); $('btnStart').textContent = 'CONTINUE'; }
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
-    if (e.code === 'KeyW' && mode === 'flying' && spec().airship) { auto.on = !auto.on; auto.alt = P.pos.y; auto.yaw = P.yaw; if (auto.on && P.throttle < 0.5) P.throttle = 0.8; say(auto.on ? 'Autopilot engaged. Holding course and altitude.' : 'Autopilot disengaged.', 'SYSTEM', 2.5); }
     const gk = { Digit1: 'radar', Digit2: 'horizon', Digit3: 'gpws' }[e.code];
     if (gk && started && save.gear[gk]) { save.gearOff[gk] = !save.gearOff[gk]; persist(); say(GEAR[gk].name + (save.gearOff[gk] ? ' off' : ' on'), 'SYSTEM', 1.8); }
     if (e.code === 'KeyR' && mode === 'flying') fireMissile();
@@ -417,6 +416,7 @@
     if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
     if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
     if (spec().heli) { P.yaw -= (e.movementX || 0) * (spec().airship ? 0.0008 : 0.0032); if (spec().airship) auto.yaw = P.yaw; look.p -= (e.movementY || 0) * 0.0032; look.y *= 0.9; }
+    else if (laser.act) { laser.cy -= (e.movementX || 0) * 0.0015; laser.cp -= (e.movementY || 0) * 0.0015; if (e.movementX || e.movementY) laser.moved = true; }
     else { look.y -= (e.movementX || 0) * 0.0032; look.p -= (e.movementY || 0) * 0.0032; }
     look.p = Math.max(-0.7, Math.min(1.25, look.p));
     if (look.y > Math.PI) look.y -= 2 * Math.PI; if (look.y < -Math.PI) look.y += 2 * Math.PI;
@@ -746,7 +746,7 @@
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9 * bs, 0.9 * bs, 3.4 * bs, 6).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2a2e30, flatShading: true }));
     m.position.copy(P.pos).add(new THREE.Vector3(0, -3 - model.gearY * 0.5, 0));
     scene.add(m);
-    bombs.push({ m, v: forward(new THREE.Vector3()).multiplyScalar(P.speed), r: big ? 230 : 85 });
+    bombs.push({ m, v: forward(new THREE.Vector3()).multiplyScalar(P.speed), r: big ? 230 : 85, guided: !!spec().laser });
     Snd.bomb();
   }
   function fireFlare() {
@@ -845,7 +845,13 @@
       if (boom) { explode(m.m.position.clone(), 50, false); scene.remove(m.m); missiles.splice(i, 1); }
     }
     for (let i = bombs.length - 1; i >= 0; i--) {
-      const b = bombs[i]; b.v.y -= GB * dt; b.m.position.addScaledVector(b.v, dt);
+      const b = bombs[i]; b.v.y -= GB * dt;
+      if (b.guided && laser.on) {
+        const p = b.m.position, dy = Math.max(1, p.y - laser.pt.y), vd = -b.v.y, tt = Math.max(0.4, (-vd + Math.sqrt(vd * vd + 2 * GB * dy)) / GB);
+        const ax = (laser.pt.x - p.x) / tt - b.v.x, az = (laser.pt.z - p.z) / tt - b.v.z, al = Math.hypot(ax, az), lim = 110 * dt;
+        const k = al > lim ? lim / al : 1; b.v.x += ax * k; b.v.z += az * k;
+      }
+      b.m.position.addScaledVector(b.v, dt);
       b.m.lookAt(b.m.position.clone().add(b.v));
       if (b.m.position.y < World.heightAt(b.m.position.x, b.m.position.z) + 1) {
         explode(b.m.position.clone(), b.r || 85, true); if (b.r > 100) { for (let j = 0; j < 5; j++) explode(b.m.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 160, 10 + Math.random() * 30, (Math.random() - 0.5) * 160)), 70, true); } scene.remove(b.m); bombs.splice(i, 1);
@@ -1319,7 +1325,7 @@
     if (model && model.turret) model.turret.rotation.set(pit, yaw, 0, 'YXZ');
     return out.set(-Math.sin(yaw) * Math.cos(pit), Math.sin(pit), -Math.cos(yaw) * Math.cos(pit)).applyQuaternion(P.quat);
   }
-  const auto = { on: false, alt: 0, yaw: 0 };
+  const auto = { alt: -1, yaw: 0, manual: false, turning: false };
   function updateHeli(dt) {
     const sp = spec();
     if (sp.airship) { updateAirship(dt); return; }
@@ -1367,24 +1373,27 @@
   /* Luftschiff: Auftrieb statt Rotor; träge Gierbewegung, W schaltet Autopilot (Kurs + Höhe halten) */
   function updateAirship(dt) {
     const sp = spec();
-    const upIn = (keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + (keys.Space ? 1 : 0);
+    const upIn = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp || keys.Space ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)));
     const turnIn = (keys.KeyA || keys.ArrowLeft || keys.KeyQ ? 1 : 0) - (keys.KeyD || keys.ArrowRight || keys.KeyE ? 1 : 0);
     if (keys.ShiftLeft || keys.ShiftRight) P.throttle = Math.min(1, P.throttle + 0.3 * dt);
     if (keys.ControlLeft || keys.ControlRight) P.throttle = Math.max(0, P.throttle - 0.4 * dt);
     if (dockLock && (!P.onGround || P.throttle > 0.2)) dockLock = false;
     const was = P.onGround;
-    if (was) auto.on = false;
-    if (turnIn) { P.yawRate = (P.yawRate || 0) + (turnIn * 0.22 - (P.yawRate || 0)) * Math.min(1, 1.2 * dt); auto.yaw = P.yaw; }
-    else if (auto.on) { let d = auto.yaw - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yawRate = (P.yawRate || 0) + (d * 0.5 - (P.yawRate || 0)) * Math.min(1, 1.2 * dt); }
-    else P.yawRate = (P.yawRate || 0) * (1 - Math.min(1, 0.8 * dt));
+    if (auto.alt < 0 || (was && !upIn)) { auto.alt = P.pos.y; auto.yaw = P.yaw; }
+    if (turnIn) { P.yawRate = (P.yawRate || 0) + (turnIn * 0.22 - (P.yawRate || 0)) * Math.min(1, 1.2 * dt); auto.yaw = P.yaw; auto.turning = true; }
+    else if (auto.turning) { auto.turning = false; auto.yaw = P.yaw; if (!was) say('Autopilot: holding heading ' + hdgOf(P.yaw) + '.', 'AUTOPILOT', 2.2); }
+    else { let d = auto.yaw - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yawRate = (P.yawRate || 0) + (d * 0.5 - (P.yawRate || 0)) * Math.min(1, 1.2 * dt); }
     if (was) P.yawRate = 0;
     P.yaw += P.yawRate * dt;
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     const k = 1 - Math.exp(-0.35 * dt), lift = was ? 0 : 1;
     P.vel.x += (fx * P.throttle * sp.maxFwd * lift - P.vel.x) * k; P.vel.z += (fz * P.throttle * sp.maxFwd * lift - P.vel.z) * k;
     let vyT = upIn * sp.climb;
-    if (upIn) auto.alt = P.pos.y;
-    else if (auto.on) vyT = Math.max(-sp.climb, Math.min(sp.climb, (auto.alt - P.pos.y) * 0.4));
+    if (upIn) { auto.alt = P.pos.y; auto.manual = true; }
+    else {
+      if (auto.manual) { auto.manual = false; auto.alt = P.pos.y; if (!was) say('Autopilot: holding ' + Math.round(auto.alt) + ' m.', 'AUTOPILOT', 2.2); }
+      vyT = Math.max(-sp.climb, Math.min(sp.climb, (auto.alt - P.pos.y) * 0.4));
+    }
     if (was && vyT < 0) vyT = 0;
     { const gc = P.pos.y - model.gearY - padInfo().h; if (vyT < 0 && gc < 40) vyT = Math.max(vyT, -(1 + gc * 0.15)); }
     P.vel.y += (vyT - P.vel.y) * (1 - Math.exp(-0.8 * dt));
@@ -1410,6 +1419,8 @@
     if (!P.onGround && !eat) checkMimic();
     if (P.flareCd > 0) P.flareCd -= dt;
   }
+
+  function hdgOf(y) { return String(Math.round(((-y * 180 / Math.PI) % 360 + 360) % 360)).padStart(3, '0'); }
 
   /* ================= Flug ================= */
   let gpws = false, gpwsTimer = 0;
@@ -1501,14 +1512,49 @@
   }
 
   /* ================= Kamera ================= */
+  // Laser-Zielmarkierer (Bauchkamera der Shroud): Strahl aus der Kameramitte bis zum Boden
+  const laser = { on: false, pt: new THREE.Vector3(), dot: null, moved: true };
+  function updateLaser() {
+    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), o = camera.position;
+    let prev = 0, hit = -1;
+    for (let t = 20; t < 9000; t += 20) {
+      const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
+      if (y < World.heightAt(x, z)) { hit = t; break; }
+      prev = t;
+    }
+    laser.on = hit > 0;
+    if (laser.on) {
+      let a = prev, b = hit;
+      for (let k = 0; k < 10; k++) { const m = (a + b) / 2; if (o.y + d.y * m < World.heightAt(o.x + d.x * m, o.z + d.z * m)) b = m; else a = m; }
+      laser.pt.copy(o).addScaledVector(d, b);
+    }
+    if (!laser.dot) { laser.dot = Models.glowSprite(0xff3020, 26); scene.add(laser.dot); }
+  }
   function updateCamera(dt, shake) {
     const sp = model;
-    if (cockpit) {
+    const tgt = cockpit && spec().laser && mode === 'flying';
+    const fov = tgt ? 34 : 68;
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    if (tgt) {
+      model.group.visible = false;
+      camera.position.copy(P.pos).add(new THREE.Vector3(0, -3.5, 0).applyQuaternion(P.quat));
+      if (!laser.act) { laser.act = true; laser.cy = P.yaw; laser.cp = -0.9; laser.on = false; }
+      else if (laser.on && !laser.moved) {   // bodenstabilisiert: Kamera bleibt auf dem markierten Punkt
+        const dx = laser.pt.x - camera.position.x, dy = laser.pt.y - camera.position.y, dz = laser.pt.z - camera.position.z, hz = Math.hypot(dx, dz);
+        laser.cp = Math.atan2(dy, hz); if (hz > 1) laser.cy = Math.atan2(-dx, -dz);
+      }
+      laser.moved = false;
+      laser.cp = Math.max(-1.5707, Math.min(-0.1, laser.cp));
+      camera.quaternion.setFromEuler(new THREE.Euler(laser.cp, laser.cy, 0, 'YXZ'));
+      updateLaser();
+    } else if (cockpit) {
+      laser.on = false; laser.act = false;
       model.group.visible = mode !== 'dead' && false;
       const off = new THREE.Vector3(sp.eye[0], sp.eye[1], sp.eye[2]).applyQuaternion(P.quat);
       camera.position.copy(P.pos).add(off);
       camera.quaternion.copy(P.quat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-look.p * 0.8, -look.y * 0.8, 0, 'YXZ')));
     } else {
+      laser.on = false; laser.act = false;
       model.group.visible = mode !== 'dead';
       camQuat.slerp(P.quat, 1 - Math.exp(-7 * dt));
       const lq = camQuat.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.p, look.y, 0, 'YXZ')));
@@ -1612,6 +1658,22 @@
         place(bsight, new THREE.Vector3(ix, ih, iz), false);
       }
     }
+    const camOn = cockpit && mode === 'flying', tgtOn = camOn && !!spec().laser;
+    $('camOv').classList.toggle('hidden', !camOn); $('camOv').classList.toggle('tgt', tgtOn);
+    canvas.classList.toggle('cam', camOn && !tgtOn); canvas.classList.toggle('tgt', tgtOn);
+    if (laser.dot) { laser.dot.visible = laser.on && tgtOn; if (laser.on) laser.dot.position.copy(laser.pt).add(new THREE.Vector3(0, 1.5, 0)); }
+    if (tgtOn) { sight.style.display = 'none'; bsight.style.display = 'none'; }
+    if (camOn) {
+      const secs = Math.floor(T), ts = String(Math.floor(secs / 3600)).padStart(2, '0') + ':' + String(Math.floor(secs / 60) % 60).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+      $('camTL').textContent = tgtOn ? 'TGT POD · BELLY · ZOOM 2×' : 'CAM 1 · ' + (spec().heli ? 'NOSE' : 'COCKPIT');
+      $('camTR').innerHTML = '<i></i>REC ' + ts;
+      let bl = 'ALT ' + Math.round(P.pos.y) + ' · SPD ' + Math.round(P.speed * 3) + ' · HDG ' + hdgOf(P.yaw);
+      if (tgtOn) {
+        const inAir = bombs.filter((b) => b.guided).length;
+        bl = (laser.on ? 'LASER ON · RANGE ' + (laser.pt.distanceTo(P.pos) / 1000).toFixed(2) + ' KM' : 'LASER · NO RETURN') + ' · BOMBS ' + P.ammo.bombs + (inAir ? ' · ' + inAir + ' GUIDED' : '') + '<br>' + bl;
+      }
+      $('camBL').innerHTML = bl;
+    }
     if (hudT > 0) return; hudT = 0.1;
     const sp = spec();
     $('gSpeed').textContent = Math.round(P.speed * 3);
@@ -1632,6 +1694,11 @@
     if (spec().bombs) sw.push('BOMBS ' + P.ammo.bombs);
     w = sw.join('<br>');
     w += (w ? '<br>' : '') + 'FLARES ' + P.flares + (P.flareCd > 0 ? ' (' + Math.ceil(P.flareCd) + 's)' : '');
+    if (spec().airship) {
+      const err = Math.round(auto.alt - P.pos.y);
+      w += '<br><span class="ap' + (P.onGround ? ' off' : auto.manual || auto.turning ? ' man' : Math.abs(err) > 4 ? ' corr' : '') + '">AUTOPILOT ' +
+        (P.onGround ? 'STANDBY' : auto.manual || auto.turning ? 'MANUAL' : 'HOLD ' + Math.round(auto.alt) + 'm · ' + hdgOf(auto.yaw) + (Math.abs(err) > 4 ? (err > 0 ? ' ▲' : ' ▼') : '')) + '</span>';
+    }
     $('weapons').innerHTML = w;
     // Auftrag
     let mb = '<b>NO CONTRACT</b><br>Land to open the menu.';
