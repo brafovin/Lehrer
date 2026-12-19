@@ -2,6 +2,7 @@
 /* FLEW BY – Klang: Wind, Motor, Melancholie, Herzschlag, Rauschen */
 const Snd = (function () {
   let ctx = null, rumF = null, master, wind, windG, eng1, eng2, engG, engF, noiseBuf, staticG, rumbleG, delay, fb;
+  let dying = false, dWind = null;
   let lastEngF = 50, nextNote = 0, nextBeat = 0, beatPhase = 0, gpwsT = 0;
   const SCALE = [110, 130.8, 146.8, 164.8, 196, 220, 261.6, 293.7, 329.6, 392, 440];
 
@@ -67,6 +68,11 @@ const Snd = (function () {
   function update(s) {
     if (!ctx) return;
     const t = ctx.currentTime;
+    if (dying) {   // Todessequenz: Motor, Wind, Musik, Herzschlag schweigen
+      engG.gain.setTargetAtTime(0, t, 0.08); rumbleG.gain.setTargetAtTime(0, t, 0.08);
+      staticG.gain.setTargetAtTime(0, t, 0.2); windG.gain.setTargetAtTime(0, t, 0.6);
+      return;
+    }
     const sp = s.flying ? Math.min(1.3, s.speed / s.maxSpeed) : 0;
     windG.gain.setTargetAtTime(0.02 + sp * 0.11 + s.danger * 0.03 + (s.storm || 0) * 0.25 + (s.rain || 0) * 0.08, t, 0.4);
     const th = s.throttle, on = s.active;
@@ -107,8 +113,108 @@ const Snd = (function () {
     // Bodenwarnung
     if (s.gpws && t > gpwsT) { tone(880, t, 0.18, 0.1, 'square'); gpwsT = t + 0.45; }
   }
+
+  /* ---------- Absturz: schweres, mehrschichtiges Krachen ---------- */
+  function nb(t, dur, vol, type, f0, f1, q, out) {
+    const s = noiseSource(false), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = type; f.Q.value = q || 0.8;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(25, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(out || master); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+  }
+  function ring(t, freq, dur, vol, out) {   // Metall schwingt nach
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o2.type = 'sine'; o.frequency.value = freq; o2.frequency.value = freq * 2.76;
+    o.frequency.exponentialRampToValueAtTime(freq * 0.93, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); o2.connect(g); g.connect(out || master); o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+  }
+  function crashBig() {
+    if (!ctx) return; if (ctx.state === 'suspended') ctx.resume();
+    dying = true;
+    const t = ctx.currentTime;
+    // eigener Bus mit Verzerrung, damit es richtig kracht
+    const bus = ctx.createGain(); bus.gain.value = 1;
+    const sh = ctx.createWaveShaper(), c = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; c[i] = Math.tanh(x * 3.2); }
+    sh.curve = c; const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 6;
+    bus.connect(sh); sh.connect(comp); comp.connect(master);
+    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0.9, t);
+    // 1) Einschlag: Sub-Bass-Schlag
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(24, t + 1.4);
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(1.0, t + 0.01); og.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+    o.connect(og); og.connect(bus); o.start(t); o.stop(t + 1.9);
+    // 2) Knall + tiefes Grollen
+    nb(t, 0.35, 1.0, 'lowpass', 6000, 300, 0.7, bus);
+    nb(t, 3.2, 0.8, 'lowpass', 900, 40, 0.9, bus);
+    // 3) reißendes Blech: mehrere harte Bandpass-Kracher
+    for (let i = 0; i < 9; i++) {
+      const tt = t + 0.03 + i * (0.06 + Math.random() * 0.14);
+      nb(tt, 0.12 + Math.random() * 0.25, 0.5 + Math.random() * 0.4, 'bandpass', 1400 + Math.random() * 2600, 300 + Math.random() * 500, 3 + Math.random() * 5, bus);
+    }
+    // 4) kreischendes Metall (verstimmte Sägezähne, abwärts)
+    for (let i = 0; i < 3; i++) {
+      const s = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), tt = t + 0.1 + i * 0.22;
+      s.type = 'sawtooth'; s.frequency.setValueAtTime(700 + Math.random() * 900, tt); s.frequency.exponentialRampToValueAtTime(140 + Math.random() * 80, tt + 1.1);
+      bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 4;
+      g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.13, tt + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, tt + 1.2);
+      s.connect(bp); bp.connect(g); g.connect(bus); s.start(tt); s.stop(tt + 1.3);
+    }
+    // 5) nachschwingende Bleche
+    for (let i = 0; i < 5; i++) ring(t + 0.05 + Math.random() * 0.6, 180 + Math.random() * 520, 1.6 + Math.random() * 2, 0.07, master);
+    // 6) Trümmer: zweiter Aufprall, Rutschen, Poltern
+    nb(t + 0.85, 0.5, 0.7, 'lowpass', 2500, 120, 0.7, bus);
+    nb(t + 0.9, 2.4, 0.18, 'bandpass', 1200, 300, 0.6, bus);   // Rutschen durch Schnee
+    let tt = t + 1.1;
+    for (let i = 0; i < 14; i++) { nb(tt, 0.05 + Math.random() * 0.1, 0.25 * (1 - i / 16), 'bandpass', 600 + Math.random() * 2500, 300, 2.5, bus); ring(tt, 300 + Math.random() * 900, 0.4, 0.025 * (1 - i / 16)); tt += 0.07 + Math.random() * 0.22 * (1 + i / 6); }
+    // 7) Stille danach: Ohrenpfeifen
+    const ti = ctx.createOscillator(), tg = ctx.createGain(); ti.type = 'sine'; ti.frequency.value = 4100;
+    tg.gain.setValueAtTime(0.0001, t + 0.6); tg.gain.exponentialRampToValueAtTime(0.018, t + 1.2); tg.gain.exponentialRampToValueAtTime(0.0001, t + 7.5);
+    ti.connect(tg); tg.connect(master); ti.start(t + 0.6); ti.stop(t + 7.6);
+    // letztes leises Knacken des Wracks
+    setTimeout(() => { if (dying && ctx) { const t2 = ctx.currentTime; nb(t2, 0.3, 0.09, 'bandpass', 900, 400, 4); ring(t2, 140, 2.5, 0.03); } }, 4800);
+  }
+
+  /* ---------- Wind über dem Wrack: Heulen + Böen ---------- */
+  function deathWind(on) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (!on) {
+      dying = false; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(0.7, t, 0.5);
+      if (dWind) { const w = dWind; dWind = null; w.g.gain.cancelScheduledValues(t); w.g.gain.setTargetAtTime(0, t, 0.4); setTimeout(() => w.nodes.forEach(n => { try { n.stop(); } catch (e) { } }), 2500); }
+      return;
+    }
+    if (dWind) return;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 9);
+    g.connect(master);
+    const nodes = [], voices = [];
+    // tiefes Brausen
+    { const s = noiseSource(true), f = ctx.createBiquadFilter(), vg = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 320; vg.gain.value = 0.16; s.connect(f); f.connect(vg); vg.connect(g); s.start(t, Math.random()); nodes.push(s); voices.push({ f, vg, base: 320, spread: 160, vol: 0.16 }); }
+    // zwei heulende Stimmen (schmale Bandpässe, die wandern)
+    for (const [fr, q, vol] of [[620, 9, 0.11], [1050, 12, 0.06], [240, 5, 0.09]]) {
+      const s = noiseSource(true), f = ctx.createBiquadFilter(), vg = ctx.createGain(); f.type = 'bandpass'; f.frequency.value = fr; f.Q.value = q; vg.gain.value = vol;
+      s.connect(f); f.connect(vg); vg.connect(g); s.start(t, Math.random() * 1.8); nodes.push(s); voices.push({ f, vg, base: fr, spread: fr * 0.45, vol });
+    }
+    // feines Schneezischen
+    { const s = noiseSource(true), f = ctx.createBiquadFilter(), vg = ctx.createGain(); f.type = 'highpass'; f.frequency.value = 3500; vg.gain.value = 0.02; s.connect(f); f.connect(vg); vg.connect(g); s.start(t); nodes.push(s); voices.push({ f, vg, base: 3500, spread: 600, vol: 0.02 }); }
+    dWind = { g, nodes, voices, gust: 0 };
+    // Böen planen
+    (function gust() {
+      if (!dWind || !ctx) return;
+      const t0 = ctx.currentTime, len = 2.5 + Math.random() * 5, k = 0.4 + Math.random() * 1.1;
+      dWind.gust = k;
+      for (const v of dWind.voices) {
+        v.f.frequency.cancelScheduledValues(t0); v.vg.gain.cancelScheduledValues(t0);
+        v.f.frequency.setTargetAtTime(v.base + v.spread * (k - 0.6) + (Math.random() - 0.5) * v.spread * 0.6, t0, len * 0.35);
+        v.vg.gain.setTargetAtTime(v.vol * (0.35 + k), t0, len * 0.3);
+      }
+      setTimeout(gust, len * 1000);
+    })();
+  }
   const api = {
-    init, update,
+    init, update, crashBig, deathWind,
+    get gust() { return dWind ? dWind.gust : 0; },
     click() { if (!ctx) return; tone(660, ctx.currentTime, 0.12, 0.05, 'triangle'); },
     cannon() { burst(0.06, 0.12, 4000, 900, 'bandpass'); },
     missile() { burst(0.9, 0.2, 2500, 200, 'bandpass'); },

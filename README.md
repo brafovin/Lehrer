@@ -24,3 +24,4 @@ Start: `index.html` im Browser öffnen (oder `python3 -m http.server` und http:/
 - Hinweis: Das Teile-System/Werkstatt wurde wieder entfernt; der Shop verkauft Ausrüstung, Verbrauchsgüter und Stufen-Umbauten.
 - Reparatursystem entfernt (Hülle wird beim Andocken kostenlos instand gesetzt); alle Flugzeuge haben Fackeln (F), Anzahl je nach Flugzeug.
 - Neue Orte: großer Steinbruch (Schaufelradbagger, Förderband, Silos, Brecher, Muldenkipper), Fluss mit beleuchtetem Staudamm samt Stausee, stillgelegte Bahnlinie mit Lücken, entgleisten Waggons und eingestürzter Brücke; alles auf Karte (M/G).
+- Absturz: schweres, mehrschichtiges Krachen (Einschlag, reißendes Blech, Trümmer, Ohrenpfeifen), danach Stille, heulender Wind mit Böen und ein pixeliges Bild des Wracks, das langsam zugeschneit wird (Rauch versiegt, Licht erlischt, Schneedecke wächst).

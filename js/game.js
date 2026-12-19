@@ -1199,8 +1199,9 @@
     mode = 'dead'; unlockPtr();
     explode(P.pos.clone(), 70, true);
     model.group.visible = false;
-    Snd.scare();
-    $('fade').style.transition = 'opacity .35s'; $('fade').style.opacity = 1;
+    Snd.crashBig();
+    $('flash').style.opacity = 0.9; setTimeout(() => { $('flash').style.opacity = 0; }, 70);
+    $('fade').style.transition = 'opacity .12s'; $('fade').style.opacity = 1;
     if (reason === 'terrain' && T - lastGhost < 45) reason = 'illusion';
     const TXT = {
       creature: ['ES HAT DICH', 'Die Lichter im Nebel waren nie Sterne.'],
@@ -1213,18 +1214,28 @@
       water: ['IM MEER VERSUNKEN', 'Das Wasser ist kälter, als es aussieht.'],
       terrain: ['ABGESTÜRZT', 'Der Schnee deckt alles zu.']
     }[reason] || ['ABGESTÜRZT', 'Der Schnee deckt alles zu.'];
+    const LAST = ['Niemand hat nach dir gesucht.', 'Der Wind hat nicht aufgehört.', 'Bis zum Frühling ist nichts mehr zu sehen.', 'Irgendwo dort draußen brennt noch ein Licht.', 'Etwas hat zugesehen.'];
+    const last = LAST[Math.floor(Math.random() * LAST.length)];
     setTimeout(() => {
-      $('dead').innerHTML = '<h1 style="font-size:46px">' + TXT[0] + '</h1><p class="sub">' + TXT[1] + '</p><button class="big" id="btnRespawn">ZURÜCK ZUM FLUGHAFEN</button>';
-      $('dead').classList.remove('hidden');
+      if (mode !== 'dead') return;
+      const D = $('dead');
+      D.classList.add('ending');
+      D.innerHTML = '<div class="endText"><h1 class="e1">' + TXT[0] + '</h1><p class="sub e2">' + TXT[1] + '</p><p class="e3">' + last + '</p><button class="big e4" id="btnRespawn">ZURÜCK ZUM FLUGHAFEN</button></div>';
+      Ending.start(D, { kind: spec().heli ? 'heli' : 'plane' });
+      D.classList.remove('hidden');
+      $('fade').style.transition = 'opacity 5s'; $('fade').style.opacity = 0;
+      Snd.deathWind(true);
+      setTimeout(() => { const b = $('btnRespawn'); if (b) b.classList.add('ready'); }, 9500);
       $('btnRespawn').onclick = () => {
-        $('dead').classList.add('hidden'); model.group.visible = true;
+        Ending.stop(); Snd.deathWind(false);
+        D.classList.add('hidden'); D.classList.remove('ending'); model.group.visible = true;
         stormT = 0; clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 150; if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
         P.hp = P.maxHp; save.hp[P.key] = P.hp; clearFlak(); grace = 3;
         let ap = lastDock || World.airportInCell(0, 0); if (ap.heliOnly && !spec().heli) ap = World.airportInCell(0, 0); placeAtAirport(ap);
-        $('fade').style.opacity = 0; mode = 'docked'; dock(ap);
+        $('fade').style.transition = 'opacity .6s'; $('fade').style.opacity = 0; mode = 'docked'; dock(ap);
         menuNote = 'Auftrag fehlgeschlagen. Die Maschine wurde aus dem Schnee gezogen.'; renderMenu();
       };
-    }, 900);
+    }, 2600);
   }
 
   function padInfo() {
