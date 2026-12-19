@@ -35,15 +35,127 @@ const Snd = (function () {
     delay = ctx.createDelay(2); delay.delayTime.value = 0.43; fb = ctx.createGain(); fb.gain.value = 0.5;
     const df = ctx.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 1400;
     delay.connect(df); df.connect(fb); fb.connect(delay); df.connect(master);
-    // Dunkle Fläche
-    for (const f of [55, 82.41, 110.3]) {
-      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
-      const g = ctx.createGain(); g.gain.value = 0.035;
-      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.05 + Math.random() * 0.07;
-      const lg = ctx.createGain(); lg.gain.value = 0.02; lfo.connect(lg); lg.connect(g.gain); lfo.start();
-      o.connect(g); g.connect(master); o.start();
+    musicInit();
+  }
+
+  /* ---------- Soundtrack: generativer Ambient (liminal, melancholisch) ----------
+     Langsame Akkordflächen, spärliches Klavier im langen Hall, tiefer Grundton,
+     alles durch ein leierndes "Band" mit Rauschen und Knistern. */
+  let mBus = null, mOut = null, mVerb = null, mPad = null, mOn = true, mDuck = 1;
+  const MVOL = 1.6;   // Gesamtlautstärke der Musik
+  let chordIdx = -1, nextChord = 0, nextPiano = 0, nextCrackle = 0, curPad = [];
+  const mid = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  // Akkorde als MIDI-Noten (D-Moll/Dorisch): Dm9, Bbmaj7, Fmaj7/A, Gm9, Dm(add11), Cadd9/E, Bbmaj9, A7sus4
+  const CHORDS = [
+    { root: 38, pad: [50, 57, 60, 64, 65], mel: [62, 65, 69, 72, 74, 76] },
+    { root: 34, pad: [46, 53, 57, 62, 64], mel: [62, 65, 69, 70, 72, 74] },
+    { root: 33, pad: [45, 53, 57, 60, 64], mel: [60, 64, 65, 69, 72, 76] },
+    { root: 31, pad: [43, 50, 53, 57, 58], mel: [62, 65, 67, 69, 70, 74] },
+    { root: 38, pad: [50, 55, 57, 60, 62], mel: [62, 65, 67, 69, 72, 74] },
+    { root: 36, pad: [52, 55, 60, 62, 67], mel: [60, 62, 64, 67, 72, 74] },
+    { root: 34, pad: [46, 53, 57, 60, 62], mel: [60, 62, 65, 69, 70, 74] },
+    { root: 33, pad: [45, 52, 55, 57, 62], mel: [61, 62, 64, 67, 69, 76] }
+  ];
+  const PATHS = [[0, 1, 2, 3], [0, 4, 1, 5], [0, 6, 3, 7], [4, 1, 2, 7], [0, 3, 6, 5]];
+  let path = PATHS[0], pathPos = 0;
+  function verbIR(sec, damp) {
+    const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c); let lp = 0;
+      for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; lp += (w - lp) * (damp + (1 - damp) * (1 - i / n) * 0.6); d[i] = lp * Math.pow(1 - i / n, 2.6); }
     }
-    nextNote = ctx.currentTime + 3;
+    return b;
+  }
+  function musicInit() {
+    // Band: Verzögerungsleitung mit langsamem Leiern und leichtem Flattern, dann dumpfer Tiefpass
+    const tape = ctx.createDelay(0.2); tape.delayTime.value = 0.04;
+    const wow = ctx.createOscillator(), wowG = ctx.createGain(); wow.frequency.value = 0.21; wowG.gain.value = 0.0022; wow.connect(wowG); wowG.connect(tape.delayTime); wow.start();
+    const flt = ctx.createOscillator(), fltG = ctx.createGain(); flt.frequency.value = 5.3; fltG.gain.value = 0.00012; flt.connect(fltG); fltG.connect(tape.delayTime); flt.start();
+    const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 3600; tone.Q.value = 0.4;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 38;
+    mOut = ctx.createGain(); mOut.gain.value = 0;
+    mBus = ctx.createGain(); mBus.gain.value = 1;
+    mVerb = ctx.createConvolver(); mVerb.buffer = verbIR(7.5, 0.08);
+    const wet = ctx.createGain(); wet.gain.value = 0.9; const dry = ctx.createGain(); dry.gain.value = 0.55;
+    mBus.connect(dry); mBus.connect(mVerb); mVerb.connect(wet);
+    dry.connect(tape); wet.connect(tape); tape.connect(tone); tone.connect(hp); hp.connect(mOut); mOut.connect(master);
+    mPad = ctx.createGain(); mPad.gain.value = 1; mPad.connect(mBus);
+    // Bandrauschen
+    const hs = noiseSource(true), hf = ctx.createBiquadFilter(), hg = ctx.createGain();
+    hf.type = 'bandpass'; hf.frequency.value = 5200; hf.Q.value = 0.35; hg.gain.value = 0.0025;
+    hs.connect(hf); hf.connect(hg); hg.connect(mOut); hs.start();
+    try { mOn = localStorage.getItem('flewby_music') !== '0'; } catch (e) { }
+    const t = ctx.currentTime;
+    mOut.gain.setTargetAtTime(mOn ? MVOL : 0, t + 0.5, 3); mDuck = mOn ? 1 : 0;
+    nextChord = t + 0.5; nextPiano = t + 7; nextCrackle = t + 2;
+  }
+  function padChord(c, t, len) {
+    const fade = 7, voices = [];
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.7;
+    lp.frequency.setValueAtTime(420, t); lp.frequency.linearRampToValueAtTime(900 + Math.random() * 500, t + len * 0.5); lp.frequency.linearRampToValueAtTime(480, t + len + fade);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + fade); g.gain.setValueAtTime(1, t + len); g.gain.linearRampToValueAtTime(0, t + len + fade);
+    lp.connect(g); g.connect(mPad);
+    c.pad.forEach((n, i) => {
+      for (const det of [-7, 6]) {
+        const o = ctx.createOscillator(); o.type = i < 2 ? 'triangle' : 'sawtooth'; o.frequency.value = mid(n); o.detune.value = det + (Math.random() - 0.5) * 4;
+        const vg = ctx.createGain(); vg.gain.value = (i < 2 ? 0.022 : 0.009) * (i === 4 ? 0.7 : 1);
+        o.connect(vg); vg.connect(lp); o.start(t); o.stop(t + len + fade + 0.2); voices.push(o);
+      }
+    });
+    // tiefer Grundton (Sinus), atmet langsam
+    const sub = ctx.createOscillator(), sg = ctx.createGain(); sub.type = 'sine'; sub.frequency.value = mid(c.root);
+    sg.gain.setValueAtTime(0, t); sg.gain.linearRampToValueAtTime(0.05, t + fade + 2); sg.gain.setValueAtTime(0.05, t + len); sg.gain.linearRampToValueAtTime(0, t + len + fade);
+    sub.connect(sg); sg.connect(mBus); sub.start(t); sub.stop(t + len + fade + 0.2);
+    // ferne, hohe Glasfläche (Oktave über dem Akkord), nur manchmal
+    if (Math.random() < 0.45) {
+      const n = c.mel[Math.floor(Math.random() * c.mel.length)] + 12, o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = mid(n); og.gain.setValueAtTime(0, t + 4); og.gain.linearRampToValueAtTime(0.012, t + len * 0.5); og.gain.linearRampToValueAtTime(0, t + len + 2);
+      o.connect(og); og.connect(mVerb); o.start(t + 4); o.stop(t + len + 2.5);
+    }
+  }
+  // Klavierton: Grundton + Obertöne mit eigener Abklingzeit, weicher Anschlag
+  function piano(n, t, vel) {
+    const f = mid(n), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(2400, t); lp.frequency.exponentialRampToValueAtTime(700, t + 3);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel, t + 0.012); g.gain.exponentialRampToValueAtTime(vel * 0.35, t + 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 7);
+    [[1, 1, 7], [2, 0.42, 3.5], [3, 0.16, 2], [4, 0.08, 1.2], [5.02, 0.04, 0.8]].forEach(([h, a, d]) => {
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.value = f * h; o.detune.value = (Math.random() - 0.5) * 6;
+      og.gain.setValueAtTime(a, t); og.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(og); og.connect(lp); o.start(t); o.stop(t + d + 0.1);
+    });
+    lp.connect(g); g.connect(mBus);
+  }
+  function musicUpdate(t, danger) {
+    if (!mBus) return;
+    // Gefahr und Absturz drücken die Musik weg
+    const want = dying ? 0 : (mOn ? 1 : 0) * Math.max(0.15, 1 - danger * 1.1);
+    if (Math.abs(want - mDuck) > 0.02) { mDuck = want; mOut.gain.setTargetAtTime(want * MVOL, t, dying ? 0.8 : 2.5); }
+    if (!mOn) return;
+    if (t > nextChord - 0.3) {
+      if (pathPos >= path.length) { path = PATHS[Math.floor(Math.random() * PATHS.length)]; pathPos = 0; }
+      chordIdx = path[pathPos++];
+      const len = 18 + Math.random() * 12;
+      padChord(CHORDS[chordIdx], nextChord, len);
+      nextChord += len;
+    }
+    if (chordIdx >= 0 && t > nextPiano) {
+      const c = CHORDS[chordIdx], r = Math.random(), mel = c.mel;
+      if (r < 0.45) piano(mel[Math.floor(Math.random() * mel.length)], t + 0.05, 0.05);
+      else if (r < 0.8) {   // kleines fallendes Motiv
+        let k = 2 + Math.floor(Math.random() * (mel.length - 2)), tt = t + 0.05;
+        for (let i = 0; i < 3 && k >= 0; i++) { piano(mel[k], tt, 0.045 - i * 0.008); tt += 0.9 + Math.random() * 0.8; k -= 1 + Math.floor(Math.random() * 2); }
+      } else { piano(mel[0] - 12, t + 0.05, 0.04); piano(mel[2], t + 0.09, 0.03); }   // leiser Zweiklang
+      nextPiano = t + 7 + Math.random() * 12;
+    }
+    if (t > nextCrackle) {   // Knistern wie von einer alten Aufnahme
+      const n = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) {
+        const s = noiseSource(false), f = ctx.createBiquadFilter(), g = ctx.createGain(), tt = t + Math.random() * 0.4;
+        f.type = 'highpass'; f.frequency.value = 1800 + Math.random() * 3000; g.gain.setValueAtTime(0.008 + Math.random() * 0.012, tt); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.012);
+        s.connect(f); f.connect(g); g.connect(mOut); s.start(tt, Math.random()); s.stop(tt + 0.03);
+      }
+      nextCrackle = t + 0.3 + Math.random() * 2.2;
+    }
   }
   function tone(freq, t, dur, vol, type, send) {
     const o = ctx.createOscillator(); o.type = type || 'sine'; o.frequency.value = freq;
@@ -117,6 +229,7 @@ const Snd = (function () {
     if (dying) {   // Todessequenz: Motor, Wind, Musik, Herzschlag schweigen
       engG.gain.setTargetAtTime(0, t, 0.08); rumbleG.gain.setTargetAtTime(0, t, 0.08);
       staticG.gain.setTargetAtTime(0, t, 0.2); windG.gain.setTargetAtTime(0, t, 0.6);
+      musicUpdate(t, 1);
       return;
     }
     const sp = s.flying ? Math.min(1.3, s.speed / s.maxSpeed) : 0;
@@ -143,13 +256,7 @@ const Snd = (function () {
     engG.gain.setTargetAtTime(g, t, 0.4);
     lastEngF = f || lastEngF;
     staticG.gain.setTargetAtTime(Math.max(0, s.danger - 0.15) * 0.1 * (0.6 + Math.random() * 0.8), t, 0.05);
-    // Melancholische Töne
-    if (t > nextNote) {
-      const n = SCALE[Math.floor(Math.random() * SCALE.length)];
-      tone(n, t + 0.05, 5.5, 0.06, 'sine', true);
-      if (Math.random() < 0.5) tone(n * 1.5, t + 0.6, 5, 0.025, 'triangle', true);
-      nextNote = t + 6 + Math.random() * 9;
-    }
+    musicUpdate(t, s.danger || 0);
     // Herzschlag
     if (s.danger > 0.12 && t > nextBeat) {
       const iv = 1.15 - s.danger * 0.7;
@@ -296,7 +403,8 @@ const Snd = (function () {
     },
     thunder() { burst(3.2, 0.55, 700, 35, 'lowpass'); },
     pause(on) { if (!ctx) return; try { on ? ctx.suspend() : ctx.resume(); } catch (e) { } },
-    mute(on) { if (master) master.gain.value = on ? 0 : 0.7; }
+    mute(on) { if (master) master.gain.value = on ? 0 : 0.7; },
+    toggleMusic() { mOn = !mOn; try { localStorage.setItem('flewby_music', mOn ? '1' : '0'); } catch (e) { } mDuck = -1; return mOn; }
   };
   return api;
 })();

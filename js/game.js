@@ -430,6 +430,7 @@
     if (e.repeat) return;
     if (e.code === 'KeyC') cockpit = !cockpit;
     if (e.code === 'KeyY') { invertY = !invertY; say('Controls ' + (invertY ? 'inverted' : 'normal'), 'SYSTEM', 2); }
+    if (e.code === 'KeyN' && started) say('Music ' + (Snd.toggleMusic() ? 'on' : 'off'), 'SYSTEM', 2);
     if (e.code === 'KeyG' && started) { const w = $('fullmapWrap'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) { drawFull(); fullT = 0; } }
     if (e.code === 'KeyM' && started) { showMap = !showMap; $('bigmapWrap').classList.toggle('hidden', !showMap); }
     if ((e.code === 'KeyP' || e.code === 'Escape') && started && !(e.code === 'Escape' && document.pointerLockElement)) togglePause();
