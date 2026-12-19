@@ -531,8 +531,13 @@ const Models = (function () {
       for (const sx of [-1, 1]) pane(Math.PI / 2 - sx * 1.2, -32.4, 0.7, 0.5);                            // seitliche Schiebefenster
     }
     for (const sx of [-1, 1]) {
-      for (let z = -27; z <= -6; z += 2.4) g.add(box(0.06, 0.32, 0.32, glass, sx * (3.2 + 0.02 * (z + 27) / 21), 4.8, z));
-      for (let z = -2; z <= 12; z += 3.5) g.add(box(0.06, 0.32, 0.32, glass, sx * 4.47, 1.4, z));
+      // Oberdeck-Fenster auf der Buckelflanke, Unterdeck-Fenster auf der Rumpfseite (Position aus den Flächen berechnet)
+      for (let z = -27; z <= -5; z += 2.2) {
+        const y = 4.45, zz = (z + 15.5) / 17, s2 = 1 - zz * zz, q = (y - 3.55) / 1.7;
+        const xh = s2 > q * q ? 3.2 * Math.sqrt(s2 - q * q) : 0, xf = 4.45 * Math.sqrt(Math.max(0, 1 - ((y - 0.3) / 4.55) ** 2));
+        if (xh > xf + 0.1) g.add(box(0.08, 0.3, 0.34, glass, sx * (xh + 0.01), y, z, 0, 0, sx * 0.45));
+      }
+      for (let z = -2; z <= 12; z += 3.5) { const y = 1.4, yc = z < 10 ? 0.3 - 0.3 * (z + 20) / 30 : 0; g.add(box(0.08, 0.32, 0.32, glass, sx * (4.45 * Math.sqrt(1 - ((y - yc) / 4.5) ** 2) + 0.01), y, z, 0, 0, sx * 0.12)); }
       g.add(roundel(1.0, lam(0x2d4a7a), sx * 4.46, 0.6, 14, true)); g.add(roundel(0.45, lam(0xdfe3e6), sx * 4.5, 0.6, 14, true));
       // Fahrwerksgondeln (lang, flach an der Unterseite)
       g.add(ellLoft([[-12, 0.4, 0.4, -3.2], [-10, 1.4, 1.4, -3.4], [3, 1.4, 1.4, -3.4], [6, 0.4, 0.4, -3.2]], 8, belly.clone()).translateX(sx * 3.7));
