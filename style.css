@@ -122,3 +122,4 @@ body.hv #hud{display:none}
 #camOv.tgt .ret .v{height:60px;background:rgba(200,255,190,.9)}#camOv.tgt .ret .t{top:-74px}#camOv.tgt .ret .b{top:14px}
 #camOv.tgt .ret::after{content:"";position:absolute;left:-9px;top:-9px;width:18px;height:18px;border:1px solid rgba(255,90,70,.95)}
 #weapons .ap{color:#9fe0a8}#weapons .ap.man{color:#f1d36a}#weapons .ap.corr{color:#bfe9ff}#weapons .ap.off{opacity:.55}
+#camOv .gw.rl{opacity:.45}

@@ -313,37 +313,48 @@ const Models = (function () {
     return { group: g, props: [], rotors: [{ g: rotor, axis: 'y', w: 30 }, { g: trotor, axis: 'x', w: 55 }], propSpeed: 0, gearY: 2.0, afterburner: null, radius: 8, camDist: 28, camUp: 8, eye: [0, 1.1, -2.2] };
   }
 
-  /* ---------- SR-71 ---------- */
+  /* ---------- SR-71: Chine-Rumpf aus einem Stück mit Deltaflügel, Gondeln mit Einlaufkegeln, nach innen geneigte Seitenleitwerke ---------- */
   function buildSR71() {
     const g = new THREE.Group();
-    const body = lamD(0x15181d), edge = lam(0x2c333b), dark = lam(0x0c0e11), glass = lam(0x1a2a36, { transparent: true, opacity: 0.85 }), red = bas(0xff2a1a, { fog: false }), light = lam(0x3b434c);
-    g.add(lathe([[0.04, -15.5], [0.3, -13.5], [0.65, -10.5], [1.15, -6.5], [1.45, -2.5], [1.5, 3], [1.3, 9], [0.85, 13], [0.5, 15.2]], 10, body));
-    g.add(lathe([[0.0, -15.8], [0.14, -14.6], [0.32, -13.4], [0.28, -13.2]], 6, dark.clone()));
-    // Deltaflügel + Chines
-    wingPair(g, 8.6, 16.5, 3.4, 0.5, 8.4, 0.0, body, 0.8, -0.35, 2.0);
-    wingPair(g, 2.4, 14, 6, 0.2, 0, 0, edge, 0.9, 0.0, -4.2);
-    wingPair(g, 3.0, 5, 2.4, 0.22, 1.2, 0, edge, 1.4, 0.05, -9.0);
+    const body = lamD(0x1a1e24), edge = lamD(0x262c34), dark = lam(0x0b0d10), glass = lam(0x1a2a36, { transparent: true, opacity: 0.85 }), red = bas(0xff2a1a, { fog: false }), metal = lamD(0x3b434c), white = lam(0xb8bfc6);
+    // Draufsicht rechte Hälfte (x, z): Nase → Chine → Gondel → Außenflügel → Hinterkante → Heck
+    const R = [[0, -16.8], [0.45, -14.5], [1.0, -12.0], [1.7, -9.0], [2.4, -6.2], [2.9, -4.2], [3.2, -2.8], [4.6, -0.6], [8.6, 9.6], [8.9, 10.9], [4.8, 10.9], [4.4, 12.6], [2.4, 12.6], [2.0, 10.9], [1.1, 12.8], [0.6, 15.6], [0, 15.9]];
+    const sh = new THREE.Shape(); sh.moveTo(0, 16.8);
+    for (let i = 1; i < R.length; i++) sh.lineTo(R[i][0], -R[i][1]);
+    for (let i = R.length - 2; i >= 1; i--) sh.lineTo(-R[i][0], -R[i][1]);
+    const pg = new THREE.ExtrudeGeometry(sh, { depth: 0.36, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: 1 }); pg.rotateX(-Math.PI / 2);
+    g.add(mesh(pg, body, 0, -0.3, 0));
+    // Rumpfrücken und Bauch
+    g.add(lathe([[0.02, -16.9], [0.3, -14.5], [0.62, -11.5], [0.88, -8], [1.0, -4], [1.02, 2], [0.9, 8], [0.62, 12.5], [0.3, 15.6]], 10, body.clone()).translateY(0.1));
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), edge); sp.scale.set(1.4, 0.55, 9); sp.position.set(0, 0.35, 1.5); g.add(sp);
+    // Cockpit (Tandem, flach) und Pitot
+    g.add(box(0.9, 0.42, 1.7, glass, 0, 0.92, -10.4, 0.2, 0, 0)); g.add(box(0.8, 0.3, 1.2, glass, 0, 0.98, -8.6, 0.05, 0, 0));
+    g.add(box(0.08, 0.45, 3.3, dark, 0, 1.0, -9.5));
+    g.add(cylZ(0.03, 0.03, 1.8, 4, dark, 0, 0.05, -17.6));
     for (const sx of [-1, 1]) {
-      // Triebwerksgondeln mit Einlaufkonus
-      g.add(lathe([[0.2, -3.6], [1.0, -2.8], [1.2, -1.2], [1.2, 3], [1.0, 6.5], [0.8, 8.2]], 10, light.clone(), sx * 3.5, -0.1, 3.0));
-      const sp = new THREE.ConeGeometry(0.5, 3.2, 8); sp.rotateX(-Math.PI / 2); g.add(mesh(sp, dark, sx * 3.5, -0.1, -0.1));
-      g.add(cylZ(0.9, 0.8, 0.9, 10, dark, sx * 3.5, -0.1, 11.3));
-      g.add(box(0.15, 1.4, 0.9, edge, sx * 3.5, -0.9, 2.2));
-      fin(g, 3.6, 4.4, 1.8, 0.2, 2.0, body, sx * 3.5, 0.9, 10.2, sx * 0.3);
-      g.add(box(0.2, 0.2, 0.2, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 8.9, 0.0, 10.0));
-      g.add(box(0.2, 1.6, 0.25, dark, sx * 1.9, -1.7, 1.5)); g.add(wheel(0.78, 0.5, dark, sx * 1.9, -2.2, 1.5));
-      g.add(box(0.16, 0.16, 2.0, edge, sx * 4.4, -0.7, 0.2));
-      for (let i = 0; i < 4; i++) g.add(box(0.02, 0.03, 4.0, edge, sx * (2.0 + i * 1.6), 0.28, 4.0));
+      const x = sx * 3.75;
+      // Triebwerksgondel mit Einlaufkegel und Schubdüse
+      g.add(lathe([[1.05, -3.0], [1.22, -2.4], [1.3, -0.5], [1.3, 6.0], [1.18, 10.0], [1.0, 12.6], [0.95, 13.4]], 12, metal.clone(), x, -0.05, 0));
+      const spike = new THREE.ConeGeometry(0.82, 4.0, 10); spike.rotateX(-Math.PI / 2); g.add(mesh(spike, edge, x, -0.05, -4.6));
+      g.add(cylZ(0.92, 0.92, 0.3, 10, dark, x, -0.05, 13.5));
+      g.add(cylZ(0.7, 0.62, 0.2, 10, bas(0x3a1d10), x, -0.05, 13.62));
+      // nach innen geneigte Seitenleitwerke auf den Gondeln
+      fin(g, 3.4, 4.0, 1.6, 0.18, 2.2, body, x, 1.05, 8.9, -sx * 0.27);
+      // Weiße Hoheitsmarkierung, rote Warnstreifen, Positionslichter
+      g.add(roundel(0.35, white, sx * 6.3, 0.18, 6.4));
+      g.add(box(0.06, 0.02, 2.6, bas(0x6a1a14), sx * 2.6, 0.18, 4.0));
+      g.add(box(0.18, 0.18, 0.18, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 8.8, 0.0, 10.4));
+      // Hauptfahrwerk (Dreifachräder)
+      g.add(box(0.2, 1.7, 0.25, dark, sx * 2.0, -1.2, 1.5));
+      for (const dz of [-0.55, 0, 0.55]) g.add(wheel(0.62, 0.3, dark, sx * 2.0, -2.15, 1.5 + dz).rotateX(0));
     }
-    g.add(box(1.0, 0.45, 2.2, glass, 0, 1.15, -9.6, 0.15, 0, 0)); g.add(box(0.08, 0.5, 2.3, dark, 0, 1.2, -9.6));
-    g.add(box(0.18, 1.5, 0.2, dark, 0, -1.4, -8)); g.add(wheel(0.5, 0.3, dark, 0, -2.0, -8));
-    g.add(cylZ(0.04, 0.04, 2.0, 4, dark, 0, 0.1, -16.6));
-    g.add(box(0.5, 0.4, 0.6, red, 0, 2.2, 14.5));
-    const ab = new THREE.ConeGeometry(0.7, 5, 6); ab.rotateX(Math.PI / 2);
+    g.add(box(0.18, 1.6, 0.2, dark, 0, -1.25, -9.0)); g.add(wheel(0.45, 0.24, dark, -0.15, -2.3, -9.0)); g.add(wheel(0.45, 0.24, dark, 0.15, -2.3, -9.0));
+    g.add(box(0.4, 0.3, 0.5, red, 0, 0.7, 14.6));
+    const ab = new THREE.ConeGeometry(0.72, 5.5, 8); ab.rotateX(Math.PI / 2);
     const abm = new THREE.Group();
-    for (const s of [-1, 1]) abm.add(mesh(ab, bas(0x6aa0ff, { transparent: true, opacity: 0.8, fog: false }), s * 3.5, -0.1, 14.1));
+    for (const s of [-1, 1]) abm.add(mesh(ab, bas(0x6aa0ff, { transparent: true, opacity: 0.8, fog: false }), s * 3.75, -0.05, 16.4));
     abm.visible = false; g.add(abm);
-    return { group: g, props: [], propSpeed: 0, gearY: 3.0, afterburner: abm, radius: 14, camDist: 50, camUp: 12, eye: [0, 1.4, -9.5] };
+    return { group: g, props: [], propSpeed: 0, gearY: 2.77, afterburner: abm, radius: 15, camDist: 50, camUp: 12, eye: [0, 1.3, -10.2] };
   }
 
   /* ---------- Tarnkappenflugzeug (F-117-artig) ---------- */
@@ -419,8 +430,8 @@ const Models = (function () {
   let glowTex = null;
   /* ---------- facettierter Rumpf aus Achteck-Querschnitten: [z, Breite, Höhe oben, Tiefe unten] ---------- */
   function facetLoft(st, mat, yOff) {
-    const v = [], idx = [], y0 = yOff || 0;
-    st.forEach(([z, w, h, hb]) => { v.push(-w, y0, z, -0.7 * w, y0 + 0.8 * h, z, -0.3 * w, y0 + h, z, 0.3 * w, y0 + h, z, 0.7 * w, y0 + 0.8 * h, z, w, y0, z, 0.6 * w, y0 - hb, z, -0.6 * w, y0 - hb, z); });
+    const v = [], idx = [], y00 = yOff || 0;
+    st.forEach(([z, w, h, hb, yc]) => { const y0 = y00 + (yc || 0); v.push(-w, y0, z, -0.7 * w, y0 + 0.8 * h, z, -0.3 * w, y0 + h, z, 0.3 * w, y0 + h, z, 0.7 * w, y0 + 0.8 * h, z, w, y0, z, 0.6 * w, y0 - hb, z, -0.6 * w, y0 - hb, z); });
     for (let i = 0; i < st.length - 1; i++) for (let k = 0; k < 8; k++) { const a = i * 8 + k, b = i * 8 + (k + 1) % 8, c = (i + 1) * 8 + k, d = (i + 1) * 8 + (k + 1) % 8; idx.push(a, c, b, b, c, d); }
     for (let k = 1; k < 7; k++) idx.push(0, k + 1, k);
     const li = (st.length - 1) * 8; for (let k = 1; k < 7; k++) idx.push(li, li + k, li + k + 1);
@@ -527,30 +538,98 @@ const Models = (function () {
     return { group: g, props, propSpeed: 40, gearY: 6.35, afterburner: null, radius: 40, camDist: 140, camUp: 34, eye: [0, 3.2, -30] };
   }
 
-  /* ---------- Tarnkappenbomber (B-2-artig): Nurflügel mit gezacktem Hinterrand ---------- */
+  /* ---------- Tarnkappenbomber (B-2-artig): Nurflügel mit Profil, Mittelrumpf, Sägezahn-Hinterkante ---------- */
   function buildB2() {
     const g = new THREE.Group();
-    const skin = lamD(0x434950), hi = lamD(0x4c535b), dark = lam(0x14171a), glass = lam(0x0c1217, { transparent: true, opacity: 0.9 });
-    const R = [[0, -11], [25, 6.0], [25.4, 6.7], [14, 11.6], [8, 8.6], [0, 12.6]];
-    const sh = new THREE.Shape(); sh.moveTo(0, 11);
-    for (let i = 1; i < R.length; i++) sh.lineTo(R[i][0], -R[i][1]);
-    for (let i = R.length - 2; i >= 1; i--) sh.lineTo(-R[i][0], -R[i][1]);
-    sh.lineTo(0, 11);
-    const wg = new THREE.ExtrudeGeometry(sh, { depth: 0.55, bevelEnabled: false }); wg.rotateX(-Math.PI / 2);
-    g.add(mesh(wg, skin, 0, -0.25, 0));
-    const c = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), hi); c.scale.set(3.6, 1.35, 10.5); c.position.set(0, 0.35, -1.2); g.add(c);
-    for (const sx of [-1, 1]) {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), hi); e.scale.set(2.3, 0.95, 7.5); e.position.set(sx * 5.6, 0.32, 1.0); g.add(e);
-      g.add(box(2.4, 0.55, 1.8, dark, sx * 5.6, 0.8, -3.5, -0.45, 0, 0));                  // Einlässe oben
-      g.add(box(2.8, 0.12, 2.4, dark, sx * 6.0, 0.55, 6.6));                                // Abgasrinnen
-      g.add(box(0.7, 0.32, 0.6, glass, sx * 0.85, 1.55, -7.0, 0.35, sx * 0.3, 0));         // Cockpitscheiben
-      g.add(box(0.16, 1.6, 0.2, dark, sx * 4.4, -1.1, 0.5)); g.add(wheel(0.7, 0.5, dark, sx * 4.4, -1.9, 0.0)); g.add(wheel(0.7, 0.5, dark, sx * 4.4, -1.9, 1.1));
-      g.add(box(0.3, 0.12, 0.4, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 24.8, 0.1, 6.0));
+    const skin = lamD(0x5b6168), hi = lamD(0x676e76), deck = lamD(0x7c838a), dark = lam(0x16191c), glass = lam(0x0e151b, { transparent: true, opacity: 0.92 });
+    const LE = (x) => -11 + Math.min(x, 25) / 25 * 17;
+    const TE = (x) => x < 8 ? 12.6 - x * 0.5 : x < 14 ? 8.6 + (x - 8) * 0.5 : 11.6 - (x - 14) / 11.4 * 4.9;
+    const TH = (x) => 0.22 + 2.7 * Math.pow(Math.max(0, 1 - x / 7.5), 1.3) + 0.5 * Math.max(0, 1 - x / 25.4) + (x > 3 && x < 8 ? 0.7 * Math.sin((x - 3) / 5 * Math.PI) : 0);
+    const XS = [0, 0.8, 1.8, 3, 4.5, 6, 7.5, 9, 11, 14, 17, 20, 23, 25.4];
+    const CF = [0, 0.04, 0.12, 0.25, 0.42, 0.6, 0.78, 0.92, 1];
+    const prof = (c) => c < 0.25 ? Math.sqrt(c / 0.25) : 1 - Math.pow((c - 0.25) / 0.75, 1.4);
+    const v = [], idx = [], NC = CF.length;
+    const stations = XS.slice(1).reverse().map((x) => -x).concat(XS);
+    stations.forEach((sx) => {
+      const x = Math.abs(sx), le = LE(x), te = Math.max(le + 0.4, TE(x)), t = TH(x);
+      for (const c of CF) { const z = le + (te - le) * c, f = prof(c); v.push(sx, t * 0.62 * f, z); }
+      for (const c of CF) { const z = le + (te - le) * c, f = prof(c); v.push(sx, -t * 0.3 * f, z); }
+    });
+    const S = 2 * NC;
+    for (let i = 0; i < stations.length - 1; i++) for (let k = 0; k < NC - 1; k++) {
+      const a = i * S + k, b = a + 1, c = a + S, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+      const e = a + NC, f2 = e + 1, h = e + S, j = h + 1;
+      idx.push(e, f2, h, f2, j, h);
     }
-    g.add(box(1.6, 0.3, 0.8, glass, 0, 1.5, -6.6, 0.4, 0, 0));
-    g.add(box(2.4, 0.05, 7, dark, 0, -0.55, 0.5));                                           // Bombenschacht
-    g.add(box(0.16, 1.4, 0.2, dark, 0, -1.0, -7)); g.add(wheel(0.55, 0.35, dark, 0, -1.9, -7));
-    return { group: g, props: [], propSpeed: 0, gearY: 2.6, afterburner: null, radius: 26, camDist: 80, camUp: 18, eye: [0, 1.6, -7.4] };
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, skin));
+    // Cockpit: vier schräge Scheiben vorne auf dem Mittelrumpf
+    for (const sx of [-1, 1]) {
+      g.add(box(0.75, 0.08, 0.7, glass, sx * 0.48, 1.55, -7.1, 0.42, sx * -0.18, sx * -0.12));
+      g.add(box(0.5, 0.08, 0.55, glass, sx * 1.15, 1.38, -6.6, 0.38, sx * -0.45, sx * -0.22));
+      // Triebwerkseinläufe oben (gezackt), Abgasrinnen hinten
+      const topY = (x, c) => TH(x) * 0.62 * prof(c), cz = (x, c) => LE(x) + (TE(x) - LE(x)) * c;
+      const ix = sx * 5.3, iy = topY(5.3, 0.2);
+      g.add(box(2.9, 0.7, 2.2, hi, ix, iy + 0.12, cz(5.3, 0.2) + 0.5, -0.22, 0, 0));          // Einlaufhaube
+      g.add(box(2.6, 0.42, 0.14, dark, ix, iy + 0.3, cz(5.3, 0.2) - 0.62));                  // Einlaufmund
+      g.add(box(0.55, 0.42, 0.14, dark, ix + sx * 1.55, iy + 0.25, cz(5.3, 0.2) - 0.35, 0, sx * -0.7, 0));   // Zacke
+      g.add(box(3.0, 0.06, 3.2, deck, sx * 5.4, topY(5.4, 0.86) + 0.05, cz(5.4, 0.86), -0.1, 0, 0));        // helle Abgasdecks
+      g.add(box(2.4, 0.12, 0.5, dark, sx * 5.4, topY(5.4, 0.78) + 0.1, cz(5.4, 0.78)));
+      // Fahrwerk
+      g.add(box(0.18, 1.7, 0.22, dark, sx * 4.4, -1.25, 1.2)); g.add(box(0.7, 0.1, 1.6, dark, sx * 4.4, -0.42, 1.2));
+      g.add(wheel(0.62, 0.42, dark, sx * 4.15, -2.0, 0.65)); g.add(wheel(0.62, 0.42, dark, sx * 4.65, -2.0, 0.65));
+      g.add(wheel(0.62, 0.42, dark, sx * 4.15, -2.0, 1.75)); g.add(wheel(0.62, 0.42, dark, sx * 4.65, -2.0, 1.75));
+      g.add(box(0.22, 0.08, 0.3, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 25.0, 0.1, 6.2));
+    }
+    g.add(box(2.0, 0.06, 6.5, dark, 0, -0.95, 1.0));                         // Bombenschacht
+    g.add(box(0.16, 1.5, 0.2, dark, 0, -1.6, -6.2)); g.add(wheel(0.5, 0.3, dark, -0.17, -2.1, -6.2)); g.add(wheel(0.5, 0.3, dark, 0.17, -2.1, -6.2));
+    return { group: g, props: [], propSpeed: 0, gearY: 2.62, afterburner: null, radius: 26, camDist: 80, camUp: 18, eye: [0, 1.75, -6.4] };
+  }
+
+  /* ---------- Kampfflugzeug (AC-130-artig): Hochdecker, vier Turboprops, hochgezogenes Heck, Geschütze links ---------- */
+  function buildGunship() {
+    const g = new THREE.Group();
+    const body = lamD(0x4d5459), belly = lamD(0x41474c), dark = lam(0x202428), glass = lam(0x1a242c, { transparent: true, opacity: 0.85 }), metal = lam(0x666e75), sens = lam(0x2a2f34);
+    g.add(lathe([[0.3, -16.0], [1.25, -15.6], [1.9, -14.8], [2.25, -13.4], [2.38, -11.5], [2.4, -9], [2.4, 5.2]], 12, body));
+    const rad = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), body); rad.scale.set(1.45, 1.3, 1.6); rad.position.set(0, -0.25, -15.0); g.add(rad);   // "Römernase"
+    g.add(facetLoft([[5.0, 2.4, 2.4, 2.4, 0], [8.5, 2.25, 2.25, 1.9, 0.3], [12.0, 1.75, 1.85, 1.2, 0.85], [15.4, 0.75, 0.9, 0.45, 1.75]], body.clone(), 0));
+    // Cockpitfenster
+    for (const sx of [-1, 1]) {
+      g.add(box(0.9, 0.55, 0.08, glass, sx * 0.55, 1.55, -14.05, -0.6, sx * 0.3, 0));
+      g.add(box(0.08, 0.5, 1.3, glass, sx * 1.98, 1.35, -13.1, 0, 0, sx * -0.35));
+      g.add(box(0.06, 0.4, 0.4, glass, sx * 2.32, 0.95, -11.8));
+      // Fahrwerksverkleidungen
+      g.add(facetLoft([[-4.4, 0.6, 0.9, 0.9], [-2.6, 0.75, 1.0, 1.0], [1.8, 0.75, 1.0, 1.0], [3.4, 0.5, 0.8, 0.6]], belly.clone(), -1.5).translateX(sx * 2.25));
+      g.add(wheel(0.72, 0.42, dark, sx * 2.4, -2.58, -1.9)); g.add(wheel(0.72, 0.42, dark, sx * 2.4, -2.58, 0.4));
+    }
+    g.add(box(0.2, 1.0, 0.2, dark, 0, -2.2, -12.2)); g.add(wheel(0.5, 0.3, dark, -0.18, -2.8, -12.2)); g.add(wheel(0.5, 0.3, dark, 0.18, -2.8, -12.2));
+    // Hochdecker-Flügel mit vier Triebwerken
+    g.add(box(4.6, 0.7, 5.2, body, 0, 2.55, -2.4));
+    wingPair(g, 18.5, 5.0, 2.6, 0.72, 1.0, 0.25, body, 2.2, 2.6, -2.4);
+    const props = [];
+    for (const sx of [-1, 1]) for (const ex of [5.6, 10.6]) {
+      const x = sx * ex;
+      g.add(lathe([[0.35, -7.4], [0.9, -7.0], [1.0, -5.8], [0.95, -2.0], [0.7, 0.6], [0.4, 1.8]], 8, body.clone(), x, 2.05, 0));
+      g.add(box(0.7, 0.45, 1.2, dark, x, 1.35, -5.9));
+      const spn = new THREE.ConeGeometry(0.45, 0.9, 8); spn.rotateX(-Math.PI / 2); g.add(mesh(spn, metal, x, 2.05, -7.8));
+      const p = propeller(4, 2.1, dark, 0.38); p.position.set(x, 2.05, -7.55); g.add(p); props.push(p);
+    }
+    for (const sx of [-1, 1]) { g.add(cylZ(0.45, 0.45, 3.4, 8, metal, sx * 14.5, 1.8, -2.6)); g.add(box(0.25, 0.12, 0.35, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 20.6, 2.95, -2.2)); }
+    // Leitwerk
+    fin(g, 7.4, 6.4, 3.0, 0.5, 3.6, body, 0, 2.3, 11.8);
+    wingPair(g, 6.8, 4.0, 2.0, 0.34, 1.3, 0, body, 0.5, 1.75, 13.6);
+    // Bewaffnung linke Seite: 25-mm-Gatling vorn, 40 mm Mitte, 105-mm-Haubitze hinten; Sensoren unter dem Bug
+    const gx = -2.35;
+    for (const [dy, dz] of [[0.1, 0], [-0.1, 0.12], [0.0, -0.14]]) g.add(box(2.0, 0.09, 0.09, dark, gx - 0.9, -0.35 + dy, -9.4 + dz));
+    g.add(box(0.5, 0.5, 0.6, dark, gx + 0.1, -0.35, -9.4));
+    g.add(box(2.4, 0.24, 0.24, dark, gx - 1.1, -0.2, 2.8)); g.add(box(0.3, 0.42, 0.42, dark, gx - 2.2, -0.2, 2.8)); g.add(box(0.6, 0.8, 0.9, dark, gx + 0.1, -0.2, 2.8));
+    g.add(box(3.4, 0.42, 0.42, dark, gx - 1.6, -0.45, 6.2)); g.add(box(0.55, 0.6, 0.6, dark, gx - 3.2, -0.45, 6.2)); g.add(box(0.8, 1.1, 1.3, dark, gx + 0.1, -0.45, 6.2));
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.62, 8, 6), sens); ball.position.set(-1.25, -1.95, -13.0); g.add(ball);
+    g.add(box(0.5, 0.35, 0.12, glass, -1.25, -1.95, -13.6));
+    const ball2 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), sens); ball2.position.set(-2.55, -1.6, -4.6); g.add(ball2);
+    g.add(box(0.4, 0.3, 0.4, bas(0xff2a1a, { fog: false }), 0, 9.6, 16.2));
+    return { group: g, props, propSpeed: 34, gearY: 3.3, afterburner: null, radius: 21, camDist: 64, camUp: 16, eye: [0, 1.45, -13.3] };
   }
 
   /* ---------- Tarnkappen-Hubschrauber (Black-Hawk-artig, facettiert) ---------- */
@@ -1274,5 +1353,5 @@ const Models = (function () {
     return g;
   }
 
-  return { buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  return { buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

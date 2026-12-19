@@ -8,74 +8,74 @@
   const PW = 0.82;   // allgemeine Leistungsdämpfung aller Flugzeuge
   const PLANES = {
     prop: {
-      name: 'Raider R-1', desc: 'Small propeller aircraft. Passengers and parcels. Sturdy, slow, unarmed.',
-      price: 0, maxSpeed: 90, cruise: 64, stall: 26, takeoff: 34, accel: 14, grav: 24,
+      name: 'Raider R-1', desc: 'Old single-seat propeller aircraft. Passengers and parcels. Sturdy, unarmed; a gun pod can be fitted.',
+      price: 30, maxSpeed: 90, cruise: 64, stall: 26, takeoff: 34, accel: 14, grav: 24,
       pitchRate: 1.0, rollRate: 2.1, yawRate: 0.45, turn: 0.95, missions: ['passenger', 'small'], kind: 'prop',
       hp: 60, slots: 2, gunPod: true
     },
     biplane: {
       name: 'Sparrow Dr-2', desc: 'Open-cockpit biplane with a light machine gun. A little faster than the Raider.',
-      price: 20, maxSpeed: 102, cruise: 74, stall: 24, takeoff: 30, accel: 16, grav: 24,
+      price: 15, maxSpeed: 102, cruise: 74, stall: 24, takeoff: 30, accel: 16, grav: 24,
       pitchRate: 1.15, rollRate: 2.4, yawRate: 0.5, turn: 1.0, missions: ['passenger', 'small', 'shoot'], kind: 'prop',
       hp: 55, slots: 2, gunBase: { cd: 0.11, dmg: 10, ammo: 160, spread: 16, name: 'MG' }
     },
     jet: {
       name: 'Wraith PH-4', desc: 'Fast fighter with an internal cannon. Missiles can be fitted.',
-      price: 90, maxSpeed: 185, cruise: 130, stall: 55, takeoff: 72, accel: 38, grav: 30,
+      price: 110, maxSpeed: 185, cruise: 130, stall: 55, takeoff: 72, accel: 38, grav: 30,
       pitchRate: 1.15, rollRate: 2.6, yawRate: 0.35, turn: 0.85, missions: ['small', 'shoot'], kind: 'jet',
       hp: 80, slots: 3, gunBase: { cd: 0.08, dmg: 18, ammo: 260, spread: 12, name: 'CANNON' }, msl: [0, 2, 4, 8]
     },
     stealth: {
       name: 'Nighthawk N-117', desc: 'Faceted stealth aircraft. Very fast, unarmed; internal missile bays can be fitted.',
-      price: 230, maxSpeed: 235, cruise: 170, stall: 70, takeoff: 88, accel: 46, grav: 32,
+      price: 250, maxSpeed: 235, cruise: 170, stall: 70, takeoff: 88, accel: 46, grav: 32,
       pitchRate: 1.1, rollRate: 2.4, yawRate: 0.3, turn: 0.85, missions: ['small'], kind: 'jet',
       hp: 70, slots: 3, msl: [0, 2, 4, 6]
     },
     huey: {
       name: 'Huey UH-1', desc: 'Old transport helicopter with a large hold. Hovers, turns, lands anywhere.',
-      price: 45, maxSpeed: 105, cruise: 78, maxFwd: 105, climb: 28, stall: 0, takeoff: 0, accel: 0, grav: 0,
+      price: 50, maxSpeed: 105, cruise: 78, maxFwd: 105, climb: 28, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true,
       hp: 100, slots: 8, gunPod: true, msl: [0, 4, 8, 12]
     },
     tiger: {
       name: 'Tiger KH-9', desc: 'Attack helicopter. The cannon follows the mouse; missiles can be fitted.',
-      price: 130, maxSpeed: 125, cruise: 92, maxFwd: 125, climb: 32, stall: 0, takeoff: 0, accel: 0, grav: 0,
+      price: 170, maxSpeed: 125, cruise: 92, maxFwd: 125, climb: 32, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['shoot', 'small'], kind: 'prop', heli: true,
       hp: 120, slots: 3, gunBase: { cd: 0.08, dmg: 16, ammo: 220, spread: 8, name: 'CANNON (mouse)', turret: true }, msl: [0, 4, 8, 14]
     },
     sr71: {
       name: 'Blackbird SR-71', desc: 'Extremely fast. Light cannon as standard; missiles and bombs can be fitted. Flies every kind of contract.',
-      price: 320, maxSpeed: 330, cruise: 250, stall: 85, takeoff: 100, accel: 60, grav: 36,
+      price: 360, maxSpeed: 330, cruise: 250, stall: 85, takeoff: 100, accel: 60, grav: 36,
       pitchRate: 0.95, rollRate: 2.0, yawRate: 0.3, turn: 0.8, missions: ['passenger', 'small', 'large', 'shoot', 'bomb'], kind: 'jet',
       hp: 130, slots: 6, gunBase: { cd: 0.07, dmg: 20, ammo: 260, spread: 10, name: 'CANNON' }, msl: [0, 4, 8, 12], bmb: [0, 3, 6, 10]
     },
     bomber: {
       name: 'Fortress B-17', desc: 'Heavy bomber with an enormous hold. Tail gunner and more bombs can be fitted.',
-      price: 170, maxSpeed: 108, cruise: 78, stall: 36, takeoff: 44, accel: 10, grav: 22,
+      price: 100, maxSpeed: 108, cruise: 78, stall: 36, takeoff: 44, accel: 10, grav: 22,
       pitchRate: 0.7, rollRate: 1.3, yawRate: 0.3, turn: 0.7, missions: ['large', 'bomb'], kind: 'bomber',
       hp: 220, slots: 14, bmb: [6, 12, 18, 24], gunnerUpg: true
     },
     cessna: {
       name: 'Wren C-72', desc: 'Small single-engine high-wing aircraft. Unarmed. Carries flares and little else.',
-      price: 10, maxSpeed: 82, cruise: 60, stall: 22, takeoff: 28, accel: 13, grav: 22,
+      price: 0, maxSpeed: 82, cruise: 60, stall: 22, takeoff: 28, accel: 13, grav: 22,
       pitchRate: 1.05, rollRate: 2.3, yawRate: 0.5, turn: 1.0, missions: ['passenger', 'small'], kind: 'prop',
       hp: 45, slots: 3
     },
     courier: {
       name: 'Courier T-8', desc: 'Twin-turboprop regional transport. Fast, roomy, unarmed. A gun pod or bomb racks can be fitted.',
-      price: 110, maxSpeed: 150, cruise: 115, stall: 40, takeoff: 52, accel: 20, grav: 26,
+      price: 80, maxSpeed: 150, cruise: 115, stall: 40, takeoff: 52, accel: 20, grav: 26,
       pitchRate: 0.85, rollRate: 1.6, yawRate: 0.35, turn: 0.8, missions: ['passenger', 'small', 'large', 'shoot', 'bomb'], kind: 'prop',
       hp: 110, slots: 16, gunPod: true, bmb: [0, 4, 8, 12]
     },
     galaxy: {
       name: 'Titan G-5', desc: 'Giant strategic transport. Slow to turn, enormous hold. Its racks take a few very large bombs.',
-      price: 280, maxSpeed: 135, cruise: 105, stall: 45, takeoff: 58, accel: 9, grav: 22,
+      price: 400, maxSpeed: 135, cruise: 105, stall: 45, takeoff: 58, accel: 9, grav: 22,
       pitchRate: 0.55, rollRate: 1.0, yawRate: 0.25, turn: 0.6, missions: ['large', 'small', 'bomb'], kind: 'jet',
       hp: 320, slots: 30, bmb: [2, 3, 4, 6], bigBomb: true
     },
     b2: {
       name: 'Shroud S-2', desc: 'Flying-wing stealth bomber. Deep bomb bays, no guns. Its belly camera (C) carries a laser designator that steers falling bombs.',
-      price: 300, maxSpeed: 175, cruise: 135, stall: 50, takeoff: 66, accel: 22, grav: 26,
+      price: 480, maxSpeed: 175, cruise: 135, stall: 50, takeoff: 66, accel: 22, grav: 26,
       pitchRate: 0.75, rollRate: 1.4, yawRate: 0.25, turn: 0.7, missions: ['large', 'small', 'bomb'], kind: 'jet',
       hp: 180, slots: 8, bmb: [16, 24, 32, 40], laser: true
     },
@@ -85,9 +85,15 @@
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large', 'shoot'], kind: 'prop', heli: true,
       hp: 140, slots: 10, gunBase: { cd: 0.09, dmg: 13, ammo: 240, spread: 14, name: 'DOOR GUN' }, msl: [0, 4, 8, 12]
     },
+    gunship: {
+      name: 'Warden GS-13', desc: 'Four-engine gunship. Switch on the camera (C) to work the side guns: Space 25 mm, R 40 mm, B 105 mm.',
+      price: 320, maxSpeed: 120, cruise: 92, stall: 38, takeoff: 50, accel: 13, grav: 24,
+      pitchRate: 0.7, rollRate: 1.2, yawRate: 0.3, turn: 0.75, missions: ['small', 'large', 'shoot'], kind: 'bomber',
+      hp: 260, slots: 12, gunship: true
+    },
     airship: {
       name: 'Leviathan LZ-9', desc: 'Rigid airship. The largest thing in the sky. The autopilot holds course and altitude whenever the controls are released.',
-      price: 260, maxSpeed: 52, cruise: 42, maxFwd: 52, climb: 9, stall: 0, takeoff: 0, accel: 0, grav: 0,
+      price: 280, maxSpeed: 52, cruise: 42, maxFwd: 52, climb: 9, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true, airship: true,
       hp: 500, slots: 40
     }
@@ -103,9 +109,9 @@
   const GB = 46; // Bombenfall
 
   /* ================= Speicher ================= */
-  let save = { coins: 0, owned: { prop: true }, plane: 'prop', counter: 0 };
+  let save = { coins: 0, owned: { cessna: true }, plane: 'cessna', counter: 0 };
   try { const s = JSON.parse(localStorage.getItem('flewby.save')); if (s && s.owned) save = s; } catch (e) { }
-  save.gear = save.gear || {}; save.gearOff = save.gearOff || {}; save.upg = save.upg || {}; save.inv = save.inv || {}; save.hp = save.hp || {};
+  save.owned.cessna = true; save.gear = save.gear || {}; save.gearOff = save.gearOff || {}; save.upg = save.upg || {}; save.inv = save.inv || {}; save.hp = save.hp || {};
   const gearOn = (id) => !!save.gear[id] && !save.gearOff[id];
   save.inv = {};   // alte Verbrauchsgüter (Fackeln/Reparaturkits) gibt es nicht mehr
   function persist() { try { localStorage.setItem('flewby.save', JSON.stringify(save)); } catch (e) { } }
@@ -154,9 +160,9 @@
   const keys = {};
 
   /* ----- Aufrüstung, Inventar, Gesundheit ----- */
-  const BUILD = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber, cessna: Models.buildCessna, courier: Models.buildTurboprop, galaxy: Models.buildGalaxy, b2: Models.buildB2, blackhawk: Models.buildBlackhawk, airship: Models.buildAirship };
+  const BUILD = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber, cessna: Models.buildCessna, gunship: Models.buildGunship, courier: Models.buildTurboprop, galaxy: Models.buildGalaxy, b2: Models.buildB2, blackhawk: Models.buildBlackhawk, airship: Models.buildAirship };
   const ITEMS = {};   // keine Verbrauchsgüter mehr
-  const FLARES = { prop: 4, biplane: 4, huey: 8, tiger: 10, jet: 8, stealth: 6, bomber: 12, sr71: 10, cessna: 10, courier: 10, galaxy: 16, b2: 12, blackhawk: 12, airship: 6 };
+  const FLARES = { prop: 4, biplane: 4, huey: 8, tiger: 10, jet: 8, stealth: 6, bomber: 12, sr71: 10, cessna: 10, courier: 10, galaxy: 16, b2: 12, blackhawk: 12, airship: 6, gunship: 24 };
   const GEAR = {
     radar: { name: 'Radar', price: 60, desc: 'Radar scope for the cockpit.' },
     horizon: { name: 'Artificial Horizon', price: 40, desc: 'Attitude display for pitch and roll.' },
@@ -214,6 +220,7 @@
     P.ammo.cannon = spec().gun ? spec().gun.ammo : 0;
     P.ammo.missiles = spec().missiles || 0;
     P.ammo.bombs = spec().bombs || 0;
+    P.ammo.gs = spec().gunship ? GS.map((w) => w.ammo) : [0, 0, 0];
     P.flares = spec().flares || 0;
   }
   function runwayStart(ap) {
@@ -403,8 +410,8 @@
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
     const gk = { Digit1: 'radar', Digit2: 'horizon', Digit3: 'gpws' }[e.code];
     if (gk && started && save.gear[gk]) { save.gearOff[gk] = !save.gearOff[gk]; persist(); say(GEAR[gk].name + (save.gearOff[gk] ? ' off' : ' on'), 'SYSTEM', 1.8); }
-    if (e.code === 'KeyR' && mode === 'flying') fireMissile();
-    if (e.code === 'KeyB' && mode === 'flying') dropBomb();
+    if (e.code === 'KeyR' && mode === 'flying') { if (gsCam()) fireGs(1); else fireMissile(); }
+    if (e.code === 'KeyB' && mode === 'flying') { if (gsCam()) fireGs(2); else dropBomb(); }
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   // Maus: um das Flugzeug umsehen (Pointer-Lock), Mausrad: Gas / Bremse
@@ -448,7 +455,7 @@
   }
   function makeOffers(ap, key) {
     const sp = eff(key), rnd = rngFrom(ap.id + '|' + key + '|' + save.counter);
-    const okTypes = sp.missions.filter((t) => (t !== 'shoot' || sp.gun || sp.missiles || sp.bombs) && (t !== 'bomb' || sp.bombs > 0));
+    const okTypes = sp.missions.filter((t) => (t !== 'shoot' || sp.gun || sp.missiles || sp.bombs || sp.gunship) && (t !== 'bomb' || sp.bombs > 0));
     const target = Math.min(sp.cruise * 240, 30000);
     const all = World.airportsNear(ap.x, ap.z, Math.max(target * 1.7, 26000)).filter((a) => a.id !== ap.id && !a.mimic && (!a.heliOnly || sp.heli))
       .map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) }));
@@ -701,6 +708,34 @@
   const bullets = [], missiles = [], bombs = [], booms = [], flares = [];
   const bulletGeo = new THREE.BoxGeometry(0.5, 0.5, 6), bulletMat = new THREE.MeshBasicMaterial({ color: 0xffd070, fog: false });
   let cannonCd = 0;
+  /* Seitengeschütze des Gunships: nur über die Kamera (C) bedienbar, zielen auf den Laserpunkt */
+  const GS = [
+    { name: '25MM', ammo: 600, cd: 0.07, v: 950, r: 10, dmg: 14, spread: 0.006, big: false, quiet: true },
+    { name: '40MM', ammo: 64, cd: 0.6, v: 750, r: 30, dmg: 60, spread: 0.002, big: false },
+    { name: '105MM', ammo: 16, cd: 3.2, v: 480, r: 80, dmg: 200, spread: 0.001, big: true }
+  ];
+  const gsCd = [0, 0, 0], shells = []; let gunKick = 0;
+  const gsCam = () => cockpit && mode === 'flying' && !!spec().gunship;
+  function fireGs(i) {
+    const w = GS[i];
+    if (!gsCam() || P.onGround || gsCd[i] > 0 || !P.ammo.gs[i] || !laser.on) return;
+    gsCd[i] = w.cd; P.ammo.gs[i]--;
+    const from = camera.position.clone(), to = laser.pt.clone(), L = from.distanceTo(to);
+    to.x += (Math.random() - 0.5) * 2 * w.spread * L; to.z += (Math.random() - 0.5) * 2 * w.spread * L;
+    to.y = World.heightAt(to.x, to.z);
+    const g = Models.glowSprite(i === 0 ? 0xffd890 : 0xffb060, i === 2 ? 40 : i === 1 ? 26 : 14); g.position.copy(from); scene.add(g);
+    shells.push({ g, from, to, t: 0, T: L / w.v, w });
+    if (i === 0) Snd.cannon(); else if (i === 1) Snd.hit(); else { Snd.explosion(false); gunKick = 1; }
+  }
+  function updateShells(dt) {
+    for (let i = 0; i < 3; i++) gsCd[i] -= dt;
+    if (gsCam() && keys.Space) fireGs(0);
+    for (let i = shells.length - 1; i >= 0; i--) {
+      const s = shells[i]; s.t += dt;
+      s.g.position.lerpVectors(s.from, s.to, Math.min(1, s.t / s.T));
+      if (s.t >= s.T) { scene.remove(s.g); shells.splice(i, 1); explode(s.to.clone().add(new THREE.Vector3(0, 1, 0)), s.w.r, s.w.big, s.w.dmg, s.w.quiet); }
+    }
+  }
   function noseWorld(offset) { return forward(new THREE.Vector3()).multiplyScalar(offset).add(P.pos); }
   function fireCannon() {
     if (cannonCd > 0 || P.ammo.cannon <= 0) return;
@@ -783,16 +818,16 @@
     if (eat && eat.ap === ap) eat = null;
   }
   const boomGeo = new THREE.IcosahedronGeometry(1, 1);
-  function explode(pos, radius, big) {
+  function explode(pos, radius, big, dmg, quiet) {
     const m = new THREE.Mesh(boomGeo, new THREE.MeshBasicMaterial({ color: 0xffa53a, transparent: true, opacity: 1, fog: false }));
     m.position.copy(pos); scene.add(m);
     const g = Models.glowSprite(0xff9040, radius * 5); g.position.copy(pos); scene.add(g);
     booms.push({ m, g, t: 0, r: radius, dur: big ? 1.4 : 0.8 });
-    Snd.explosion(big);
-    mimicHit(pos.x, pos.y, pos.z, radius >= 80 ? 300 : 150, 80);
+    if (!quiet) Snd.explosion(big);
+    mimicHit(pos.x, pos.y, pos.z, dmg ? dmg * 1.5 : radius >= 80 ? 300 : 150, 80);
     // Schaden
-    if (mission) for (const t of mission.targets) if (t.alive && t.pos.distanceTo(pos) < radius + 14) damageTarget(t, 100);
-    if (cr.active && cr.pos.distanceTo(pos) < radius + 150 && radius < 80) damageCreature(90);
+    if (mission) for (const t of mission.targets) if (t.alive && t.pos.distanceTo(pos) < radius + 14) damageTarget(t, dmg || 100);
+    if (cr.active && cr.pos.distanceTo(pos) < radius + 150 && radius < 80) damageCreature(Math.min(90, dmg || 90));
   }
   function damageTarget(t, d) {
     t.hp -= d;
@@ -819,6 +854,7 @@
   function updateWeapons(dt) {
     cannonCd -= dt;
     if (spec().gun && keys.Space && mode === 'flying' && !P.onGround) fireCannon();
+    updateShells(dt);
     const p0 = new THREE.Vector3();
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i]; p0.copy(b.m.position);
@@ -1532,13 +1568,13 @@
   }
   function updateCamera(dt, shake) {
     const sp = model;
-    const tgt = cockpit && spec().laser && mode === 'flying';
+    const tgt = cockpit && (spec().laser || spec().gunship) && mode === 'flying', side = !!spec().gunship;
     const fov = tgt ? 34 : 68;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (tgt) {
       model.group.visible = false;
-      camera.position.copy(P.pos).add(new THREE.Vector3(0, -3.5, 0).applyQuaternion(P.quat));
-      if (!laser.act) { laser.act = true; laser.cy = P.yaw; laser.cp = -0.9; laser.on = false; }
+      camera.position.copy(P.pos).add((side ? new THREE.Vector3(-3.0, -0.6, -4) : new THREE.Vector3(0, -3.5, 0)).applyQuaternion(P.quat));
+      if (!laser.act) { laser.act = true; laser.cy = P.yaw + (side ? Math.PI / 2 : 0); laser.cp = side ? -0.5 : -0.9; laser.on = false; }
       else if (laser.on && !laser.moved) {   // bodenstabilisiert: Kamera bleibt auf dem markierten Punkt
         const dx = laser.pt.x - camera.position.x, dy = laser.pt.y - camera.position.y, dz = laser.pt.z - camera.position.z, hz = Math.hypot(dx, dz);
         laser.cp = Math.atan2(dy, hz); if (hz > 1) laser.cy = Math.atan2(-dx, -dz);
@@ -1658,17 +1694,20 @@
         place(bsight, new THREE.Vector3(ix, ih, iz), false);
       }
     }
-    const camOn = cockpit && mode === 'flying', tgtOn = camOn && !!spec().laser;
+    const camOn = cockpit && mode === 'flying', tgtOn = camOn && !!(spec().laser || spec().gunship);
     $('camOv').classList.toggle('hidden', !camOn); $('camOv').classList.toggle('tgt', tgtOn);
     canvas.classList.toggle('cam', camOn && !tgtOn); canvas.classList.toggle('tgt', tgtOn);
     if (laser.dot) { laser.dot.visible = laser.on && tgtOn; if (laser.on) laser.dot.position.copy(laser.pt).add(new THREE.Vector3(0, 1.5, 0)); }
     if (tgtOn) { sight.style.display = 'none'; bsight.style.display = 'none'; }
     if (camOn) {
       const secs = Math.floor(T), ts = String(Math.floor(secs / 3600)).padStart(2, '0') + ':' + String(Math.floor(secs / 60) % 60).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
-      $('camTL').textContent = tgtOn ? 'TGT POD · BELLY · ZOOM 2×' : 'CAM 1 · ' + (spec().heli ? 'NOSE' : 'COCKPIT');
+      $('camTL').textContent = tgtOn ? (spec().gunship ? 'GUNSHIP · PORT SENSOR · IR' : 'TGT POD · BELLY · ZOOM 2×') : 'CAM 1 · ' + (spec().heli ? 'NOSE' : 'COCKPIT');
       $('camTR').innerHTML = '<i></i>REC ' + ts;
       let bl = 'ALT ' + Math.round(P.pos.y) + ' · SPD ' + Math.round(P.speed * 3) + ' · HDG ' + hdgOf(P.yaw);
-      if (tgtOn) {
+      if (tgtOn && spec().gunship) {
+        const rng = laser.on ? 'RANGE ' + (laser.pt.distanceTo(P.pos) / 1000).toFixed(2) + ' KM' : 'NO RETURN';
+        bl = rng + '<br>' + GS.map((w, i) => '<span class="gw' + (gsCd[i] > 0.15 ? ' rl' : '') + '">' + ['SPACE', 'R', 'B'][i] + ' ' + w.name + ' ' + P.ammo.gs[i] + '</span>').join(' · ') + '<br>' + bl;
+      } else if (tgtOn) {
         const inAir = bombs.filter((b) => b.guided).length;
         bl = (laser.on ? 'LASER ON · RANGE ' + (laser.pt.distanceTo(P.pos) / 1000).toFixed(2) + ' KM' : 'LASER · NO RETURN') + ' · BOMBS ' + P.ammo.bombs + (inAir ? ' · ' + inAir + ' GUIDED' : '') + '<br>' + bl;
       }
@@ -1692,6 +1731,7 @@
     if (spec().gun) sw.push(spec().gun.name + ' ' + P.ammo.cannon);
     if (spec().missiles) sw.push('MISSILES ' + P.ammo.missiles);
     if (spec().bombs) sw.push('BOMBS ' + P.ammo.bombs);
+    if (spec().gunship) sw.push(cockpit ? '25MM ' + P.ammo.gs[0] + ' · 40MM ' + P.ammo.gs[1] + ' · 105MM ' + P.ammo.gs[2] : 'GUNS: CAMERA (C)');
     w = sw.join('<br>');
     w += (w ? '<br>' : '') + 'FLARES ' + P.flares + (P.flareCd > 0 ? ' (' + Math.ceil(P.flareCd) + 's)' : '');
     if (spec().airship) {
@@ -1865,7 +1905,8 @@
       }
       hudGlitch = Math.max(0, hudGlitch - dt); if (hand.t > 0) hand.t -= dt;
       updateSmile(dt); updateLights(dt); updatePhantom(dt);
-      updateCamera(dt, dangerSm * dangerSm * 3.5 + stormK * stormK * 6 + (mode === 'flying' && !P.onGround ? 0.06 : 0));
+      gunKick = Math.max(0, gunKick - dt * 2.5);
+      updateCamera(dt, dangerSm * dangerSm * 3.5 + stormK * stormK * 6 + gunKick * 1.2 + (mode === 'flying' && !P.onGround ? 0.06 : 0));
       World.update(P.pos.x, P.pos.z, T, false);
       updateSnow(dt); updateRain(dt);
       updateMsg(dt);
@@ -1891,7 +1932,7 @@
       scene.fog.far *= 1 + 0.035 * Math.sin(T * 0.31) + 0.015 * Math.sin(T * 0.83);
       scene.fog.near = 150 - Math.max(fogK * 0.9, stormK * 0.6) * 135;
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
-      Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : ['prop', 'biplane', 'cessna', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
+      Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : ['prop', 'biplane', 'cessna', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
       $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
       if (gearOn('radar')) { updateRadar(dt); drawRadar(); }
@@ -1910,7 +1951,7 @@
     $('title').classList.add('hidden');
     if (started) return;
     started = true;
-    setPlane(save.plane in PLANES && save.owned[save.plane] ? save.plane : 'prop');
+    setPlane(save.plane in PLANES && save.owned[save.plane] ? save.plane : 'cessna');
     const ap = World.airportInCell(0, 0);
     lastDock = ap; placeAtAirport(ap);
     World.update(P.pos.x, P.pos.z, 0, true);
