@@ -324,37 +324,80 @@ const Models = (function () {
     return { group: g, props: [], rotors: [{ g: rotor, axis: 'y', w: 36 }, { g: trotor, axis: 'x', w: 55 }], turret, propSpeed: 0, gearY: 1.7, afterburner: null, radius: 6, camDist: 26, camUp: 8, eye: [0, 1.4, -1.6] };
   }
 
-  /* ---------- Transporthubschrauber (UH-1-artig) ---------- */
+  /* ---------- Teilschale eines seLoft-Rumpfs zwischen z0…z1 und den Winkeln a0…a1 (für gewölbte Scheiben und Platten) ---------- */
+  function seShell(st, n, z0, z1, a0, a1, mat, sc) {
+    const e = 2 / n, v = [], idx = [], zs = [z0], A = 10, f = sc || 1.02;
+    for (const s of st) if (s[0] > z0 && s[0] < z1) zs.push(s[0]); zs.push(z1);
+    const at = (z) => { for (let i = 0; i < st.length - 1; i++) if (z <= st[i + 1][0]) { const t = Math.max(0, (z - st[i][0]) / (st[i + 1][0] - st[i][0])); return st[i].map((q, k) => q + (st[i + 1][k] - q) * t); } return st[st.length - 1]; };
+    zs.forEach((z) => { const [, rx, top, bot, yc] = at(z); for (let k = 0; k <= A; k++) { const a = a0 + (a1 - a0) * k / A, c = Math.cos(a), s = Math.sin(a); v.push(rx * f * Math.sign(c) * Math.pow(Math.abs(c), e), (yc || 0) + (s >= 0 ? top : bot) * f * Math.sign(s) * Math.pow(Math.abs(s), e), z); } });
+    for (let i = 0; i < zs.length - 1; i++) for (let k = 0; k < A; k++) { const p = i * (A + 1) + k, q = p + A + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = mat.clone(); m.side = THREE.DoubleSide; return new THREE.Mesh(g, m);
+  }
+
+  /* ---------- Huey (UH-1H-artig): Kabine mit großer Verglasung, offene Schiebetüren, Triebwerksverkleidung mit hochgebogenem Auspuff, Zweiblattrotor mit Stabilisatorstange ---------- */
   function buildHuey() {
     const g = new THREE.Group();
-    const body = lamD(0x5a6350), dark = lam(0x23272b), glass = lam(0x8db3c6, { transparent: true, opacity: 0.65 }), metal = lam(0x7b838a), stripe = lam(0xd8d2b4);
-    g.add(facetLoft([[-3.7, 0.4, 0.45, 0.45], [-3.2, 0.95, 0.9, 0.9], [-2.3, 1.2, 1.15, 1.05], [-1.0, 1.25, 1.2, 1.1], [1.9, 1.25, 1.2, 1.1], [2.9, 1.05, 1.0, 0.85], [3.9, 0.6, 0.7, 0.4]], body, 0));
-    g.add(lathe([[0.6, 3.5], [0.45, 6.0], [0.3, 8.0], [0.2, 9.2]], 6, body));
+    const body = lamD(0x515c41), dk = lamD(0x434c36), dark = lam(0x1f2326), inside = lam(0x181b1d), metal = lam(0x7b838a), cream = lam(0xd8d2b4), yellow = lam(0xc9a43a);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x86a3ad, transparent: true, opacity: 0.78 }), roofGlass = new THREE.MeshLambertMaterial({ color: 0x6f9277, transparent: true, opacity: 0.8 });
+    const N = 2.8, CAB = [
+      [-3.9, 0.3, 0.28, 0.28, -0.25], [-3.65, 0.82, 0.8, 0.72, -0.12], [-3.25, 1.08, 1.04, 0.95, -0.02], [-2.65, 1.22, 1.18, 1.05, 0.02], [-1.6, 1.27, 1.22, 1.1, 0.02],
+      [1.6, 1.27, 1.22, 1.1, 0.02], [2.4, 1.17, 1.15, 0.95, 0.06], [3.1, 0.9, 0.95, 0.7, 0.16], [3.75, 0.56, 0.62, 0.46, 0.26]];
+    g.add(seLoft(CAB, 20, body, N));
+    // Heckausleger, leicht ansteigend
+    g.add(seLoft([[3.6, 0.56, 0.62, 0.48, 0.28], [6.0, 0.38, 0.42, 0.36, 0.45], [8.6, 0.25, 0.3, 0.25, 0.62], [9.45, 0.2, 0.25, 0.2, 0.68]], 12, body, 2.4));
+    // Verglasung: Frontscheiben, Kinnfenster, grün getönte Dachfenster
+    g.add(seShell(CAB, N, -3.78, -2.7, 0.3, Math.PI - 0.3, glass));
+    g.add(seShell(CAB, N, -3.72, -3.05, Math.PI + 0.55, Math.PI * 2 - 0.55, glass));
+    g.add(seShell(CAB, N, -2.7, -1.75, 1.15, Math.PI - 1.15, roofGlass));
+    g.add(box(0.08, 1.2, 0.1, dark, 0, 0.55, -3.45, -0.75, 0, 0));                        // Mittelsteg
     for (const sx of [-1, 1]) {
-      g.add(box(0.95, 0.85, 0.08, glass, sx * 0.48, 0.55, -3.0, -0.5, sx * 0.25, 0));        // Frontscheiben
-      g.add(box(0.7, 0.55, 0.08, glass, sx * 0.45, -0.45, -3.25, 0.55, sx * 0.25, 0));      // Kinnfenster
-      g.add(box(0.08, 0.75, 1.0, glass, sx * 1.18, 0.5, -2.2, 0, 0, sx * -0.06));
+      // Pilotentür mit Fenster, offener Laderaum mit Sitzbank, nach hinten geschobene Schiebetür
+      g.add(seBand(CAB, N, sx, 0.05, 0.92, -2.55, -1.3, glass, 0.025));
+      g.add(seBand(CAB, N, sx, -0.75, -0.1, -2.35, -1.6, glass, 0.025));
+      g.add(seBand(CAB, N, sx, -0.98, 0.98, -0.85, 1.45, inside, 0.012));
+      g.add(seBand(CAB, N, sx, -0.98, 0.98, 1.4, 2.3, body, 0.07));
+      g.add(seBand(CAB, N, sx, 0.15, 0.75, 1.6, 2.1, glass, 0.085));
+      g.add(box(0.5, 0.5, 1.9, lam(0x6b2f28), sx * 0.75, -0.35, 0.55));                      // rote Truppensitze
+      g.add(box(0.08, 0.06, 2.6, dark, sx * 1.3, 0.99, 0.3));                                // Türschiene
+      // MG auf Lafette in der Tür
+      g.add(box(0.06, 0.8, 0.06, dark, sx * 1.15, -0.4, -0.45));
+      g.add(cylZ(0.06, 0.05, 1.4, 5, dark, sx * 1.25, 0.05, -0.9)); g.add(box(0.14, 0.22, 0.4, dark, sx * 1.25, 0.0, -0.2));
+      // Kufen: gebogene Querrohre, Kufenrohr mit hochgezogener Spitze, Trittstufe
+      for (const z of [-1.15, 1.35]) {
+        g.add(strut(new THREE.Vector3(sx * 0.65, -1.05, z), new THREE.Vector3(sx * 1.25, -1.45, z), 0.08, dark));
+        g.add(strut(new THREE.Vector3(sx * 1.25, -1.45, z), new THREE.Vector3(sx * 1.45, -1.97, z), 0.08, dark));
+      }
+      g.add(cylZ(0.08, 0.08, 4.9, 6, dark, sx * 1.45, -1.97, -0.05));
+      g.add(strut(new THREE.Vector3(sx * 1.45, -1.97, -2.5), new THREE.Vector3(sx * 1.45, -1.55, -3.1), 0.08, dark));
     }
-    g.add(box(0.12, 0.12, 2.2, dark, 0, 1.18, -2.1));
-    g.add(box(0.08, 1.0, 0.1, dark, 0, 0.5, -2.0)); g.add(box(1.8, 0.12, 0.12, dark, 0, 0.95, -2.0));
-    for (const sx of [-1, 1]) {
-      g.add(box(0.08, 1.2, 1.7, dark, sx * 1.22, 0.2, 0.3)); g.add(box(0.1, 0.9, 0.9, glass, sx * 1.1, 0.35, -1.4));
-      g.add(box(0.1, 0.14, 1.9, stripe, sx * 1.27, -0.45, 0.3));
-      g.add(box(0.07, 0.9, 0.07, dark, sx * 1.2, -1.45, -0.6, 0, 0, sx * 0.2)); g.add(box(0.07, 0.9, 0.07, dark, sx * 1.2, -1.45, 1.4, 0, 0, sx * 0.2));
-      g.add(cylZ(0.08, 0.08, 5.0, 5, dark, sx * 1.5, -1.95, 0.4)); g.add(cylZ(0.08, 0.1, 0.8, 5, dark, sx * 1.5, -1.8, -2.4));
-    }
-    g.add(box(2.6, 0.08, 0.08, dark, 0, -1.75, -0.6)); g.add(box(2.6, 0.08, 0.08, dark, 0, -1.75, 1.4));
-    g.add(box(1.7, 0.85, 2.4, body, 0, 1.4, 0.5)); g.add(mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.7, 6), dark, 0, 2.0, 1.6));
-    g.add(mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.9, 6), dark, 0, 2.2, 0.0));
-    const rotor = new THREE.Group(); rotor.position.set(0, 2.75, 0.0);
-    rotor.add(box(14.0, 0.07, 0.6, dark, 0, 0, 0)); rotor.add(box(0.08, 0.08, 3.4, metal, 0, 0.28, 0)); rotor.add(mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.3, 8), metal, 0, 0.0, 0));
+    // Triebwerks- und Getriebeverkleidung auf dem Dach, hochgebogener Auspuff
+    g.add(seLoft([[-1.35, 0.3, 0.2, 0.08, 1.24], [-0.85, 0.72, 0.5, 0.08, 1.24], [2.3, 0.72, 0.58, 0.08, 1.24], [3.2, 0.52, 0.44, 0.08, 1.24], [3.65, 0.3, 0.3, 0.08, 1.22]], 12, body, 2.6));
+    for (const sx of [-1, 1]) { g.add(box(0.05, 0.26, 0.9, dark, sx * 0.7, 1.5, 0.9)); g.add(box(0.05, 0.22, 0.7, metal, sx * 0.62, 1.5, 2.6)); }
+    g.add(cylZ(0.27, 0.24, 0.7, 10, metal, 0, 1.52, 3.85));
+    { const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.55, 10), metal); ex.rotation.x = 0.85; ex.position.set(0, 1.7, 4.35); g.add(ex); }
+    g.add(mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.9, 8), dark, 0, 2.2, 0.0));
+    g.add(box(0.14, 0.1, 0.18, bas(0xff2a1a, { fog: false }), 0, 1.86, 2.75));
+    g.add(box(0.06, 0.55, 0.06, dark, 0, 1.6, -2.3, 0.4, 0, 0));                            // Drahtschneider oben
+    g.add(box(0.06, 0.5, 0.06, dark, 0, -1.28, -3.15, -0.5, 0, 0));                          // Drahtschneider unten
+    // Hauptrotor: zwei Blätter, Stabilisatorstange mit Gewichten
+    const rotor = new THREE.Group(); rotor.position.set(0, 2.72, 0.0);
+    for (const sx of [-1, 1]) { rotor.add(box(6.9, 0.07, 0.55, dark, sx * 3.6, 0, 0)); rotor.add(box(0.45, 0.075, 0.56, cream, sx * 6.85, 0.005, 0)); }
+    rotor.add(box(0.06, 0.06, 3.0, metal, 0, 0.26, 0));
+    for (const sz of [-1, 1]) rotor.add(cylZ(0.09, 0.09, 0.4, 6, metal, 0, 0.26, sz * 1.55));
+    rotor.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.26, 8), metal, 0, 0, 0)); rotor.add(box(0.7, 0.16, 0.3, metal, 0, 0.04, 0));
     g.add(rotor);
-    g.add(box(0.12, 2.1, 1.3, body, 0, 1.0, 9.0, 0.35, 0, 0)); g.add(box(0.14, 0.5, 0.8, dark, 0, 2.2, 9.6, 0.35, 0, 0)); g.add(box(2.2, 0.08, 0.7, body, 0, 0.5, 8.4));
-    const trotor = new THREE.Group(); trotor.position.set(0.28, 1.35, 9.3);
-    for (let i = 0; i < 2; i++) { const h = new THREE.Group(); h.rotation.x = i * Math.PI / 2; h.add(box(0.05, 1.7, 0.22, dark, 0, 0, 0)); trotor.add(h); }
+    // Heck: gepfeilte Flosse, Getriebe, Heckrotor links, Höhenflossen, Sporn
+    fin(g, 1.75, 1.35, 0.75, 0.14, 0.95, body, 0, 0.6, 9.1);
+    g.add(box(0.36, 0.36, 0.5, dk, -0.05, 1.95, 9.85));
+    wingPair(g, 1.15, 0.6, 0.45, 0.08, 0.06, 0, body, 0.25, 0.47, 6.8);
+    g.add(strut(new THREE.Vector3(0, 0.45, 8.9), new THREE.Vector3(0, -0.4, 9.5), 0.06, dark));
+    const trotor = new THREE.Group(); trotor.position.set(-0.32, 1.95, 9.85);
+    for (let i = 0; i < 2; i++) { const h = new THREE.Group(); h.rotation.x = i * Math.PI; h.add(box(0.05, 1.25, 0.22, dark, 0, 0.66, 0)); h.add(box(0.055, 0.22, 0.23, yellow, 0, 1.2, 0)); trotor.add(h); }
+    trotor.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.14, 6).rotateZ(Math.PI / 2), metal, 0, 0, 0));
     g.add(trotor);
-    g.add(box(0.3, 0.2, 0.3, bas(0xfff0b0), 0, -0.6, -3.3));
-    return { group: g, props: [], rotors: [{ g: rotor, axis: 'y', w: 30 }, { g: trotor, axis: 'x', w: 55 }], propSpeed: 0, gearY: 2.0, afterburner: null, radius: 8, camDist: 28, camUp: 8, eye: [0, 1.1, -2.2] };
+    g.add(box(0.3, 0.16, 0.3, bas(0xfff0b0), 0, -1.08, -3.0));                               // Landescheinwerfer
+    return { group: g, props: [], rotors: [{ g: rotor, axis: 'y', w: 30 }, { g: trotor, axis: 'x', w: 55 }], propSpeed: 0, gearY: 2.05, afterburner: null, radius: 8, camDist: 28, camUp: 8, eye: [0, 0.75, -2.3] };
   }
 
   /* ---------- SR-71: Chine-Rumpf aus einem Stück mit Deltaflügel, Gondeln mit Einlaufkegeln, nach innen geneigte Seitenleitwerke ---------- */
