@@ -74,12 +74,12 @@ const Snd = (function () {
       return;
     }
     const sp = s.flying ? Math.min(1.3, s.speed / s.maxSpeed) : 0;
-    windG.gain.setTargetAtTime(0.02 + sp * 0.11 + s.danger * 0.03 + (s.storm || 0) * 0.25 + (s.rain || 0) * 0.08, t, 0.4);
+    windG.gain.setTargetAtTime(0.02 + sp * 0.055 + s.danger * 0.03 + (s.storm || 0) * 0.25 + (s.rain || 0) * 0.08, t, 0.4);
     const th = s.throttle, on = s.active;
     let f, g, rg, rf, ff;
     eng1.type = 'sine'; eng2.type = 'triangle';
     if (s.type === 'jet') {            // ruhiges Rauschen
-      f = 38 + th * 14; g = on ? 0.006 + th * 0.006 : 0; ff = 160; rg = on ? 0.035 + th * 0.06 : 0; rf = 420 + th * 520;
+      f = 38 + th * 14; g = on ? 0.003 + th * 0.003 : 0; ff = 150; rg = on ? 0.014 + th * 0.02 : 0; rf = 320 + th * 260;
       eng2.frequency.setTargetAtTime(f * 2.003, t, 0.4);
     } else if (s.type === 'heli') {    // leise, gedämpft
       f = 32 + th * 10; g = on ? 0.016 + th * 0.014 : 0; ff = 170; rg = on ? 0.01 + th * 0.012 : 0; rf = 240;
@@ -88,7 +88,7 @@ const Snd = (function () {
       f = 40 + th * 20; g = on ? 0.03 + th * 0.03 : 0; ff = 190 + th * 120; rg = on ? 0.012 + th * 0.016 : 0; rf = 260;
       eng2.frequency.setTargetAtTime(f * 1.012, t, 0.4);
     } else {                           // Propeller: weiches Summen
-      f = 52 + th * 26; g = on ? 0.026 + th * 0.026 : 0; ff = 210 + th * 160; rg = on ? 0.008 + th * 0.012 : 0; rf = 300;
+      f = 52 + th * 26; g = on ? 0.011 + th * 0.01 : 0; ff = 180 + th * 90; rg = on ? 0.003 + th * 0.005 : 0; rf = 260;
       eng2.frequency.setTargetAtTime(f * 2.004, t, 0.4);
     }
     eng1.frequency.setTargetAtTime(f, t, 0.4);

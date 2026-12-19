@@ -188,7 +188,7 @@
   }
   function placeAtAirport(ap) {
     const s = runwayStart(ap);
-    P.pos.set(s.x, ap.h + model.gearY, s.z); P.yaw = s.yaw; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.onGround = true; P.airTime = 0;
+    P.pos.set(s.x, ap.h + model.gearY, s.z); P.yaw = s.yaw; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.onGround = true; P.airTime = 0; P.vel.set(0, 0, 0);
     applyPlane(); camQuat.copy(P.quat);
   }
   function applyPlane() {
@@ -596,18 +596,18 @@
     else if (a === 'abort') { clearMission(); menuNote = 'Auftrag abgebrochen.'; renderMenu(); }
     else if (a === 'take') { if (freeSlots(P.key) < CARGO_NEED[makeOffers(menuAp, P.key)[+v].type]) { menuNote = 'Nicht genug freie Slots im Inventar.'; renderMenu(); return; } const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
     else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); hvKey = v; menuNote = p.name + ' gekauft. Mit „Wählen“ aktivieren.'; updateCoins(); renderMenu(); } }
-    else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); hvKey = v; P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
+    else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); hvKey = v; P.vel.set(0, 0, 0); P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
     else if (a === 'gtoggle') { save.gearOff[v] = !save.gearOff[v]; persist(); menuNote = GEAR[v].name + (save.gearOff[v] ? ' abgeschaltet.' : ' eingeschaltet.'); renderMenu(); }
     else if (a === 'gear') { const g = GEAR[v]; if (save.coins >= g.price) { save.coins -= g.price; save.gear[v] = true; persist(); Snd.coin(); updateCoins(); menuNote = g.name + ' eingebaut.'; renderMenu(); } }
     else if (a === 'upg') { const l = lvl(P.key, v); const c = upgCost(P.key, v, l); if (save.coins >= c) { save.coins -= c; (save.upg[P.key] = save.upg[P.key] || {})[v] = l + 1; Snd.coin(); updateCoins(); refreshStats(); menuNote = UPG_NAMES[v] + ' Stufe ' + (l + 1) + ' eingebaut.'; renderMenu(); } }
     else if (a === 'drop') { const inv = invOf(P.key); if (inv[v]) { inv[v]--; if (!inv[v]) delete inv[v]; persist(); renderMenu(); } }
   });
   function undock() {
-    mode = 'flying'; dockLock = true; look.y = 0; look.p = 0; lookBlock = performance.now() + 300; lockPtr();
+    mode = 'flying'; dockLock = true; P.vel.set(0, 0, 0); P.onGround = true; look.y = 0; look.p = 0; lookBlock = performance.now() + 300; lockPtr();
     $('fade').style.opacity = 0;
   }
   function dock(ap) {
-    mode = 'docked'; unlockPtr(); P.speed = 0; P.throttle = 0; lastDock = ap; refill(); clearFlak(); P.hp = P.maxHp; save.hp[P.key] = P.hp; persist();
+    mode = 'docked'; unlockPtr(); P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); lastDock = ap; refill(); clearFlak(); P.hp = P.maxHp; save.hp[P.key] = P.hp; persist();
     cr.active = false; cr.cool = 110 + Math.random() * 90; cr.mesh.visible = false; clearEvents();
     let note = '';
     if (mission && mission.dest.id === ap.id) {
