@@ -227,6 +227,40 @@ const Models = (function () {
     g.add(box(0.36, 0.5, 1.2, dark, 0, 4.25, 10.6)); g.add(box(0.36, 0.3, 0.4, bas(0xff2a1a, { fog: false }), 0, 4.45, 10.0));
     g.add(cylZ(0.44, 0.36, 4.6, 10, lt, 0, -1.48, 1.6)); g.add(box(0.14, 0.4, 1.0, dark, 0, -1.12, 1.6));                          // Rumpftank
     g.add(box(0.18, 1.4, 0.2, dark, 0, -1.4, -5.0)); g.add(wheel(0.4, 0.26, dark, -0.16, -2.4, -5.0)); g.add(wheel(0.4, 0.26, dark, 0.16, -2.4, -5.0));
+    /* --- Details --- */
+    // Schleudersitze mit Besatzung unter der Haube, Kanzelrahmen-Schienen
+    for (const [z, y] of [[-4.2, 0.98], [-2.45, 1.05]]) {
+      g.add(box(0.5, 0.75, 0.25, dark, 0, y + 0.2, z + 0.45)); g.add(box(0.36, 0.14, 0.2, lam(0xc9a43a), 0, y + 0.62, z + 0.5));
+      g.add(mesh(new THREE.SphereGeometry(0.2, 8, 6), lam(0xd8dcd6), 0, y + 0.42, z + 0.15)); g.add(box(0.3, 0.1, 0.06, lam(0x1a2228), 0, y + 0.42, z - 0.05));
+    }
+    for (const sx of [-1, 1]) g.add(box(0.06, 0.06, 5.7, dark, sx * 0.6, 0.98, -2.6));
+    g.add(box(0.06, 0.4, 0.06, dark, 0, 1.3, -3.4));                                              // Mittelsteg zwischen den Hauben
+    g.add(box(0.22, 0.08, 0.4, dark, 0, 1.25, 1.6));                                              // Betankungsstutzen
+    // Kanonenverkleidung unter der Nase (F-4E)
+    g.add(lathe([[0.04, -9.4], [0.2, -9.05], [0.27, -8.3], [0.27, -6.2], [0.2, -5.1], [0.05, -4.5]], 10, body.clone(), 0, -0.62, 0));
+    g.add(cylZ(0.07, 0.07, 0.3, 6, dark, 0, -0.62, -9.45));
+    for (const sx of [-1, 1]) g.add(box(0.05, 0.7, 1.2, body, sx * 0.22, -1.05, -5.0));            // Bugfahrwerksklappen
+    // Klappen-, Querruder- und Vorflügellinien
+    for (const sx of [-1, 1]) {
+      g.add(box(3.4, 0.03, 0.06, dark, sx * 3.6, -0.32, 4.99, 0, -sx * 0.49, 0));
+      g.add(box(4.6, 0.03, 0.06, dark, sx * 3.9, -0.32, 1.65, 0, -sx * 0.89, 0));
+      g.add(box(0.06, 0.03, 0.75, dark, sx * 5.95, -0.32, 5.55));                                // Faltlinie
+      g.add(box(0.14, 0.05, 0.7, lam(0x9cc79a), sx * 1.05, 0.55, -5.6));           // Formationslicht
+      // Sidewinder an innerer Station
+      g.add(box(0.1, 0.3, 1.4, dark, sx * 3.35, -0.88, 1.1));
+      g.add(cylZ(0.08, 0.08, 2.6, 6, lt, sx * 3.35, -1.1, 1.1)); g.add(mesh(new THREE.ConeGeometry(0.08, 0.3, 6).rotateX(-Math.PI / 2), dark, sx * 3.35, -1.1, -0.35));
+      g.add(box(0.5, 0.03, 0.3, lt, sx * 3.35, -1.1, 2.2)); g.add(box(0.03, 0.5, 0.3, lt, sx * 3.35, -1.1, 2.2));
+      g.add(box(0.3, 0.025, 0.15, lt, sx * 3.35, -1.1, 0.05)); g.add(box(0.025, 0.3, 0.15, lt, sx * 3.35, -1.1, 0.05));
+      // Leitwerksflossen an den Flügeltanks
+      g.add(box(0.7, 0.04, 0.45, lt, sx * 4.4, -1.35, 3.6)); g.add(box(0.04, 0.7, 0.45, lt, sx * 4.4, -1.35, 3.6));
+      // Düsen-Klappenkranz
+      g.add(lathe([[0.6, 0], [0.56, 0.35], [0.52, 0.55]], 12, dark, sx * 0.66, -0.42, 9.7));
+    }
+    g.add(seShell(ST, N, 7.4, 10.9, Math.PI + 0.2, Math.PI * 2 - 0.2, metal, 1.012));              // Hitzeverfärbung am Heck
+    g.add(box(0.6, 0.03, 0.4, lt, 0, -1.48, 3.75)); g.add(box(0.03, 0.6, 0.4, lt, 0, -1.48, 3.75)); // Flossen Rumpftank
+    g.add(box(0.08, 0.08, 1.2, dark, 0, -0.55, 10.4, -0.35, 0, 0));                                // Fanghaken
+    g.add(cylZ(0.2, 0.18, 0.6, 8, dark, 0, 0.5, 10.95));                                            // Bremsschirm-Gehäuse
+    g.add(box(0.14, 0.05, 0.6, lam(0x9cc79a), 0.15, 3.0, 9.6));
     const ab = new THREE.ConeGeometry(0.5, 4, 8); ab.rotateX(Math.PI / 2);
     const abm = new THREE.Group();
     for (const s of [-1, 1]) abm.add(mesh(ab, bas(0xffa040, { transparent: true, opacity: 0.8, fog: false }), s * 0.66, -0.42, 11.7));
