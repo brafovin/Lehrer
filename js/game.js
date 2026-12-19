@@ -93,7 +93,7 @@
     },
     airship: {
       name: 'Leviathan LZ-9', desc: 'Rigid airship. The largest thing in the sky. The autopilot holds course and altitude whenever the controls are released.',
-      price: 280, maxSpeed: 52, cruise: 42, maxFwd: 52, climb: 9, stall: 0, takeoff: 0, accel: 0, grav: 0,
+      price: 280, maxSpeed: 58, cruise: 46, maxFwd: 58, climb: 15, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true, airship: true,
       hp: 500, slots: 40
     }
@@ -1444,23 +1444,23 @@
     if (dockLock && (!P.onGround || P.throttle > 0.2)) dockLock = false;
     const was = P.onGround;
     if (auto.alt < 0 || (was && !upIn)) { auto.alt = P.pos.y; auto.yaw = P.yaw; }
-    if (turnIn) { P.yawRate = (P.yawRate || 0) + (turnIn * 0.22 - (P.yawRate || 0)) * Math.min(1, 1.2 * dt); auto.yaw = P.yaw; auto.turning = true; }
-    else if (auto.turning) { auto.turning = false; auto.yaw = P.yaw; if (!was) say('Autopilot: holding heading ' + hdgOf(P.yaw) + '.', 'AUTOPILOT', 2.2); }
-    else { let d = auto.yaw - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yawRate = (P.yawRate || 0) + (d * 0.5 - (P.yawRate || 0)) * Math.min(1, 1.2 * dt); }
+    if (turnIn) { P.yawRate = (P.yawRate || 0) + (turnIn * 0.42 - (P.yawRate || 0)) * Math.min(1, 2.0 * dt); auto.yaw = P.yaw; auto.turning = true; }
+    else if (auto.turning) { auto.turning = false; auto.yaw = P.yaw + (P.yawRate || 0) * 0.6; if (!was) say('Autopilot: holding heading ' + hdgOf(P.yaw) + '.', 'AUTOPILOT', 2.2); }
+    else { let d = auto.yaw - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yawRate = (P.yawRate || 0) + (d * 0.8 - (P.yawRate || 0)) * Math.min(1, 2.0 * dt); }
     if (was) P.yawRate = 0;
     P.yaw += P.yawRate * dt;
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
-    const k = 1 - Math.exp(-0.35 * dt), lift = was ? 0 : 1;
+    const k = 1 - Math.exp(-0.6 * dt), lift = was ? 0 : 1;
     P.vel.x += (fx * P.throttle * sp.maxFwd * lift - P.vel.x) * k; P.vel.z += (fz * P.throttle * sp.maxFwd * lift - P.vel.z) * k;
     let vyT = upIn * sp.climb;
     if (upIn) { auto.alt = P.pos.y; auto.manual = true; }
     else {
-      if (auto.manual) { auto.manual = false; auto.alt = P.pos.y; if (!was) say('Autopilot: holding ' + Math.round(auto.alt) + ' m.', 'AUTOPILOT', 2.2); }
-      vyT = Math.max(-sp.climb, Math.min(sp.climb, (auto.alt - P.pos.y) * 0.4));
+      if (auto.manual) { auto.manual = false; auto.alt = P.pos.y + P.vel.y * 0.8; if (!was) say('Autopilot: holding ' + Math.round(auto.alt) + ' m.', 'AUTOPILOT', 2.2); }
+      vyT = Math.max(-sp.climb, Math.min(sp.climb, (auto.alt - P.pos.y) * 0.6));
     }
     if (was && vyT < 0) vyT = 0;
-    { const gc = P.pos.y - model.gearY - padInfo().h; if (vyT < 0 && gc < 40) vyT = Math.max(vyT, -(1 + gc * 0.15)); }
-    P.vel.y += (vyT - P.vel.y) * (1 - Math.exp(-0.8 * dt));
+    { const gc = P.pos.y - model.gearY - padInfo().h; if (vyT < 0 && gc < 40) vyT = Math.max(vyT, -(2.5 + gc * 0.3)); }
+    P.vel.y += (vyT - P.vel.y) * (1 - Math.exp(-1.6 * dt));
     if (stormK > 0 && !was) { P.vel.x += (Math.random() - 0.5) * stormK * 40 * dt; P.vel.z += (Math.random() - 0.5) * stormK * 40 * dt; P.vel.y += (Math.random() - 0.5) * stormK * 25 * dt; }
     P.pitch += ((was ? 0 : -P.vel.y * 0.006) - P.pitch) * Math.min(1, 0.8 * dt);
     P.roll += ((was ? 0 : P.yawRate * P.speed * 0.012) - P.roll) * Math.min(1, 0.8 * dt);

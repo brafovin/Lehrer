@@ -669,7 +669,7 @@ const Models = (function () {
   /* ---------- Starrluftschiff (Hindenburg-artig): größtes Fahrzeug ---------- */
   function buildAirship() {
     const g = new THREE.Group();
-    const env = lamD(0xa9afb3), band = lamD(0x3a3f44), car = lamD(0x585e63), dark = lam(0x23272b), frame = lam(0x7d8489), warm = bas(0xffd48a, { fog: false });
+    const env = lamD(0xc9ccce), band = lamD(0x3a3f44), car = lamD(0x6a7075), dark = lam(0x23272b), frame = lam(0x7d8489), warm = bas(0xffd48a, { fog: false });
     const P = [[0.5, -100], [6, -97], [11, -92], [15, -84], [18, -72], [19.8, -56], [20.4, -36], [20.4, 10], [19.5, 30], [17, 50], [13, 68], [8.5, 84], [4, 95], [1, 100]];
     g.add(lathe(P, 18, env));
     const rAt = (z) => { for (let i = 0; i < P.length - 1; i++) if (z >= P[i][1] && z <= P[i + 1][1]) { const k = (z - P[i][1]) / (P[i + 1][1] - P[i][1]); return P[i][0] + (P[i + 1][0] - P[i][0]) * k; } return 1; };
@@ -700,7 +700,7 @@ const Models = (function () {
     }
     g.add(box(0.6, 0.6, 0.6, bas(0xff3030, { fog: false }), -20.6, 0, -40)); g.add(box(0.6, 0.6, 0.6, bas(0x30ff60, { fog: false }), 20.6, 0, -40));
     g.add(box(0.8, 0.8, 0.8, bas(0xffffff, { fog: false }), 0, 0, 100.4));
-    return { group: g, props, propSpeed: 14, gearY: 23.8, afterburner: null, radius: 100, camDist: 320, camUp: 80, eye: [0, -20.5, -73.5] };
+    return { group: g, props, propSpeed: 14, gearY: 23.8, afterburner: null, radius: 100, camDist: 215, camUp: 48, eye: [0, -20.5, -73.5] };
   }
 
   function glow() {
