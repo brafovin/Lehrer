@@ -1306,10 +1306,10 @@
   function deathStory(reason) {
     const x = P.pos.x, z = P.pos.z;
     const sea = x - World.coastX(z) < 0 && !World.deckAt(x, P.pos.y, z);
-    const near = World.nearestAirport(x, z, 2600);
+    const near = World.nearestAirport(x, z, 700);   // nur auf oder direkt neben dem Platz (Bahn 1000 m lang)
     const dist = (a) => a ? Math.hypot(a.x - x, a.z - z) : 1e9;
-    const atDest = mission && dist(mission.dest) < 3200;
-    const atHome = !atDest && lastDock && dist(lastDock) < 3200;
+    const atDest = mission && dist(mission.dest) < 800;
+    const atHome = !atDest && lastDock && dist(lastDock) < 800;
     let scene = sea ? 'water' : near && !near.sea ? 'runway' : 'wild';
     if (reason === 'mimic') scene = 'mimic';
     if (reason === 'shipmimic') scene = 'shipmimic';
