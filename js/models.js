@@ -441,32 +441,93 @@ const Models = (function () {
     return r;
   }
 
-  /* ---------- Kleinflugzeug (Cessna-172-artig): Hochdecker, Streben, Bugrad ---------- */
+  /* ---------- Rumpf mit abgerundet-eckigem Querschnitt (Superellipse): [z, Halbbreite, Höhe oben, Tiefe unten, Mitte] ---------- */
+  function seLoft(st, seg, mat, n) {
+    const e = 2 / (n || 3), v = [], idx = [];
+    st.forEach(([z, rx, top, bot, yc]) => { for (let k = 0; k < seg; k++) { const a = k / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); v.push(rx * Math.sign(c) * Math.pow(Math.abs(c), e), (yc || 0) + (s >= 0 ? top : bot) * Math.sign(s) * Math.pow(Math.abs(s), e), z); } });
+    for (let i = 0; i < st.length - 1; i++) for (let k = 0; k < seg; k++) { const a = i * seg + k, b = i * seg + (k + 1) % seg, c = a + seg, d = b + seg; idx.push(a, c, b, b, c, d); }
+    const L = (st.length - 1) * seg; for (let k = 1; k < seg - 1; k++) idx.push(L, L + k + 1, L + k);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return new THREE.Mesh(g, mat);
+  }
+  // Band auf der Rumpfseite zwischen zwei Höhen, folgt der Verjüngung (für Zierstreifen und Fenster)
+  function seBand(st, n, sx, y0, y1, z0, z1, mat, out) {
+    const xAt = (rx, top, bot, yc, y) => { const r = y >= yc ? top : bot, q = Math.min(0.999, Math.abs((y - yc) / r)); return rx * Math.pow(1 - Math.pow(q, n), 1 / n); };
+    const lerpSt = (z) => { for (let i = 0; i < st.length - 1; i++) if (z <= st[i + 1][0]) { const t = (z - st[i][0]) / (st[i + 1][0] - st[i][0]); return st[i].map((v, k) => v + (st[i + 1][k] - v) * t); } return st[st.length - 1]; };
+    const zs = [z0]; for (const s of st) if (s[0] > z0 && s[0] < z1) zs.push(s[0]); zs.push(z1);
+    const v = [], idx = [], f = 1 + (out || 0.02);
+    const R = 6;   // mehrere Reihen über die Höhe, damit das Band der Rundung folgt
+    zs.forEach((z) => { const [, rx, top, bot, yc] = lerpSt(z); const a = typeof y0 === 'function' ? y0(z) : y0, b = typeof y1 === 'function' ? y1(z) : y1;
+      for (let r = 0; r <= R; r++) { const y = a + (b - a) * r / R; v.push(sx * xAt(rx, top, bot, yc || 0, y) * f, y, z); } });
+    const W = R + 1;
+    for (let i = 0; i < zs.length - 1; i++) for (let r = 0; r < R; r++) { const p = i * W + r, q = p + W; if (sx < 0) idx.push(p, q, p + 1, p + 1, q, q + 1); else idx.push(p, p + 1, q, p + 1, q + 1, q); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return new THREE.Mesh(g, mat);
+  }
+
+  /* ---------- Viersitzer-Hochdecker (Cessna-172-artig): kantiger Rumpf, Rundum-Kabine, Rechteck-/Trapezflügel mit Streben, Radverkleidungen ---------- */
   function buildCessna() {
     const g = new THREE.Group();
-    const white = lamD(0xdfe3e6), blue = lam(0x2d4a7a), red = lam(0x9a2f2f), dark = lam(0x2a2f34), glass = lam(0x8fb3c8, { transparent: true, opacity: 0.6 }), grey = lam(0x9aa2a8);
-    g.add(lathe([[0.15, -4.3], [0.62, -4.15], [0.82, -3.7], [0.92, -2.8], [0.98, -1.4], [0.95, 0.4], [0.78, 2.2], [0.52, 4.2], [0.3, 5.8], [0.18, 6.4]], 8, white));
-    g.add(box(1.7, 1.25, 3.0, white, 0, 0.52, -0.9));                                   // Kabine
-    g.add(box(1.5, 0.75, 0.08, glass, 0, 0.95, -2.55, -0.55, 0, 0));                    // Frontscheibe
+    const white = lamD(0xe9e5dc), blue = lam(0x24466e), red = lam(0xa8432f), dark = lam(0x24282c), grey = lam(0x9aa2a8);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x2c3c4a, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
+    const N = 3.2, ST = [
+      [-4.3, 0.42, 0.34, 0.36, -0.05], [-3.95, 0.6, 0.5, 0.52, -0.05], [-3.3, 0.68, 0.62, 0.58, -0.04], [-2.65, 0.73, 0.74, 0.62, -0.02],
+      [-2.15, 0.78, 1.04, 0.64, 0], [-1.6, 0.8, 1.32, 0.64, 0], [-0.2, 0.8, 1.34, 0.62, 0], [0.55, 0.76, 1.24, 0.56, 0],
+      [1.6, 0.62, 0.86, 0.46, 0.02], [3.0, 0.46, 0.58, 0.34, 0.06], [4.6, 0.3, 0.44, 0.24, 0.1], [6.0, 0.17, 0.36, 0.14, 0.14], [6.35, 0.1, 0.28, 0.1, 0.16]];
+    g.add(seLoft(ST, 18, white, N));
+    // Zierstreifen: blau mit rotem Begleitstreifen, schwingt zum Heck hin nach oben
     for (const sx of [-1, 1]) {
-      g.add(box(0.06, 0.62, 1.1, glass, sx * 0.86, 0.72, -1.6)); g.add(box(0.06, 0.55, 0.9, glass, sx * 0.86, 0.72, -0.25));
-      g.add(box(0.06, 0.18, 7.6, blue, sx * 0.9, -0.15, 0.6)); g.add(box(0.06, 0.08, 7.0, red, sx * 0.9, -0.32, 0.5));
-      g.add(strut(new THREE.Vector3(sx * 0.85, -0.45, -0.7), new THREE.Vector3(sx * 3.3, 1.28, -0.85), 0.09, grey));
-      g.add(box(0.12, 1.2, 0.18, grey, sx * 1.1, -0.95, 0.2, 0, 0, sx * 0.55)); g.add(wheel(0.36, 0.22, dark, sx * 1.48, -1.42, 0.2));
-      g.add(box(0.3, 0.45, 0.85, white, sx * 1.48, -1.32, 0.2));                         // Radverkleidung
-      g.add(box(0.22, 0.12, 0.4, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 5.95, 1.28, -0.9));
+      g.add(seBand(ST, N, sx, (z) => -0.2 + Math.max(0, z - 0.5) * 0.045, (z) => 0.02 + Math.max(0, z - 0.5) * 0.05, -3.9, 6.0, blue));
+      g.add(seBand(ST, N, sx, (z) => -0.3 + Math.max(0, z - 0.5) * 0.04, (z) => -0.24 + Math.max(0, z - 0.5) * 0.044, -3.6, 5.6, red));
+      // Seitenfenster: Tür, hinteres Fenster, schräges Heckfenster
+      g.add(seBand(ST, N, sx, 0.62, 1.16, -1.55, -0.55, glass, 0.025));
+      g.add(seBand(ST, N, sx, 0.62, 1.12, -0.42, 0.45, glass, 0.025));
+      g.add(seBand(ST, N, sx, 0.6, (z) => 1.08 - (z - 0.55) * 0.3, 0.55, 1.35, glass, 0.025));
     }
-    wingPair(g, 5.4, 1.65, 1.15, 0.2, 0.12, 0.28, white, 0.55, 1.22, -0.9);
-    g.add(box(1.2, 0.18, 1.6, white, 0, 1.22, -0.9));
-    g.add(lathe([[0.55, -4.35], [0.8, -4.1], [0.82, -3.5], [0.8, -3.4]], 8, grey));
-    const sp = new THREE.ConeGeometry(0.32, 0.6, 8); sp.rotateX(-Math.PI / 2); g.add(mesh(sp, dark, 0, 0, -4.6));
-    const prop = propeller(2, 1.85, dark, 0.22); prop.position.set(0, 0, -4.45); g.add(prop);
-    g.add(box(0.1, 0.9, 0.12, grey, 0, -0.8, -3.2)); g.add(wheel(0.3, 0.16, dark, 0, -1.48, -3.25));
-    wingPair(g, 1.9, 1.3, 0.8, 0.12, 0.2, 0, white, 0, 0.12, 5.4);
-    fin(g, 1.85, 1.9, 0.9, 0.14, 1.2, white, 0, 0.25, 5.2);
-    g.add(box(0.15, 0.6, 0.9, blue, 0, 1.55, 5.95, 0.45, 0, 0));
-    g.add(box(0.05, 0.5, 0.05, dark, 0, 1.4, 0.4));                                     // Antenne
-    return { group: g, props: [prop], propSpeed: 52, gearY: 1.78, afterburner: null, radius: 6, camDist: 18, camUp: 5, eye: [0, 1.0, -1.3] };
+    // Frontscheibe als geneigte Platte über der Rumpfkante
+    // Front- und Heckscheibe als Schale auf der Rumpfoberseite (folgt der Rundung)
+    const shell = (z0, z1, a0, a1) => {
+      const e = 2 / N, v = [], idx = [], zs = [z0]; for (const s of ST) if (s[0] > z0 && s[0] < z1) zs.push(s[0]); zs.push(z1);
+      const at = (z) => { for (let i = 0; i < ST.length - 1; i++) if (z <= ST[i + 1][0]) { const t = (z - ST[i][0]) / (ST[i + 1][0] - ST[i][0]); return ST[i].map((q, k) => q + (ST[i + 1][k] - q) * t); } return ST[ST.length - 1]; };
+      const A = 8;
+      zs.forEach((z) => { const [, rx, top, , yc] = at(z); for (let k = 0; k <= A; k++) { const a = a0 + (a1 - a0) * k / A, c = Math.cos(a), sn = Math.sin(a); v.push(rx * 1.02 * Math.sign(c) * Math.pow(Math.abs(c), e), yc + top * 1.015 * Math.pow(sn, e), z); } });
+      for (let i = 0; i < zs.length - 1; i++) for (let k = 0; k < A; k++) { const p = i * (A + 1) + k, q = p + A + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); gg.setIndex(idx); gg.computeVertexNormals(); return new THREE.Mesh(gg, glass);
+    };
+    g.add(shell(-2.6, -1.62, 0.42, Math.PI - 0.42));
+    g.add(shell(0.62, 1.5, 0.75, Math.PI - 0.75));
+    // Motorhaube: Lufteinlässe, Auspuff, Spinner, Propeller
+    for (const sx of [-1, 1]) g.add(box(0.3, 0.16, 0.1, dark, sx * 0.25, 0.12, -4.28));
+    g.add(box(0.12, 0.12, 0.45, grey, 0.35, -0.6, -2.9, 0.2, 0, 0));
+    const sp = new THREE.ConeGeometry(0.33, 0.62, 10); sp.rotateX(-Math.PI / 2); g.add(mesh(sp, white, 0, -0.04, -4.62));
+    const prop = propeller(2, 1.9, dark, 0.2); prop.position.set(0, -0.04, -4.42); g.add(prop);
+    // Flügel: Rechteck-Innenteil, trapezförmiges Außenteil, leichte V-Stellung, oben auf der Kabine
+    const WY = 1.36, WZ = -0.95;
+    wingPair(g, 2.35, 1.62, 1.62, 0.2, 0, 0.06, white, 0.5, WY, WZ);
+    wingPair(g, 3.15, 1.62, 1.08, 0.18, -0.27, 0.1, white, 2.85, WY + 0.06, WZ);
+    g.add(box(1.02, 0.12, 1.62, white, 0, WY, WZ));
+    for (const sx of [-1, 1]) {
+      g.add(box(0.06, 0.06, 0.5, blue, sx * 6.0, WY + 0.16, WZ - 0.15));                     // Randbogen-Akzent
+      g.add(box(0.14, 0.1, 0.26, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 6.02, WY + 0.16, WZ - 0.55));
+      // Strebe vom Rumpfboden zur Flügelunterseite
+      g.add(strut(new THREE.Vector3(sx * 0.7, -0.4, -0.7), new THREE.Vector3(sx * 3.15, WY - 0.06, WZ + 0.05), 0.07, grey));
+      // Federstahl-Hauptfahrwerk mit Radverkleidung
+      g.add(strut(new THREE.Vector3(sx * 0.6, -0.55, 0.15), new THREE.Vector3(sx * 1.45, -1.35, 0.2), 0.07, grey));
+      g.add(wheel(0.33, 0.18, dark, sx * 1.5, -1.47, 0.2));
+      g.add(lathe([[0.05, -0.55], [0.2, -0.4], [0.24, -0.05], [0.2, 0.35], [0.06, 0.62]], 8, white.clone(), sx * 1.5, -1.38, 0.2));
+    }
+    // Bugfahrwerk mit Verkleidung
+    g.add(box(0.08, 0.95, 0.1, grey, 0, -0.95, -3.25)); g.add(wheel(0.28, 0.14, dark, 0, -1.52, -3.3));
+    g.add(lathe([[0.04, -0.45], [0.17, -0.32], [0.2, 0], [0.16, 0.3], [0.05, 0.48]], 8, white.clone(), 0, -1.44, -3.3));
+    // Leitwerk: gepfeiltes Seitenleitwerk mit Rückenflosse, rechteckiges Höhenleitwerk
+    wingPair(g, 1.85, 1.25, 0.85, 0.12, 0.18, 0, white, 0.1, 0.2, 5.65);
+    fin(g, 1.75, 1.75, 0.85, 0.13, 1.15, white, 0, 0.42, 5.55);
+    { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(1.4, 0); s.lineTo(1.4, 0.42); s.closePath();
+      const dg = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false }); dg.rotateY(-Math.PI / 2); g.add(mesh(dg, white, 0.05, 0.42, 3.4)); }
+    g.add(box(0.15, 0.5, 0.85, blue, 0, 1.45, 6.15, 0.55, 0, 0));
+    g.add(box(0.1, 0.08, 0.14, bas(0xffffff, { fog: false }), 0, 0.3, 6.42));
+    g.add(box(0.04, 0.45, 0.05, dark, 0, 1.55, 0.6)); g.add(box(0.03, 0.22, 0.12, dark, 0, -0.54, 1.6, -0.4, 0, 0));   // Antennen
+    return { group: g, props: [prop], propSpeed: 52, gearY: 1.8, afterburner: null, radius: 6, camDist: 18, camUp: 5, eye: [0, 1.05, -1.3] };
   }
 
   /* ---------- Regional-Turboprop (Hochdecker, zwei Turboprops, T-Leitwerk) ---------- */
