@@ -102,8 +102,8 @@ const World = (function () {
   function forestMask(x, z) { return fbm(x * 0.0016 + 300, z * 0.0016, 3); }
 
   /* ---------- Flughäfen ---------- */
-  const NAME_A = ['Frost', 'Nebel', 'Eis', 'Grau', 'Still', 'Kalt', 'Raben', 'Wolfs', 'Schnee', 'Dunkel', 'Mond', 'Hohl', 'Asche', 'Winter', 'Bleich', 'Leer'];
-  const NAME_B = ['feld', 'hafen', 'wacht', 'tal', 'moor', 'stein', 'see', 'kamm', 'heim', 'brück', 'hain', 'fall'];
+  const NAME_A = ['Frost', 'Fog', 'Ice', 'Grey', 'Still', 'Cold', 'Raven', 'Wolf', 'Snow', 'Dark', 'Moon', 'Hollow', 'Ash', 'Winter', 'Pale', 'Empty'];
+  const NAME_B = ['field', 'haven', 'watch', 'dale', 'moor', 'stone', 'mere', 'ridge', 'holm', 'bridge', 'grove', 'fall'];
 
   function airportInCell(i, j) {
     const key = i + ',' + j;
@@ -140,8 +140,8 @@ const World = (function () {
   }
   const EXTRA = [];
   function initExtras() {
-    EXTRA.push({ id: 'platform', name: 'Ölplattform', sea: true, heliOnly: true, shape: 'circle', x: PLATFORM.x + 38 * PLAT_S, z: PLATFORM.z - 22 * PLAT_S, r: 9.5 * PLAT_S, h: 40.4 * PLAT_S, ang: 0, mimic: null, gone: false });
-    EXTRA.push({ id: 'seastrip', name: 'Arsenal-Piste', sea: true, shape: 'rect', x: MEGA.x + 1500, z: MEGA.z - 200, len: 1600, wid: 80, h: 46, ang: 0, mimic: null, gone: false });
+    EXTRA.push({ id: 'platform', name: 'Oil Platform', sea: true, heliOnly: true, shape: 'circle', x: PLATFORM.x + 38 * PLAT_S, z: PLATFORM.z - 22 * PLAT_S, r: 9.5 * PLAT_S, h: 40.4 * PLAT_S, ang: 0, mimic: null, gone: false });
+    EXTRA.push({ id: 'seastrip', name: 'Arsenal Strip', sea: true, shape: 'rect', x: MEGA.x + 1500, z: MEGA.z - 200, len: 1600, wid: 80, h: 46, ang: 0, mimic: null, gone: false });
   }
   function deckAt(x, y, z) {
     for (const ap of EXTRA) {

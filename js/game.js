@@ -8,60 +8,60 @@
   const PW = 0.82;   // allgemeine Leistungsdämpfung aller Flugzeuge
   const PLANES = {
     prop: {
-      name: 'Raider R-1', desc: 'Kleines Propellerflugzeug. Passagiere und Pakete. Robust, langsam, unbewaffnet.',
+      name: 'Raider R-1', desc: 'Small propeller aircraft. Passengers and parcels. Sturdy, slow, unarmed.',
       price: 0, maxSpeed: 90, cruise: 64, stall: 26, takeoff: 34, accel: 14, grav: 24,
       pitchRate: 1.0, rollRate: 2.1, yawRate: 0.45, turn: 0.95, missions: ['passenger', 'small'], kind: 'prop',
       hp: 60, slots: 2, gunPod: true
     },
     biplane: {
-      name: 'Sperling Dr-2', desc: 'Offener Doppeldecker mit leichtem MG. Etwas schneller als der Raider.',
+      name: 'Sparrow Dr-2', desc: 'Open-cockpit biplane with a light machine gun. A little faster than the Raider.',
       price: 20, maxSpeed: 102, cruise: 74, stall: 24, takeoff: 30, accel: 16, grav: 24,
       pitchRate: 1.15, rollRate: 2.4, yawRate: 0.5, turn: 1.0, missions: ['passenger', 'small', 'shoot'], kind: 'prop',
       hp: 55, slots: 2, gunBase: { cd: 0.11, dmg: 10, ammo: 160, spread: 16, name: 'MG' }
     },
     jet: {
-      name: 'Gespenst PH-4', desc: 'Schneller Jäger mit Bordkanone. Raketen sind nachrüstbar.',
+      name: 'Wraith PH-4', desc: 'Fast fighter with an internal cannon. Missiles can be fitted.',
       price: 90, maxSpeed: 185, cruise: 130, stall: 55, takeoff: 72, accel: 38, grav: 30,
       pitchRate: 1.15, rollRate: 2.6, yawRate: 0.35, turn: 0.85, missions: ['small', 'shoot'], kind: 'jet',
-      hp: 80, slots: 3, gunBase: { cd: 0.08, dmg: 18, ammo: 260, spread: 12, name: 'KANONE' }, msl: [0, 2, 4, 8]
+      hp: 80, slots: 3, gunBase: { cd: 0.08, dmg: 18, ammo: 260, spread: 12, name: 'CANNON' }, msl: [0, 2, 4, 8]
     },
     stealth: {
-      name: 'Nachtfalke N-117', desc: 'Eckiger Tarnkappenjäger. Sehr schnell, ohne Waffen; interne Raketenschächte nachrüstbar.',
+      name: 'Nighthawk N-117', desc: 'Faceted stealth aircraft. Very fast, unarmed; internal missile bays can be fitted.',
       price: 230, maxSpeed: 235, cruise: 170, stall: 70, takeoff: 88, accel: 46, grav: 32,
       pitchRate: 1.1, rollRate: 2.4, yawRate: 0.3, turn: 0.85, missions: ['small'], kind: 'jet',
       hp: 70, slots: 3, msl: [0, 2, 4, 6]
     },
     huey: {
-      name: 'Huey UH-1', desc: 'Transporthubschrauber-Klassiker mit großem Laderaum. Schweben, drehen, überall landen.',
+      name: 'Huey UH-1', desc: 'Old transport helicopter with a large hold. Hovers, turns, lands anywhere.',
       price: 45, maxSpeed: 72, cruise: 54, maxFwd: 72, climb: 20, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true,
       hp: 100, slots: 8, gunPod: true, msl: [0, 4, 8, 12]
     },
     tiger: {
-      name: 'Tiger KH-9', desc: 'Kampfhubschrauber. Die Kanone folgt deiner Maus; Raketen nachrüstbar.',
+      name: 'Tiger KH-9', desc: 'Attack helicopter. The cannon follows the mouse; missiles can be fitted.',
       price: 130, maxSpeed: 88, cruise: 64, maxFwd: 88, climb: 24, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['shoot', 'small'], kind: 'prop', heli: true,
-      hp: 120, slots: 3, gunBase: { cd: 0.08, dmg: 16, ammo: 220, spread: 8, name: 'KANONE (Maus)', turret: true }, msl: [0, 4, 8, 14]
+      hp: 120, slots: 3, gunBase: { cd: 0.08, dmg: 16, ammo: 220, spread: 8, name: 'CANNON (mouse)', turret: true }, msl: [0, 4, 8, 14]
     },
     sr71: {
-      name: 'Schwarzvogel SR-71', desc: 'Extrem schnell. Leichte Kanone ab Werk; Raketen und Bomben nachrüstbar. Fliegt alle Auftragsarten.',
+      name: 'Blackbird SR-71', desc: 'Extremely fast. Light cannon as standard; missiles and bombs can be fitted. Flies every kind of contract.',
       price: 320, maxSpeed: 330, cruise: 250, stall: 85, takeoff: 100, accel: 60, grav: 36,
       pitchRate: 0.95, rollRate: 2.0, yawRate: 0.3, turn: 0.8, missions: ['passenger', 'small', 'large', 'shoot', 'bomb'], kind: 'jet',
-      hp: 130, slots: 6, gunBase: { cd: 0.07, dmg: 20, ammo: 260, spread: 10, name: 'KANONE' }, msl: [0, 4, 8, 12], bmb: [0, 3, 6, 10]
+      hp: 130, slots: 6, gunBase: { cd: 0.07, dmg: 20, ammo: 260, spread: 10, name: 'CANNON' }, msl: [0, 4, 8, 12], bmb: [0, 3, 6, 10]
     },
     bomber: {
-      name: 'Festung B-17', desc: 'Schwerer Bomber mit riesigem Frachtraum. Heckschütze und mehr Bomben nachrüstbar.',
+      name: 'Fortress B-17', desc: 'Heavy bomber with an enormous hold. Tail gunner and more bombs can be fitted.',
       price: 170, maxSpeed: 108, cruise: 78, stall: 36, takeoff: 44, accel: 10, grav: 22,
       pitchRate: 0.7, rollRate: 1.3, yawRate: 0.3, turn: 0.7, missions: ['large', 'bomb'], kind: 'bomber',
       hp: 220, slots: 14, bmb: [6, 12, 18, 24], gunnerUpg: true
     }
   };
   const MTYPES = {
-    passenger: { name: 'Passagier', desc: 'Ein einzelner Fahrgast. Er redet. Manchmal zu viel.' },
-    small: { name: 'Kleine Fracht', desc: 'Ein einzelnes Paket. Etwas darin ist warm.' },
-    large: { name: 'Große Fracht', desc: 'Schwere Kisten im Frachtraum. Niemand sagt, was drin ist.' },
-    shoot: { name: 'Abschuss', desc: 'Zerstöre 4 Stellungen mit Kanone, MG oder Raketen, dann zurück zum Flughafen.', targets: 4 },
-    bomb: { name: 'Bombardement', desc: 'Lösche 6 Stellungen aus der Luft aus, dann zurück zum Flughafen.', targets: 6 }
+    passenger: { name: 'Passenger', desc: 'A single passenger. Talks. Sometimes too much.' },
+    small: { name: 'Small Cargo', desc: 'A single parcel. Something inside is warm.' },
+    large: { name: 'Heavy Cargo', desc: 'Heavy crates in the hold. Nobody says what is inside.' },
+    shoot: { name: 'Strike', desc: 'Destroy 4 positions with cannon, machine gun or missiles, then return to the airfield.', targets: 4 },
+    bomb: { name: 'Bombing Run', desc: 'Erase 6 positions from the air, then return to the airfield.', targets: 6 }
   };
   const MREWARD = { passenger: 10, small: 10, large: 15, shoot: 20, bomb: 20 };
   const GB = 46; // Bombenfall
@@ -122,12 +122,12 @@
   const ITEMS = {};   // keine Verbrauchsgüter mehr
   const FLARES = { prop: 4, biplane: 4, huey: 8, tiger: 10, jet: 8, stealth: 6, bomber: 12, sr71: 10 };
   const GEAR = {
-    radar: { name: 'Radar', price: 60, desc: 'Radarschirm für das Cockpit.' },
-    horizon: { name: 'Künstlicher Horizont', price: 40, desc: 'Lage-Anzeige für Nick- und Rollwinkel.' },
-    gpws: { name: 'Bodenwarnsystem', price: 50, desc: 'Warnt vor Gelände und Wasser vor dir.' }
+    radar: { name: 'Radar', price: 60, desc: 'Radar scope for the cockpit.' },
+    horizon: { name: 'Artificial Horizon', price: 40, desc: 'Attitude display for pitch and roll.' },
+    gpws: { name: 'Ground Warning', price: 50, desc: 'Warns of terrain and water ahead.' }
   };
   const UPG_BASE = { gun: 40, missiles: 55, bombs: 50, gunner: 90, engine: 70, armor: 50, cargo: 35 };
-  const UPG_NAMES = { gun: 'Bordwaffe', missiles: 'Raketen', bombs: 'Bomben', gunner: 'Heckschütze', engine: 'Triebwerk', armor: 'Panzerung', cargo: 'Frachtraum' };
+  const UPG_NAMES = { gun: 'Gun', missiles: 'Missiles', bombs: 'Bombs', gunner: 'Tail Gunner', engine: 'Engine', armor: 'Armour', cargo: 'Hold' };
   const GUN_AM = [1, 1.6, 2.4, 3.4], GUN_DM = [1, 1.12, 1.25, 1.4], POD_AM = [0, 1, 1.8, 2.6], POD_DM = [0, 1, 1.15, 1.3];
   const effCache = {};
   const lvl = (key, id) => ((save.upg[key] || {})[id]) || 0;
@@ -226,117 +226,117 @@
   }
   const LINES = {
     radio: [
-      '…Tower an alle: bleibt über den Wolken. Landet nicht im Nebel…',
-      '…hört mich jemand? Es ist hinter mir. Es ist immer noch hinter mir…',
-      '…Leuchtfeuer bei Kilometer neun ausgefallen. Wiederhole: ausgefallen…',
-      '…Schneeschauer. Sicht null. Wer jetzt unten ist, bleibt unten…',
-      '…habt ihr auch die Gestalten am Boden gesehen? Sie drehen sich um…',
-      '…niemals gleichmäßig fliegen. Es lernt das Muster…',
-      '…zähl die Pistenlichter. Fehlt eins, ist es kein Flughafen. Schieß, bis es verschwindet…',
-      '…es ist größer als der Himmel. Ich kann es nicht mehr ansehen…',
-      '…lächelt es? Sagt mir, dass es nicht lächelt…',
-      '…wer auch immer ihr seid: dreht nicht nach Westen. Da ist nichts. Da war nie etwas…',
-      '…Funkdisziplin. Ich wiederhole: Funkdisziplin. Es hört mit…'
+      '…tower to all stations: stay above the cloud. Do not land in the fog…',
+      '…does anyone read? It is behind me. It is still behind me…',
+      '…beacon at kilometre nine is out. Repeat: out…',
+      '…snow showers. Visibility nil. Whoever is down now stays down…',
+      '…did anyone else see the figures on the ground? They turn around…',
+      '…never fly a steady line. It learns the pattern…',
+      '…count the runway lights. If one is missing, it is not an airfield. Fire until it is gone…',
+      '…it is larger than the sky. I cannot look at it any more…',
+      '…is it smiling? Tell me it is not smiling…',
+      '…whoever you are: do not turn west. There is nothing there. There never was…',
+      '…radio discipline. I repeat: radio discipline. It is listening…'
     ],
     echo: [
-      'Raider an Tower… Raider an Tower… ich lande gerade. Ich lande gerade. Ich bin schon gelandet.',
-      'Tower an dich: Wir haben dich gestern schon verabschiedet. Wer fliegt da?',
-      '…Position Frostfeld… nein… Position, die du nicht lesen kannst…',
-      'Hier ist dein Rufzeichen. Hier ist dein Rufzeichen. Hier ist dein Rufzeichen.',
-      '…ich sehe dein Flugzeug von hinten. Dreh dich nicht um…',
-      '…du bist zu früh. Alle sind zu früh…'
+      'Raider to tower… Raider to tower… landing now. Landing now. Already landed.',
+      'Tower: that aircraft was signed off yesterday. Who is flying it?',
+      '…position Frostfield… no… a position that cannot be read…',
+      'This is your call sign. This is your call sign. This is your call sign.',
+      '…your aircraft is visible from behind. Do not turn around…',
+      '…too early. Everyone is too early…'
     ],
     dock: [
-      'Tower: Du bist zurück. Das ging schnell. Zu schnell.',
-      'Tower: Wir haben dich schon landen sehen. Gestern. Und vorgestern.',
-      'Tower: Der Kaffee ist kalt. Er war es schon, als wir ihn gemacht haben.',
-      'Tower: Bleib nicht zu lange am Fenster stehen. Es sieht herein.',
-      'Tower: Draußen hat jemand dein Flugzeug gezählt. Es waren zwei.',
-      'Tower: Hast du das Läuten gehört? Wir haben keine Glocke.',
-      'Tower: Schön, dass du da bist. Wirklich. Bitte bleib.'
+      'Tower: back already. That was quick. Too quick.',
+      'Tower: this landing was logged before. Yesterday. And the day before.',
+      'Tower: the coffee is cold. It was cold when it was made.',
+      'Tower: nobody stands at the window for long here. It looks in.',
+      'Tower: someone outside counted the aircraft. There were two.',
+      'Tower: the bell was heard again. There is no bell here.',
+      'Tower: good to have someone here. Truly. Please stay.'
     ],
-    glitch: ['KEHR UM', 'NICHT LANDEN', 'ER IST VOR DIR', 'ZU LANGE HIER', 'DU WARST SCHON HIER', 'SIEH NICHT HIN', 'HÖHE: UNBEKANNT', 'LÄCHELN'],
+    glitch: ['TURN BACK', 'DO NOT LAND', 'IT IS AHEAD', 'TOO LONG HERE', 'YOU WERE HERE BEFORE', 'DO NOT LOOK', 'ALTITUDE: UNKNOWN', 'SMILE'],
   };
   const TALK = {
     passenger: [
       [
-        'Ich fliege nicht gern nachts, aber hier ist es nie richtig hell.',
-        'Siehst du die Lichter unter uns? Dort wohnt doch niemand.',
-        'Meine Mutter sagte, im Nebel soll man nicht winken.',
-        'Schön ruhig hier. Ist es immer so ruhig?',
-        'Hast du auch das Gefühl, wir fliegen im Kreis? Nur größer.'
+        'I do not like flying at night. But it is never really light here.',
+        'Those lights below us. Nobody lives down there.',
+        'My mother said one should never wave into the fog.',
+        'Quiet up here. Is it always this quiet?',
+        'It feels as if we are flying in a circle. Only a larger one.'
       ],
       [
-        'Ich glaube, wir werden begleitet.',
-        'Mein Vater ist hier irgendwo verschwunden. Im Nebel. Er hat noch gewunken.',
-        'Bitte nicht tiefer. Da unten steht jemand und sieht uns nach.',
-        'Hörst du das Atmen? Es kommt nicht von mir.',
-        'Warum bist du nicht erschrocken? Du siehst aus, als hättest du es schon oft getan.',
-        'Mein Ticket hat sich verändert. Da steht jetzt dein Name.'
+        'I think we have company.',
+        'My father disappeared somewhere around here. In the fog. He was still waving.',
+        'Not lower, please. Someone is standing down there, watching us go.',
+        'That breathing. It is not mine.',
+        'The pilot does not flinch. As if this has happened many times before.',
+        'My ticket has changed. It has the pilot\'s name on it now.'
       ],
       [
-        'Du hast mich nie nach meinem Namen gefragt. Das war klug.',
-        'Ich muss gar nicht ankommen. Es reicht, dass du fliegst.',
-        'Danke fürs Mitnehmen. Ich war so lange allein da draußen.',
-        'Dreh dich nicht um. Es sitzt jetzt neben mir.',
-        'Ich steige gleich aus. Ganz sicher. Nur nicht dort, wo du denkst.'
+        'Nobody asked my name. That was wise.',
+        'I do not need to arrive. It is enough that someone is flying.',
+        'Thank you for taking me. I was out there alone for so long.',
+        'Do not turn around. It is sitting next to me now.',
+        'I will get off soon. Certainly. Just not where anyone expects.'
       ]
     ],
     small: [
       [
-        'Das Paket klopft. Zweimal. Dann Stille.',
-        'Etwas im Paket ist wärmer als der Rest der Kabine.',
-        'Auf dem Paket klebt dein Name. In deiner Handschrift.',
-        'Das Paket riecht nach nassem Laub und Kupfer.'
+        'The parcel knocks. Twice. Then silence.',
+        'Something in the parcel is warmer than the rest of the cabin.',
+        'The label carries the pilot\'s name. In the pilot\'s own handwriting.',
+        'The parcel smells of wet leaves and copper.'
       ],
       [
-        'Das Paket ist leichter als vorhin. Wie ist das möglich?',
-        'Das Klebeband hat sich von innen gewölbt.',
-        'Im Paket tickt es. Es ist kein Wecker. Es ist ein Zählen.',
-        'Du hast das Paket auf den Sitz gelegt. Jetzt liegt es auf dem Boden, dir zugewandt.',
-        'Aus dem Paket kommt ein Summen. Es ist die Melodie, die du gerade nicht aus dem Kopf bekommst.'
+        'The parcel is lighter than before. That should not be possible.',
+        'The tape bulges outward. From the inside.',
+        'Something ticks in the parcel. Not a clock. A count.',
+        'The parcel was placed on the seat. Now it lies on the floor, facing the cockpit.',
+        'A humming comes from the parcel. The same tune the pilot cannot stop hearing.'
       ],
       [
-        'Das Paket ist ruhig. Ganz ruhig. Wie ein Tier, das wartet.',
-        'Das Paket ist offen. Es war nie leer.',
-        'Etwas Kleines kratzt am Fenster. Von innen.',
-        'Das Paket ist kalt geworden. Jetzt wartet es nicht mehr.'
+        'The parcel is still. Very still. Like an animal that waits.',
+        'The parcel is open. It was never empty.',
+        'Something small scratches at the window. From the inside.',
+        'The parcel has gone cold. It is no longer waiting.'
       ]
     ],
     large: [
       [
-        'Die Kisten sind kalt. Zu kalt, um nur Metall zu sein.',
-        'Der Ladungsgurt hat sich von selbst gelockert.',
-        'Im Frachtraum scharrt etwas, ganz leise, wie Fingernägel auf Holz.',
-        'Das Gewicht stimmt nicht. Es ist mehr an Bord, als du geladen hast.',
-        'Auf dem Frachtbrief steht kein Absender. Nur eine Zahl, die jede Minute eine andere ist.'
+        'The crates are cold. Too cold to be only metal.',
+        'The cargo strap has loosened by itself.',
+        'Something scrapes in the hold, very softly, like fingernails on wood.',
+        'The weight is wrong. There is more on board than was loaded.',
+        'The manifest has no sender. Only a number that changes every minute.'
       ],
       [
-        'Die große Kiste hat sich bewegt. Nicht gerutscht. Bewegt.',
-        'Etwas im Frachtraum atmet im Takt deines Herzens.',
-        'Kiste drei ist jetzt näher an der Cockpittür als vorhin.',
-        'Die Maschine wird schwerer, obwohl nichts hinzukommt.',
-        'Es klopft von innen. Dreimal. Dann wartet es auf Antwort.',
-        'Die Kisten flüstern deinen Namen. In deiner Stimme.',
-        'Etwas rutscht über den Boden. Von hinten nach vorn. Ganz langsam.'
+        'The large crate has moved. Not slid. Moved.',
+        'Something in the hold breathes in time with the pilot\'s heart.',
+        'Crate three is closer to the cockpit door than it was.',
+        'The aircraft grows heavier, though nothing is added.',
+        'A knock from inside. Three times. Then it waits for an answer.',
+        'The crates whisper the pilot\'s name. In the pilot\'s voice.',
+        'Something slides across the floor. From the back to the front. Very slowly.'
       ],
       [
-        'Der Frachtraum ist still geworden. Das ist schlimmer.',
-        'Die Kistendeckel stehen offen. Du hast nicht gesehen, wie.',
-        'Hinter dir kaut jemand. Langsam. Zufrieden.',
-        'Die Kisten sind leer. Aber das Gewicht ist geblieben.',
-        'Bring es nur nach unten. Es muss nur nach unten.'
+        'The hold has gone quiet. That is worse.',
+        'The crate lids are open. Nobody saw how.',
+        'Behind the cockpit, something is chewing. Slowly. Contentedly.',
+        'The crates are empty. The weight remains.',
+        'Just bring it down. It only needs to come down.'
       ]
     ],
     shoot: [
-      ['Zielgebiet voraus. Rote Lichter im Nebel – haltet euch daran fest.', 'Die Stellungen sind nicht besetzt. Sie waren es nie.', 'Dein Ziel hat deine Maschine schon gezeichnet. Von oben.'],
-      ['Ich habe die Stellung gesehen. Sie hatte Fenster. Hinter den Fenstern stand jemand.', 'Jede Stellung, die fällt, wird woanders wieder aufgebaut. Ich habe nachgezählt.', 'Die roten Lichter blinken im Takt deiner Atmung.'],
-      ['Es ist egal, was du zerstörst. Es sieht trotzdem zu.', 'Das Feuer wärmt. Nur deshalb bist du noch hier.', 'Wenn du zurückkommst, sind sie wieder da. Und freuen sich.']
+      ['Target area ahead. Red lights in the fog. Hold on to them.', 'The positions are not manned. They never were.', 'The target has already drawn this aircraft. From above.'],
+      ['The position had windows. Someone stood behind them.', 'Every position that falls is rebuilt somewhere else. Someone has counted.', 'The red lights blink in time with the pilot\'s breathing.'],
+      ['It does not matter what is destroyed. It watches all the same.', 'The fire is warm. That is the only reason anyone is still here.', 'On the way back, they will be there again. Pleased.']
     ],
     bomb: [
-      ['Zielgebiet voraus. Rote Lichter im Nebel – haltet euch daran fest.', 'Die Stellungen sind nicht besetzt. Sie waren es nie.', 'Die Bomben sind schwerer als geladen. Frag nicht, warum.'],
-      ['Die Bomben fallen leiser, als sie sollten, als würde etwas sie auffangen.', 'Jede Stellung, die fällt, wird woanders wieder aufgebaut. Ich habe nachgezählt.', 'Etwas im Bombenschacht schaut nach unten. Mit dir.'],
-      ['Es ist egal, was du zerstörst. Es sieht trotzdem zu.', 'Das Feuer wärmt. Nur deshalb bist du noch hier.', 'Der Schacht ist leer. Das Klicken kommt trotzdem von dort.']
+      ['Target area ahead. Red lights in the fog. Hold on to them.', 'The positions are not manned. They never were.', 'The bombs weigh more than when they were loaded. Nobody asks why.'],
+      ['The bombs fall more quietly than they should, as if something catches them.', 'Every position that falls is rebuilt somewhere else. Someone has counted.', 'Something in the bomb bay is looking down. Alongside the pilot.'],
+      ['It does not matter what is destroyed. It watches all the same.', 'The fire is warm. That is the only reason anyone is still here.', 'The bay is empty. The clicking still comes from there.']
     ]
   };
   let ambTimer = 40, talkT = 8;
@@ -346,7 +346,7 @@
     const frac = Math.max(0, Math.min(1, 1 - d / Math.max(1, mission.dist)));
     const stage = frac < 0.33 ? 0 : frac < 0.7 ? 1 : 2;
     const arr = TALK[mission.type][stage];
-    const who = mission.type === 'passenger' ? 'PASSAGIER' : (mission.type === 'small' || mission.type === 'large') ? 'FRACHTRAUM' : 'FUNK';
+    const who = mission.type === 'passenger' ? 'PASSENGER' : (mission.type === 'small' || mission.type === 'large') ? 'HOLD' : 'RADIO';
     say(bagPick(mission.type + stage, arr), who, 6.5);
     if ((mission.type === 'small' || mission.type === 'large') && Math.random() < 0.55) setTimeout(() => Snd.knock(), 900 + Math.random() * 1500);
   }
@@ -358,15 +358,15 @@
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
     if (e.code === 'KeyC') cockpit = !cockpit;
-    if (e.code === 'KeyY') { invertY = !invertY; say('Steuerung ' + (invertY ? 'invertiert' : 'normal'), 'SYSTEM', 2); }
+    if (e.code === 'KeyY') { invertY = !invertY; say('Controls ' + (invertY ? 'inverted' : 'normal'), 'SYSTEM', 2); }
     if (e.code === 'KeyG' && started) { const w = $('fullmapWrap'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) { drawFull(); fullT = 0; } }
     if (e.code === 'KeyM' && started) { showMap = !showMap; $('bigmapWrap').classList.toggle('hidden', !showMap); }
     if ((e.code === 'KeyP' || e.code === 'Escape') && started && !(e.code === 'Escape' && document.pointerLockElement)) togglePause();
     if (e.code === 'KeyV') { look.y = 0; look.p = 0; }
-    if (e.code === 'KeyH' && started) { $('title').classList.toggle('hidden'); $('btnStart').textContent = 'WEITER'; }
+    if (e.code === 'KeyH' && started) { $('title').classList.toggle('hidden'); $('btnStart').textContent = 'CONTINUE'; }
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
     const gk = { Digit1: 'radar', Digit2: 'horizon', Digit3: 'gpws' }[e.code];
-    if (gk && started && save.gear[gk]) { save.gearOff[gk] = !save.gearOff[gk]; persist(); say(GEAR[gk].name + (save.gearOff[gk] ? ' aus' : ' an'), 'SYSTEM', 1.8); }
+    if (gk && started && save.gear[gk]) { save.gearOff[gk] = !save.gearOff[gk]; persist(); say(GEAR[gk].name + (save.gearOff[gk] ? ' off' : ' on'), 'SYSTEM', 1.8); }
     if (e.code === 'KeyR' && mode === 'flying') fireMissile();
     if (e.code === 'KeyB' && mode === 'flying') dropBomb();
   });
@@ -505,18 +505,18 @@
   /* ----- Menü ----- */
   const upgEffect = (key, id, l) => {
     const b = PLANES[key];
-    if (id === 'gun') return b.gunBase ? 'Munition ×' + GUN_AM[l] + ' · Schaden ×' + GUN_DM[l] : 'MG-Pod: ' + Math.round(120 * POD_AM[l]) + ' Schuss, Schaden ' + (9 * POD_DM[l]).toFixed(0);
-    if (id === 'missiles') return b.msl[l] + ' Raketen';
-    if (id === 'bombs') return b.bmb[l] + ' Bomben';
-    if (id === 'gunner') return 'Automatischer Heckschütze';
-    if (id === 'engine') return '+' + (l * 6) + ' % Tempo';
-    if (id === 'armor') return '+' + Math.round(([1, 1.25, 1.5, 1.8][l] - 1) * 100) + ' % Hülle';
+    if (id === 'gun') return b.gunBase ? 'Ammo ×' + GUN_AM[l] + ' · Damage ×' + GUN_DM[l] : 'Gun pod: ' + Math.round(120 * POD_AM[l]) + ' rounds, damage ' + (9 * POD_DM[l]).toFixed(0);
+    if (id === 'missiles') return b.msl[l] + ' missiles';
+    if (id === 'bombs') return b.bmb[l] + ' bombs';
+    if (id === 'gunner') return 'Automatic tail gunner';
+    if (id === 'engine') return '+' + (l * 6) + ' % speed';
+    if (id === 'armor') return '+' + Math.round(([1, 1.25, 1.5, 1.8][l] - 1) * 100) + ' % hull';
     return '+' + [0, 1, 2, 4][l] + ' Inventar-Slots';
   };
   function statsBox(key) {
     const e = eff(key), b = PLANES[key];
-    return '<div id="hvStats"><h3>' + b.name + '</h3><div>Reisetempo ' + Math.round(e.cruise * 3) + ' km/h · Höchst ' + Math.round(e.maxSpeed * 3) + '</div><div>Hülle ' + e.maxHp + ' · Inventar ' + e.slots + ' Slots</div>' +
-      '<div>Bordwaffe: ' + (e.gun ? e.gun.name + ' ' + e.gun.ammo + ' Schuss' : '—') + '</div><div>Raketen: ' + (e.missiles || '—') + ' · Bomben: ' + (e.bombs || '—') + (e.gunner ? ' · Heckschütze' : '') + '</div>' +
+    return '<div id="hvStats"><h3>' + b.name + '</h3><div>Cruise ' + Math.round(e.cruise * 3) + ' km/h · Max ' + Math.round(e.maxSpeed * 3) + '</div><div>Hull ' + e.maxHp + ' · Inventory ' + e.slots + ' slots</div>' +
+      '<div>Gun: ' + (e.gun ? e.gun.name + ' ' + e.gun.ammo + ' rounds' : '—') + '</div><div>Missiles: ' + (e.missiles || '—') + ' · Bombs: ' + (e.bombs || '—') + (e.gunner ? ' · Tail gunner' : '') + '</div>' +
       '<div style="opacity:.7;margin-top:4px">' + b.missions.map((m) => MTYPES[m].name).join(', ') + '</div></div>';
   }
   function renderMenu() {
@@ -526,56 +526,56 @@
     el.classList.toggle('hv', hv); document.body.classList.toggle('hv', hv);
     const prevKey = hvKey || P.key;
     if (hv) hangarShow(prevKey);
-    let h = '<div class="panel"><div class="top"><h2>' + ap.name.toUpperCase() + '</h2><div><span style="color:#f1d36a">● ' + save.coins + '</span> &nbsp; ' + spec().name + ' &nbsp; HÜLLE ' + Math.round(P.hp) + '/' + P.maxHp +
+    let h = '<div class="panel"><div class="top"><h2>' + ap.name.toUpperCase() + '</h2><div><span style="color:#f1d36a">● ' + save.coins + '</span> &nbsp; ' + spec().name + ' &nbsp; HULL ' + Math.round(P.hp) + '/' + P.maxHp +
       '</div></div>';
     if (menuNote) h += '<div class="card sel"><div>' + menuNote + '</div></div>';
     const tb = (id, n) => '<button data-a="tab" data-v="' + id + '" class="' + (menuTab === id ? 'on' : '') + '">' + n + '</button>';
-    h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button></div><div class="tabs">' + tb('jobs', 'AUFTRÄGE') + tb('hangar', 'HANGAR') + tb('shop', 'SHOP') + tb('inv', 'INVENTAR') + '<button data-a="go">STARTEN ▶</button></div>';
+    h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button></div><div class="tabs">' + tb('jobs', 'CONTRACTS') + tb('hangar', 'HANGAR') + tb('shop', 'SHOP') + tb('inv', 'INVENTORY') + '<button data-a="go">TAKE OFF ▶</button></div>';
     if (menuTab === 'jobs') {
       if (mission) {
         const mt = MTYPES[mission.type];
-        h += '<div class="card sel"><div><h3>Aktiver Auftrag: ' + mt.name + ' → ' + mission.dest.name + '</h3><small>' + mt.desc + ' · ' + (mission.dist / 1000).toFixed(1) + ' km' +
-          (mission.total ? ' · Ziele übrig: ' + targetsLeft() + '/' + mission.total : '') + '</small></div><button data-a="abort">ABBRECHEN</button></div>';
+        h += '<div class="card sel"><div><h3>Active contract: ' + mt.name + ' → ' + mission.dest.name + '</h3><small>' + mt.desc + ' · ' + (mission.dist / 1000).toFixed(1) + ' km' +
+          (mission.total ? ' · targets left: ' + targetsLeft() + '/' + mission.total : '') + '</small></div><button data-a="abort">ABANDON</button></div>';
       } else {
         const offers = makeOffers(ap, P.key);
-        if (!offers.length) h += '<div class="card"><div>Keine Aufträge für dieses Flugzeug. Rüste Waffen nach (Shop).</div></div>';
+        if (!offers.length) h += '<div class="card"><div>No contracts for this aircraft. Weapons can be fitted in the shop.</div></div>';
         const free = freeSlots(P.key);
         offers.forEach((o, i) => {
           const mt = MTYPES[o.type], need = CARGO_NEED[o.type], bad = free < need;
-          h += '<div class="card"><div><h3>' + mt.name + ' → ' + o.dest.name + '</h3><small>' + mt.desc + '<br>' + (o.dist / 1000).toFixed(1) + ' km · ca. ' + o.minutes.toFixed(1).replace('.', ',') + ' Min · kein Zeitlimit' + (need ? ' · braucht ' + need + ' Slot' + (need > 1 ? 's' : '') : '') + '</small></div>' +
-            '<div class="row"><span class="rw">● ' + MREWARD[o.type] + '</span><button data-a="take" data-v="' + i + '"' + (bad ? ' disabled title="Inventar voll"' : '') + '>' + (bad ? 'ZU VOLL' : 'ANNEHMEN') + '</button></div></div>';
+          h += '<div class="card"><div><h3>' + mt.name + ' → ' + o.dest.name + '</h3><small>' + mt.desc + '<br>' + (o.dist / 1000).toFixed(1) + ' km · approx. ' + o.minutes.toFixed(1) + ' min · no time limit' + (need ? ' · needs ' + need + ' slot' + (need > 1 ? 's' : '') : '') + '</small></div>' +
+            '<div class="row"><span class="rw">● ' + MREWARD[o.type] + '</span><button data-a="take" data-v="' + i + '"' + (bad ? ' disabled title="Inventory full"' : '') + '>' + (bad ? 'TOO FULL' : 'ACCEPT') + '</button></div></div>';
         });
       }
     } else if (menuTab === 'hangar') {
-      h += '<div class="hint2">Karte anklicken, um das Flugzeug in der Halle anzusehen.</div>';
+      h += '<div class="hint2">Click a card to view the aircraft in the hangar.</div>';
       for (const k of Object.keys(PLANES).sort((a, b) => PLANES[a].price - PLANES[b].price)) {
         const p = PLANES[k], e = eff(k), owned = save.owned[k], active = P.key === k;
         const blocked = (mission && !active) || (menuAp.heliOnly && !p.heli);
-        h += '<div class="card ' + (active ? 'sel' : '') + (prevKey === k ? ' view' : '') + '" data-view="' + k + '"><div><h3>' + p.name + '</h3><small>' + p.desc + '<br>Hülle ' + e.maxHp + ' · Inventar ' + e.slots + ' · Tempo ' + Math.round(e.cruise * 3) + ' km/h</small></div><div class="row">' +
-          (owned ? (active ? '<span>AKTIV</span>' : '<button data-a="pick" data-v="' + k + '"' + (blocked ? ' disabled' : '') + '>WÄHLEN</button>')
-            : '<span class="rw">● ' + p.price + '</span><button data-a="buy" data-v="' + k + '"' + (save.coins < p.price ? ' disabled' : '') + '>KAUFEN</button>') + '</div></div>';
+        h += '<div class="card ' + (active ? 'sel' : '') + (prevKey === k ? ' view' : '') + '" data-view="' + k + '"><div><h3>' + p.name + '</h3><small>' + p.desc + '<br>Hull ' + e.maxHp + ' · Inventory ' + e.slots + ' · Speed ' + Math.round(e.cruise * 3) + ' km/h</small></div><div class="row">' +
+          (owned ? (active ? '<span>ACTIVE</span>' : '<button data-a="pick" data-v="' + k + '"' + (blocked ? ' disabled' : '') + '>SELECT</button>')
+            : '<span class="rw">● ' + p.price + '</span><button data-a="buy" data-v="' + k + '"' + (save.coins < p.price ? ' disabled' : '') + '>BUY</button>') + '</div></div>';
       }
-      if (mission) h += '<small style="opacity:.6">Flugzeugwechsel ist während eines Auftrags gesperrt.</small>';
+      if (mission) h += '<small style="opacity:.6">Aircraft cannot be changed during a contract.</small>';
     } else if (menuTab === 'shop') {
-      h += '<h4>AUSRÜSTUNG (für alle Flugzeuge)</h4>';
-      for (const id in GEAR) { const g = GEAR[id], own = save.gear[id]; h += '<div class="card"><div><h3>' + g.name + '</h3><small>' + g.desc + '</small></div><div class="row">' + (own ? '<span style="opacity:.7">' + (gearOn(id) ? 'AN' : 'AUS') + '</span><button data-a="gtoggle" data-v="' + id + '">' + (gearOn(id) ? 'ABSCHALTEN' : 'EINSCHALTEN') + '</button>' : '<span class="rw">● ' + g.price + '</span><button data-a="gear" data-v="' + id + '"' + (save.coins < g.price ? ' disabled' : '') + '>KAUFEN</button>') + '</div></div>'; }
-      h += '<h4>UMBAUTEN für ' + spec().name + '</h4>';
+      h += '<h4>EQUIPMENT (all aircraft)</h4>';
+      for (const id in GEAR) { const g = GEAR[id], own = save.gear[id]; h += '<div class="card"><div><h3>' + g.name + '</h3><small>' + g.desc + '</small></div><div class="row">' + (own ? '<span style="opacity:.7">' + (gearOn(id) ? 'ON' : 'OFF') + '</span><button data-a="gtoggle" data-v="' + id + '">' + (gearOn(id) ? 'SWITCH OFF' : 'SWITCH ON') + '</button>' : '<span class="rw">● ' + g.price + '</span><button data-a="gear" data-v="' + id + '"' + (save.coins < g.price ? ' disabled' : '') + '>BUY</button>') + '</div></div>'; }
+      h += '<h4>UPGRADES for ' + spec().name + '</h4>';
       for (const u of upgradesFor(P.key)) {
         const l = lvl(P.key, u.id), full = l >= u.max, c = full ? 0 : upgCost(P.key, u.id, l);
-        h += '<div class="card"><div><h3>' + (u.id === 'gun' && PLANES[P.key].gunPod ? 'MG-Pod' : UPG_NAMES[u.id]) + ' <small>Stufe ' + l + '/' + u.max + '</small></h3><small>' + (l ? 'Jetzt: ' + upgEffect(P.key, u.id, l) : 'Nicht verbaut') + (full ? '' : '<br>Nächste Stufe: ' + upgEffect(P.key, u.id, l + 1)) + '</small></div><div class="row">' +
-          (full ? '<span>MAX</span>' : '<span class="rw">● ' + c + '</span><button data-a="upg" data-v="' + u.id + '"' + (save.coins < c ? ' disabled' : '') + '>EINBAUEN</button>') + '</div></div>';
+        h += '<div class="card"><div><h3>' + (u.id === 'gun' && PLANES[P.key].gunPod ? 'Gun pod' : UPG_NAMES[u.id]) + ' <small>Level ' + l + '/' + u.max + '</small></h3><small>' + (l ? 'Now: ' + upgEffect(P.key, u.id, l) : 'Not fitted') + (full ? '' : '<br>Next level: ' + upgEffect(P.key, u.id, l + 1)) + '</small></div><div class="row">' +
+          (full ? '<span>MAX</span>' : '<span class="rw">● ' + c + '</span><button data-a="upg" data-v="' + u.id + '"' + (save.coins < c ? ' disabled' : '') + '>FIT</button>') + '</div></div>';
       }
     } else {
       const e = spec(), inv = invOf(P.key), used = usedSlots(P.key), cargo = mission ? CARGO_NEED[mission.type] : 0;
-      h += '<h4>INVENTAR – ' + e.name + ' (' + (used + cargo) + '/' + e.slots + ' Slots)</h4><div class="slots">';
+      h += '<h4>INVENTORY – ' + e.name + ' (' + (used + cargo) + '/' + e.slots + ' slots)</h4><div class="slots">';
       let n = 0;
       for (const id in inv) { const st = Math.ceil(inv[id] / ITEMS[id].stack); for (let i = 0; i < st; i++) { const c = Math.min(ITEMS[id].stack, inv[id] - i * ITEMS[id].stack); h += '<div class="slot full"><b>' + ITEMS[id].name.split(' ')[0] + '</b><span>' + c + '</span></div>'; n++; } }
-      for (let i = 0; i < cargo; i++) { h += '<div class="slot cargo"><b>FRACHT</b></div>'; n++; }
+      for (let i = 0; i < cargo; i++) { h += '<div class="slot cargo"><b>CARGO</b></div>'; n++; }
       for (; n < e.slots; n++) h += '<div class="slot"></div>';
       h += '</div>';
-      if (mission) h += '<small style="opacity:.7">Auftragsfracht belegt ' + cargo + ' Slot(s).</small>';
-      for (const id in inv) h += '<div class="card"><div><h3>' + ITEMS[id].name + ' × ' + inv[id] + '</h3><small>' + ITEMS[id].desc + '</small></div><button data-a="drop" data-v="' + id + '">1 ABLEGEN</button></div>';
-      if (!Object.keys(inv).length) h += '<div class="card"><div>Hier liegt nur deine Auftragsfracht. Sonst ist der Laderaum leer.</div></div>';
+      if (mission) h += '<small style="opacity:.7">Contract cargo occupies ' + cargo + ' slot(s).</small>';
+      for (const id in inv) h += '<div class="card"><div><h3>' + ITEMS[id].name + ' × ' + inv[id] + '</h3><small>' + ITEMS[id].desc + '</small></div><button data-a="drop" data-v="' + id + '">DROP 1</button></div>';
+      if (!Object.keys(inv).length) h += '<div class="card"><div>Only the contract cargo is here. Otherwise the hold is empty.</div></div>';
     }
     h += '</div>';
     if (hv) h += statsBox(prevKey);
@@ -593,13 +593,13 @@
     if (a === 'tab') { menuTab = v; menuNote = ''; renderMenu(); }
     else if (a === 'go') { closeMenu(); undock(); }
     else if (a === 'dev') { save.coins += 500; persist(); Snd.coin(); updateCoins(); renderMenu(); }
-    else if (a === 'abort') { clearMission(); menuNote = 'Auftrag abgebrochen.'; renderMenu(); }
-    else if (a === 'take') { if (freeSlots(P.key) < CARGO_NEED[makeOffers(menuAp, P.key)[+v].type]) { menuNote = 'Nicht genug freie Slots im Inventar.'; renderMenu(); return; } const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
-    else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); hvKey = v; menuNote = p.name + ' gekauft. Mit „Wählen“ aktivieren.'; updateCoins(); renderMenu(); } }
+    else if (a === 'abort') { clearMission(); menuNote = 'Contract abandoned.'; renderMenu(); }
+    else if (a === 'take') { if (freeSlots(P.key) < CARGO_NEED[makeOffers(menuAp, P.key)[+v].type]) { menuNote = 'Not enough free inventory slots.'; renderMenu(); return; } const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
+    else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); hvKey = v; menuNote = p.name + ' purchased. Use SELECT to fly it.'; updateCoins(); renderMenu(); } }
     else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); hvKey = v; P.vel.set(0, 0, 0); P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
-    else if (a === 'gtoggle') { save.gearOff[v] = !save.gearOff[v]; persist(); menuNote = GEAR[v].name + (save.gearOff[v] ? ' abgeschaltet.' : ' eingeschaltet.'); renderMenu(); }
-    else if (a === 'gear') { const g = GEAR[v]; if (save.coins >= g.price) { save.coins -= g.price; save.gear[v] = true; persist(); Snd.coin(); updateCoins(); menuNote = g.name + ' eingebaut.'; renderMenu(); } }
-    else if (a === 'upg') { const l = lvl(P.key, v); const c = upgCost(P.key, v, l); if (save.coins >= c) { save.coins -= c; (save.upg[P.key] = save.upg[P.key] || {})[v] = l + 1; Snd.coin(); updateCoins(); refreshStats(); menuNote = UPG_NAMES[v] + ' Stufe ' + (l + 1) + ' eingebaut.'; renderMenu(); } }
+    else if (a === 'gtoggle') { save.gearOff[v] = !save.gearOff[v]; persist(); menuNote = GEAR[v].name + (save.gearOff[v] ? ' switched off.' : ' switched on.'); renderMenu(); }
+    else if (a === 'gear') { const g = GEAR[v]; if (save.coins >= g.price) { save.coins -= g.price; save.gear[v] = true; persist(); Snd.coin(); updateCoins(); menuNote = g.name + ' installed.'; renderMenu(); } }
+    else if (a === 'upg') { const l = lvl(P.key, v); const c = upgCost(P.key, v, l); if (save.coins >= c) { save.coins -= c; (save.upg[P.key] = save.upg[P.key] || {})[v] = l + 1; Snd.coin(); updateCoins(); refreshStats(); menuNote = UPG_NAMES[v] + ' level ' + (l + 1) + ' fitted.'; renderMenu(); } }
     else if (a === 'drop') { const inv = invOf(P.key); if (inv[v]) { inv[v]--; if (!inv[v]) delete inv[v]; persist(); renderMenu(); } }
   });
   function undock() {
@@ -611,13 +611,13 @@
     cr.active = false; cr.cool = 110 + Math.random() * 90; cr.mesh.visible = false; clearEvents();
     let note = '';
     if (mission && mission.dest.id === ap.id) {
-      if (targetsLeft() > 0) note = 'Du bist am Ziel-Flughafen, aber es sind noch ' + targetsLeft() + ' Stellungen übrig.';
+      if (targetsLeft() > 0) note = 'The destination is reached, but ' + targetsLeft() + ' positions remain.';
       else {
         const rew = MREWARD[mission.type]; save.coins += rew; save.counter++; persist(); Snd.coin(); updateCoins();
-        note = 'AUFTRAG ABGESCHLOSSEN: ' + MTYPES[mission.type].name + ' · +' + rew + ' Coins';
+        note = 'CONTRACT COMPLETE: ' + MTYPES[mission.type].name + ' · +' + rew + ' coins';
         clearMission();
       }
-    } else if (mission) note = 'Dein Auftrag führt nach ' + mission.dest.name + '.';
+    } else if (mission) note = 'The contract leads to ' + mission.dest.name + '.';
     menuTab = 'jobs';
     if (Math.random() < 0.75) note += (note ? '<br>' : '') + '<i style="opacity:.75">' + bagPick('dock', LINES.dock) + '</i>';
     openMenu(ap, note);
@@ -713,14 +713,14 @@
   }
   function fireFlare() {
     if (P.flareCd > 0 || mode !== 'flying') return;
-    if (P.flares <= 0) { say('Keine Leuchtfackeln mehr.', 'SYSTEM', 2); return; }
+    if (P.flares <= 0) { say('No flares left.', 'SYSTEM', 2); return; }
     P.flares--;
     P.flareCd = 5;
     const g = Models.glowSprite(0xffe0a0, 90); g.position.copy(P.pos).addScaledVector(forward(new THREE.Vector3()), -12);
     scene.add(g);
     flares.push({ g, v: forward(new THREE.Vector3()).multiplyScalar(P.speed * 0.4).add(new THREE.Vector3(0, -6, 0)), t: 0 });
     Snd.flare();
-    if (cr.active) say('Es dreht sich zum Licht…', '', 2.5);
+    if (cr.active) say('It turns toward the light…', '', 2.5);
   }
   function mimicHit(x, y, z, dmg, band) {
     for (const ap of World.airportsNear(x, z, 700)) {
@@ -730,7 +730,7 @@
       if (Math.abs(along) < 540 && Math.abs(lat) < 170 && y < ap.h + band && y > ap.h - 40) {
         const first = ap.hp === undefined;
         ap.hp = (first ? 400 : ap.hp) - dmg;
-        if (first && ap.hp > 0) say('Die Piste zuckt unter dem Beschuss…', '', 3);
+        if (first && ap.hp > 0) say('The runway twitches under the fire…', '', 3);
         if (ap.hp <= 0) killMimic(ap);
         return true;
       }
@@ -741,7 +741,7 @@
     ap.gone = true;
     explode(new THREE.Vector3(ap.x, ap.h + 6, ap.z), 90, true);
     Snd.scare();
-    say('Die Piste schreit auf – und löst sich im Nebel auf.', '', 5);
+    say('The runway screams, and dissolves into the fog.', '', 5);
     if (eat && eat.ap === ap) eat = null;
   }
   const boomGeo = new THREE.IcosahedronGeometry(1, 1);
@@ -763,14 +763,14 @@
       t.mesh.scale.y = 0.35; t.mesh.userData.lamp.visible = false; t.mesh.userData.glow.visible = false;
       explode(t.pos.clone().add(new THREE.Vector3(0, 6, 0)), 45, true);
       const left = targetsLeft();
-      if (left === 0) say('Alle Stellungen zerstört. Zurück nach ' + mission.dest.name + '.', 'BORDFUNK', 6);
-      else say('Stellung vernichtet. Noch ' + left + ' übrig.', 'BORDFUNK', 3);
+      if (left === 0) say('All positions destroyed. Return to ' + mission.dest.name + '.', 'INTERCOM', 6);
+      else say('Position destroyed. ' + left + ' remaining.', 'INTERCOM', 3);
     }
   }
   function damageCreature(d) {
-    if (cr.mode === 'pass') { cr.mode = 'hunt'; cr.dir.copy(P.pos).sub(cr.pos).normalize(); say('Es hat dich bemerkt.', '', 3.5); }
+    if (cr.mode === 'pass') { cr.mode = 'hunt'; cr.dir.copy(P.pos).sub(cr.pos).normalize(); say('It has noticed the aircraft.', '', 3.5); }
     cr.hp -= d; cr.hit = 0.5;
-    if (cr.hp <= 0 && cr.mode !== 'retreat') { cr.mode = 'retreat'; say('Es schreit – und weicht zurück.', '', 4); Snd.scare(); }
+    if (cr.hp <= 0 && cr.mode !== 'retreat') { cr.mode = 'retreat'; say('It screams, and draws back.', '', 4); Snd.scare(); }
   }
   const _a = new THREE.Vector3(), _b = new THREE.Vector3();
   function segHitsSphere(p0, p1, c, r) {
@@ -850,8 +850,8 @@
     }
     cr.active = true; cr.mode = pass ? 'pass' : 'hunt'; cr.age = 0; cr.gunnerMsg = false; cr.hp = cr.maxHp = cr.maxHp * 1.0; cr.hp = cr.maxHp; cr.mesh.visible = true;
     if (pass) { cr.seen = true; return; }
-    if (!cr.seen) { cr.seen = true; say('…Lichter im Nebel. Sie bewegen sich nicht wie Sterne.', '', 5); }
-    else say(bagPick('radio', LINES.radio), 'FUNK', 4.5);
+    if (!cr.seen) { cr.seen = true; say('…lights in the fog. They do not move like stars.', '', 5); }
+    else say(bagPick('radio', LINES.radio), 'RADIO', 4.5);
   }
   const _t = new THREE.Vector3();
   function updateCreature(dt) {
@@ -876,7 +876,7 @@
     let target = P.pos;
     for (const f of flares) if (f.t < 10 && f.g.position.distanceTo(cr.pos) < 1800) { target = f.g.position; break; }
     const safe = World.nearestAirport(P.pos.x, P.pos.z, 1300);
-    if (safe && cr.mode === 'hunt') { cr.mode = 'retreat'; say('Es scheut das Licht des Flughafens.', '', 3.5); }
+    if (safe && cr.mode === 'hunt') { cr.mode = 'retreat'; say('It shies away from the airfield lights.', '', 3.5); }
     let speed, want;
     if (cr.mode === 'retreat') {
       want = _t.copy(cr.pos).sub(P.pos).setY(0.15).normalize(); speed = 130;
@@ -893,11 +893,11 @@
     const dist = cr.pos.distanceTo(P.pos); cr.dist = dist;
     if (spec().gunner && cr.mode === 'hunt' && dist < 1000) {
       damageCreature(12 * dt);
-      if (!cr.gunnerMsg) { cr.gunnerMsg = true; say('Heckschütze: Ich habe es! Feuer frei!', 'BORDFUNK', 3); }
+      if (!cr.gunnerMsg) { cr.gunnerMsg = true; say('Tail gunner: contact. Firing.', 'INTERCOM', 3); }
       if (Math.random() < 0.3) Snd.cannon();
     }
     if (cr.mode === 'retreat' && (dist > 3600 || (cr.hp <= 0 && dist > 2400))) { cr.active = false; cr.mesh.visible = false; cr.cool = 170 + Math.random() * 150; cr.maxHp = Math.min(500, cr.maxHp + 60); return 0; }
-    if (cr.mode === 'hunt' && dist > 4600) { cr.active = false; cr.mesh.visible = false; cr.cool = 120 + Math.random() * 90; say('Du hast es abgehängt. Vorerst.', '', 4); return 0; }
+    if (cr.mode === 'hunt' && dist > 4600) { cr.active = false; cr.mesh.visible = false; cr.cool = 120 + Math.random() * 90; say('It falls behind. For now.', '', 4); return 0; }
     if (cr.mode === 'hunt' && dist < 300) damagePlayer((22 + (1 - dist / 300) * 100) * dt, 'creature');
     // Darstellung
     const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir));
@@ -917,15 +917,15 @@
   // Mimic-Flughafen
   function checkMimic() {
     const sm = World.shipMimicNear(P.pos.x, P.pos.z, 700);
-    if (sm && P.pos.y < sm.h + 320) { eat = { ap: sm, g: sm.g, t: 0, ship: true }; Snd.scare(); say('Das Schiff… die Container öffnen sich.', '', 3); return; }
+    if (sm && P.pos.y < sm.h + 320) { eat = { ap: sm, g: sm.g, t: 0, ship: true }; Snd.scare(); say('The ship… the containers are opening.', '', 3); return; }
     const mm = World.mimicNear(P.pos.x, P.pos.z, 1000);
     if (!mm) return;
     const ap = mm.ap, g = World.airportGroup(ap.id), alt = P.pos.y - ap.h;
     if (ap.mimic === 'maw') {
-      if (mm.d < 430 && alt < 120) { eat = { ap, g, t: 0 }; Snd.scare(); say('Die Piste… sie bewegt sich.', '', 3); }
+      if (mm.d < 430 && alt < 120) { eat = { ap, g, t: 0 }; Snd.scare(); say('The runway… it is moving.', '', 3); }
     } else {
       if (g && mm.d < 900) g.visible = Math.random() > (900 - mm.d) / 800;
-      if (mm.d < 420 && alt < 260) { ap.gone = true; lastGhost = T; Snd.scare(); say('…da war nie ein Flughafen.', '', 4); }
+      if (mm.d < 420 && alt < 260) { ap.gone = true; lastGhost = T; Snd.scare(); say('…there was never an airfield.', '', 4); }
     }
   }
   function updateEat(dt) {
@@ -1011,7 +1011,7 @@
     const side = Math.random() < 0.5 ? -1 : 1;
     phantom = { g, t: 0, off: new THREE.Vector3(side * 560, -30, 0) };
     scene.add(g);
-    say(bagPick('echo', LINES.echo), 'FUNK', 5);
+    say(bagPick('echo', LINES.echo), 'RADIO', 5);
   }
   function updatePhantom(dt) {
     if (!phantom) return;
@@ -1051,7 +1051,7 @@
     else if (pick === 'phantom') evPhantom();
     else if (pick === 'silence') { Snd.duck(5 + Math.random() * 3); if (Math.random() < 0.5) setTimeout(() => { if (mode === 'flying') Snd.scare(); }, 7000); }
     else if (pick === 'glitch') hudGlitch = 4 + Math.random() * 3;
-    else if (pick === 'echo') say(bagPick('echo', LINES.echo), 'FUNK', 5);
+    else if (pick === 'echo') say(bagPick('echo', LINES.echo), 'RADIO', 5);
   }
 
   /* ---------- schmutziges, altes Instrumentenglas ---------- */
@@ -1114,7 +1114,7 @@
     for (let k = 0; k < 14; k++) { const a = sw - k * 0.06; c.strokeStyle = 'rgba(110,255,170,' + (0.5 - k * 0.035) + ')'; c.beginPath(); c.moveTo(cx, cx); c.lineTo(cx + Math.cos(a) * (cx - 2), cx + Math.sin(a) * (cx - 2)); c.stroke(); }
     if (radar.noise > 0) {
       for (let i = 0; i < 160; i++) { c.fillStyle = 'rgba(120,255,170,' + Math.random() * 0.5 + ')'; c.fillRect(Math.random() * W, Math.random() * W, 2, 2); }
-      c.fillStyle = 'rgba(120,255,170,.7)'; c.font = '10px Courier New'; c.fillText('KEIN SIGNAL', cx - 32, cx + 4);
+      c.fillStyle = 'rgba(120,255,170,.7)'; c.font = '10px Courier New'; c.fillText('NO SIGNAL', cx - 28, cx + 4);
     } else {
       const blip = (wx, wz, size, col, always) => {
         const dx = wx - P.pos.x, dz = wz - P.pos.z;
@@ -1172,8 +1172,8 @@
     const tf = (x, z) => [(x + R) * s, (z + R) * s];
     c.strokeStyle = 'rgba(255,90,70,.9)'; c.lineWidth = 2; c.setLineDash([14, 8]); const [bx, by] = tf(-World.BORDER, -World.BORDER); c.strokeRect(bx, by, 2 * World.BORDER * s, 2 * World.BORDER * s); c.setLineDash([]);
     c.font = '13px Courier New';
-    const NMS = { forest: 'DICHTER WALD', fog: 'NEBELMOOR', spires: 'ZACKENGRAT', storm: 'STURMMEER' };
-    for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm], [x, y] = tf(bz.x, bz.z); c.strokeStyle = 'rgba(235,242,250,.55)'; c.beginPath(); c.arc(x, y, bz.r * 0.8 * s, 0, 6.3); c.stroke(); c.fillStyle = 'rgba(235,242,250,.9)'; c.fillText(NMS[nm] || 'NEBEL', x - 30, y + 4); }
+    const NMS = { forest: 'DEEP FOREST', fog: 'FOG MIRE', spires: 'THE SPIRES', storm: 'STORM SEA' };
+    for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm], [x, y] = tf(bz.x, bz.z); c.strokeStyle = 'rgba(235,242,250,.55)'; c.beginPath(); c.arc(x, y, bz.r * 0.8 * s, 0, 6.3); c.stroke(); c.fillStyle = 'rgba(235,242,250,.9)'; c.fillText(NMS[nm] || 'FOG', x - 30, y + 4); }
     for (let i = -7; i <= 6; i++) for (let j = -7; j <= 6; j++) {
       const ap = World.airportInCell(i, j); if (!ap || ap.gone) continue;
       const [x, y] = tf(ap.x, ap.z); c.fillStyle = mission && mission.dest.id === ap.id ? '#f1d36a' : '#e4eef6'; c.fillRect(x - 2.5, y - 2.5, 5, 5);
@@ -1183,14 +1183,51 @@
     World.RIVER.pts.forEach((q, i) => { const [x, y] = tf(q.x, q.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke();
     c.strokeStyle = 'rgba(200,160,115,.95)'; c.lineWidth = 1.6; c.setLineDash([5, 4]); c.beginPath();
     World.TRACK.mapPts.forEach((q, i) => { const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
-    { const [x, y] = tf(World.Q.x, World.Q.z); c.fillStyle = '#c9c1b0'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '12px Courier New'; c.fillStyle = '#e8e0d0'; c.fillText('STEINBRUCH', x + 8, y + 4); }
-    { const D = World.RIVER.dam, [x, y] = tf(D.x, D.z); c.fillStyle = '#9ad0ee'; c.fillRect(x - 6, y - 2, 12, 4); c.font = '12px Courier New'; c.fillText('STAUDAMM', x + 8, y - 4); }
-    { const q = World.TRACK.mapPts[Math.floor(World.TRACK.mapPts.length * 0.2)], [x, y] = tf(q[0], q[1]); c.fillStyle = 'rgba(210,175,135,.95)'; c.font = '11px Courier New'; c.fillText('STILLGELEGTE BAHNLINIE', x - 20, y - 6); }
+    { const [x, y] = tf(World.Q.x, World.Q.z); c.fillStyle = '#c9c1b0'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '12px Courier New'; c.fillStyle = '#e8e0d0'; c.fillText('QUARRY', x + 8, y + 4); }
+    { const D = World.RIVER.dam, [x, y] = tf(D.x, D.z); c.fillStyle = '#9ad0ee'; c.fillRect(x - 6, y - 2, 12, 4); c.font = '12px Courier New'; c.fillText('DAM', x + 8, y - 4); }
+    { const q = World.TRACK.mapPts[Math.floor(World.TRACK.mapPts.length * 0.2)], [x, y] = tf(q[0], q[1]); c.fillStyle = 'rgba(210,175,135,.95)'; c.font = '11px Courier New'; c.fillText('DISUSED RAILWAY', x - 20, y - 6); }
     for (const e of World.EXTRA) { const [x, y] = tf(e.x, e.z); c.fillStyle = '#ffb860'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '11px Courier New'; c.fillText(e.name, x + 6, y + 4); }
-    { const [x, y] = tf(World.PLATFORM.x, World.PLATFORM.z); c.fillStyle = '#ff9a3a'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '11px Courier New'; c.fillText('ÖLPLATTFORM', x + 6, y + 14); }
-    { const [x, y] = tf(World.MEGA.x, World.MEGA.z); c.fillStyle = '#ff5a3a'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '12px Courier New'; c.fillText('MEGASTRUKTUR', x - 40, y - 10); }
-    { const zz = 4000, [x, y] = tf(World.coastX(zz) - 4000, zz); c.fillStyle = 'rgba(160,200,230,.9)'; c.font = '14px Courier New'; c.fillText('OFFENES MEER', x - 50, y); }
+    { const [x, y] = tf(World.PLATFORM.x, World.PLATFORM.z); c.fillStyle = '#ff9a3a'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '11px Courier New'; c.fillText('OIL PLATFORM', x + 6, y + 14); }
+    { const [x, y] = tf(World.MEGA.x, World.MEGA.z); c.fillStyle = '#ff5a3a'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '12px Courier New'; c.fillText('MEGASTRUCTURE', x - 40, y - 10); }
+    { const zz = 4000, [x, y] = tf(World.coastX(zz) - 4000, zz); c.fillStyle = 'rgba(160,200,230,.9)'; c.font = '14px Courier New'; c.fillText('OPEN SEA', x - 40, y); }
     c.save(); { const [x, y] = tf(P.pos.x, P.pos.z); c.translate(x, y); c.rotate(-P.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); } c.restore();
+  }
+
+  /* ================= Absturz: was danach erzählt wird ================= */
+  const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+  function deathStory(reason) {
+    const x = P.pos.x, z = P.pos.z;
+    const sea = x - World.coastX(z) < 0 && !World.deckAt(x, P.pos.y, z);
+    const near = World.nearestAirport(x, z, 2600);
+    const dist = (a) => a ? Math.hypot(a.x - x, a.z - z) : 1e9;
+    const atDest = mission && dist(mission.dest) < 3200;
+    const atHome = !atDest && lastDock && dist(lastDock) < 3200;
+    let scene = sea ? 'water' : near && !near.sea ? 'runway' : 'wild';
+    if (reason === 'mimic') scene = 'mimic';
+    if (reason === 'shipmimic') scene = 'shipmimic';
+    if (reason === 'platform') scene = 'water';
+    if (reason === 'water') scene = 'water';
+    const S = {
+      creature: { title: 'IT FOLLOWED THE AIRCRAFT DOWN', sub: 'The lights in the fog were never stars.', last: ['The wreck was found three weeks later. Something had been sitting beside it. The snow around it had not been touched.', 'The search party turned back before they reached it. None of them would say why.', 'The radio kept transmitting for an hour after the impact. Only breathing.'] },
+      mimic: { title: 'THE RUNWAY TOOK IT', sub: 'One light was missing. Nobody counted.', last: ['There was no wreckage. There was no airfield. By morning the snow lay smooth and unbroken.', 'The approach lights went out one by one, as if something were finishing a meal.', 'The aircraft is still listed as missing. The airfield was never on any chart.'] },
+      shipmimic: { title: 'THE SHIP TOOK IT', sub: 'The containers were never cargo.', last: ['The ship was sighted again the following week. Further north. Riding lower in the water.', 'No wreckage was recovered. The vessel answered no calls, and its name matched no registry.'] },
+      illusion: { title: 'THERE WAS NEVER AN AIRFIELD', sub: 'The snow had known from the start.', last: ['The approach lights went dark the moment the wheels touched. There had never been a runway.', 'Later, nobody could find the airfield on any chart. Only the wreck, in an empty valley.'] },
+      platform: { title: 'STRUCK THE PLATFORM', sub: 'The steel skeleton had always been there.', last: ['The platform crew heard the impact. Nobody went down to look. The sea did the rest.', 'The legs of the platform still carry a dark streak, just above the waterline.'] },
+      storm: { title: 'TORN APART', sub: 'Beyond the edge of the map, the sky simply ends.', last: ['Pieces were found on three different shores. None of them fit together.', 'The storm did not take notice. It never does.'] },
+      flak: { title: 'SHOT DOWN', sub: 'The positions had been waiting.', last: ['Whoever fired never reported it. There was nobody to report it to.', 'The guns fell silent once it was over. As if that had been the only reason they were there.'] },
+      water: { title: 'LOST AT SEA', sub: 'The sea closed over it within minutes.', last: ['No one ever found the wreckage. Only an oil slick, and by morning even that was gone.', 'A fishing boat passed the spot two hours later. The crew saw nothing but grey water.', 'The tide brought a single seat cushion ashore in spring. Nobody claimed it.'] }
+    };
+    let st = S[reason];
+    if (!st) {
+      if (scene === 'water') st = S.water;
+      else if (scene === 'runway' && atDest) st = { title: 'SO CLOSE', sub: 'So close to the destination, the journey ended.', last: ['From the tower, someone saw a fireball. Nobody went out to look for survivors. It was not worth the risk.', 'The runway lights stayed on all night. Nobody came out.', 'The tower logged the time of impact. Then the shutters came down, as they always do.'] };
+      else if (scene === 'runway' && atHome) st = { title: 'IT DID NOT GET FAR', sub: 'The aircraft never left the airfield behind.', last: ['The ground crew watched it burn from the hangar door. Nobody stepped outside.', 'By the next morning, the wreck had been dragged aside. A new aircraft stood in the hangar, as if nothing had happened.'] };
+      else if (scene === 'runway') st = { title: 'SO CLOSE TO SHELTER', sub: 'The lights of ' + near.name + ' were already in sight.', last: ['From the tower, someone saw a fireball. Nobody went out to look for survivors. It was not worth the risk.', 'Somebody in the tower reached for the radio. Then thought better of it.'] };
+      else st = { title: 'NO ONE CAME', sub: 'No one ever found the wreckage.', last: ['The search was called off after two days. Some say it never started.', 'By spring there was nothing left to see.', 'The wind did not let up for a week. Then it was as if nothing had ever been there.', 'Somewhere out there, a light is still burning.'] };
+    }
+    if (reason === 'storm' && !sea) scene = 'wild';
+    if (reason === 'flak' && scene === 'runway') scene = 'wild';
+    return { title: st.title, sub: st.sub, last: pickOne(st.last), scene };
   }
 
   /* ================= Absturz ================= */
@@ -1203,25 +1240,13 @@
     $('flash').style.opacity = 0.9; setTimeout(() => { $('flash').style.opacity = 0; }, 70);
     $('fade').style.transition = 'opacity .12s'; $('fade').style.opacity = 1;
     if (reason === 'terrain' && T - lastGhost < 45) reason = 'illusion';
-    const TXT = {
-      creature: ['ES HAT DICH', 'Die Lichter im Nebel waren nie Sterne.'],
-      mimic: ['DIE PISTE HAT DICH GEFRESSEN', 'Ein einziges Licht fehlte.'],
-      illusion: ['ES WAR NIE EIN FLUGHAFEN', 'Der Schnee wusste es von Anfang an.'],
-      platform: ['AN DER PLATTFORM ZERSCHELLT', 'Das Stahlskelett stand schon immer dort.'],
-      storm: ['DER STURM HAT DICH ZERRISSEN', 'Hinter den Grenzen der Karte endet der Himmel.'],
-      shipmimic: ['DAS SCHIFF HAT DICH VERSCHLUNGEN', 'Die Container waren nie Fracht.'],
-      flak: ['ABGESCHOSSEN', 'Sie haben dich schon erwartet.'],
-      water: ['IM MEER VERSUNKEN', 'Das Wasser ist kälter, als es aussieht.'],
-      terrain: ['ABGESTÜRZT', 'Der Schnee deckt alles zu.']
-    }[reason] || ['ABGESTÜRZT', 'Der Schnee deckt alles zu.'];
-    const LAST = ['Niemand hat nach dir gesucht.', 'Der Wind hat nicht aufgehört.', 'Bis zum Frühling ist nichts mehr zu sehen.', 'Irgendwo dort draußen brennt noch ein Licht.', 'Etwas hat zugesehen.'];
-    const last = LAST[Math.floor(Math.random() * LAST.length)];
+    const end = deathStory(reason);
     setTimeout(() => {
       if (mode !== 'dead') return;
       const D = $('dead');
       D.classList.add('ending');
-      D.innerHTML = '<div class="endText"><h1 class="e1">' + TXT[0] + '</h1><p class="sub e2">' + TXT[1] + '</p><p class="e3">' + last + '</p><button class="big e4" id="btnRespawn">ZURÜCK ZUM FLUGHAFEN</button></div>';
-      Ending.start(D, { kind: spec().heli ? 'heli' : 'plane' });
+      D.innerHTML = '<div class="endText"><h1 class="e1">' + end.title + '</h1><p class="sub e2">' + end.sub + '</p><p class="e3">' + end.last + '</p><button class="big e4" id="btnRespawn">RETURN TO THE AIRFIELD</button></div>';
+      Ending.start(D, { plane: P.key, scene: end.scene, creature: reason === 'creature', platform: reason === 'platform' });
       D.classList.remove('hidden');
       $('fade').style.transition = 'opacity 5s'; $('fade').style.opacity = 0;
       Snd.deathWind(true);
@@ -1233,7 +1258,7 @@
         P.hp = P.maxHp; save.hp[P.key] = P.hp; clearFlak(); grace = 3;
         let ap = lastDock || World.airportInCell(0, 0); if (ap.heliOnly && !spec().heli) ap = World.airportInCell(0, 0); placeAtAirport(ap);
         $('fade').style.transition = 'opacity .6s'; $('fade').style.opacity = 0; mode = 'docked'; dock(ap);
-        menuNote = 'Auftrag fehlgeschlagen. Die Maschine wurde aus dem Schnee gezogen.'; renderMenu();
+        menuNote = 'Contract failed. A replacement aircraft was waiting in the hangar. Nobody mentioned the last one.'; renderMenu();
       };
     }, 2600);
   }
@@ -1472,7 +1497,7 @@
     if (mission.targets.length && targetsLeft() > 0) {
       let b = null, bd = 1e9;
       for (const t of mission.targets) if (t.alive) { const d = t.pos.distanceTo(P.pos); if (d < bd) { bd = d; b = t; } }
-      return { pos: b.pos, d: bd, label: 'ZIEL' };
+      return { pos: b.pos, d: bd, label: 'TARGET' };
     }
     const a = mission.dest;
     return { pos: _t.set(a.x, a.h + 20, a.z).clone(), d: Math.hypot(a.x - P.pos.x, a.z - P.pos.z), label: a.name };
@@ -1516,38 +1541,38 @@
     let w = '';
     const sw = [];
     if (spec().gun) sw.push(spec().gun.name + ' ' + P.ammo.cannon);
-    if (spec().missiles) sw.push('RAKETEN ' + P.ammo.missiles);
-    if (spec().bombs) sw.push('BOMBEN ' + P.ammo.bombs);
+    if (spec().missiles) sw.push('MISSILES ' + P.ammo.missiles);
+    if (spec().bombs) sw.push('BOMBS ' + P.ammo.bombs);
     w = sw.join('<br>');
-    w += (w ? '<br>' : '') + 'FACKELN ' + P.flares + (P.flareCd > 0 ? ' (' + Math.ceil(P.flareCd) + 's)' : '');
+    w += (w ? '<br>' : '') + 'FLARES ' + P.flares + (P.flareCd > 0 ? ' (' + Math.ceil(P.flareCd) + 's)' : '');
     $('weapons').innerHTML = w;
     // Auftrag
-    let mb = '<b>KEIN AUFTRAG</b><br>Landen und Menü öffnen.';
+    let mb = '<b>NO CONTRACT</b><br>Land to open the menu.';
     if (mission) {
       const mt = MTYPES[mission.type];
       mb = '<b>' + mt.name.toUpperCase() + '</b> → ' + mission.dest.name + '<br>';
-      if (mission.total) mb += 'Stellungen: ' + (mission.total - targetsLeft()) + '/' + mission.total + '<br>';
-      if (wp) mb += (wp.d / 1000).toFixed(1) + ' km · ' + (targetsLeft() ? 'Ziel suchen' : 'Landen');
+      if (mission.total) mb += 'Positions: ' + (mission.total - targetsLeft()) + '/' + mission.total + '<br>';
+      if (wp) mb += (wp.d / 1000).toFixed(1) + ' km · ' + (targetsLeft() ? 'find target' : 'land');
     }
     if (hudGlitch > 0) mb = '<b>' + bagPick('gl', LINES.glitch) + '</b>';
     $('missionBox').innerHTML = mb;
     // Warnungen
     let warn = '';
     if (mode === 'flying') {
-      if (gpws && gearOn('gpws')) warn = 'BODEN! HOCH!';
-      else if (borderK > 0.02) warn = 'STURMFRONT – UMKEHREN';
-      else if (danger > 0.55) warn = 'ES IST NAH';
-      else if (P.speed < sp.stall && !P.onGround) warn = 'ABRISS';
+      if (gpws && gearOn('gpws')) warn = 'TERRAIN! PULL UP!';
+      else if (borderK > 0.02) warn = 'STORM FRONT – TURN BACK';
+      else if (danger > 0.55) warn = 'IT IS CLOSE';
+      else if (P.speed < sp.stall && !P.onGround) warn = 'STALL';
     }
     $('warn').textContent = warn;
     let hint = '';
-    if (mode === 'flying' && P.onGround && spec().heli) hint = 'W: steigen · S: sinken · Maus: drehen · Mausrad: Schub nach vorne · A/D: seitwärts';
+    if (mode === 'flying' && P.onGround && spec().heli) hint = 'W: climb · S: descend · Mouse: turn · Wheel: forward thrust · A/D: sideways';
     else if (mode === 'flying' && P.onGround) {
       const near = World.nearestAirport(P.pos.x, P.pos.z, 700);
       if (near && P.throttle < 0.12 && !dockLock) hint = '';
-      else if (P.speed < sp.takeoff) hint = 'Mausrad hoch: Gas · ab ' + Math.round(sp.takeoff * 3) + ' km/h W: Nase hoch';
-      else hint = 'Jetzt W: Nase hoch';
-      if (near && dockLock === false && P.throttle > 0.05 && P.speed < 6) hint = 'Mausrad runter: bremsen / Gas auf 0 zum Andocken';
+      else if (P.speed < sp.takeoff) hint = 'Wheel up: throttle · from ' + Math.round(sp.takeoff * 3) + ' km/h W: nose up';
+      else hint = 'Now W: nose up';
+      if (near && dockLock === false && P.throttle > 0.05 && P.speed < 6) hint = 'Wheel down: brake / throttle to 0 to dock';
     }
     $('hint').textContent = hint;
   }
@@ -1624,10 +1649,10 @@
     }
     if (!circle) {
       c.font = '15px Courier New'; c.fillStyle = 'rgba(235,242,250,.85)';
-      const NMS = { forest: 'DICHTER WALD', fog: 'NEBELMOOR', spires: 'ZACKENGRAT', storm: 'STURMMEER' };
-      for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm]; const [x, y] = tf(bz.x, bz.z); c.fillText(NMS[nm] || 'NEBEL', x - 50, y); }
-      { const zz = P.pos.z; const [x, y] = tf(World.coastX(zz) - 2500, zz); c.fillStyle = 'rgba(150,185,215,.9)'; c.fillText('KÜSTE / MEER', x - 50, y); }
-      { const [x, y] = tf(0, -World.BORDER); c.fillStyle = 'rgba(255,120,100,.9)'; c.fillText('STURMGRENZE', x - 50, y - 6); }
+      const NMS = { forest: 'DEEP FOREST', fog: 'FOG MIRE', spires: 'THE SPIRES', storm: 'STORM SEA' };
+      for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm]; const [x, y] = tf(bz.x, bz.z); c.fillText(NMS[nm] || 'FOG', x - 50, y); }
+      { const zz = P.pos.z; const [x, y] = tf(World.coastX(zz) - 2500, zz); c.fillStyle = 'rgba(150,185,215,.9)'; c.fillText('COAST / SEA', x - 50, y); }
+      { const [x, y] = tf(0, -World.BORDER); c.fillStyle = 'rgba(255,120,100,.9)'; c.fillText('STORM LIMIT', x - 50, y - 6); }
     }
     {
       c.lineJoin = 'round';
@@ -1637,12 +1662,12 @@
       World.TRACK.mapPts.forEach((q, i) => { const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
       const [qx, qy] = tf(World.Q.x, World.Q.z); c.fillStyle = '#b8b0a0'; c.fillRect(qx - 4, qy - 4, 8, 8);
       const D = World.RIVER.dam, [dx2, dy2] = tf(D.x, D.z); c.fillStyle = '#9ad0ee'; c.fillRect(dx2 - 5, dy2 - 2, 10, 4);
-      if (!circle) { c.font = '13px Courier New'; c.fillStyle = '#d8d0c0'; c.fillText('STEINBRUCH', qx + 8, qy + 4); c.fillStyle = '#b0dcf5'; c.fillText('STAUDAMM', dx2 + 8, dy2 + 4); }
+      if (!circle) { c.font = '13px Courier New'; c.fillStyle = '#d8d0c0'; c.fillText('QUARRY', qx + 8, qy + 4); c.fillStyle = '#b0dcf5'; c.fillText('DAM', dx2 + 8, dy2 + 4); }
     }
     {
       const [x, y] = tf(World.PLATFORM.x, World.PLATFORM.z);
       c.fillStyle = '#ff9a3a'; c.fillRect(x - 3, y - 3, 6, 6); c.fillRect(x - 1, y - 6, 2, 12);
-      if (!circle) { c.font = '14px Courier New'; c.fillStyle = '#ffb860'; c.fillText('ÖLPLATTFORM', x + 8, y + 4); }
+      if (!circle) { c.font = '14px Courier New'; c.fillStyle = '#ffb860'; c.fillText('OIL PLATFORM', x + 8, y + 4); }
     }
     if (mission) {
       for (const t of mission.targets) if (t.alive) { const [x, y] = tf(t.pos.x, t.pos.z); c.fillStyle = '#ff4a3a'; c.fillRect(x - 2, y - 2, 4, 4); }
@@ -1680,7 +1705,7 @@
       // Ambiente
       if (mode === 'flying' && !P.onGround) {
         ambTimer -= dt;
-        if (ambTimer <= 0) { ambTimer = 50 + Math.random() * 50; say(bagPick('radio', LINES.radio), 'FUNK', 5); }
+        if (ambTimer <= 0) { ambTimer = 50 + Math.random() * 50; say(bagPick('radio', LINES.radio), 'RADIO', 5); }
         if (mission) { talkT -= dt; if (talkT <= 0) { talkT = 26 + Math.random() * 30; missionTalk(); } }
         if (danger < 0.25 && !eat) { evT -= dt; if (evT <= 0) { evT = 30 + Math.random() * 45; directEvent(); } }
       }
@@ -1694,7 +1719,7 @@
       const bm = World.biomeAt(P.pos.x, P.pos.z), bdist = Math.max(Math.abs(P.pos.x), Math.abs(P.pos.z));
       borderK = mode === 'flying' ? Math.max(0, Math.min(1, (bdist - (World.BORDER - 3000)) / 3000)) : 0;
       stormK = mode === 'flying' ? Math.max(borderK, bm.storm * 0.85) : 0;
-      if (borderK > 0.05 && !stormWarned) { stormWarned = true; say('…Sturmfront an der Kartengrenze. Wer dahinter fliegt, kommt nicht zurück…', 'FUNK', 6); }
+      if (borderK > 0.05 && !stormWarned) { stormWarned = true; say('…storm front at the edge of the map. Whoever flies beyond it does not come back…', 'RADIO', 6); }
       if (borderK === 0) stormWarned = false;
       if (bdist > World.BORDER && mode === 'flying' && !eat) damagePlayer(15 * dt, 'storm'); else if (borderK > 0.5) damagePlayer(1.2 * borderK * dt, 'storm');
       if (hurt > 0) hurt = Math.max(0, hurt - dt * 1.2); if (grace > 0) grace -= dt;
@@ -1738,8 +1763,8 @@
     $('hud').classList.remove('hidden');
     updateCoins();
     mode = 'docked'; dock(ap);
-    menuNote = 'Willkommen in ' + ap.name + '. Nimm einen Auftrag an – und bleib nicht zu lange im Nebel.'; renderMenu();
-    setTimeout(() => say('Tower ' + ap.name + ': Bleib auf Kurs. Und schau nicht zu lange nach hinten.', 'FUNK', 6), 800);
+    menuNote = ap.name + '. Contracts are posted on the board. Nobody stays out in the fog for long.'; renderMenu();
+    setTimeout(() => say('Tower ' + ap.name + ': hold your course. And do not look back for too long.', 'RADIO', 6), 800);
   };
   // Titelbild im Hintergrund
   (function () {

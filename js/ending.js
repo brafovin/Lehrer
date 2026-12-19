@@ -1,193 +1,444 @@
 'use strict';
-/* FLEW BY – Ende: ein Wrack im Schnee, das langsam zugeschneit wird */
+/* FLEW BY – ending: the wreck of the aircraft that was flown, slowly covered by snow */
 const Ending = (function () {
-  const W = 320, H = 180, GROUND = 134;
-  let cv = null, out = null, low = null, lc = null, bg = null, wreck = null, frost = null;
-  let topY = null, cap = null, drift = null, flakes = [], smoke = [], raf = 0, t0 = 0, last = 0, running = false, kind = 'plane';
+  const W = 320, H = 180, GROUND = 134, WL = 128, AX = 160;
+  let out = null, low = null, lc = null, bg = null, wreck = null, frost = null;
+  let topY = null, cap = null, drift = null, flakes = [], smoke = [], fire = [], raf = 0, t0 = 0, last = 0, running = false;
+  let plane = 'prop', scene = 'wild', creature = false, marks = { ember: [0, 0], blink: [0, 0] }, lightsOut = [];
 
   function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-  function poly(c, pts, col) { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fill(); }
-  // pseudo-zufällig, aber pro Wrack fest
+  function P(c, pts, col) { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fill(); }
+  function L(c, x1, y1, x2, y2, col, w) { c.strokeStyle = col; c.lineWidth = w || 1; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+  function Q(c, x1, y1, cx, cy, x2, y2, col, w) { c.strokeStyle = col; c.lineWidth = w || 1; c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(cx, cy, x2, y2); c.stroke(); }
+  function O(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); }
+  function G(c, x, y, a, fn) { c.save(); c.translate(x, y); c.rotate(a); fn(); c.restore(); }
   let seed = 1; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-  function groundBase(x) { return GROUND + Math.sin(x * 0.021) * 3 + Math.sin(x * 0.057 + 1.3) * 1.5; }
+  function groundBase(x) {
+    if (scene === 'runway' || scene === 'mimic') return GROUND;
+    const k = Math.min(1, Math.abs(x - AX) / 150);
+    return GROUND + (Math.sin(x * 0.021) * 3 + Math.sin(x * 0.057 + 1.3) * 1.5) * k;
+  }
+  const isSea = () => scene === 'water' || scene === 'shipmimic';
 
-  /* ---------- Hintergrund: Himmel, Hügel, tote Bäume ---------- */
-  function drawBg() {
-    bg = mk(W, H); const c = bg.getContext('2d');
-    const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#2b333c'); g.addColorStop(0.55, '#5d6873'); g.addColorStop(1, '#7c8791');
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    // ferne Hügel in Schichten
-    const layers = [[96, '#6b7680', 10, 0.013], [108, '#5f6a74', 8, 0.02], [118, '#55606a', 6, 0.031]];
+  /* ================= wrecks, one per aircraft (side view, nose left) ================= */
+  const WRECKS = {
+    prop(c) {           // Raider R-1: small low-wing propeller aircraft, olive with yellow trim
+      const B = '#4f5b49', U = '#7f897c', D = '#262b30', Y = '#b8a64c', GL = '#6f8ea2';
+      P(c, [38, -2, 46, -3, 80, -40, 73, -42], '#3e4839');                 // far wing, snapped upward
+      P(c, [73, -42, 80, -40, 81, -38, 75, -39], U);
+      G(c, -52, 1, -0.13, () => {
+        P(c, [0, -9, 9, -13, 30, -15, 60, -12, 100, -7, 108, -6, 108, -2, 60, 0, 20, 2, 0, 1], B);
+        P(c, [0, 1, 20, 2, 60, 0, 108, -2, 108, -3, 60, -2, 20, -1, 0, -1], U);
+        P(c, [0, -9, 10, -12, 10, 2, 0, 1], '#3a433a');                     // cowling
+        L(c, 12, -6, 100, -5, Y);
+        P(c, [24, -15, 30, -21, 44, -21, 50, -15], GL); P(c, [33, -21, 39, -21, 36, -16], D);   // broken canopy
+        L(c, 30, -21, 30, -15, D); L(c, 44, -21, 47, -15, D);
+        P(c, [92, -7, 100, -23, 108, -23, 110, -6], B); P(c, [100, -23, 108, -23, 108, -20, 101, -20], '#d6dbde');
+        P(c, [88, -8, 120, -10, 120, -7, 90, -5], '#46513f');
+        O(c, 70, -6, 3, '#2d4a7a'); O(c, 70, -6, 1.3, '#d6dbde');
+        O(c, -1, -4, 2, D);
+        Q(c, -1, -4, -6, -10, -9, -19, '#55595e', 1.5); Q(c, -1, -4, -2, 2, -5, 7, '#55595e', 1.5);
+      });
+      P(c, [18, 0, 76, -2, 86, 3, 20, 4], '#46513f');                       // near wing crumpled in the snow
+      return { ember: [-44, -6], blink: [52, -21] };
+    },
+    biplane(c) {        // Sparrow Dr-2: nosed over, tail in the air, torn fabric wings
+      const F = '#ab9f78', T = '#c4b98e', R = '#8c2b2b', WD = '#5e4632', D = '#262b30';
+      P(c, [-42, 0, 32, -2, 42, 3, -40, 4], F);                             // lower wing, flattened
+      for (let x = -38; x < 38; x += 5) L(c, x, -1, x + 1, 3, '#8f845f');
+      G(c, -36, 2, -0.52, () => {
+        P(c, [0, -6, 10, -9, 70, -6, 82, -4, 82, -1, 10, 3, 0, 2], F);
+        P(c, [0, -6, 10, -8, 10, 3, 0, 2], '#7f858b');                      // engine cowl
+        P(c, [28, -8, 38, -8, 37, -5, 29, -5], D);                          // open cockpit
+        P(c, [70, -6, 76, -19, 84, -18, 83, -2], R);                        // red rudder
+        P(c, [66, -4, 92, -6, 92, -3, 68, -2], T);
+        L(c, 14, 0, 20, 10, WD, 1); O(c, 20, 11, 3, D); O(c, 20, 11, 1, '#6a6f74');   // undercarriage sticking out
+        L(c, -1, -2, -9, -11, WD, 2); L(c, -1, -2, 2, 6, WD, 2);           // splintered wooden propeller
+      });
+      P(c, [-30, -28, 36, -38, 40, -34, -26, -24], T);                      // upper wing, twisted
+      P(c, [2, -32, 12, -34, 10, -30, 3, -29], '#3a3d40');                  // hole in the fabric
+      for (let x = -26; x < 36; x += 5) L(c, x, -27 - (x + 26) * 0.15, x + 1, -24 - (x + 26) * 0.15, '#9d9270');
+      L(c, -20, -26, -18, 0, WD, 1); L(c, 18, -33, 21, -16, WD, 1); L(c, 21, -12, 24, -1, WD, 1);   // struts, one broken
+      L(c, -20, -26, 21, -1, '#4a4d50', 1);
+      return { ember: [-30, -4], blink: [24, -32] };
+    },
+    jet(c) {            // Wraith PH-4: fuselage broken in two, swept fin, bubble canopy
+      const B = '#7b838a', O2 = '#525e50', D = '#2b3035', GL = '#8fb0c4', R = '#9c2c2c';
+      P(c, [-8, 0, 8, -2, 40, -36, 31, -37], '#6c747b');                    // swept wing standing up
+      P(c, [12, -8, 24, -20, 30, -14, 18, -6], O2);
+      G(c, -80, 0, 0.07, () => {
+        P(c, [0, -3, 18, -8, 40, -11, 62, -12, 66, -8, 61, -5, 64, 0, 20, 0, 0, -2], B);
+        P(c, [30, -9, 46, -10, 50, -5, 32, -4], O2);
+        P(c, [22, -11, 28, -17, 42, -17, 48, -11], GL); L(c, 35, -17, 35, -11, D);
+        P(c, [48, -9, 58, -10, 58, -3, 50, -3], D);                         // intake
+        P(c, [61, -12, 66, -8, 61, -5, 64, 0, 66, 0, 68, -12], '#1e2226');  // torn edge
+      });
+      G(c, 8, 1, -0.14, () => {
+        P(c, [0, -12, 70, -10, 80, -9, 80, -3, 0, 1, 3, -5], B);
+        P(c, [10, -10, 30, -11, 34, -6, 14, -4], O2);
+        P(c, [40, -11, 62, -38, 73, -38, 75, -10], B);
+        P(c, [58, -33, 70, -35, 70, -32, 60, -30], R);
+        O(c, 62, -18, 3, '#2d4a7a'); O(c, 62, -18, 1.2, '#cfd5da');
+        P(c, [52, -4, 86, -2, 86, 0, 54, 0], O2);
+        P(c, [78, -9, 84, -8, 84, -3, 78, -3], D); O(c, 83, -6, 2, '#141619');
+        P(c, [0, -12, 2, -9, 0, -6, 2, -3, 0, 1, -1, 1, -1, -12], '#3a3f44');
+      });
+      return { ember: [-14, -6], blink: [80, -36] };
+    },
+    stealth(c) {        // Nighthawk N-117: black faceted body, gold canopy, V-tail, platypus exhaust
+      const K = '#2c3239', K2 = '#3a414a', K3 = '#4a525b', D = '#0f1114', AU = '#8a7442';
+      P(c, [-26, -3, 14, -5, -4, -26], '#22272d');                          // wing facet tipped upward
+      L(c, -26, -3, -4, -26, K3); L(c, -4, -26, 14, -5, '#1a1e22');
+      G(c, -70, 0, 0.02, () => {
+        P(c, [0, -1, 22, -8, 40, -16, 48, -17, 64, -15, 110, -8, 124, -6, 124, -2, 0, 0], K);
+        P(c, [22, -8, 40, -16, 46, -16, 30, -6], K3);                       // lit facet
+        P(c, [64, -15, 110, -8, 96, -6, 60, -10], K2);
+        L(c, 0, -1, 60, -4, '#1c2026'); L(c, 60, -4, 124, -3, '#1c2026'); L(c, 48, -17, 60, -4, '#1c2026');
+        P(c, [30, -12, 38, -17, 48, -18, 53, -14, 44, -11], AU);            // faceted gold canopy
+        L(c, 38, -17, 40, -12, D); L(c, 46, -18, 47, -12, D);
+        P(c, [56, -12, 68, -12, 68, -6, 56, -6], D);                        // intake grille
+        for (let x = 57; x < 68; x += 2) L(c, x, -12, x, -6, '#2a3036');
+        P(c, [84, -9, 102, -32, 111, -32, 108, -8], K2); L(c, 102, -32, 84, -9, K3);   // remaining tail fin
+        P(c, [110, -7, 128, -6, 126, -4, 128, -2, 110, -2], D);             // platypus exhaust
+        for (let x = 112; x < 126; x += 3) L(c, x, -2, x + 1, -4, '#22272d');
+      });
+      G(c, 74, 1, 0.5, () => P(c, [0, 0, 16, -20, 24, -20, 24, 0], K2));     // snapped tail fin in the snow
+      return { ember: [50, -6], blink: [34, -30] };
+    },
+    bomber(c) {         // Fortress B-17: glass nose, four radials, huge tail fin, star insignia
+      const B = '#6e7666', U = '#949ca0', D = '#262b30', GL = '#8fb0c4', Y = '#b8973a';
+      // wing with engines lying across the middle
+      P(c, [-46, -1, 64, -4, 70, 1, -48, 2], B);
+      for (const ex of [-34, -8, 22, 46]) {
+        P(c, [ex, -12, ex + 14, -12, ex + 16, -2, ex, -2], '#59614f');
+        O(c, ex, -7, 5, D); O(c, ex, -7, 3, '#3a3f44');
+        L(c, ex - 1, -7, ex - 4, -19 + (ex & 3), '#4a4f54', 1.5); L(c, ex - 1, -7, ex - 9, -2, '#4a4f54', 1.5); L(c, ex - 1, -7, ex + 2, 3, '#4a4f54', 1.5);
+      }
+      // front section: glazed nose, cockpit, top turret
+      G(c, -118, 2, 0.13, () => {
+        P(c, [12, -15, 30, -19, 45, -21, 76, -21, 80, -14, 76, -8, 79, -2, 12, -2], B);
+        P(c, [12, -4, 79, -2, 79, -4, 12, -6], U);
+        P(c, [0, -4, 3, -12, 12, -15, 14, -2, 5, -1], GL);
+        L(c, 6, -14, 6, -2, D); L(c, 2, -9, 13, -9, D);
+        P(c, [30, -19, 36, -24, 48, -24, 50, -21], GL); L(c, 40, -24, 40, -20, D);
+        O(c, 58, -21, 4, GL); P(c, [54, -21, 62, -21, 62, -20, 54, -20], B);
+        L(c, 18, -10, 10, -8, D, 1);
+        P(c, [76, -21, 80, -14, 76, -8, 79, -2, 83, -2, 82, -21], '#1d2125');
+      });
+      // rear fuselage with the giant fin
+      G(c, 38, 0, -0.06, () => {
+        P(c, [0, -20, 70, -16, 96, -11, 98, -6, 0, -1, 4, -10], B);
+        P(c, [0, -3, 98, -6, 98, -7, 0, -5], U);
+        P(c, [20, -19, 54, -30, 61, -50, 72, -55, 86, -53, 92, -12], B);
+        L(c, 84, -52, 90, -13, '#555c51');
+        P(c, [70, -38, 82, -40, 82, -36, 70, -34], Y);
+        P(c, [68, -10, 112, -12, 112, -8, 70, -7], '#59614f');
+        P(c, [94, -11, 100, -10, 100, -6, 94, -6], GL);                     // tail gunner
+        P(c, [36, -15, 44, -15, 44, -10, 36, -10], D);                      // waist window
+        P(c, [10, -12, 30, -12, 30, -9, 10, -9], '#d9dde0'); O(c, 20, -11, 5, '#2d4a7a');
+        P(c, [17, -12, 23, -12, 20, -15], '#d9dde0'); P(c, [16, -11, 24, -11, 20, -8], '#d9dde0');
+        P(c, [0, -20, 2, -16, 0, -12, 2, -8, 0, -4, 1, -1, -1, -1, -1, -20], '#3e443c');
+      });
+      O(c, -6, -1, 5, '#3b4046'); O(c, -6, -2, 3, GL);                     // ball turret, torn off
+      return { ember: [-32, -9], blink: [112, -56] };
+    },
+    sr71(c) {           // Blackbird SR-71: long black body with chines, spiked nacelle, canted fins
+      const K = '#16191e', K2 = '#2a3038', K3 = '#3a424b', GL = '#1d2c38', RD = '#a8241a';
+      P(c, [-6, -2, 54, -3, 22, -22], '#1b1f24'); L(c, -6, -2, 22, -22, K3);   // delta wing section upright
+      G(c, -132, 2, 0.09, () => {
+        P(c, [0, -3, 30, -6, 50, -9, 72, -11, 76, -6, 73, -2, 30, -1, 0, -2], K);
+        L(c, 6, -3, 72, -6, K3);                                            // chine
+        P(c, [50, -9, 56, -14, 66, -14, 70, -11], GL); L(c, 56, -14, 66, -14, K3);
+        P(c, [72, -11, 76, -6, 73, -2, 78, -2, 78, -11], '#0b0d10');
+      });
+      G(c, -50, 1, -0.03, () => {
+        P(c, [0, -11, 130, -10, 140, -8, 140, -3, 0, -2], K);
+        P(c, [36, -9, 150, -10, 162, -8, 162, -1, 36, -1], K2);              // engine nacelle
+        P(c, [26, -5, 38, -9, 38, -1], K3);                                  // inlet spike
+        L(c, 0, -8, 130, -8, K3);
+        P(c, [112, -10, 126, -34, 134, -34, 138, -9], K2); L(c, 126, -34, 112, -10, K3);
+        P(c, [70, -11, 90, -11, 90, -10, 70, -10], RD);                      // faded red marking
+        P(c, [160, -8, 166, -7, 166, -2, 160, -1], '#0b0d10');
+        P(c, [0, -11, 3, -6, 0, -2, -4, -7], '#0b0d10');
+      });
+      G(c, 128, 1, 0.42, () => P(c, [0, 0, 14, -22, 22, -22, 24, 0], K2));   // second fin, torn off
+      return { ember: [112, -5], blink: [80, -32] };
+    },
+    huey(c) {           // Huey UH-1: rounded cabin, long thin boom, skids, two-blade rotor
+      const B = '#525b49', D = '#22262a', GL = '#7da2b4', M = '#6c737a';
+      L(c, -54, 2, 26, 2, D, 1.5); L(c, -40, 2, -38, -2, D); L(c, 10, 2, 8, -2, D);   // skids
+      G(c, -56, 0, -0.04, () => {
+        P(c, [0, -8, 4, -18, 14, -24, 48, -26, 62, -24, 64, -6, 52, -2, 6, -2], B);
+        P(c, [2, -10, 6, -19, 16, -23, 22, -23, 18, -10], GL); L(c, 12, -23, 10, -10, D);
+        P(c, [6, -7, 14, -7, 14, -4, 6, -4], GL);
+        P(c, [28, -22, 44, -22, 44, -5, 28, -5], '#191c1f');                 // open door
+        P(c, [48, -19, 56, -19, 56, -12, 48, -12], '#d8dcdf');                // white square, red cross
+        P(c, [51, -18, 53, -18, 53, -13, 51, -13], '#9c2c2c'); P(c, [49, -16, 55, -16, 55, -15, 49, -15], '#9c2c2c');
+        P(c, [34, -26, 62, -26, 64, -31, 38, -32], '#454d3f');               // engine housing
+        L(c, 46, -32, 46, -37, M, 2);
+        Q(c, 46, -37, 10, -34, -26, -4, '#3a3f44', 2);                       // blade drooping into the snow
+        Q(c, 46, -37, 90, -46, 120, -30, '#3a3f44', 2);
+        P(c, [62, -22, 106, -24, 106, -20, 62, -14], B);                     // tail boom
+      });
+      G(c, 54, 0, -0.32, () => {                                            // boom broken off, tail rotor
+        P(c, [0, -6, 46, -9, 46, -6, 0, -2], B);
+        P(c, [38, -8, 46, -24, 52, -24, 50, -6], B);
+        L(c, 49, -18, 49, -30, D, 1.5); L(c, 43, -24, 55, -24, D, 1.5);
+      });
+      return { ember: [-4, -28], blink: [100, -33] };
+    },
+    tiger(c) {          // Tiger KH-9: slim attack helicopter, stepped tandem canopies, stub wings, four-blade rotor
+      const B = '#434d40', U = '#343a33', D = '#202428', GL = '#5f8193';
+      G(c, -62, 0, 0.05, () => {
+        P(c, [0, -6, 8, -12, 58, -18, 70, -17, 82, -12, 82, -4, 10, -1, 2, -3], B);
+        P(c, [2, -3, 82, -4, 82, -6, 10, -3], U);
+        P(c, [14, -12, 20, -19, 30, -19, 33, -13], GL);                     // front canopy
+        P(c, [33, -15, 39, -25, 51, -25, 53, -17], GL);                     // rear canopy (stepped)
+        L(c, 25, -19, 25, -13, D); L(c, 45, -25, 45, -17, D);
+        P(c, [6, -2, 14, -2, 14, 2, 6, 2], D); L(c, 6, 0, -6, 1, '#4a4f54', 1.5);   // chin cannon
+        P(c, [40, -10, 66, -10, 68, -7, 40, -7], U);                        // stub wing
+        P(c, [44, -7, 62, -7, 62, -3, 44, -3], D); for (const y of [-6, -4]) O(c, 44, y, 0.8, '#4a4f54');
+        P(c, [54, -18, 66, -18, 66, -22, 56, -22], U);
+        L(c, 58, -22, 58, -28, '#5d646b', 2);
+        Q(c, 58, -28, 30, -40, 4, -46, '#2e3236', 2); Q(c, 58, -28, 96, -40, 118, -22, '#2e3236', 2);
+        Q(c, 58, -28, 40, -12, 22, 4, '#2e3236', 2); L(c, 58, -28, 78, -4, '#2e3236', 2);
+        P(c, [82, -12, 140, -14, 140, -10, 82, -5], B);                     // tail boom
+        P(c, [130, -14, 140, -33, 146, -33, 146, -12], B);
+        P(c, [120, -11, 138, -11, 138, -9, 120, -9], U); L(c, 121, -14, 121, -7, U, 1.5); L(c, 137, -14, 137, -7, U, 1.5);
+      });
+      return { ember: [-6, -20], blink: [82, -30] };
+    }
+  };
+
+  /* ================= backgrounds ================= */
+  function trees(c, n, y0, y1, dark) {
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * W, far = rnd(), y = y0 + far * (y1 - y0), h = 8 + far * 14;
+      c.fillStyle = far < 0.5 ? 'rgba(70,80,90,.7)' : (dark || 'rgba(45,52,60,.85)');
+      c.fillRect(Math.round(x), Math.round(y - h), 1, Math.round(h));
+      for (let k = 2; k < h; k += 2 + Math.floor(rnd() * 2)) { const w = Math.max(1, Math.round((h - k) * 0.25 * rnd())); c.fillRect(Math.round(x - w), Math.round(y - h + k), w * 2 + 1, 1); }
+    }
+  }
+  function hills(c, layers) {
     for (const [y0, col, amp, fr] of layers) {
       c.fillStyle = col; c.beginPath(); c.moveTo(0, H);
       for (let x = 0; x <= W; x += 4) c.lineTo(x, y0 + Math.sin(x * fr + y0) * amp + Math.sin(x * fr * 2.7) * amp * 0.4);
       c.lineTo(W, H); c.closePath(); c.fill();
     }
-    // tote Nadelbäume im Dunst
-    for (let i = 0; i < 26; i++) {
-      const x = rnd() * W, far = rnd(), y = 112 + far * 14, h = 8 + far * 14;
-      c.fillStyle = far < 0.5 ? 'rgba(70,80,90,.7)' : 'rgba(45,52,60,.85)';
-      c.fillRect(Math.round(x), Math.round(y - h), 1, Math.round(h));
-      for (let k = 2; k < h; k += 2 + Math.floor(rnd() * 2)) {
-        const w = Math.max(1, Math.round((h - k) * 0.25 * rnd()));
-        c.fillRect(Math.round(x - w), Math.round(y - h + k), w * 2 + 1, 1);
+  }
+  function sky(c, a, b, d) { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(0.55, b); g.addColorStop(1, d); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  function drawBg() {
+    bg = mk(W, H); const c = bg.getContext('2d');
+    if (scene === 'wild') {
+      sky(c, '#2b333c', '#5d6873', '#7c8791');
+      hills(c, [[96, '#6b7680', 10, 0.013], [108, '#5f6a74', 8, 0.02], [118, '#55606a', 6, 0.031]]);
+      trees(c, 26, 112, 126);
+      c.fillStyle = 'rgba(40,46,54,.9)'; c.fillRect(288, 92, 1, 32); c.fillRect(283, 95, 11, 1); c.fillRect(284, 99, 9, 1);
+      c.strokeStyle = 'rgba(40,46,54,.6)'; c.beginPath(); c.moveTo(283, 95); c.quadraticCurveTo(250, 104, 214, 99); c.stroke();
+    } else if (scene === 'runway' || scene === 'mimic') {
+      sky(c, '#1c232b', '#3e4954', '#5a6570');
+      hills(c, [[104, '#4c5761', 6, 0.015], [116, '#434e58', 4, 0.025]]);
+      trees(c, 16, 118, 128, 'rgba(30,36,42,.9)');
+      // hangars on the left, tower on the right
+      P(c, [8, 132, 8, 112, 22, 106, 52, 106, 66, 112, 66, 132], '#2a3138'); P(c, [24, 132, 24, 116, 50, 116, 50, 132], '#1a1f24');
+      P(c, [70, 132, 70, 118, 80, 114, 104, 114, 112, 118, 112, 132], '#2e353c');
+      P(c, [254, 132, 256, 96, 262, 96, 264, 132], '#2a3138');
+      P(c, [248, 96, 270, 96, 268, 86, 250, 86], '#2f373f'); P(c, [251, 90, 267, 90, 266, 87, 252, 87], '#e9c27a');
+      P(c, [246, 86, 272, 86, 270, 83, 248, 83], '#252b31');
+      L(c, 259, 83, 259, 76, '#252b31'); O(c, 259, 76, 1, '#ff5040');
+      L(c, 228, 132, 228, 112, '#2a3138'); P(c, [228, 112, 240, 114, 239, 118, 228, 117], scene === 'mimic' ? '#6b6e70' : '#c76a2e');   // windsock
+    } else {
+      sky(c, '#222a33', '#4a5662', '#65717c');
+      // distant coast and cliffs
+      c.fillStyle = '#3d4751'; c.beginPath(); c.moveTo(0, WL); for (let x = 0; x <= 130; x += 4) c.lineTo(x, WL - 34 + Math.sin(x * 0.08) * 4 + x * 0.2); c.lineTo(140, WL); c.closePath(); c.fill(); trees(c, 10, WL - 30, WL - 14, 'rgba(30,36,42,.9)');
+      c.fillStyle = '#aeb8c1'; for (let x = 0; x <= 128; x += 2) c.fillRect(x, Math.round(WL - 34 + Math.sin(x * 0.08) * 4 + x * 0.2), 2, 2);
+      if (scene === 'water' && platformBg) {
+        c.fillStyle = '#2e353c';
+        for (const lx of [232, 246, 260, 274]) c.fillRect(lx, 100, 2, 28);
+        c.fillRect(226, 96, 56, 5); c.fillRect(234, 88, 22, 8);
+        P(c, [262, 96, 268, 62, 272, 62, 278, 96], '#2a3138'); L(c, 263, 92, 276, 66, '#3a424a'); L(c, 277, 92, 264, 66, '#3a424a');
+        O(c, 270, 62, 1, '#ff5040');
+      }
+      if (scene === 'shipmimic') {
+        P(c, [150, 128, 158, 116, 290, 116, 296, 120, 292, 128], '#252b31');
+        P(c, [266, 116, 266, 98, 284, 98, 284, 116], '#2c333a'); P(c, [268, 102, 282, 102, 282, 104, 268, 104], '#4a4430');
+        const CC = ['#4a3a34', '#3a4650', '#4c4a3a', '#3d3f48', '#503834'];
+        for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) { if (rnd() < 0.15) continue; c.fillStyle = CC[Math.floor(rnd() * CC.length)]; c.fillRect(164 + i * 11, 109 - j * 7, 10, 6); }
       }
     }
-    // Strommast, schief
-    c.fillStyle = 'rgba(40,46,54,.9)';
-    c.fillRect(288, 92, 1, 32); c.fillRect(283, 95, 11, 1); c.fillRect(284, 99, 9, 1);
-    c.strokeStyle = 'rgba(40,46,54,.6)'; c.beginPath(); c.moveTo(283, 95); c.quadraticCurveTo(250, 104, 214, 99); c.stroke();
   }
+  let platformBg = false;
 
-  /* ---------- Wrack ---------- */
   function drawWreck() {
-    wreck = mk(W, H); const c = wreck.getContext('2d');
-    const D = '#252b33', M = '#353d47', L = '#4b545f', R = '#4d3427', B = '#14181d';
-    if (kind === 'heli') {
-      poly(c, [128, 138, 126, 122, 136, 110, 168, 106, 188, 112, 194, 128, 186, 140], M);   // Kabine
-      poly(c, [134, 118, 140, 112, 156, 110, 152, 122], '#1a2027');                          // zerbrochene Scheibe
-      poly(c, [136, 110, 168, 106, 170, 109, 138, 113], L);
-      poly(c, [190, 120, 238, 128, 240, 133, 192, 128], D);                                  // Heckausleger
-      poly(c, [246, 132, 270, 138, 272, 142, 246, 138], D);                                  // abgerissenes Heck
-      poly(c, [262, 138, 268, 118, 272, 119, 270, 140], M);                                  // Heckflosse
-      poly(c, [160, 106, 164, 104, 166, 107], B);
-      c.strokeStyle = L; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(163, 105); c.quadraticCurveTo(146, 86, 122, 74); c.stroke();     // verbogene Rotorblätter
-      c.beginPath(); c.moveTo(163, 105); c.quadraticCurveTo(196, 108, 214, 126); c.stroke();
-      c.lineWidth = 1; c.beginPath(); c.moveTo(163, 105); c.lineTo(150, 126); c.stroke();
-      poly(c, [118, 138, 186, 136, 190, 140, 116, 141], D);                                  // Kufe
-    } else {
-      // vorderer Rumpf, Nase im Schnee
-      poly(c, [108, 138, 114, 126, 196, 110, 206, 108, 210, 114, 204, 120, 212, 124, 120, 142], M);
-      poly(c, [114, 126, 196, 110, 198, 113, 117, 129], L);                                  // Oberkante
-      for (let x = 136; x < 196; x += 9) { const y = 125 - (x - 114) * 0.19; c.fillStyle = B; c.fillRect(x, Math.round(y), 3, 2); }
-      poly(c, [196, 110, 206, 108, 210, 114, 204, 120, 212, 124, 198, 128], '#1b2026');      // aufgerissenes Ende
-      c.fillStyle = R; c.fillRect(160, 121, 14, 2); c.fillRect(182, 116, 9, 2);
-      // hochgeklappter, abgeknickter Flügel
-      poly(c, [138, 128, 150, 125, 176, 86, 182, 84, 184, 88, 160, 128], D);
-      poly(c, [176, 86, 182, 84, 184, 88, 178, 90], L);
-      // flacher Flügel am Boden
-      poly(c, [150, 136, 198, 131, 214, 133, 204, 138, 152, 140], D);
-      // abgerissenes Heck mit Seitenleitwerk
-      poly(c, [228, 130, 262, 122, 268, 126, 264, 132, 232, 137], M);
-      poly(c, [240, 127, 249, 98, 258, 98, 260, 125], D);
-      poly(c, [249, 98, 258, 98, 258, 101, 248, 102], L);
-      c.fillStyle = '#5a2620'; c.fillRect(251, 106, 5, 2);
-      poly(c, [258, 124, 280, 120, 282, 123, 262, 128], D);                                  // Höhenleitwerk
-      // verbogener Propeller an der Nase
-      c.strokeStyle = L; c.lineWidth = 1;
-      c.beginPath(); c.moveTo(110, 132); c.quadraticCurveTo(100, 124, 96, 114); c.stroke();
-      c.beginPath(); c.moveTo(110, 132); c.quadraticCurveTo(122, 136, 126, 146); c.stroke();
+    wreck = mk(W, H); frost = mk(W, H); topY = new Float32Array(W).fill(-1);
+    if (scene === 'mimic' || scene === 'shipmimic') return;
+    const c = wreck.getContext('2d');
+    c.setTransform(1, 0, 0, 1, AX, isSea() ? WL : GROUND);
+    marks = (WRECKS[plane] || WRECKS.prop)(c);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const R = ['#262b30', '#3a3f44', '#4d3427'];
+    for (let i = 0; i < 16; i++) {                                           // scattered debris
+      const x = 50 + rnd() * 220, y = (isSea() ? WL : groundBase(x)) - 1 + rnd() * 3, s = 1 + rnd() * 4;
+      P(c, [x, y, x + s, y - s * 0.7, x + s * 1.6, y + 0.5, x + s * 0.4, y + 1.5], R[Math.floor(rnd() * 3)]);
     }
-    // verstreute Trümmer
-    for (let i = 0; i < 14; i++) {
-      const x = 70 + rnd() * 200, y = groundBase(x) - 1 + rnd() * 3, s = 1 + rnd() * 4;
-      poly(c, [x, y, x + s, y - s * 0.7, x + s * 1.6, y + 0.5, x + s * 0.4, y + 1.5], rnd() < 0.3 ? R : D);
-    }
-    // vereiste Version
-    frost = mk(W, H); const f = frost.getContext('2d');
+    const f = frost.getContext('2d');
     f.drawImage(wreck, 0, 0); f.globalCompositeOperation = 'source-atop'; f.fillStyle = '#c9d3dc'; f.fillRect(0, 0, W, H);
-    // oberste Kante je Spalte
-    const d = c.getImageData(0, 0, W, H).data; topY = new Float32Array(W).fill(-1);
+    const d = c.getImageData(0, 0, W, H).data;
     for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (d[(y * W + x) * 4 + 3] > 40) { topY[x] = y; break; }
   }
 
-  /* ---------- Simulation ---------- */
+  /* ================= simulation ================= */
   function groundY(x, t) {
-    const rise = 30 * (1 - Math.exp(-t / 120));                        // Schneedecke wächst
+    if (isSea()) return WL + 2;
+    const rise = (scene === 'runway' || scene === 'mimic' ? 22 : 30) * (1 - Math.exp(-t / 120));
     return groundBase(x) - rise - drift[x];
   }
+  function sinkY(t) { return isSea() ? 6 + 70 * (1 - Math.exp(-t / 70)) : 0; }
   function flake(top) {
     const near = Math.random() < 0.35;
     return { x: Math.random() * (W + 120) - 120, y: top ? -Math.random() * 20 : Math.random() * H, v: near ? 22 + Math.random() * 16 : 8 + Math.random() * 10, s: near ? 2 : 1, a: near ? 0.95 : 0.55 + Math.random() * 0.3, ph: Math.random() * 6.28 };
   }
+  const fireK = (t) => scene === 'runway' ? Math.exp(-t / 45) : 0;
   function step(dt, t) {
-    const gust = (window.Snd && Snd.gust) || 0.5;
-    const wind = 10 + gust * 34;
-    // Schneehauben auf dem Wrack (wachsen, rieseln seitlich ab)
-    for (let x = 0; x < W; x++) {
-      if (topY[x] >= 0) cap[x] = Math.min(cap[x] + dt * (0.06 + Math.random() * 0.05), 10);
-      // Verwehung: der Luv-Seite (links vom Wrack) wächst mehr zu
-      const dw = Math.exp(-Math.pow((x - 105) / 26, 2)) * 1.0 + Math.exp(-Math.pow((x - 226) / 14, 2)) * 0.6;
-      drift[x] = Math.min(drift[x] + dt * dw * 0.1, 16 * dw + 0.5);
+    const gust = (window.Snd && Snd.gust) || 0.5, wind = 10 + gust * 34;
+    if (!isSea()) {
+      for (let x = 0; x < W; x++) {
+        if (topY[x] >= 0) cap[x] = Math.min(cap[x] + dt * (0.06 + Math.random() * 0.05) * (fireK(t) > 0.3 && Math.abs(x - AX - marks.ember[0]) < 40 ? 0.1 : 1), 10);
+        const dw = Math.exp(-Math.pow((x - 70) / 30, 2)) + Math.exp(-Math.pow((x - 270) / 16, 2)) * 0.6;
+        drift[x] = Math.min(drift[x] + dt * dw * 0.1, 16 * dw + 0.5);
+      }
+      for (let k = 0; k < 2; k++) for (let x = 1; x < W - 1; x++) cap[x] = cap[x] * 0.8 + (cap[x - 1] + cap[x + 1]) * 0.1;
     }
-    for (let k = 0; k < 2; k++) for (let x = 1; x < W - 1; x++) cap[x] = cap[x] * 0.8 + (cap[x - 1] + cap[x + 1]) * 0.1;
-    // Flocken
-    const want = 260 + Math.min(1, t / 20) * 260;
+    const want = 260 + Math.min(1, t / 20) * 260, sk = sinkY(t);
     while (flakes.length < want) flakes.push(flake(true));
     for (const f of flakes) {
       f.y += f.v * dt; f.x += (wind * (f.s > 1 ? 1.2 : 0.8) + Math.sin(t * 1.7 + f.ph) * 6) * dt;
       const xi = Math.round(f.x);
       if (xi >= 0 && xi < W) {
-        const surf = topY[xi] >= 0 ? Math.min(topY[xi] - cap[xi], groundY(xi, t)) : groundY(xi, t);
+        const surf = topY[xi] >= 0 ? Math.min(topY[xi] + sk - (isSea() ? 0 : cap[xi]), groundY(xi, t)) : groundY(xi, t);
         if (f.y >= surf) { Object.assign(f, flake(true)); continue; }
       }
       if (f.x > W + 4 || f.y > H) Object.assign(f, flake(true));
     }
-    // Rauch, der versiegt
-    const smokeRate = 14 * Math.exp(-t / 22);
-    if (Math.random() < smokeRate * dt) {
-      const sx = kind === 'heli' ? 188 : 206, sy = kind === 'heli' ? 112 : 112;
-      smoke.push({ x: sx + Math.random() * 4, y: sy, r: 1.5, a: 0.4, life: 0 });
-    }
-    for (const s of smoke) { s.life += dt; s.y -= dt * (8 + s.life * 2); s.x += dt * wind * 0.55 * Math.min(1, s.life / 2); s.r += dt * 2.2; s.a = 0.38 * Math.max(0, 1 - s.life / 7); }
-    smoke = smoke.filter(s => s.a > 0.01);
+    // smoke and fire
+    const ex = AX + marks.ember[0], ey = (isSea() ? WL : GROUND) + marks.ember[1] + sk;
+    const fk = fireK(t);
+    const smokeRate = scene === 'runway' ? 30 * (0.2 + fk) : isSea() ? 6 * Math.exp(-t / 15) : 14 * Math.exp(-t / 22);
+    if (Math.random() < smokeRate * dt) smoke.push({ x: ex + Math.random() * 16 - 8, y: Math.min(ey, isSea() ? WL - 1 : ey) - (scene === 'runway' ? 10 + Math.random() * 6 : 0), r: scene === 'runway' ? 2 : 1.5, a: 0, life: 0, dark: scene === 'runway' });
+    for (const s of smoke) { s.life += dt; s.y -= dt * (8 + s.life * 2); s.x += dt * wind * 0.55 * Math.min(1, s.life / 2); s.r += dt * (s.dark ? 3.2 : 2.2); s.a = (s.dark ? 0.5 : 0.38) * Math.min(1, s.life / 0.8) * Math.max(0, 1 - s.life / (s.dark ? 10 : 7)); }
+    smoke = smoke.filter(s => s.life < 0.5 || s.a > 0.01);
+    if (fk > 0.03) for (let i = 0; i < 260 * fk * dt; i++) { const dx = (Math.random() - 0.5) * 2; fire.push({ x: ex + dx * 34 * (0.4 + fk), y: ey + 4 - Math.random() * 4, v: (10 + Math.random() * 22) * (1 - Math.abs(dx) * 0.5), life: 0, max: (0.3 + Math.random() * 0.8) * (1 - Math.abs(dx) * 0.4) }); }
+    for (const f of fire) { f.life += dt; f.y -= f.v * dt; f.x += wind * 0.25 * dt + (Math.random() - 0.5) * 8 * dt; }
+    fire = fire.filter(f => f.life < f.max);
+    // mimic: the runway lights go out, one by one
+    if (scene === 'mimic' && t > 14 && Math.random() < dt * 0.35) lightsOut.push(Math.floor(Math.random() * 40));
   }
 
-  /* ---------- Zeichnen ---------- */
+  /* ================= drawing ================= */
+  function runwayLights(c, t) {
+    const dim = Math.max(0.25, 1 - t / 200);
+    for (let i = 0; i < 20; i++) {                                           // far edge
+      const x = 6 + i * 16; if (scene === 'mimic' && (i === 7 || lightsOut.includes(i))) continue;
+      c.fillStyle = 'rgba(255,214,150,' + (0.8 * dim) + ')'; c.fillRect(x, GROUND + 1, 1, 1);
+    }
+    for (let i = 0; i < 15; i++) {                                           // near edge
+      const x = 4 + i * 22; if (scene === 'mimic' && (i === 9 || lightsOut.includes(20 + i))) continue;
+      const g = c.createRadialGradient(x, GROUND + 16, 0, x, GROUND + 16, 6);
+      g.addColorStop(0, 'rgba(255,205,140,' + (0.45 * dim) + ')'); g.addColorStop(1, 'rgba(255,205,140,0)');
+      c.fillStyle = g; c.fillRect(x - 6, GROUND + 10, 12, 12);
+      c.fillStyle = 'rgba(255,230,180,' + dim + ')'; c.fillRect(x, GROUND + 16, 2, 1);
+    }
+  }
   function render(t) {
-    const c = lc;
+    const c = lc, sk = sinkY(t), fk = fireK(t), gust = (window.Snd && Snd.gust) || 0.5;
     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
     c.drawImage(bg, 0, 0);
-    // Wrack, langsam bereift
-    c.drawImage(wreck, 0, 0);
-    c.globalAlpha = 0.6 * (1 - Math.exp(-t / 90)); c.drawImage(frost, 0, 0); c.globalAlpha = 1;
-    // Glut / letztes Licht
-    const em = Math.exp(-t / 14);
-    if (em > 0.02) {
-      const fl = em * (0.6 + Math.random() * 0.4), ex = kind === 'heli' ? 186 : 204, ey = kind === 'heli' ? 118 : 117;
-      const g = c.createRadialGradient(ex, ey, 0, ex, ey, 14);
-      g.addColorStop(0, 'rgba(255,140,60,' + (0.55 * fl) + ')'); g.addColorStop(1, 'rgba(255,90,30,0)');
-      c.fillStyle = g; c.fillRect(ex - 14, ey - 14, 28, 28);
-      c.fillStyle = 'rgba(255,190,110,' + fl + ')'; c.fillRect(ex, ey, 2, 1);
+    // something in the fog, briefly
+    if (creature) {
+      const a = 0.16 * Math.min(1, Math.max(0, (t - 7) / 6)) * Math.max(0, 1 - Math.max(0, t - 40) / 12);
+      if (a > 0.005) {
+        c.fillStyle = 'rgba(18,22,28,' + a + ')'; c.fillRect(255, 46, 4, 80);
+        c.strokeStyle = 'rgba(18,22,28,' + a + ')'; c.lineWidth = 2;
+        for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(257, 60 + k * 10); c.quadraticCurveTo(257 + s * 30, 40 + k * 14, 257 + s * 42, 70 + k * 16); c.stroke(); }
+        c.beginPath(); c.arc(257, 52, 12, 0, 6.283); c.stroke();
+        for (let k = 0; k < 8; k++) { const an = k / 8 * 6.283 + t * 0.2, on = Math.sin(t * 2 + k) > -0.6; if (on) { c.fillStyle = 'rgba(230,230,210,' + a * 3 + ')'; c.fillRect(Math.round(257 + Math.cos(an) * 12), Math.round(52 + Math.sin(an) * 12), 1, 1); } }
+      }
     }
-    // blinkendes Positionslicht, das erlischt
-    const bl = Math.max(0, 1 - t / 40);
-    if (bl > 0 && (t % 2.2) < 0.18) { c.fillStyle = 'rgba(255,60,50,' + bl + ')'; kind === 'heli' ? c.fillRect(269, 117, 1, 1) : c.fillRect(253, 97, 2, 1); }
-    // Schneehauben
-    for (let x = 0; x < W; x++) {
-      if (topY[x] < 0 || cap[x] < 0.4) continue;
-      const y0 = topY[x] - cap[x], hgt = Math.min(cap[x] + 1, groundY(x, t) - y0);
-      if (hgt <= 0) continue;
-      c.fillStyle = '#dfe6ec'; c.fillRect(x, Math.round(y0), 1, Math.ceil(hgt * 0.55) + 1);
-      c.fillStyle = '#b9c4ce'; c.fillRect(x, Math.round(y0 + hgt * 0.55) + 1, 1, Math.max(0, Math.round(hgt * 0.45)));
+    if (scene === 'shipmimic' && (t % 1.4) < 0.5) { c.fillStyle = 'rgba(255,50,40,.9)'; c.fillRect(158, 115, 1, 1); }
+    // wreck, slowly frosting over
+    if (sk) { c.save(); c.beginPath(); c.rect(0, 0, W, WL + 1); c.clip(); }
+    c.drawImage(wreck, 0, Math.round(sk));
+    c.globalAlpha = 0.6 * (1 - Math.exp(-t / 90)); c.drawImage(frost, 0, Math.round(sk)); c.globalAlpha = 1;
+    if (sk) c.restore();
+    const ex = AX + marks.ember[0], ey = (isSea() ? WL : GROUND) + marks.ember[1] + sk;
+    // glow of the fire / embers lighting the snow
+    if (scene !== 'mimic' && scene !== 'shipmimic') {
+      const em = scene === 'runway' ? 0.35 + fk : isSea() ? Math.exp(-t / 6) : Math.exp(-t / 14);
+      if (em > 0.02) {
+        const fl = em * (0.7 + Math.random() * 0.3), r = scene === 'runway' ? 30 + 90 * Math.exp(-t / 3) + 30 * fk : 14;
+        c.globalCompositeOperation = 'lighter';
+        const g = c.createRadialGradient(ex, ey, 0, ex, ey, r);
+        g.addColorStop(0, 'rgba(255,150,60,' + Math.min(0.9, 0.55 * fl) + ')'); g.addColorStop(0.5, 'rgba(255,90,30,' + (0.18 * fl) + ')'); g.addColorStop(1, 'rgba(255,60,20,0)');
+        c.fillStyle = g; c.fillRect(ex - r, ey - r, r * 2, r * 2);
+        c.globalCompositeOperation = 'source-over';
+        if (scene !== 'runway') { c.fillStyle = 'rgba(255,190,110,' + fl + ')'; c.fillRect(Math.round(ex), Math.round(ey), 2, 1); }
+      }
+      for (const f of fire) { const k = f.life / f.max; c.fillStyle = k < 0.3 ? 'rgba(255,236,160,.95)' : k < 0.6 ? 'rgba(255,150,50,.9)' : 'rgba(200,60,30,' + (0.8 * (1 - k)) + ')'; c.fillRect(Math.round(f.x), Math.round(f.y), 1, k < 0.4 ? 2 : 1); }
+      const bl = Math.max(0, 1 - t / 40), bx = AX + marks.blink[0], by = (isSea() ? WL : GROUND) + marks.blink[1] + sk;
+      if (bl > 0 && (t % 2.2) < 0.18 && (!isSea() || by < WL)) { c.fillStyle = 'rgba(255,60,50,' + bl + ')'; c.fillRect(Math.round(bx), Math.round(by), 2, 1); }
     }
-    // Rauch
-    for (const s of smoke) { c.fillStyle = 'rgba(70,76,84,' + s.a + ')'; c.beginPath(); c.arc(s.x, s.y, s.r, 0, 6.283); c.fill(); }
-    // Schneedecke (begräbt das Wrack von unten)
-    c.fillStyle = '#d3dbe2'; c.beginPath(); c.moveTo(0, H);
-    for (let x = 0; x <= W; x++) c.lineTo(x, groundY(Math.min(W - 1, x), t));
-    c.lineTo(W, H); c.closePath(); c.fill();
-    c.fillStyle = '#e8eef2';
-    for (let x = 0; x < W; x++) c.fillRect(x, Math.round(groundY(x, t)), 1, 1);
-    const sg = c.createLinearGradient(0, GROUND - 30, 0, H); sg.addColorStop(0, 'rgba(150,165,180,0)'); sg.addColorStop(1, 'rgba(120,136,150,.45)');
-    c.fillStyle = sg; c.fillRect(0, GROUND - 30, W, H);
-    // Treibschnee am Boden
-    const gust = (window.Snd && Snd.gust) || 0.5;
-    c.fillStyle = 'rgba(235,241,246,' + (0.08 + gust * 0.12) + ')';
-    for (let i = 0; i < 40; i++) { const x = ((i * 53.7 + t * (40 + gust * 90)) % (W + 40)) - 20, y = groundY(Math.max(0, Math.min(W - 1, Math.round(x))), t) - 1 - (i % 5); c.fillRect(Math.round(x), Math.round(y), 6 + (i % 4) * 3, 1); }
-    // Flocken
+    if (!isSea()) {
+      for (let x = 0; x < W; x++) {                                         // snow caps
+        if (topY[x] < 0 || cap[x] < 0.4) continue;
+        const y0 = topY[x] - cap[x], hgt = Math.min(cap[x] + 1, groundY(x, t) - y0);
+        if (hgt <= 0) continue;
+        c.fillStyle = '#dfe6ec'; c.fillRect(x, Math.round(y0), 1, Math.ceil(hgt * 0.55) + 1);
+        c.fillStyle = '#b9c4ce'; c.fillRect(x, Math.round(y0 + hgt * 0.55) + 1, 1, Math.max(0, Math.round(hgt * 0.45)));
+      }
+    }
+    for (const s of smoke) { c.fillStyle = s.dark ? 'rgba(28,30,34,' + s.a + ')' : 'rgba(70,76,84,' + s.a + ')'; c.beginPath(); c.arc(s.x, s.y, s.r, 0, 6.283); c.fill(); }
+    if (isSea()) {
+      // the sea, closing over it
+      const wg = c.createLinearGradient(0, WL, 0, H); wg.addColorStop(0, 'rgba(38,52,64,.93)'); wg.addColorStop(1, 'rgba(16,24,32,.98)');
+      c.fillStyle = wg; c.fillRect(0, WL, W, H - WL);
+      for (let i = 0; i < 26; i++) { const y = WL + 2 + (i * 7) % (H - WL - 2), x = ((i * 47 + t * (6 + gust * 10) * (1 + (i % 3))) % (W + 40)) - 20; c.fillStyle = 'rgba(120,140,155,' + (0.15 + (i % 4) * 0.05) + ')'; c.fillRect(Math.round(x), y, 8 + (i % 5) * 4, 1); }
+      c.fillStyle = 'rgba(170,185,195,.5)'; c.fillRect(0, WL, W, 1);
+      if (scene === 'water') {
+        for (let k = 0; k < 3; k++) { const r = ((t * 6 + k * 14) % 42); c.strokeStyle = 'rgba(170,190,205,' + (0.4 * (1 - r / 42) * Math.exp(-t / 50)) + ')'; c.beginPath(); c.ellipse(AX, WL + 1, 20 + r * 2, 1 + r * 0.08, 0, 0, 6.283); c.stroke(); }
+        for (let i = 0; i < 5; i++) { c.fillStyle = 'rgba(' + (120 + i * 20) + ',' + (100 + i * 10) + ',' + (140 - i * 8) + ',' + (0.12 * Math.exp(-t / 80)) + ')'; c.fillRect(AX - 40 + i * 6 + Math.sin(t * 0.3 + i) * 3, WL + 3 + i, 40 - i * 4, 1); }
+      }
+      for (let i = 0; i < 6; i++) { const x = ((i * 61 + t * 2) % (W + 30)) - 15; c.fillStyle = 'rgba(210,222,230,.5)'; c.fillRect(Math.round(x), WL + 6 + (i * 5) % 30, 5 + i % 3 * 3, 1); }   // drifting ice
+    } else {
+      c.fillStyle = '#d3dbe2'; c.beginPath(); c.moveTo(0, H);
+      for (let x = 0; x <= W; x++) c.lineTo(x, groundY(Math.min(W - 1, x), t));
+      c.lineTo(W, H); c.closePath(); c.fill();
+      if (scene === 'runway' || scene === 'mimic') {                       // runway, disappearing under the snow
+        const cov = 1 - Math.min(1, t / 150);
+        c.fillStyle = 'rgba(54,60,68,' + (0.85 * cov) + ')'; c.fillRect(0, GROUND + 2, W, 16);
+        c.fillStyle = 'rgba(205,210,215,' + (0.6 * cov) + ')'; for (let x = 0; x < W; x += 24) c.fillRect(x, GROUND + 9, 12, 1);
+        runwayLights(c, t);
+      }
+      c.fillStyle = '#e8eef2'; for (let x = 0; x < W; x++) c.fillRect(x, Math.round(groundY(x, t)), 1, 1);
+      if (scene === 'runway') {                                              // firelight on the snow
+        c.globalCompositeOperation = 'lighter';
+        const g = c.createRadialGradient(ex, GROUND + 6, 0, ex, GROUND + 6, 80);
+        g.addColorStop(0, 'rgba(255,120,40,' + (0.25 * (0.3 + fk)) + ')'); g.addColorStop(1, 'rgba(255,80,20,0)');
+        c.fillStyle = g; c.fillRect(ex - 80, GROUND - 30, 160, 80); c.globalCompositeOperation = 'source-over';
+      }
+      const sg = c.createLinearGradient(0, GROUND - 30, 0, H); sg.addColorStop(0, 'rgba(150,165,180,0)'); sg.addColorStop(1, 'rgba(120,136,150,.45)');
+      c.fillStyle = sg; c.fillRect(0, GROUND - 30, W, H);
+      c.fillStyle = 'rgba(235,241,246,' + (0.08 + gust * 0.12) + ')';
+      for (let i = 0; i < 40; i++) { const x = ((i * 53.7 + t * (40 + gust * 90)) % (W + 40)) - 20, y = groundY(Math.max(0, Math.min(W - 1, Math.round(x))), t) - 1 - (i % 5); c.fillRect(Math.round(x), Math.round(y), 6 + (i % 4) * 3, 1); }
+    }
     for (const f of flakes) { c.fillStyle = 'rgba(240,245,250,' + f.a + ')'; c.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s); }
-    // Dunst + Einbruch der Dunkelheit
     const fg = c.createLinearGradient(0, 0, 0, H); fg.addColorStop(0, 'rgba(120,132,145,.25)'); fg.addColorStop(0.7, 'rgba(150,162,174,' + (0.1 + gust * 0.12) + ')'); fg.addColorStop(1, 'rgba(150,162,174,0)');
     c.fillStyle = fg; c.fillRect(0, 0, W, H);
     c.fillStyle = 'rgba(8,12,18,' + Math.min(0.55, t / 260) + ')'; c.fillRect(0, 0, W, H);
-    // auf den Bildschirm: pixelig, ganz langsamer Zoom
+    if (scene === 'runway' && t < 0.6) { c.fillStyle = 'rgba(255,220,170,' + (0.7 * (1 - t / 0.6)) + ')'; c.fillRect(0, 0, W, H); }
+    // to the screen: pixelated, very slow zoom
     const ow = out.width, oh = out.height, o = out.getContext('2d');
     o.imageSmoothingEnabled = false;
-    const z = 1 + Math.min(0.12, t * 0.0016), sw = W / z, sh = H / z;
-    const sx = (W - sw) * 0.52, sy = (H - sh) * 0.62;
+    const z = 1 + Math.min(0.12, t * 0.0016), sw = W / z, sh = H / z, sx = (W - sw) * 0.52, sy = (H - sh) * 0.62;
     const scale = Math.max(ow / sw, oh / sh), dw = sw * scale, dh = sh * scale;
     o.fillStyle = '#000'; o.fillRect(0, 0, ow, oh);
     o.drawImage(low, sx, sy, sw, sh, (ow - dw) / 2, (oh - dh) / 2, dw, dh);
@@ -196,19 +447,22 @@ const Ending = (function () {
   function loop(now) {
     if (!running) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    const t = (now - t0) / 1000;
+    const t = (now - t0) / 1000 + skip;
     step(dt, t); render(t);
     raf = requestAnimationFrame(loop);
   }
   function resize() { if (!out) return; out.width = Math.round(innerWidth / 2); out.height = Math.round(innerHeight / 2); }
 
+  let skip = 0;
+  // opts: { plane: aircraft key, scene: 'wild'|'runway'|'water'|'mimic'|'shipmimic', creature, platform }
   function start(host, opts) {
     stop();
-    kind = (opts && opts.kind) || 'plane';
-    seed = 1 + Math.floor(Math.random() * 100000);
+    opts = opts || {};
+    plane = WRECKS[opts.plane] ? opts.plane : 'prop'; scene = opts.scene || 'wild'; creature = !!opts.creature; platformBg = !!opts.platform;
+    seed = 1 + Math.floor(Math.random() * 100000); lightsOut = []; skip = opts.skip || 0;
     low = mk(W, H); lc = low.getContext('2d');
     drawBg(); drawWreck();
-    cap = new Float32Array(W); drift = new Float32Array(W); flakes = []; smoke = [];
+    cap = new Float32Array(W); drift = new Float32Array(W); flakes = []; smoke = []; fire = [];
     for (let i = 0; i < 260; i++) flakes.push(flake(false));
     out = document.createElement('canvas'); out.id = 'endCanvas'; host.prepend(out); resize();
     addEventListener('resize', resize);
@@ -219,5 +473,5 @@ const Ending = (function () {
     running = false; cancelAnimationFrame(raf); removeEventListener('resize', resize);
     if (out && out.parentNode) out.parentNode.removeChild(out); out = null;
   }
-  return { start, stop };
+  return { start, stop, PLANES: Object.keys(WRECKS) };
 })();

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>FLEW BY</title>
-<link rel="stylesheet" href="style.css?v=20270106">
+<link rel="stylesheet" href="style.css?v=20270107">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -18,11 +18,11 @@
   <div id="missionBox"></div>
   <div id="topRight"><div id="coins">0</div><div id="planeName"></div></div>
   <div id="gauges">
-    <div class="g"><span>KMH</span><b id="gSpeed">0</b></div>
-    <div class="g"><span>HÖHE</span><b id="gAlt">0</b></div>
+    <div class="g"><span>KM/H</span><b id="gSpeed">0</b></div>
+    <div class="g"><span>ALT</span><b id="gAlt">0</b></div>
     <div class="g"><span>HDG</span><b id="gHdg">0</b></div>
-    <div class="g"><span>HÜLLE</span><b id="gHull">0</b></div>
-    <div class="bar"><div id="gThr"></div></div><div class="barLabel">GAS</div>
+    <div class="g"><span>HULL</span><b id="gHull">0</b></div>
+    <div class="bar"><div id="gThr"></div></div><div class="barLabel">THR</div>
   </div>
   <div id="weapons"></div>
   <canvas id="mini" width="180" height="180"></canvas>
@@ -36,32 +36,32 @@
   <div id="hint"></div>
   <div id="msg"></div>
 </div>
-<div id="fullmapWrap" class="hidden"><canvas id="fullmap" width="900" height="900"></canvas><div class="mapHint">G – Gesamtkarte schließen</div></div>
-<div id="bigmapWrap" class="hidden"><canvas id="bigmap" width="720" height="720"></canvas><div class="mapHint">M – Karte schließen</div></div>
+<div id="fullmapWrap" class="hidden"><canvas id="fullmap" width="900" height="900"></canvas><div class="mapHint">G – close world map</div></div>
+<div id="bigmapWrap" class="hidden"><canvas id="bigmap" width="720" height="720"></canvas><div class="mapHint">M – close map</div></div>
 
 <div id="title" class="overlay">
   <h1>FLEW BY</h1>
-  <p class="sub">Etwas war schon immer da draußen im Nebel.</p>
-  <button id="btnStart" class="big">FLUG BEGINNEN</button>
+  <p class="sub">Something has always been out there in the fog.</p>
+  <button id="btnStart" class="big">BEGIN FLIGHT</button>
   <div class="controls">
-    <b>STEUERUNG</b><br>
-    <span>Maus</span> um das Flugzeug umsehen &nbsp; <span>V</span> Blick zurücksetzen &nbsp; <span>Mausrad</span> hoch = Gas, runter = weniger Gas / Bremse<br>
-    <span>W / S</span> Nase hoch / runter &nbsp; <span>A / D</span> seitlich neigen (Kurve) &nbsp; <span>Q / E</span> Seitenruder &nbsp; <span>Y</span> W/S invertieren<br>
-    <span>Leertaste</span> Kanone / MG &nbsp; <span>R</span> Rakete (Jet) &nbsp; <span>B</span> Bombe (Bomber) &nbsp; <span>F</span> Leuchtfackel &nbsp; <span>1 / 2 / 3</span> Radar / Horizont / Bodenwarnung an-aus &nbsp; <span>C</span> Cockpit-Kamera &nbsp; <span>M</span> Umgebungskarte &nbsp; <span>G</span> Gesamtkarte<br>
-    <b>Hubschrauber:</b> <span>W / S</span> steigen / sinken &nbsp; <span>A / D</span> seitwärts &nbsp; <span>Maus</span> drehen (hoch/runter = Zielhöhe der Tiger-Kanone) &nbsp; <span>Mausrad</span> Schub nach vorne<br>
-    <span>Esc</span> / <span>P</span> Pause (auch im Hangar) &nbsp; <span>H</span> Hilfe &nbsp; Landen &amp; Gas auf 0 = Flughafen-Menü
+    <b>CONTROLS</b><br>
+    <span>Mouse</span> look around the aircraft &nbsp; <span>V</span> reset view &nbsp; <span>Wheel</span> up = throttle, down = less throttle / brake<br>
+    <span>W / S</span> nose up / down &nbsp; <span>A / D</span> bank (turn) &nbsp; <span>Q / E</span> rudder &nbsp; <span>Y</span> invert W/S<br>
+    <span>Space</span> cannon / MG &nbsp; <span>R</span> missile &nbsp; <span>B</span> bomb &nbsp; <span>F</span> flare &nbsp; <span>1 / 2 / 3</span> radar / horizon / ground warning on-off &nbsp; <span>C</span> cockpit camera &nbsp; <span>M</span> local map &nbsp; <span>G</span> world map<br>
+    <b>Helicopters:</b> <span>W / S</span> climb / descend &nbsp; <span>A / D</span> sideways &nbsp; <span>Mouse</span> turn (up/down = Tiger cannon elevation) &nbsp; <span>Wheel</span> forward thrust<br>
+    <span>Esc</span> / <span>P</span> pause (also in the hangar) &nbsp; <span>H</span> help &nbsp; land &amp; throttle to 0 = airfield menu
   </div>
 </div>
 
 <div id="menu" class="overlay hidden"></div>
 <div id="dead" class="overlay hidden"></div>
-<div id="pause" class="overlay hidden"><h1>PAUSE</h1><p class="sub">Esc oder Klick zum Fortsetzen</p></div>
+<div id="pause" class="overlay hidden"><h1>PAUSED</h1><p class="sub">Esc or click to resume</p></div>
 
-<script src="js/three.min.js?v=20270106"></script>
-<script src="js/audio.js?v=20270106"></script>
-<script src="js/ending.js?v=20270106"></script>
-<script src="js/models.js?v=20270106"></script>
-<script src="js/world.js?v=20270106"></script>
-<script src="js/game.js?v=20270106"></script>
+<script src="js/three.min.js?v=20270107"></script>
+<script src="js/audio.js?v=20270107"></script>
+<script src="js/ending.js?v=20270107"></script>
+<script src="js/models.js?v=20270107"></script>
+<script src="js/world.js?v=20270107"></script>
+<script src="js/game.js?v=20270107"></script>
 </body>
 </html>
