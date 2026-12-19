@@ -1,7 +1,7 @@
 'use strict';
 /* FLEW BY – Klang: Wind, Motor, Melancholie, Herzschlag, Rauschen */
 const Snd = (function () {
-  let ctx = null, master, wind, windG, eng1, eng2, engG, engF, noiseBuf, staticG, rumbleG, delay, fb;
+  let ctx = null, rumF = null, master, wind, windG, eng1, eng2, engG, engF, noiseBuf, staticG, rumbleG, delay, fb;
   let lastEngF = 50, nextNote = 0, nextBeat = 0, beatPhase = 0, gpwsT = 0;
   const SCALE = [110, 130.8, 146.8, 164.8, 196, 220, 261.6, 293.7, 329.6, 392, 440];
 
@@ -25,7 +25,7 @@ const Snd = (function () {
     engG = ctx.createGain(); engG.gain.value = 0;
     eng1.connect(engF); eng2.connect(engF); engF.connect(engG); engG.connect(master); eng1.start(); eng2.start();
     // Düsen/Motor-Rauschen
-    const en = noiseSource(true); const enf = ctx.createBiquadFilter(); enf.type = 'lowpass'; enf.frequency.value = 900;
+    const en = noiseSource(true); const enf = ctx.createBiquadFilter(); enf.type = 'lowpass'; enf.frequency.value = 500; rumF = enf;
     rumbleG = ctx.createGain(); rumbleG.gain.value = 0; en.connect(enf); enf.connect(rumbleG); rumbleG.connect(master); en.start();
     // Funkrauschen
     const sn = noiseSource(true); const sf = ctx.createBiquadFilter(); sf.type = 'highpass'; sf.frequency.value = 2200;
@@ -68,12 +68,27 @@ const Snd = (function () {
     if (!ctx) return;
     const t = ctx.currentTime;
     const sp = s.flying ? Math.min(1.3, s.speed / s.maxSpeed) : 0;
-    windG.gain.setTargetAtTime(0.03 + sp * 0.2 + s.danger * 0.04 + (s.storm || 0) * 0.35 + (s.rain || 0) * 0.12, t, 0.2);
-    let f, g = s.active ? 0.05 + s.throttle * 0.08 : 0;
-    if (s.type === 'prop') { f = 48 + s.throttle * 52; eng1.type = 'sawtooth'; eng2.type = 'square'; eng1.frequency.setTargetAtTime(f, t, 0.1); eng2.frequency.setTargetAtTime(f * 1.505, t, 0.1); engF.frequency.setTargetAtTime(380 + s.throttle * 500, t, 0.1); rumbleG.gain.setTargetAtTime(s.active ? 0.03 + s.throttle * 0.05 : 0, t, 0.2); }
-    else if (s.type === 'bomber') { f = 34 + s.throttle * 34; eng1.type = 'sawtooth'; eng2.type = 'sawtooth'; eng1.frequency.setTargetAtTime(f, t, 0.15); eng2.frequency.setTargetAtTime(f * 1.04, t, 0.15); engF.frequency.setTargetAtTime(260 + s.throttle * 320, t, 0.15); rumbleG.gain.setTargetAtTime(s.active ? 0.05 + s.throttle * 0.07 : 0, t, 0.2); g *= 1.2; }
-    else { f = 40 + s.throttle * 30; eng1.type = 'sawtooth'; eng2.type = 'triangle'; eng1.frequency.setTargetAtTime(f, t, 0.1); eng2.frequency.setTargetAtTime(f * 2, t, 0.1); engF.frequency.setTargetAtTime(300 + s.throttle * 700, t, 0.1); rumbleG.gain.setTargetAtTime(s.active ? 0.08 + s.throttle * 0.16 : 0, t, 0.15); g *= 0.8; }
-    engG.gain.setTargetAtTime(g, t, 0.2);
+    windG.gain.setTargetAtTime(0.02 + sp * 0.11 + s.danger * 0.03 + (s.storm || 0) * 0.25 + (s.rain || 0) * 0.08, t, 0.4);
+    const th = s.throttle, on = s.active;
+    let f, g, rg, rf, ff;
+    eng1.type = 'sine'; eng2.type = 'triangle';
+    if (s.type === 'jet') {            // ruhiges Rauschen
+      f = 38 + th * 14; g = on ? 0.006 + th * 0.006 : 0; ff = 160; rg = on ? 0.035 + th * 0.06 : 0; rf = 420 + th * 520;
+      eng2.frequency.setTargetAtTime(f * 2.003, t, 0.4);
+    } else if (s.type === 'heli') {    // leise, gedämpft
+      f = 32 + th * 10; g = on ? 0.016 + th * 0.014 : 0; ff = 170; rg = on ? 0.01 + th * 0.012 : 0; rf = 240;
+      eng2.frequency.setTargetAtTime(f * 1.5, t, 0.4);
+    } else if (s.type === 'bomber') {  // tiefes, einschläferndes Summen
+      f = 40 + th * 20; g = on ? 0.03 + th * 0.03 : 0; ff = 190 + th * 120; rg = on ? 0.012 + th * 0.016 : 0; rf = 260;
+      eng2.frequency.setTargetAtTime(f * 1.012, t, 0.4);
+    } else {                           // Propeller: weiches Summen
+      f = 52 + th * 26; g = on ? 0.026 + th * 0.026 : 0; ff = 210 + th * 160; rg = on ? 0.008 + th * 0.012 : 0; rf = 300;
+      eng2.frequency.setTargetAtTime(f * 2.004, t, 0.4);
+    }
+    eng1.frequency.setTargetAtTime(f, t, 0.4);
+    engF.frequency.setTargetAtTime(ff, t, 0.4);
+    rumbleG.gain.setTargetAtTime(rg, t, 0.4); rumF.frequency.setTargetAtTime(rf, t, 0.4);
+    engG.gain.setTargetAtTime(g, t, 0.4);
     lastEngF = f || lastEngF;
     staticG.gain.setTargetAtTime(Math.max(0, s.danger - 0.15) * 0.1 * (0.6 + Math.random() * 0.8), t, 0.05);
     // Melancholische Töne
@@ -125,6 +140,7 @@ const Snd = (function () {
       o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t + sec + 0.1);
     },
     thunder() { burst(3.2, 0.55, 700, 35, 'lowpass'); },
+    pause(on) { if (!ctx) return; try { on ? ctx.suspend() : ctx.resume(); } catch (e) { } },
     mute(on) { if (master) master.gain.value = on ? 0 : 0.7; }
   };
   return api;

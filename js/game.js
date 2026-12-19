@@ -394,6 +394,7 @@
   function togglePause() {
     if (!started || mode === 'dead') return;
     paused = !paused; $('pause').classList.toggle('hidden', !paused);
+    Snd.pause(paused);
     if (paused) unlockPtr(); else if (mode === 'flying') { lookBlock = performance.now() + 300; lockPtr(); }
   }
   $('pause').addEventListener('click', togglePause);
@@ -1700,7 +1701,7 @@
       scene.fog.far *= 1 + 0.035 * Math.sin(T * 0.31) + 0.015 * Math.sin(T * 0.83);
       scene.fog.near = 150 - Math.max(fogK * 0.9, stormK * 0.6) * 135;
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
-      Snd.update({ type: P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
+      Snd.update({ type: spec().heli ? 'heli' : P.key === 'prop' || P.key === 'biplane' ? 'prop' : P.key === 'bomber' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
       $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
       if (gearOn('radar')) { updateRadar(dt); drawRadar(); }
