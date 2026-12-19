@@ -123,3 +123,5 @@ body.hv #hud{display:none}
 #camOv.tgt .ret::after{content:"";position:absolute;left:-9px;top:-9px;width:18px;height:18px;border:1px solid rgba(255,90,70,.95)}
 #weapons .ap{color:#9fe0a8}#weapons .ap.man{color:#f1d36a}#weapons .ap.corr{color:#bfe9ff}#weapons .ap.off{opacity:.55}
 #camOv .gw.rl{opacity:.45}
+#clock{font-size:11px;opacity:.7;letter-spacing:1px;margin-top:2px}
+#dither{position:fixed;inset:0;pointer-events:none;opacity:.5;background:repeating-conic-gradient(rgba(0,0,10,.09) 0 25%,transparent 0 50%) 0 0/3px 3px;mix-blend-mode:multiply}

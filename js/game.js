@@ -125,7 +125,7 @@
   scene.background = new THREE.Color(FOG);
   scene.fog = new THREE.Fog(FOG, 150, 2500);
   const camera = new THREE.PerspectiveCamera(68, 1, 1, 7000);
-  const RES = 0.6;
+  const RES = 0.5;
   function resize() {
     const w = innerWidth, h = innerHeight;
     renderer.setPixelRatio(1);
@@ -133,8 +133,22 @@
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
-  scene.add(new THREE.HemisphereLight(0xe6d6c6, 0x6a5c56, 1.06));
+  const hemi = new THREE.HemisphereLight(0xe6d6c6, 0x6a5c56, 1.06); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffd0a0, 0.85); sun.position.set(-0.6, 0.38, 0.5); scene.add(sun);
+  // Landescheinwerfer: warmer Lichtkegel vor dem Flugzeug (vor allem nachts)
+  const lamp = new THREE.SpotLight(0xffd6a0, 3.2, 900, 0.36, 0.65, 0); scene.add(lamp); scene.add(lamp.target);
+  /* Tag-Nacht-Zyklus: 60 min Nacht, 10 min Tag (mit Whiteout). Läuft nach Uhrzeit, also auch über Neuladen hinweg. */
+  const CYCLE = 4200, NIGHT_LEN = 3600, RAMP = 90;
+  let dayOverride = null;
+  function dayCycle() {
+    const t = dayOverride !== null ? dayOverride : (Date.now() / 1000) % CYCLE;
+    const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+    return { t, k: sm(NIGHT_LEN, NIGHT_LEN + RAMP, t) * (1 - sm(CYCLE - RAMP, CYCLE, t)) };
+  }
+  const C = (h) => new THREE.Color(h);
+  const NIGHT = { fog: C(0x233150), fogB: C(0x34405a), top: C(0x070b1a), hemiS: C(0x7f96cc), hemiG: C(0x26283a), sun: C(0xb4c4ec), glow: C(0x5a70a8) };
+  const DAY = { fog: C(0xdedad5), fogB: C(0xe6e2dc), top: C(0xd8d6d4), hemiS: C(0xfff3e6), hemiG: C(0xa29a92), sun: C(0xfff0de), glow: C(0xffe0c0) };
+  const _c1 = new THREE.Color(), _c2 = new THREE.Color();
   // Himmelskuppel: Horizont = Nebelfarbe, oben dämmriges Blauviolett, warmes Glühen Richtung Sonne
   const skyMat = new THREE.ShaderMaterial({
     uniforms: { hor: { value: new THREE.Color(FOG) }, top: { value: new THREE.Color(0x56597a) }, glow: { value: new THREE.Color(0xffa870) }, sdir: { value: sun.position.clone().normalize() }, gk: { value: 1 } },
@@ -144,6 +158,11 @@
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), skyMat); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
   const SKY_TOP = new THREE.Color(0x56597a);
+  const starPos = new Float32Array(900 * 3);
+  for (let i = 0; i < 900; i++) { const a = Math.random() * 6.283, y = 0.08 + Math.pow(Math.random(), 0.7) * 0.92, r = Math.sqrt(1 - y * y); starPos[i * 3] = Math.cos(a) * r * 4500; starPos[i * 3 + 1] = y * 4500; starPos[i * 3 + 2] = Math.sin(a) * r * 4500; }
+  const starGeo = new THREE.BufferGeometry(); starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xdfe6ff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.8, fog: false, depthWrite: false }));
+  stars.renderOrder = -9; stars.frustumCulled = false; scene.add(stars);
 
   World.init(scene);
 
@@ -1465,6 +1484,12 @@
     if (P.flareCd > 0) P.flareCd -= dt;
   }
 
+  let clockTxt = '';
+  function updateClock(dc) {
+    const left = dc.t < NIGHT_LEN ? NIGHT_LEN - dc.t : CYCLE - dc.t, m = Math.ceil(left / 60);
+    const txt = dc.t < NIGHT_LEN ? 'NIGHT · DAWN IN ' + m + ' MIN' : 'WHITEOUT · DUSK IN ' + m + ' MIN';
+    if (txt !== clockTxt) { clockTxt = txt; $('clock').textContent = txt; }
+  }
   function hdgOf(y) { return String(Math.round(((-y * 180 / Math.PI) % 360 + 360) % 360)).padStart(3, '0'); }
 
   /* ================= Flug ================= */
@@ -1934,15 +1959,30 @@
         $('flash').style.opacity = 0.85; setTimeout(() => { $('flash').style.opacity = 0; }, 90);
         setTimeout(() => { if (mode === 'flying') Snd.thunder(); }, 250 + Math.random() * 1400);
       }
-      scene.fog.color.setHex(FOG).lerp(new THREE.Color(0x3a2a2c), dangerSm * 0.55).lerp(new THREE.Color(0xa39ca2), bm.fog * 0.5).lerp(new THREE.Color(0x20252c), stormK * 0.8);
+      const dc = dayCycle(), dk = dc.k;
+      _c1.copy(NIGHT.fogB).lerp(DAY.fogB, dk);
+      scene.fog.color.copy(NIGHT.fog).lerp(DAY.fog, dk).lerp(new THREE.Color(0x2a1a1e), dangerSm * 0.55).lerp(_c1, bm.fog * 0.5).lerp(new THREE.Color(0x141820), stormK * 0.8);
+      hemi.color.copy(NIGHT.hemiS).lerp(DAY.hemiS, dk); hemi.groundColor.copy(NIGHT.hemiG).lerp(DAY.hemiG, dk); hemi.intensity = 1.0 + dk * 0.3;
+      sun.color.copy(NIGHT.sun).lerp(DAY.sun, dk); sun.intensity = 0.5 + dk * 0.06;
+      skyMat.uniforms.glow.value.copy(NIGHT.glow).lerp(DAY.glow, dk);
+      flakes.material.color.setHex(0xeef1ff).lerp(_c2.setHex(0xfff4e6), dk);
       scene.background.copy(scene.fog.color);
       const fogK = Math.max(bm.fog, bm.storm * 0.95);
       sky.position.copy(camera.position); skyMat.uniforms.hor.value.copy(scene.fog.color);
-      skyMat.uniforms.top.value.copy(SKY_TOP).lerp(scene.fog.color, Math.min(1, 0.15 + fogK * 0.7 + stormK * 0.8 + dangerSm * 0.5));
-      skyMat.uniforms.gk.value = Math.max(0, 1 - Math.max(fogK, stormK, dangerSm) * 1.2);
-      scene.fog.far = Math.max(330, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8));
+      skyMat.uniforms.top.value.copy(NIGHT.top).lerp(DAY.top, dk).lerp(scene.fog.color, Math.min(1, 0.1 + fogK * 0.7 + stormK * 0.8 + dangerSm * 0.5));
+      skyMat.uniforms.gk.value = Math.max(0, 1 - Math.max(fogK, stormK, dangerSm) * 1.2) * (0.45 + dk * 0.3);
+      stars.position.copy(camera.position); stars.material.opacity = 0.85 * (1 - dk) * Math.max(0, 1 - Math.max(fogK, stormK) * 1.5);
+      stars.visible = stars.material.opacity > 0.02;
+      lamp.intensity = (mode === 'flying' || mode === 'docked' ? 1 : 0) * (3.2 - dk * 2.2);
+      if (model) {
+        const ff = forward(new THREE.Vector3());
+        lamp.position.copy(P.pos).addScaledVector(ff, model.radius * 0.8);
+        lamp.target.position.copy(lamp.position).addScaledVector(ff, 120).add(new THREE.Vector3(0, -22, 0));
+      }
+      updateClock(dc);
+      scene.fog.far = Math.max(330 - dk * 120, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8) * (1 - dk * 0.9));
       scene.fog.far *= 1 + 0.035 * Math.sin(T * 0.31) + 0.015 * Math.sin(T * 0.83);
-      scene.fog.near = 150 - Math.max(fogK * 0.9, stormK * 0.6) * 135;
+      scene.fog.near = (150 - Math.max(fogK * 0.9, stormK * 0.6) * 135) * (1 - dk * 0.92);
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
       Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : ['prop', 'biplane', 'cessna', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
@@ -1994,5 +2034,5 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff };
+  window.World = World; window.__flewby = { setDay(v) { dayOverride = v; }, P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff };
 })();
