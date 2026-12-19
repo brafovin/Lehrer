@@ -207,6 +207,139 @@ const Ending = (function () {
         P(c, [120, -11, 138, -11, 138, -9, 120, -9], U); L(c, 121, -14, 121, -7, U, 1.5); L(c, 137, -14, 137, -7, U, 1.5);
       });
       return { ember: [-6, -20], blink: [82, -30] };
+    },
+    cessna(c) {         // Wren C-72: small high-wing single, flipped onto its back, struts sticking up
+      const W = '#c9ced2', S = '#9aa1a6', BL = '#2d4a7a', D = '#262b30', GL = '#7f9fb2';
+      G(c, -44, -1, 0.06, () => {
+        P(c, [0, -3, 6, -10, 24, -12, 56, -9, 86, -6, 92, -5, 92, -2, 24, 0, 2, 0], W);
+        P(c, [8, -5, 90, -4, 90, -3, 8, -3], BL);
+        P(c, [20, -12, 26, -16, 42, -16, 46, -11], GL);                     // cabin glass, belly up
+        P(c, [10, -2, 52, -1, 54, 3, 8, 3], S);                             // wing under the wreck
+        L(c, 22, -11, 34, 2, S, 1.5); L(c, 30, -12, 40, 1, S, 1.5);          // struts
+        L(c, 26, -12, 22, -20, D, 1.5); O(c, 21, -21, 2.4, D);               // main wheel in the air
+        L(c, 40, -12, 44, -20, D, 1.5); O(c, 45, -21, 2.4, D);
+        P(c, [80, -5, 92, -5, 96, 3, 84, 3], W); P(c, [86, -2, 92, -2, 95, 3, 88, 3], BL);   // fin, buried
+        O(c, -1, -4, 2, D); L(c, -1, -4, -4, -14, '#55595e', 1.5); L(c, -1, -4, 2, 5, '#55595e', 1.5);
+      });
+      return { ember: [-44, -6], blink: [-16, -20] };
+    },
+    courier(c) {        // Courier T-8: regional turboprop, broken behind the wing, T-tail upright
+      const W = '#c8ccd0', B = '#8b949b', T = '#46596c', D = '#262b30', GL = '#22303a';
+      G(c, -132, 2, 0.08, () => {
+        P(c, [0, -6, 6, -13, 16, -17, 100, -18, 104, -2, 10, -1, 2, -3], W);
+        P(c, [2, -3, 104, -2, 104, -5, 10, -4], B);
+        P(c, [8, -14, 14, -16, 18, -12, 10, -11], GL);
+        for (let x = 28; x < 98; x += 7) P(c, [x, -13, x + 3, -13, x + 3, -10, x, -10], GL);
+        L(c, 8, -8, 102, -8, T);
+        P(c, [102, -18, 108, -16, 104, -12, 108, -8, 104, -2, 108, -2, 110, -18], '#1d2125');
+      });
+      P(c, [-34, -15, 46, -14, 50, -11, -36, -11], W);                       // high wing, sagging
+      for (const ex of [-16, 30]) {
+        P(c, [ex - 10, -14, ex + 10, -14, ex + 12, -5, ex - 8, -5], W); O(c, ex - 10, -10, 2.5, D);
+        L(c, ex - 11, -10, ex - 15, -22, '#4a4f54', 1.4); L(c, ex - 11, -10, ex - 18, -4, '#4a4f54', 1.4); L(c, ex - 11, -10, ex - 10, 1, '#4a4f54', 1.4);
+      }
+      G(c, 46, 0, -0.1, () => {
+        P(c, [0, -17, 70, -14, 90, -9, 92, -4, 0, -1, 3, -9], W);
+        P(c, [0, -3, 92, -4, 92, -6, 0, -5], B); L(c, 2, -8, 90, -7, T);
+        for (let x = 6; x < 40; x += 7) P(c, [x, -13, x + 3, -13, x + 3, -10, x, -10], GL);
+        P(c, [64, -14, 78, -44, 88, -44, 90, -9], T);
+        P(c, [64, -46, 102, -46, 102, -43, 66, -43], W);
+        P(c, [0, -17, 2, -12, 0, -8, 2, -4, 0, -1, -2, -9], '#3e443c');
+      });
+      return { ember: [-30, -10], blink: [90, -46] };
+    },
+    galaxy(c) {         // Titan G-5: huge grey transport, cockpit hump, shoulder wing, T-tail, nose visor open
+      const G1 = '#6a7279', G2 = '#59616a', D = '#23272b', GL = '#1a242c';
+      c.save(); c.scale(0.78, 0.78);
+      G(c, -150, 4, 0.05, () => {
+        P(c, [6, -10, 14, -22, 30, -28, 66, -30, 140, -30, 142, -2, 12, -1], G1);
+        P(c, [12, -4, 142, -2, 142, -6, 12, -7], G2);
+        P(c, [20, -26, 26, -29, 34, -29, 34, -25], GL);
+        P(c, [-4, -6, 8, -24, 14, -24, 10, -6], G2);                         // nose visor, raised
+        for (let x = 48; x < 136; x += 8) P(c, [x, -24, x + 2, -24, x + 2, -22, x, -22], GL);
+        P(c, [20, -5, 54, -5, 54, -1, 20, -1], D);
+      });
+      P(c, [-40, -30, 70, -28, 76, -24, -44, -25], G1);                      // wing on top of the fuselage
+      for (const ex of [-30, 0, 34, 60]) { P(c, [ex - 9, -24, ex + 9, -24, ex + 9, -17, ex - 9, -17], G2); O(c, ex - 9, -20.5, 3.4, D); }
+      G(c, 4, 2, -0.05, () => {
+        P(c, [0, -30, 104, -26, 140, -16, 144, -6, 0, -2], G1);
+        P(c, [0, -4, 144, -6, 144, -8, 0, -6], G2);
+        P(c, [100, -26, 120, -74, 136, -74, 140, -16], G1);
+        P(c, [108, -76, 156, -76, 156, -72, 110, -72], G1);
+        L(c, 128, -73, 138, -18, G2);
+        O(c, 60, -16, 5, '#2d4a7a'); O(c, 60, -16, 2.2, '#d6dbde');
+        P(c, [0, -30, 3, -22, 0, -14, 3, -8, 0, -2, -2, -16], '#3a4046');
+      });
+      c.restore();
+      return { ember: [-16, -17], blink: [117, -60] };
+    },
+    b2(c) {             // Shroud S-2: flying wing seen edge-on, broken in the middle, sawtooth trailing edge
+      const K = '#2e3338', K2 = '#3d434a', D = '#121417', GL = '#0c1217';
+      G(c, -120, 2, 0.06, () => {
+        P(c, [0, -2, 30, -5, 70, -9, 92, -16, 104, -18, 116, -14, 118, -2], K);
+        P(c, [90, -16, 96, -19, 104, -19, 100, -15], GL);                    // cockpit windows
+        P(c, [74, -10, 86, -13, 88, -10, 76, -8], D);                         // intake
+        P(c, [116, -14, 120, -12, 117, -9, 121, -6, 118, -2, 123, -2, 123, -15], '#0b0d10');
+      });
+      G(c, 6, 0, -0.07, () => {
+        P(c, [0, -14, 14, -16, 40, -11, 80, -6, 128, -2, 0, -1], K);
+        P(c, [10, -14, 28, -15, 30, -12, 12, -11], D);                        // second intake
+        for (let x = 30; x < 120; x += 22) P(c, [x, -1, x + 11, -6, x + 22, -1], K2);   // sawtooth edge
+        P(c, [0, -14, 3, -10, 0, -6, 3, -3, 0, -1, -3, -8], '#0b0d10');
+      });
+      return { ember: [0, -10], blink: [-26, -18] };
+    },
+    blackhawk(c) {      // Shade SH-60: faceted dark helicopter, rotor cover, angular tail with shrouded rotor
+      const K = '#363b42', K2 = '#454b53', D = '#1b1e22', GL = '#1f2a33';
+      L(c, -50, 2, -46, -5, D, 1.4); O(c, -46, 0, 2.5, D); O(c, 6, 1, 2.5, D);
+      G(c, -66, 0, 0.04, () => {
+        P(c, [0, -6, 10, -16, 22, -22, 70, -24, 80, -18, 84, -6, 12, -1], K);
+        P(c, [10, -15, 22, -21, 28, -21, 24, -13, 12, -12], GL);              // flat tinted panels
+        P(c, [30, -20, 36, -20, 36, -15, 30, -15], GL);
+        P(c, [42, -21, 62, -21, 62, -5, 42, -5], D);                          // door, slid open
+        L(c, 52, -14, 40, -10, '#4a4f54', 1.5);                               // door gun
+        P(c, [40, -24, 76, -24, 74, -30, 44, -31], K2);                       // engine fairing
+        P(c, [50, -31, 66, -31, 64, -34, 52, -34], K2);                       // rotor hub cover
+        Q(c, 58, -34, 24, -36, -8, -12, '#2a2e33', 2); Q(c, 58, -34, 100, -46, 122, -30, '#2a2e33', 2);
+        L(c, 58, -34, 74, -6, '#2a2e33', 2);
+        P(c, [80, -18, 120, -18, 120, -14, 82, -8], K);
+      });
+      G(c, 54, 0, -0.28, () => {                                             // tail broken off, swept pylon
+        P(c, [0, -6, 40, -8, 40, -5, 0, -2], K);
+        P(c, [32, -8, 44, -30, 52, -30, 46, -6], K);
+        O(c, 46, -18, 5, K2); O(c, 46, -18, 3, D);
+      });
+      return { ember: [-10, -26], blink: [98, -40] };
+    },
+    airship(c) {        // Leviathan LZ-9: burnt-out rigid frame lying across the snow, ribs and girders, gondola
+      const F = '#4f565c', F2 = '#3a4046', SK = '#8d9498', D = '#23272b', BD = '#2f3439';
+      const cy = -26, rx = 150, ry = 24;
+      const yTop = (x) => cy - ry * Math.sqrt(Math.max(0, 1 - (x / rx) * (x / rx))) * (x > 0 ? 0.92 : 1);
+      const yBot = (x) => Math.min(0, cy + ry * Math.sqrt(Math.max(0, 1 - (x / rx) * (x / rx))));
+      // skin remnants on the near half
+      for (const [a, b] of [[-140, -96], [-70, -40], [20, 52], [96, 130]]) {
+        const pts = []; for (let x = a; x <= b; x += 4) pts.push(x, yTop(x) + 2); for (let x = b; x >= a; x -= 4) pts.push(x, Math.min(yBot(x), yTop(x) + 16 + (x & 7)));
+        P(c, pts, SK);
+      }
+      // ribs
+      for (let x = -136; x <= 136; x += 17) {
+        const t = yTop(x), b = yBot(x);
+        L(c, x, t, x + 2, b, F, 1.4); L(c, x, t, x - 7, (t + b) / 2, F2, 1); L(c, x + 2, b, x - 7, (t + b) / 2, F2, 1);
+      }
+      // longitudinal girders, sagging in the middle
+      for (const k of [0, 0.33, 0.66, 1]) {
+        c.strokeStyle = k === 0 ? F : F2; c.lineWidth = 1.2; c.beginPath();
+        for (let x = -146; x <= 146; x += 6) { const y = yTop(x) + (yBot(x) - yTop(x)) * k + Math.sin((x + 146) / 292 * Math.PI) * 5 * (1 - k); x === -146 ? c.moveTo(x, y) : c.lineTo(x, y); }
+        c.stroke();
+      }
+      // tail cross fins
+      P(c, [112, yTop(112), 128, -62, 146, -60, 148, -26], F2); L(c, 128, -62, 118, yTop(118), F, 1.2);
+      P(c, [112, -10, 146, -18, 150, 0, 118, 0], F2);
+      // control gondola, crushed under the nose
+      P(c, [-128, -1, -126, -9, -100, -10, -96, -1], BD); P(c, [-124, -8, -104, -8, -104, -6, -124, -6], '#5a4a30');
+      // engine car and a lone propeller
+      P(c, [-30, -2, -26, -9, -14, -9, -12, -2], D); L(c, -12, -6, -6, -18, '#4a4f54', 1.4); L(c, -12, -6, -4, 1, '#4a4f54', 1.4);
+      return { ember: [-60, -30], blink: [140, -58] };
     }
   };
 
