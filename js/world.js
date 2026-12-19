@@ -322,15 +322,15 @@ const World = (function () {
     if (avgH < 7.3 && cu < 30) { out[0] = 0.12; out[1] = 0.3; out[2] = 0.38; return; }                 // Meeresgrund (unter Wasser)
     if (cu < 170 && avgH < 14 && ny > 0.8) { out[0] = 0.93; out[1] = 0.97; out[2] = 0.98; return; }            // Brandung / Schaumkante
     if (avgH <= LAKE + 0.6 && ny > 0.97) {
-      r = 0.58; g = 0.68; b = 0.77;                                                     // Eis
+      r = 0.6; g = 0.66; b = 0.72;                                                      // Eis
     }
-    else if (ny < 0.6) { r = 0.27; g = 0.3; b = 0.34; if (sk > 0.3) { r = 0.18; g = 0.19; b = 0.22; } }
-    else if (ny < 0.72) { r = 0.52; g = 0.57; b = 0.62; if (sk > 0.3) { r = 0.34; g = 0.36; b = 0.4; } }
+    else if (ny < 0.6) { r = 0.31; g = 0.29; b = 0.3; if (sk > 0.3) { r = 0.21; g = 0.19; b = 0.21; } }
+    else if (ny < 0.72) { r = 0.58; g = 0.56; b = 0.57; if (sk > 0.3) { r = 0.38; g = 0.36; b = 0.38; } }
     else if (cu < 650 && avgH < 60) { r = 0.82; g = 0.76; b = 0.62; }                     // Sandstrand (dunkel gegen Schnee)
-    else if (sk > 0.35) { r = 0.44; g = 0.47; b = 0.51; }                               // Zackengrat
-    else if (fk > 0.25) { r = 0.4 + (1 - fk) * 0.2; g = 0.5 + (1 - fk) * 0.15; b = 0.5 + (1 - fk) * 0.15; } // dichter Wald
-    else if (avgH < 520 && forestMask(x, z) > 0.52) { r = 0.68; g = 0.74; b = 0.78; }
-    else { r = 0.86; g = 0.9; b = 0.95; }
+    else if (sk > 0.35) { r = 0.48; g = 0.46; b = 0.48; }                               // Zackengrat
+    else if (fk > 0.25) { r = 0.42 + (1 - fk) * 0.24; g = 0.5 + (1 - fk) * 0.17; b = 0.46 + (1 - fk) * 0.18; } // dichter Wald
+    else if (avgH < 520 && forestMask(x, z) > 0.52) { r = 0.74; g = 0.74; b = 0.74; }
+    else { r = 0.93; g = 0.91; b = 0.9; }
     out[0] = r * v; out[1] = g * v; out[2] = b * v;
   }
 
@@ -358,18 +358,18 @@ const World = (function () {
     const t = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
     pineGeo = mergeColored([
       { geo: new THREE.CylinderGeometry(0.9, 1.2, 5, 5), matrix: t(0, 2.5, 0), color: [0.22, 0.17, 0.14] },
-      { geo: new THREE.ConeGeometry(8, 16, 6), matrix: t(0, 12, 0), color: [0.15, 0.24, 0.24] },
-      { geo: new THREE.ConeGeometry(6, 13, 6), matrix: t(0, 20, 0), color: [0.7, 0.78, 0.82] },
-      { geo: new THREE.ConeGeometry(3.6, 10, 6), matrix: t(0, 27, 0), color: [0.92, 0.95, 0.98] }
+      { geo: new THREE.ConeGeometry(8, 16, 6), matrix: t(0, 12, 0), color: [0.16, 0.25, 0.2] },
+      { geo: new THREE.ConeGeometry(6, 13, 6), matrix: t(0, 20, 0), color: [0.76, 0.76, 0.76] },
+      { geo: new THREE.ConeGeometry(3.6, 10, 6), matrix: t(0, 27, 0), color: [0.97, 0.95, 0.93] }
     ]);
     pineMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     cabinGeo = mergeColored([
-      { geo: new THREE.BoxGeometry(14, 7, 10), matrix: t(0, 3.5, 0), color: [0.3, 0.2, 0.15] },
-      { geo: new THREE.ConeGeometry(11, 6, 4), matrix: new THREE.Matrix4().makeRotationY(Math.PI / 4).setPosition(0, 10, 0), color: [0.88, 0.92, 0.96] }
+      { geo: new THREE.BoxGeometry(14, 7, 10), matrix: t(0, 3.5, 0), color: [0.4, 0.26, 0.17] },
+      { geo: new THREE.ConeGeometry(11, 6, 4), matrix: new THREE.Matrix4().makeRotationY(Math.PI / 4).setPosition(0, 10, 0), color: [0.95, 0.93, 0.91] }
     ]);
     cabinMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    glowMat = new THREE.MeshBasicMaterial({ color: 0xffc068, fog: false });
+    glowMat = new THREE.MeshBasicMaterial({ color: 0xffc87a, fog: false });
     figGeo = mergeColored([
       { geo: new THREE.BoxGeometry(1.4, 9, 1.0), matrix: t(0, 6, 0), color: [0.02, 0.02, 0.03] },
       { geo: new THREE.BoxGeometry(1.0, 1.6, 1.0), matrix: t(0, 11.6, 0), color: [0.02, 0.02, 0.03] },
@@ -512,6 +512,7 @@ const World = (function () {
           const w2 = w.clone(); w2.position.set(-3, 4, 5.1); hg.add(w2);
           hg.scale.setScalar(0.8 + hash2(cx, cz, 90 + i) * 0.8); hg.position.set(x, h - 0.5, z); hg.rotation.y = -a + 1.57 + (hash2(cx, cz, 100 + i) - 0.5) * 0.5;
           vg.add(hg);
+          const wg = Models.glowSprite(0xffb46a, 34); wg.position.set(x, h + 4, z); vg.add(wg);     // warmes Fensterlicht
         }
         const ch = new THREE.Group();
         ch.add(new THREE.Mesh(new THREE.BoxGeometry(16, 12, 24), new THREE.MeshLambertMaterial({ color: 0x57504a, flatShading: true })));
@@ -520,7 +521,7 @@ const World = (function () {
         const rf = new THREE.Mesh(new THREE.ConeGeometry(13, 7, 4), new THREE.MeshLambertMaterial({ color: 0xe6edf3, flatShading: true })); rf.position.set(0, 15.5, 2); rf.rotation.y = Math.PI / 4; ch.add(rf);
         const cw = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 0.4), glowMat); cw.position.set(0, 6, 12.2); ch.add(cw);
         ch.position.set(vx, vh - 0.5, vz); ch.rotation.y = hash2(cx, cz, 56) * 6.28; vg.add(ch);
-        const gl = Models.glowSprite(0xffb870, 150); gl.position.set(vx, vh + 18, vz); vg.add(gl);
+        const gl = Models.glowSprite(0xffb870, 230); gl.position.set(vx, vh + 18, vz); vg.add(gl);
         scene.add(vg); chunk.extras.push(vg);
       }
     }

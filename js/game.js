@@ -117,7 +117,7 @@
   function persist() { try { localStorage.setItem('flewby.save', JSON.stringify(save)); } catch (e) { } }
 
   /* ================= Renderer ================= */
-  const FOG = 0x7b8792;
+  const FOG = 0x928a93;   // warmer Dämmerdunst
   const canvas = $('gl');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -133,8 +133,17 @@
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
-  scene.add(new THREE.HemisphereLight(0xc2cfdc, 0x5a6672, 1.0));
-  const sun = new THREE.DirectionalLight(0xe6edf5, 0.75); sun.position.set(-0.5, 0.55, 0.35); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xe6d6c6, 0x6a5c56, 1.06));
+  const sun = new THREE.DirectionalLight(0xffd0a0, 0.85); sun.position.set(-0.6, 0.38, 0.5); scene.add(sun);
+  // Himmelskuppel: Horizont = Nebelfarbe, oben dämmriges Blauviolett, warmes Glühen Richtung Sonne
+  const skyMat = new THREE.ShaderMaterial({
+    uniforms: { hor: { value: new THREE.Color(FOG) }, top: { value: new THREE.Color(0x56597a) }, glow: { value: new THREE.Color(0xffa870) }, sdir: { value: sun.position.clone().normalize() }, gk: { value: 1 } },
+    vertexShader: 'varying vec3 vd; void main(){ vd = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 hor, top, glow, sdir; uniform float gk; varying vec3 vd; void main(){ float h = clamp(vd.y, 0.0, 1.0); vec3 c = mix(hor, top, pow(h, 0.6)); vec2 a = normalize(vd.xz + 1e-5), b = normalize(sdir.xz); float s = max(dot(a, b), 0.0); c += glow * (pow(s, 5.0) * 0.32 + pow(s, 40.0) * 0.25) * (1.0 - smoothstep(0.0, 0.4, h)) * gk; gl_FragColor = vec4(c, 1.0); }',
+    side: THREE.BackSide, depthWrite: false, fog: false
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 12), skyMat); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+  const SKY_TOP = new THREE.Color(0x56597a);
 
   World.init(scene);
 
@@ -143,7 +152,7 @@
   const flakePos = new Float32Array(FLK * 3);
   for (let i = 0; i < FLK; i++) { flakePos[i * 3] = (Math.random() * 2 - 1) * FL; flakePos[i * 3 + 1] = (Math.random() * 2 - 1) * FH; flakePos[i * 3 + 2] = (Math.random() * 2 - 1) * FL; }
   const flakeGeo = new THREE.BufferGeometry(); flakeGeo.setAttribute('position', new THREE.BufferAttribute(flakePos, 3));
-  const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.2, transparent: true, opacity: 0.85, depthWrite: false }));
+  const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: 0xfff4e6, size: 1.3, transparent: true, opacity: 0.85, depthWrite: false }));
   flakes.frustumCulled = false; scene.add(flakes);
 
   /* ================= Zustand ================= */
@@ -1925,13 +1934,16 @@
         $('flash').style.opacity = 0.85; setTimeout(() => { $('flash').style.opacity = 0; }, 90);
         setTimeout(() => { if (mode === 'flying') Snd.thunder(); }, 250 + Math.random() * 1400);
       }
-      scene.fog.color.setHex(FOG).lerp(new THREE.Color(0x3a2a2c), dangerSm * 0.55).lerp(new THREE.Color(0x9aa6af), bm.fog * 0.5).lerp(new THREE.Color(0x20252c), stormK * 0.8);
+      scene.fog.color.setHex(FOG).lerp(new THREE.Color(0x3a2a2c), dangerSm * 0.55).lerp(new THREE.Color(0xa39ca2), bm.fog * 0.5).lerp(new THREE.Color(0x20252c), stormK * 0.8);
       scene.background.copy(scene.fog.color);
       const fogK = Math.max(bm.fog, bm.storm * 0.95);
+      sky.position.copy(camera.position); skyMat.uniforms.hor.value.copy(scene.fog.color);
+      skyMat.uniforms.top.value.copy(SKY_TOP).lerp(scene.fog.color, Math.min(1, 0.15 + fogK * 0.7 + stormK * 0.8 + dangerSm * 0.5));
+      skyMat.uniforms.gk.value = Math.max(0, 1 - Math.max(fogK, stormK, dangerSm) * 1.2);
       scene.fog.far = Math.max(330, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8));
       scene.fog.far *= 1 + 0.035 * Math.sin(T * 0.31) + 0.015 * Math.sin(T * 0.83);
       scene.fog.near = 150 - Math.max(fogK * 0.9, stormK * 0.6) * 135;
-      $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(10 + dangerSm * 90) + ',14,20,' + (0.55 + dangerSm * 0.4) + ') 100%)';
+      $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
       Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : ['prop', 'biplane', 'cessna', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
       $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
