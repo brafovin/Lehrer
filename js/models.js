@@ -856,11 +856,12 @@ const Models = (function () {
     const g = new THREE.Group();
     const skin = lamD(0x5b6168), hi = lamD(0x656c74), deck = lamD(0x80868c), dark = lam(0x16191c), seam = lam(0x4b5056), lip = lamD(0x2a2e33), ti = lam(0x3a3f44);
     const glass = new THREE.MeshLambertMaterial({ color: 0x1d2a33, transparent: true, opacity: 0.94, side: THREE.DoubleSide });
-    const LE = (x) => -11 + Math.min(x, 25.4) / 25.4 * 17.3;
-    // Hinterkante als doppeltes W, alle Kanten parallel zu den Vorderkanten (Steigung 0,681): Mitte → Kerbe → hintere Spitze → Knick → breites Flügelende
-    const SL = 17.3 / 25.4, TC = 4.8, XK = (23.6 - TC) / (2 * SL) + 5, TE = (x) => x < 5 ? 12.6 - SL * x : x < 10 ? 12.6 - SL * 10 + SL * x : x < XK ? 12.6 - SL * (x - 10) : LE(x) + TC;
-    const TH = (x) => 0.2 + 2.5 * Math.pow(Math.max(0, 1 - x / 7), 1.25) + 0.45 * Math.max(0, 1 - x / 25.4) + (x > 3 && x < 8 ? 0.55 * Math.sin((x - 3) / 5 * Math.PI) : 0);
-    const XS = [0, 0.6, 1.3, 2.1, 3, 4, 5, 6, 7, 8, 9, 10, 11.5, 13, 15, 16.5, 18, 18.8, 20.5, 22.5, 25.4];
+    // Grundriss nach den echten B-2-Eckpunkten (Fuß → m): Nase, Flügelspitze, Hinterkante als Doppel-W mit äußerer Spitze nahe dem Flügelende
+    const HS = 26.21, LE = (x) => -10.25 + 18.17 * Math.min(x, HS) / HS;
+    const TEP = [[0, 10.26], [3.96, 7.05], [6.5, 9.0], [13.36, 4.44], [22.13, 11.02], [HS, 7.92]];
+    const TE = (x) => { for (let i = 0; i < TEP.length - 1; i++) if (x <= TEP[i + 1][0]) { const [x0, z0] = TEP[i], [x1, z1] = TEP[i + 1]; return z0 + (z1 - z0) * (x - x0) / (x1 - x0); } return TEP[TEP.length - 1][1]; };
+    const TH = (x) => 0.2 + 2.5 * Math.pow(Math.max(0, 1 - x / 7), 1.25) + 0.45 * Math.max(0, 1 - x / HS) + (x > 3 && x < 8 ? 0.55 * Math.sin((x - 3) / 5 * Math.PI) : 0);
+    const XS = [0, 0.6, 1.3, 2.1, 3, 3.96, 5, 6.5, 7.5, 8.5, 10, 11.5, 13.36, 15, 17, 19, 21, 22.13, 23.5, 25, HS];
     const CF = [0, 0.02, 0.06, 0.12, 0.2, 0.3, 0.42, 0.55, 0.68, 0.8, 0.9, 1];
     // Profil: spitzer "Schnabel" vorne in der Mitte, sonst flaches Flügelprofil
     const prof = (c) => c < 0.28 ? Math.pow(c / 0.28, 0.55) : 1 - Math.pow((c - 0.28) / 0.72, 1.5);
@@ -906,7 +907,7 @@ const Models = (function () {
     const humps = [];
     for (const sx of [-1, 1]) {
       const hx = sx * 4.6, HS = [];
-      for (const [z, w, h] of [[-4.4, 1.45, 0.35], [-3.6, 1.6, 0.6], [-2.2, 1.6, 0.62], [0.5, 1.5, 0.5], [3.0, 1.3, 0.32], [5.0, 1.1, 0.12]]) {
+      for (const [z, w, h] of [[-4.6, 1.45, 0.35], [-3.8, 1.6, 0.6], [-2.4, 1.6, 0.62], [0.2, 1.5, 0.5], [2.4, 1.3, 0.32], [3.9, 1.1, 0.12]]) {
         const yc = topY(hx, z); HS.push([z, w, h, Math.max(0.4, yc + 0.3), yc, hx]);
       }
       g.add(seLoft(HS, 20, hi.clone(), 3, true));
@@ -920,17 +921,17 @@ const Models = (function () {
       g.add(mesh(zg, lip, hx, IN[4] + IN[2] + 0.04, IN[0] - 0.02));
       g.add(drape([[hx - sx * 1.6, -5.4], [hx + sx * 1.6, -5.4], [hx + sx * 1.5, -4.55], [hx - sx * 1.5, -4.55]], seam, 0.02));      // Grenzschicht-Abweiser
       // Abgas: schmaler dunkler Schlitz, dahinter heller Kachelbereich bis zur Hinterkante
-      g.add(drape([[hx - 1.05, 4.9], [hx + 1.05, 4.9], [hx + 1.05, 5.35], [hx - 1.05, 5.35]], dark, 0.06));
-      g.add(drape([[hx - 1.2, 5.35], [hx + 1.2, 5.35], [hx + 1.5, 8.5], [hx - 1.5, 8.5]], deck, 0.03));
-      for (const dz of [6.1, 7.0, 7.9]) g.add(drape([[hx - 1.3, dz], [hx + 1.3, dz], [hx + 1.3, dz + 0.05], [hx - 1.3, dz + 0.05]], seam, 0.045));
+      g.add(drape([[hx - 1.05, 3.8], [hx + 1.05, 3.8], [hx + 1.05, 4.25], [hx - 1.05, 4.25]], dark, 0.06));
+      g.add(drape([[hx - 1.2, 4.25], [hx + 1.2, 4.25], [hx + 1.5, TE(Math.abs(hx) + sx * 1.5) - 0.2], [hx - 1.5, TE(Math.abs(hx) - sx * 1.5) - 0.2]], deck, 0.03));
+      for (const dz of [5.0, 5.8, 6.6]) g.add(drape([[hx - 1.3, dz], [hx + 1.3, dz], [hx + 1.3, dz + 0.05], [hx - 1.3, dz + 0.05]], seam, 0.045));
       // Ruderflächen an der Hinterkante: Elevons und gespaltene Seitenruder an den Spitzen
-      for (const [x0, x1] of [[5.6, 9.6], [10.6, 14.6], [15.0, 18.4], [19.4, 24.9]]) {
+      for (const [x0, x1] of [[7.0, 12.8], [13.9, 17.8], [18.2, 21.7], [22.6, 25.4]]) {
         const t0 = TE(x0), t1 = TE(x1);
         g.add(drape([[sx * x0, t0 - 1.0], [sx * x1, t1 - 0.6], [sx * x1, t1 - 0.05], [sx * x0, t0 - 0.05]], hi, 0.02));
         g.add(drape([[sx * x0, t0 - 1.03], [sx * x1, t1 - 0.63], [sx * x1, t1 - 0.58], [sx * x0, t0 - 0.98]], seam, 0.035));
       }
       // Paneelfugen parallel zur Vorderkante
-      g.add(drape([[sx * 3.2, LE(3.2) + 0.9], [sx * 24.5, LE(24.5) + 0.35], [sx * 24.5, LE(24.5) + 0.4], [sx * 3.2, LE(3.2) + 0.95]], seam, 0.035));
+      g.add(drape([[sx * 3.2, LE(3.2) + 0.9], [sx * 24.5, LE(24.5) + 0.3], [sx * 24.5, LE(24.5) + 0.35], [sx * 3.2, LE(3.2) + 0.95]], seam, 0.035));
       // Bombenschächte und Fahrwerksklappen unten
       g.add(drape([[sx * 0.25, -2.8], [sx * 1.85, -2.8], [sx * 1.85, 3.2], [sx * 0.25, 3.2]], seam, 0.03, true));
       g.add(drape([[sx * 0.33, -2.7], [sx * 1.77, -2.7], [sx * 1.77, 3.1], [sx * 0.33, 3.1]], lip, 0.045, true));
@@ -941,14 +942,14 @@ const Models = (function () {
       g.add(box(0.2, 0.18, 1.6, ti, gx, -2.0, 1.2));
       for (const [dx, dz] of [[-0.3, 0.6], [0.3, 0.6], [-0.3, 1.8], [0.3, 1.8]]) g.add(wheel(0.62, 0.36, dark, gx + dx, -2.0, dz));
       g.add(box(0.06, 1.15, 3.4, skin, sx * 5.15, -0.85, 1.4, 0, 0, sx * 0.12));
-      g.add(box(0.22, 0.08, 0.3, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 25.2, 0.05, 8.7));
+      g.add(box(0.22, 0.08, 0.3, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 25.9, 0.05, 7.9));
     }
     // Bugfahrwerk, Bauchsensor für den Laser
     g.add(box(0.16, 1.5, 0.2, ti, 0, -1.55, -5.4)); g.add(wheel(0.5, 0.3, dark, -0.17, -2.1, -5.4)); g.add(wheel(0.5, 0.3, dark, 0.17, -2.1, -5.4));
     g.add(drape([[-0.55, -6.8], [0.55, -6.8], [0.55, -4.4], [-0.55, -4.4]], seam, 0.03, true));
     g.add(mesh(new THREE.SphereGeometry(0.32, 10, 6), dark, 0, botY(0, -3.4) - 0.12, -3.4));
     g.add(box(0.2, 0.1, 0.5, bas(0xff2a1a, { fog: false }), 0, topY(0, 6) + 0.1, 6));
-    return { group: g, props: [], propSpeed: 0, gearY: 2.62, afterburner: null, radius: 26, camDist: 80, camUp: 18, eye: [0, 1.75, -6.6] };
+    return { group: g, props: [], propSpeed: 0, gearY: 2.62, afterburner: null, radius: 27, camDist: 80, camUp: 18, eye: [0, 1.75, -6.6] };
   }
 
   /* ---------- Kampfflugzeug (AC-130-artig): Hochdecker, vier Turboprops, hochgezogenes Heck, Geschütze links ---------- */
