@@ -15,8 +15,11 @@ const Snd = (function () {
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = 0.7;
     // Limiter vor dem Ausgang: nichts kann mehr hart übersteuern
-    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.25;
-    master.connect(lim); lim.connect(ctx.destination);
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 4; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.25;
+    const clip = ctx.createWaveShaper(), cc = new Float32Array(2048);
+    for (let i = 0; i < 2048; i++) { const x = i / 1023.5 - 1, a = Math.abs(x); cc[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); }
+    clip.curve = cc; clip.oversample = '4x';
+    master.connect(lim); lim.connect(clip); clip.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); let last = 0;
     for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.04 * w) / 1.04; d[i] = w * 0.5 + last * 6; }
@@ -174,8 +177,8 @@ const Snd = (function () {
   let boomVerb = null, boomBus = null;
   function boomChain() {
     if (boomBus) return;
-    boomBus = ctx.createDynamicsCompressor(); boomBus.threshold.value = -8; boomBus.knee.value = 6; boomBus.ratio.value = 10; boomBus.attack.value = 0.001; boomBus.release.value = 0.4;
-    boomBus.connect(master);
+    boomBus = ctx.createDynamicsCompressor(); boomBus.threshold.value = -20; boomBus.knee.value = 8; boomBus.ratio.value = 12; boomBus.attack.value = 0.001; boomBus.release.value = 0.5;
+    const bm = ctx.createGain(); bm.gain.value = 0.85; boomBus.connect(bm); bm.connect(master);
     // Hall: abklingendes, nach hinten dunkler werdendes Rauschen als Impulsantwort (offenes Gelände, Echo von Hügeln)
     const len = Math.floor(ctx.sampleRate * 3.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
@@ -184,14 +187,15 @@ const Snd = (function () {
     }
     boomVerb = ctx.createConvolver(); boomVerb.buffer = ir; boomVerb.connect(boomBus);
   }
-  let boomShape = null;
+  let boomShape = null, boomLive = [];
   function explosion(big, dist) {
     if (!ctx) return; boomChain();
     if (!boomShape) { boomShape = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; boomShape[i] = Math.tanh(x * 2) / Math.tanh(2); } }
     // Kinoartiger Einschlag: sofort da, satter Bauch, kurzer Feuerball, knappes Nachgrollen
     const d = Math.max(0, dist || 0), near = Math.max(0.15, Math.min(1, 1 - d / 2500));
     const t = ctx.currentTime + Math.min(d / 340 * 0.25, 0.5) + 0.01, size = big ? 1 : 0.65, rl = big ? 3.2 : 2.0;
-    const out = ctx.createGain(); out.gain.value = 0.42 * size * (0.4 + 0.6 * near);
+    boomLive = boomLive.filter((e) => e > ctx.currentTime); const stack = 1 / Math.sqrt(1 + boomLive.length); boomLive.push(t + (big ? 2 : 1.3));
+    const out = ctx.createGain(); out.gain.value = 0.2 * size * (0.4 + 0.6 * near) * stack;
     const sh = ctx.createWaveShaper(); sh.curve = boomShape; sh.oversample = '2x';
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600 + 9000 * Math.pow(near, 2); lp.Q.value = 0.4;
     const send = ctx.createGain(); send.gain.value = 0.22 + 0.4 * (1 - near);
@@ -232,16 +236,16 @@ const Snd = (function () {
     let f, g, rg, rf, ff;
     eng1.type = 'sine'; eng2.type = 'triangle';
     if (s.type === 'jet') {            // ruhiges Rauschen
-      f = 38 + th * 14; g = on ? 0.003 + th * 0.003 : 0; ff = 150; rg = on ? 0.014 + th * 0.02 : 0; rf = 320 + th * 260;
+      f = 38 + th * 14; g = on ? 0.0016 + th * 0.0016 : 0; ff = 150; rg = on ? 0.007 + th * 0.01 : 0; rf = 320 + th * 260;
       eng2.frequency.setTargetAtTime(f * 2.003, t, 0.4);
     } else if (s.type === 'heli') {    // leise, gedämpft
       f = 32 + th * 10; g = on ? 0.016 + th * 0.014 : 0; ff = 170; rg = on ? 0.01 + th * 0.012 : 0; rf = 240;
       eng2.frequency.setTargetAtTime(f * 1.5, t, 0.4);
     } else if (s.type === 'bomber') {  // tiefes, einschläferndes Summen
-      f = 40 + th * 20; g = on ? 0.03 + th * 0.03 : 0; ff = 190 + th * 120; rg = on ? 0.012 + th * 0.016 : 0; rf = 260;
+      f = 40 + th * 20; g = on ? 0.018 + th * 0.018 : 0; ff = 190 + th * 120; rg = on ? 0.007 + th * 0.01 : 0; rf = 260;
       eng2.frequency.setTargetAtTime(f * 1.012, t, 0.4);
     } else {                           // Propeller: weiches Summen
-      f = 52 + th * 26; g = on ? 0.011 + th * 0.01 : 0; ff = 180 + th * 90; rg = on ? 0.003 + th * 0.005 : 0; rf = 260;
+      f = 52 + th * 26; g = on ? 0.0055 + th * 0.005 : 0; ff = 180 + th * 90; rg = on ? 0.0015 + th * 0.0025 : 0; rf = 260;
       eng2.frequency.setTargetAtTime(f * 2.004, t, 0.4);
     }
     eng1.frequency.setTargetAtTime(f, t, 0.4);
