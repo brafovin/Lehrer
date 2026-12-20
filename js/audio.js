@@ -13,7 +13,10 @@ const Snd = (function () {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = 0.7;
+    // Limiter vor dem Ausgang: nichts kann mehr hart übersteuern
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.25;
+    master.connect(lim); lim.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); let last = 0;
     for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.04 * w) / 1.04; d[i] = w * 0.5 + last * 6; }
@@ -42,7 +45,8 @@ const Snd = (function () {
      Langsame Akkordflächen, spärliches Klavier im langen Hall, tiefer Grundton,
      alles durch ein leierndes "Band" mit Rauschen und Knistern. */
   let mBus = null, mOut = null, mVerb = null, mPad = null, mOn = true, mDuck = 1;
-  const MVOL = 1.6;   // Gesamtlautstärke der Musik
+  const MVOL = 1.4;   // Gesamtlautstärke der Musik
+  const padLive = [];
   let chordIdx = -1, nextChord = 0, nextPiano = 0, nextCrackle = 0, curPad = [];
   const mid = (n) => 440 * Math.pow(2, (n - 69) / 12);
   // Akkorde als MIDI-Noten (D-Moll/Dorisch): Dm9, Bbmaj7, Fmaj7/A, Gm9, Dm(add11), Cadd9/E, Bbmaj9, A7sus4
@@ -58,14 +62,6 @@ const Snd = (function () {
   ];
   const PATHS = [[0, 1, 2, 3], [0, 4, 1, 5], [0, 6, 3, 7], [4, 1, 2, 7], [0, 3, 6, 5]];
   let path = PATHS[0], pathPos = 0;
-  function verbIR(sec, damp) {
-    const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const d = b.getChannelData(c); let lp = 0;
-      for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; lp += (w - lp) * (damp + (1 - damp) * (1 - i / n) * 0.6); d[i] = lp * Math.pow(1 - i / n, 2.6); }
-    }
-    return b;
-  }
   function musicInit() {
     // Band: Verzögerungsleitung mit langsamem Leiern und leichtem Flattern, dann dumpfer Tiefpass
     const tape = ctx.createDelay(0.2); tape.delayTime.value = 0.04;
@@ -75,15 +71,20 @@ const Snd = (function () {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 38;
     mOut = ctx.createGain(); mOut.gain.value = 0;
     mBus = ctx.createGain(); mBus.gain.value = 1;
-    mVerb = ctx.createConvolver(); mVerb.buffer = verbIR(7.5, 0.08);
-    const wet = ctx.createGain(); wet.gain.value = 0.9; const dry = ctx.createGain(); dry.gain.value = 0.55;
-    mBus.connect(dry); mBus.connect(mVerb); mVerb.connect(wet);
+    // Hall als sparsames Feedback-Delay-Netz statt Faltungshall (weniger CPU, keine Aussetzer)
+    mVerb = ctx.createGain(); mVerb.gain.value = 0.12;
+    const vOut = ctx.createGain(); vOut.gain.value = 1;
+    const mrg = ctx.createChannelMerger(2);
+    [[0.0297, 0], [0.0371, 1], [0.0411, 0], [0.0437, 1], [0.0533, 0], [0.0619, 1]].forEach(([dt, ch]) => {
+      const d = ctx.createDelay(0.2), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      d.delayTime.value = dt * 3.1; f.type = 'lowpass'; f.frequency.value = 2200; g.gain.value = 0.72;
+      mVerb.connect(d); d.connect(f); f.connect(g); g.connect(d); f.connect(mrg, 0, ch);
+    });
+    mrg.connect(vOut);
+    const wet = ctx.createGain(); wet.gain.value = 0.5; const dry = ctx.createGain(); dry.gain.value = 0.6;
+    mBus.connect(dry); mBus.connect(mVerb); vOut.connect(wet);
     dry.connect(tape); wet.connect(tape); tape.connect(tone); tone.connect(hp); hp.connect(mOut); mOut.connect(master);
     mPad = ctx.createGain(); mPad.gain.value = 1; mPad.connect(mBus);
-    // Bandrauschen
-    const hs = noiseSource(true), hf = ctx.createBiquadFilter(), hg = ctx.createGain();
-    hf.type = 'bandpass'; hf.frequency.value = 5200; hf.Q.value = 0.35; hg.gain.value = 0.0025;
-    hs.connect(hf); hf.connect(hg); hg.connect(mOut); hs.start();
     try { mOn = localStorage.getItem('flewby_music') !== '0'; } catch (e) { }
     const t = ctx.currentTime;
     mOut.gain.setTargetAtTime(mOn ? MVOL : 0, t + 0.5, 3); mDuck = mOn ? 1 : 0;
@@ -96,9 +97,9 @@ const Snd = (function () {
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + fade); g.gain.setValueAtTime(1, t + len); g.gain.linearRampToValueAtTime(0, t + len + fade);
     lp.connect(g); g.connect(mPad);
     c.pad.forEach((n, i) => {
-      for (const det of [-7, 6]) {
-        const o = ctx.createOscillator(); o.type = i < 2 ? 'triangle' : 'sawtooth'; o.frequency.value = mid(n); o.detune.value = det + (Math.random() - 0.5) * 4;
-        const vg = ctx.createGain(); vg.gain.value = (i < 2 ? 0.022 : 0.009) * (i === 4 ? 0.7 : 1);
+      for (const det of i < 2 ? [0] : [-7, 6]) {
+        const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = mid(n); o.detune.value = det + (Math.random() - 0.5) * 4;
+        const vg = ctx.createGain(); vg.gain.value = (i < 2 ? 0.03 : 0.014) * (i === 4 ? 0.7 : 1);
         o.connect(vg); vg.connect(lp); o.start(t); o.stop(t + len + fade + 0.2); voices.push(o);
       }
     });
@@ -131,13 +132,15 @@ const Snd = (function () {
     const want = dying ? 0 : (mOn ? 1 : 0) * Math.max(0.15, 1 - danger * 1.1);
     if (Math.abs(want - mDuck) > 0.02) { mDuck = want; mOut.gain.setTargetAtTime(want * MVOL, t, dying ? 0.8 : 2.5); }
     if (!mOn) return;
-    if (t > nextChord - 0.3) {
+    if (nextChord < t - 1) nextChord = t + 0.2;   // Tab war im Hintergrund: nicht nachholen, sondern neu ansetzen
+    if (t > nextChord - 0.3 && padLive.filter((e) => e > t).length < 2) {
       if (pathPos >= path.length) { path = PATHS[Math.floor(Math.random() * PATHS.length)]; pathPos = 0; }
       chordIdx = path[pathPos++];
       const len = 18 + Math.random() * 12;
-      padChord(CHORDS[chordIdx], nextChord, len);
+      padChord(CHORDS[chordIdx], nextChord, len); padLive.push(nextChord + len + 7); while (padLive.length > 4) padLive.shift();
       nextChord += len;
     }
+    if (nextPiano < t - 5) nextPiano = t + 2 + Math.random() * 4;
     if (chordIdx >= 0 && t > nextPiano) {
       const c = CHORDS[chordIdx], r = Math.random(), mel = c.mel;
       if (r < 0.45) piano(mel[Math.floor(Math.random() * mel.length)], t + 0.05, 0.05);
@@ -146,15 +149,6 @@ const Snd = (function () {
         for (let i = 0; i < 3 && k >= 0; i++) { piano(mel[k], tt, 0.045 - i * 0.008); tt += 0.9 + Math.random() * 0.8; k -= 1 + Math.floor(Math.random() * 2); }
       } else { piano(mel[0] - 12, t + 0.05, 0.04); piano(mel[2], t + 0.09, 0.03); }   // leiser Zweiklang
       nextPiano = t + 7 + Math.random() * 12;
-    }
-    if (t > nextCrackle) {   // Knistern wie von einer alten Aufnahme
-      const n = 1 + Math.floor(Math.random() * 3);
-      for (let i = 0; i < n; i++) {
-        const s = noiseSource(false), f = ctx.createBiquadFilter(), g = ctx.createGain(), tt = t + Math.random() * 0.4;
-        f.type = 'highpass'; f.frequency.value = 1800 + Math.random() * 3000; g.gain.setValueAtTime(0.008 + Math.random() * 0.012, tt); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.012);
-        s.connect(f); f.connect(g); g.connect(mOut); s.start(tt, Math.random()); s.stop(tt + 0.03);
-      }
-      nextCrackle = t + 0.3 + Math.random() * 2.2;
     }
   }
   function tone(freq, t, dur, vol, type, send) {
