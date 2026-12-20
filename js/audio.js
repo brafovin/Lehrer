@@ -395,6 +395,18 @@ const Snd = (function () {
       thump(t + 2.45, 0.22);
     },
     flare() { burst(0.8, 0.1, 3500, 500, 'bandpass'); },
+    tankGun() {   // schwerer Einzelschuss: trockener Knall, tiefer Schub, kurzer Nachhall
+      if (!ctx) return; const t = ctx.currentTime; thump(t, 0.7); thump(t + 0.02, 0.4);
+      burst(0.12, 0.3, 2600, 500, 'bandpass'); burst(0.9, 0.22, 600, 60, 'lowpass');
+    },
+    cloak(on) {   // weiches, gläsernes Wischen (an: aufwärts, aus: abwärts)
+      if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(on ? 300 : 900, t); o.frequency.exponentialRampToValueAtTime(on ? 900 : 300, t + 0.7);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 0.15); g.gain.linearRampToValueAtTime(0, t + 0.8);
+      o.connect(g); g.connect(master); if (delay) g.connect(delay); o.start(t); o.stop(t + 0.9);
+      burst(0.7, 0.04, on ? 1500 : 4000, on ? 4000 : 1500, 'bandpass');
+    },
+    beep(hi) { if (!ctx) return; tone(hi ? 1320 : 880, ctx.currentTime, hi ? 0.5 : 0.12, 0.045, 'sine'); },
     land() { burst(0.25, 0.3, 500, 80, 'lowpass'); },
     scare() { burst(1.6, 0.35, 1800, 90, 'bandpass'); if (ctx) thump(ctx.currentTime, 0.8); },
     radio() { burst(0.5, 0.06, 5000, 1500, 'highpass'); },

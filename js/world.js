@@ -675,6 +675,11 @@ const World = (function () {
     }
     return null;
   }
+  function shipMimicsNear(x, z, range) {
+    const out = [];
+    for (const o of seaShips.values()) if (o.c.mimic && !o.c.dead && Math.hypot(o.c.x - x, o.c.z - z) < range) out.push({ x: o.c.x, z: o.c.z, h: WATER_Y + 22, g: o.g, c: o.c });
+    return out;
+  }
   function rainAt(x, z) {
     const d = Math.hypot(x - PLATFORM.x, z - PLATFORM.z);
     return Math.max(1 - sstep(1500, 4800, d), 0.6 * regionK(B.storm, x, z), stormProfile(x, z));
@@ -737,5 +742,5 @@ const World = (function () {
     initShared(); initWater(); initFeatures();
   }
 
-  return { init, update, RIVER, TRACK, Q, rainAt, seaCell, shipMimicNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
+  return { init, update, RIVER, TRACK, Q, rainAt, seaCell, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE };
 })();

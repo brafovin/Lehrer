@@ -50,6 +50,9 @@ button.big{font-size:20px;padding:14px 34px}
 .mapHint{position:absolute;bottom:20px;width:100%;text-align:center;opacity:.7}
 #bigmapWrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(24,17,13,.7);z-index:5}
 #bigmap{background:rgba(38,28,22,.9);border:1px solid #d8c3a0;max-height:92vh;max-width:92vw}
+#bigmapWrap.aim #bigmap{cursor:crosshair;border-color:#ff7a5a}
+#bigmapWrap .aimHint{display:none;position:absolute;top:18px;width:100%;text-align:center;color:#ffb39a;letter-spacing:1px}
+#bigmapWrap.aim .aimHint{display:block}
 
 #bsight{position:absolute;width:26px;height:26px;margin:-13px;border:2px solid #ff6a4a;display:none}
 #bsight::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#ff6a4a}
@@ -125,3 +128,5 @@ body.hv #hud{display:none}
 #camOv .gw.rl{opacity:.45}
 #clock{font-size:11px;opacity:.7;letter-spacing:1px;margin-top:2px}
 #dither{position:fixed;inset:0;pointer-events:none;opacity:.5;background:repeating-conic-gradient(rgba(0,0,10,.09) 0 25%,transparent 0 50%) 0 0/3px 3px;mix-blend-mode:multiply}
+
+.cloakOn{color:#9fe0ff;text-shadow:0 0 6px rgba(140,210,255,.7)}
