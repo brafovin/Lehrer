@@ -240,6 +240,7 @@
     P.key = key; save.plane = key; persist(); auto.manual = false; auto.alt = -1;
     model = BUILD[key]();
     scene.add(model.group);
+    setupGear();
     refill();
     P.maxHp = eff(key).maxHp; P.hp = Math.min(save.hp[key] === undefined ? P.maxHp : save.hp[key], P.maxHp);
     $('planeName').textContent = spec().name;
@@ -261,6 +262,29 @@
     const s = runwayStart(ap);
     P.pos.set(s.x, ap.h + model.gearY, s.z); P.yaw = s.yaw; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.onGround = true; P.airTime = 0; P.vel.set(0, 0, 0);
     applyPlane(); camQuat.copy(P.quat);
+    gear.up = false; gear.t = 0; poseGear();
+  }
+  /* Einziehfahrwerk: kurz nach dem Start einfahren, im Sinkflug nahe am Boden wieder ausfahren */
+  const gear = { parts: [], up: false, t: 0, lift: 0 };
+  function setupGear() {
+    gear.parts = model.group.children.filter((c) => c.userData.gear).map((m) => ({ m, p: m.position.clone(), s: m.scale.clone() }));
+    gear.lift = model.gearY * 0.6; gear.up = false; gear.t = 0; poseGear();
+  }
+  function poseGear() {
+    const k = gear.t * gear.t * (3 - 2 * gear.t);
+    for (const g of gear.parts) {
+      g.m.position.y = g.p.y + gear.lift * k;
+      g.m.scale.set(g.s.x * (1 - 0.45 * k), g.s.y * (1 - 0.8 * k), g.s.z * (1 - 0.45 * k));
+      g.m.visible = k < 0.97;
+    }
+  }
+  function updateGear(dt) {
+    if (!gear.parts.length || mode !== 'flying') return;
+    const clear = P.onGround ? 0 : P.pos.y - model.gearY - padInfo().h;
+    if (!gear.up && !P.onGround && P.airTime > 2 && clear > 45) { gear.up = true; Snd.gear(); }
+    else if (gear.up && (P.onGround || clear < 15 || (clear < 40 && P.vel.y < -0.5))) { gear.up = false; Snd.gear(); }
+    const tt = gear.up ? 1 : 0;
+    if (gear.t !== tt) { gear.t = tt > gear.t ? Math.min(1, gear.t + dt / 2.5) : Math.max(0, gear.t - dt / 2.5); poseGear(); }
   }
   function applyPlane() {
     model.group.position.copy(P.pos);
@@ -1931,7 +1955,7 @@
     T += dt;
     if (started) {
       let danger = 0;
-      if (mode === 'flying') updateFlight(dt);
+      if (mode === 'flying') { updateFlight(dt); updateGear(dt); }
       else if (mode === 'docked') { P.pos.y = P.pos.y; for (const p of model.props) p.rotation.z += 2 * dt; }
       if (mode !== 'dead' || true) applyPlane();
       if (model.rotors) { const rf = mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }
@@ -2045,5 +2069,5 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { setDay(v) { dayOverride = v; }, P, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff };
+  window.World = World; window.__flewby = { setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff };
 })();

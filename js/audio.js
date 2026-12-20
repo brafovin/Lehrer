@@ -376,6 +376,13 @@ const Snd = (function () {
       burst(0.05, 0.12, 3200, 1500, 'bandpass'); burst(1.1, 0.09, 900, 250, 'bandpass');
     },
     explosion,
+    gear() {   // Hydraulik summt, am Ende rastet das Fahrwerk ein
+      if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t); o.frequency.linearRampToValueAtTime(118, t + 2.3);
+      lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.018, t + 0.3); g.gain.setValueAtTime(0.018, t + 2.0); g.gain.linearRampToValueAtTime(0, t + 2.4);
+      o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t + 2.5);
+      thump(t + 2.45, 0.22);
+    },
     flare() { burst(0.8, 0.1, 3500, 500, 'bandpass'); },
     land() { burst(0.25, 0.3, 500, 80, 'lowpass'); },
     scare() { burst(1.6, 0.35, 1800, 90, 'bandpass'); if (ctx) thump(ctx.currentTime, 0.8); },
