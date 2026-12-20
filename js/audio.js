@@ -1,7 +1,7 @@
 'use strict';
 /* FLEW BY – Klang: Wind, Motor, Melancholie, Herzschlag, Rauschen */
 const Snd = (function () {
-  let ctx = null, rumF = null, master, wind, windG, eng1, eng2, engG, engF, noiseBuf, staticG, rumbleG, delay, fb;
+  let ctx = null, rumF = null, master, wind, windG, eng1, eng2, engG, engF, noiseBuf, staticG, rumbleG, delay, fb, calmG = null, calmD = null, eng2G = null;
   let dying = false, dWind = null;
   let lastEngF = 50, nextNote = 0, nextBeat = 0, beatPhase = 0, gpwsT = 0;
   const SCALE = [110, 130.8, 146.8, 164.8, 196, 220, 261.6, 293.7, 329.6, 392, 440];
@@ -30,10 +30,17 @@ const Snd = (function () {
     eng1 = ctx.createOscillator(); eng1.type = 'sawtooth'; eng2 = ctx.createOscillator(); eng2.type = 'square';
     engF = ctx.createBiquadFilter(); engF.type = 'lowpass'; engF.frequency.value = 500;
     engG = ctx.createGain(); engG.gain.value = 0;
-    eng1.connect(engF); eng2.connect(engF); engF.connect(engG); engG.connect(master); eng1.start(); eng2.start();
+    eng2G = ctx.createGain(); eng2G.gain.value = 1; eng1.connect(engF); eng2.connect(eng2G); eng2G.connect(engF); engF.connect(engG); engG.connect(master); eng1.start(); eng2.start();
     // Düsen/Motor-Rauschen
     const en = noiseSource(true); const enf = ctx.createBiquadFilter(); enf.type = 'lowpass'; enf.frequency.value = 500; rumF = enf;
-    rumbleG = ctx.createGain(); rumbleG.gain.value = 0; en.connect(enf); enf.connect(rumbleG); rumbleG.connect(master); en.start();
+    // zweiter, fester Tiefpass macht das Rauschen weich und warm (wie Kabinenrauschen)
+    const enw = ctx.createBiquadFilter(); enw.type = 'lowpass'; enw.frequency.value = 520; enw.Q.value = 0.5;
+    rumbleG = ctx.createGain(); rumbleG.gain.value = 0;
+    // "Atmen": sehr langsames An- und Abschwellen des Rauschens (~5 s ein, ~5 s aus)
+    calmG = ctx.createGain(); calmG.gain.value = 1;
+    const br = ctx.createOscillator(), br2 = ctx.createOscillator(); br.frequency.value = 0.1; br2.frequency.value = 0.037;
+    calmD = ctx.createGain(); calmD.gain.value = 0; br.connect(calmD); br2.connect(calmD); calmD.connect(calmG.gain); br.start(); br2.start();
+    en.connect(enf); enf.connect(enw); enw.connect(rumbleG); rumbleG.connect(calmG); calmG.connect(master); en.start();
     // Funkrauschen
     const sn = noiseSource(true); const sf = ctx.createBiquadFilter(); sf.type = 'highpass'; sf.frequency.value = 2200;
     staticG = ctx.createGain(); staticG.gain.value = 0; sn.connect(sf); sf.connect(staticG); staticG.connect(master); sn.start();
@@ -234,7 +241,7 @@ const Snd = (function () {
     windG.gain.setTargetAtTime(0.02 + sp * 0.055 + s.danger * 0.03 + (s.storm || 0) * 0.25 + (s.rain || 0) * 0.08, t, 0.4);
     const th = s.throttle, on = s.active;
     let f, g, rg, rf, ff;
-    eng1.type = 'sine'; eng2.type = 'triangle';
+    eng1.type = 'sine'; eng2.type = s.type === 'prop' ? 'sine' : 'triangle';
     if (s.type === 'jet') {            // ruhiges Rauschen
       f = 38 + th * 14; g = on ? 0.0016 + th * 0.0016 : 0; ff = 150; rg = on ? 0.007 + th * 0.01 : 0; rf = 320 + th * 260;
       eng2.frequency.setTargetAtTime(f * 2.003, t, 0.4);
@@ -244,14 +251,17 @@ const Snd = (function () {
     } else if (s.type === 'bomber') {  // tiefes, einschläferndes Summen
       f = 40 + th * 20; g = on ? 0.018 + th * 0.018 : 0; ff = 190 + th * 120; rg = on ? 0.007 + th * 0.01 : 0; rf = 260;
       eng2.frequency.setTargetAtTime(f * 1.012, t, 0.4);
-    } else {                           // Propeller: weiches Summen
-      f = 52 + th * 26; g = on ? 0.0055 + th * 0.005 : 0; ff = 180 + th * 90; rg = on ? 0.0015 + th * 0.0025 : 0; rf = 260;
-      eng2.frequency.setTargetAtTime(f * 2.004, t, 0.4);
+    } else {                           // Propeller: ruhiges, warmes Brummen in reiner Quinte, Rauschen atmet langsam
+      f = 44 + th * 12; g = on ? 0.006 + th * 0.003 : 0; ff = 150 + th * 40; rg = on ? 0.0045 + th * 0.0025 + sp * 0.0015 : 0; rf = 300 + th * 60;
+      eng2.frequency.setTargetAtTime(f * 1.5 + 0.18, t, 1.5);   // Quinte, ganz leicht verstimmt: sanfte, langsame Schwebung
     }
-    eng1.frequency.setTargetAtTime(f, t, 0.4);
-    engF.frequency.setTargetAtTime(ff, t, 0.4);
-    rumbleG.gain.setTargetAtTime(rg, t, 0.4); rumF.frequency.setTargetAtTime(rf, t, 0.4);
-    engG.gain.setTargetAtTime(g, t, 0.4);
+    const prop = s.type === 'prop', tc = prop ? 1.5 : 0.4;   // Propeller gleitet träge zwischen Drehzahlen
+    eng2G.gain.setTargetAtTime(prop ? 0.55 : 1, t, 0.3);
+    calmD.gain.setTargetAtTime(prop ? 0.14 : 0.03, t, 1);
+    eng1.frequency.setTargetAtTime(f, t, tc);
+    engF.frequency.setTargetAtTime(ff, t, tc);
+    rumbleG.gain.setTargetAtTime(rg, t, prop ? 1.2 : 0.4); rumF.frequency.setTargetAtTime(rf, t, tc);
+    engG.gain.setTargetAtTime(g, t, prop ? 1.2 : 0.4);
     lastEngF = f || lastEngF;
     staticG.gain.setTargetAtTime(Math.max(0, s.danger - 0.15) * 0.1 * (0.6 + Math.random() * 0.8), t, 0.05);
     musicUpdate(t, s.danger || 0);
