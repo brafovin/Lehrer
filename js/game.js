@@ -1371,7 +1371,7 @@
   function crash(reason) {
     if (mode === 'dead') return;
     mode = 'dead'; unlockPtr();
-    explode(P.pos.clone(), 70, true);
+    explode(P.pos.clone(), 70, true, undefined, true);   // Ton kommt allein von crashBig, sonst stapeln sich zwei Knalle
     model.group.visible = false;
     Snd.crashBig();
     $('flash').style.opacity = 0.9; setTimeout(() => { $('flash').style.opacity = 0; }, 70);

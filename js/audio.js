@@ -285,12 +285,15 @@ const Snd = (function () {
     dying = true;
     const t = ctx.currentTime;
     // eigener Bus mit Verzerrung, damit es richtig kracht
-    const bus = ctx.createGain(); bus.gain.value = 1;
+    // leichte Sättigung statt harter Verzerrung, danach kräftig komprimiert (kein Übersteuern)
+    const bus = ctx.createGain(); bus.gain.value = 0.3;
     const sh = ctx.createWaveShaper(), c = new Float32Array(1024);
-    for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; c[i] = Math.tanh(x * 3.2); }
-    sh.curve = c; const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 6;
-    bus.connect(sh); sh.connect(comp); comp.connect(master);
-    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0.9, t);
+    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; c[i] = Math.tanh(x * 1.5) / Math.tanh(1.5); }
+    sh.curve = c; sh.oversample = '2x';
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 8; comp.ratio.value = 12; comp.attack.value = 0.001; comp.release.value = 0.4;
+    const post = ctx.createGain(); post.gain.value = 0.9;
+    bus.connect(sh); sh.connect(comp); comp.connect(post); post.connect(master);
+    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0.7, t);
     // 1) Einschlag: Sub-Bass-Schlag
     const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine';
     o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(24, t + 1.4);
@@ -313,7 +316,7 @@ const Snd = (function () {
       s.connect(bp); bp.connect(g); g.connect(bus); s.start(tt); s.stop(tt + 1.3);
     }
     // 5) nachschwingende Bleche
-    for (let i = 0; i < 5; i++) ring(t + 0.05 + Math.random() * 0.6, 180 + Math.random() * 520, 1.6 + Math.random() * 2, 0.07, master);
+    for (let i = 0; i < 5; i++) ring(t + 0.05 + Math.random() * 0.6, 180 + Math.random() * 520, 1.6 + Math.random() * 2, 0.045, master);
     // 6) Trümmer: zweiter Aufprall, Rutschen, Poltern
     nb(t + 0.85, 0.5, 0.7, 'lowpass', 2500, 120, 0.7, bus);
     nb(t + 0.9, 2.4, 0.18, 'bandpass', 1200, 300, 0.6, bus);   // Rutschen durch Schnee
