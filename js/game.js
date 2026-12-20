@@ -471,6 +471,12 @@
     keys[e.code] = true;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
+    if (started && (e.code === 'Enter' || e.code === 'NumpadEnter')) { devMenu(!dev.open); return; }
+    if (dev.open) {
+      const n = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (n) devPick(+n[2] - 1);
+      if (e.code === 'Escape') devMenu(false);
+      return;
+    }
     if (e.code === 'KeyC') cockpit = !cockpit;
     if (e.code === 'KeyY') { invertY = !invertY; say('Controls ' + (invertY ? 'inverted' : 'normal'), 'SYSTEM', 2); }
     if (e.code === 'KeyN' && started) say('Music ' + (Snd.toggleMusic() ? 'on' : 'off'), 'SYSTEM', 2);
@@ -515,7 +521,7 @@
     else if (d > 0) { if (P.throttle <= 0.001) brakeT = 0.4; P.throttle = Math.max(0, P.throttle - 0.06); }
   }, { passive: true });
   let mapAim = false;
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused && !mapAim) togglePause(); });
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused && !mapAim && !dev.open) togglePause(); });
   $('bigmap').addEventListener('mousedown', (e) => {
     if (!mapAim || mode !== 'flying') return;
     e.preventDefault(); e.stopPropagation();
@@ -1272,16 +1278,18 @@
   /* ================= Das Wesen ================= */
   const cr = { active: false, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), hp: 200, maxHp: 200, mode: 'hunt', cool: 110, age: 0, hit: 0, seen: false, mesh: Models.buildCreature(), dist: 9999 };
   cr.mesh.visible = false; cr.mesh.scale.setScalar(4.5); scene.add(cr.mesh);
-  function trySpawn() {
-    if (P.speed > 100) { cr.cool = 20; return; }
-    if (P.cloak && Math.random() < 0.8) { cr.cool = 25; return; }
-    const near = World.nearestAirport(P.pos.x, P.pos.z, 2300);
-    if (near) return;
+  function trySpawn(force) {   // force: 'hunt' | 'pass' (Testmenü)
+    if (!force) {
+      if (P.speed > 100) { cr.cool = 20; return; }
+      if (P.cloak && Math.random() < 0.8) { cr.cool = 25; return; }
+      const near = World.nearestAirport(P.pos.x, P.pos.z, 2300);
+      if (near) return;
+    }
     const f = forward(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 0.01) f.set(0, 0, -1); f.normalize();
     const a = (Math.random() - 0.5) * 2.2;
     const back = new THREE.Vector3(-f.x, 0, -f.z);
     back.applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
-    const pass = Math.random() < (cr.seen ? 0.5 : 0.8);
+    const pass = force ? force === 'pass' : Math.random() < (cr.seen ? 0.5 : 0.8);
     if (pass) {
       const th = Math.random() * 6.283, sg = Math.random() < 0.5 ? 1 : -1;
       cr.pos.set(P.pos.x + Math.cos(th) * 3500, 0, P.pos.z + Math.sin(th) * 3500);
@@ -1640,6 +1648,65 @@
     { const [x, y] = tf(World.MEGA.x, World.MEGA.z); c.fillStyle = '#ff5a3a'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '12px Courier New'; c.fillText('MEGASTRUCTURE', x - 40, y - 10); }
     { const zz = 4000, [x, y] = tf(World.coastX(zz) - 4000, zz); c.fillStyle = 'rgba(160,200,230,.9)'; c.font = '14px Courier New'; c.fillText('OPEN SEA', x - 40, y); }
     c.save(); { const [x, y] = tf(P.pos.x, P.pos.z); c.translate(x, y); c.rotate(-P.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); } c.restore();
+  }
+
+  /* ================= Testmenü (Enter): Kreaturen & Ereignisse in 10 s ================= */
+  function goNear(x, z, h, what) {   // 3 km davor absetzen, Nase drauf
+    const a = Math.atan2(P.pos.z - z, P.pos.x - x), px = x + Math.cos(a) * 3200, pz = z + Math.sin(a) * 3200;
+    P.pos.set(px, Math.max(h + 260, World.surfaceAt(px, pz) + 200), pz);
+    P.yaw = Math.atan2(-(x - px), -(z - pz)); P.pitch = 0; P.roll = 0; P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ'));
+    say(what + ' ahead, 3 km. Fly low over it.', 'TEST', 5);
+  }
+  const DEV = [
+    ['The Angel – hunting', () => { cr.active = false; trySpawn('hunt'); }],
+    ['The Angel – passing by', () => { cr.active = false; trySpawn('pass'); }],
+    ['Smile in the fog', () => { smile.state = 0; evSmile(); }],
+    ['Lights on the ground', () => evLights()],
+    ['Phantom aircraft', () => { if (phantom) { scene.remove(phantom.g); phantom = null; } evPhantom(); }],
+    ['Radar ghost', () => { radar.ghosts.length = 0; evRadarGhost(); }],
+    ['Mimic airfield (teleport)', () => {
+      let best = null, bd = 1e9;
+      for (const ap of World.airportsNear(P.pos.x, P.pos.z, 40000)) { if (!ap.mimic || ap.gone || ap.dead) continue; const d = Math.hypot(ap.x - P.pos.x, ap.z - P.pos.z); if (d < bd) { bd = d; best = ap; } }
+      if (best) goNear(best.x, best.z, best.h, 'Mimic airfield'); else say('No mimic airfield within 40 km.', 'TEST', 4);
+    }],
+    ['Mimic ship (teleport)', () => {
+      const S = World.SEA_S, R = 40000; let best = null, bd = 1e9;
+      for (let i = Math.floor((P.pos.x - R) / S); i <= Math.floor((P.pos.x + R) / S); i++) for (let j = Math.floor((P.pos.z - R) / S); j <= Math.floor((P.pos.z + R) / S); j++) {
+        const c = World.seaCell(i, j); if (!c || !c.mimic || c.dead) continue; const d = Math.hypot(c.x - P.pos.x, c.z - P.pos.z); if (d < bd) { bd = d; best = c; }
+      }
+      if (best) goNear(best.x, best.z, World.surfaceAt(best.x, best.z), 'Mimic ship'); else say('No mimic ship within 40 km.', 'TEST', 4);
+    }],
+    ['Random event', () => directEvent()]
+  ];
+  const dev = { open: false, job: null, t: 0, el: null, cd: null };
+  function devMenu(open) {
+    if (!dev.el) {
+      dev.el = document.createElement('div'); dev.el.id = 'devMenu'; document.body.appendChild(dev.el);
+      dev.cd = document.createElement('div'); dev.cd.id = 'devCd'; document.body.appendChild(dev.cd);
+      dev.el.addEventListener('click', (e) => { const b = e.target.closest('[data-dev]'); if (b) devPick(+b.dataset.dev); else if (e.target === dev.el) devMenu(false); });
+    }
+    dev.open = open;
+    if (open) {
+      dev.el.innerHTML = '<div class="dvBox"><h3>TEST · SPAWN IN 10 S</h3>' + DEV.map((d, i) => '<button data-dev="' + i + '"><b>' + (i + 1) + '</b>' + d[0] + '</button>').join('') +
+        '<p>' + (mode === 'flying' ? '1–9 or click · Enter / Esc closes' : 'Only works in flight. Take off first.') + (dev.job ? '<br>Pending: ' + DEV[dev.job.i][0] + ' — choosing again replaces it' : '') + '</p></div>';
+      unlockPtr();
+    } else if (mode === 'flying' && !paused && !mapAim) { lookBlock = performance.now() + 300; lockPtr(); }
+    dev.el.classList.toggle('on', open);
+  }
+  function devPick(i) {
+    if (mode !== 'flying' || !DEV[i]) return;
+    dev.job = { i, t: 10 }; devMenu(false);
+    say(DEV[i][0] + ' in 10 seconds.', 'TEST', 2.5);
+  }
+  function updateDev(dt) {
+    if (!dev.cd) return;
+    if (dev.job && mode !== 'flying') dev.job = null;
+    if (dev.job) {
+      dev.job.t -= dt;
+      dev.cd.textContent = DEV[dev.job.i][0].toUpperCase() + ' · ' + Math.max(0, Math.ceil(dev.job.t));
+      if (dev.job.t <= 0) { const j = dev.job; dev.job = null; DEV[j.i][1](); }
+    }
+    dev.cd.style.display = dev.job ? 'block' : 'none';
   }
 
   /* ================= Absturz: was danach erzählt wird ================= */
@@ -2344,7 +2411,7 @@
         if (danger < 0.25 && !eat) { evT -= dt; if (evT <= 0) { evT = 30 + Math.random() * 45; directEvent(); } }
       }
       hudGlitch = Math.max(0, hudGlitch - dt); if (hand.t > 0) hand.t -= dt;
-      updateSmile(dt); updateLights(dt); updatePhantom(dt);
+      updateSmile(dt); updateLights(dt); updatePhantom(dt); updateDev(dt);
       gunKick = Math.max(0, gunKick - dt * 2.5);
       updateCamera(dt, dangerSm * dangerSm * 3.5 + stormK * stormK * 6 + gunKick * 1.2 + (speer.on ? Math.pow(speer.t / SPEER.T, 2) * 2.5 : 0) + (mode === 'flying' && !P.onGround ? 0.06 : 0));
       World.update(P.pos.x, P.pos.z, T, false);
@@ -2441,5 +2508,5 @@
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
   window.World = World; window.__flewby = { setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
-    T: { hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats } };
+    T: { hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

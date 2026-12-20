@@ -144,3 +144,13 @@ body.cmLock #gThr{background:#7dff9a!important}
 #dead.angel .endText h1{color:#fff6e4}
 #dead.angel .endText .e3{max-width:760px;margin-left:auto;margin-right:auto;color:#fff1dc}
 #dead.angel .endText .e4{background:rgba(40,32,60,.45);border-color:#f3dca8;color:#fff3dc}
+/* Testmenü (Enter) */
+#devMenu{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(5,8,14,.45);font-family:'Courier New',monospace}
+#devMenu.on{display:flex}
+#devMenu .dvBox{background:rgba(14,18,26,.92);border:1px solid #6f7f93;padding:16px 18px;min-width:330px;color:#dfe6ee}
+#devMenu h3{margin:0 0 10px;font-size:14px;letter-spacing:3px;color:#f1d36a}
+#devMenu button{display:block;width:100%;text-align:left;margin:3px 0;padding:6px 8px;background:rgba(255,255,255,.05);border:1px solid #3c4756;color:#dfe6ee;font:13px 'Courier New',monospace;cursor:pointer}
+#devMenu button:hover{background:rgba(241,211,106,.15);border-color:#f1d36a}
+#devMenu button b{display:inline-block;width:22px;color:#f1d36a}
+#devMenu p{margin:10px 0 0;font-size:11px;opacity:.7;line-height:1.5}
+#devCd{position:fixed;top:150px;left:50%;transform:translateX(-50%);z-index:6;display:none;font:13px 'Courier New',monospace;letter-spacing:2px;color:#f1d36a;background:rgba(10,12,18,.6);border:1px solid rgba(241,211,106,.5);padding:4px 10px;pointer-events:none}
