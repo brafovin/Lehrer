@@ -2,7 +2,7 @@
 /* FLEW BY – Klang: Wind, Motor, Melancholie, Herzschlag, Rauschen */
 const Snd = (function () {
   let ctx = null, rumF = null, master, wind, windG, eng1, eng2, engG, engF, noiseBuf, staticG, rumbleG, delay, fb, calmG = null, calmD = null, eng2G = null;
-  let dying = false, dWind = null;
+  let dying = false, dWind = null, lockO = null, lockG = null;
   let lastEngF = 50, nextNote = 0, nextBeat = 0, beatPhase = 0, gpwsT = 0;
   const SCALE = [110, 130.8, 146.8, 164.8, 196, 220, 261.6, 293.7, 329.6, 392, 440];
 
@@ -405,6 +405,14 @@ const Snd = (function () {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 0.15); g.gain.linearRampToValueAtTime(0, t + 0.8);
       o.connect(g); g.connect(master); if (delay) g.connect(delay); o.start(t); o.stop(t + 0.9);
       burst(0.7, 0.04, on ? 1500 : 4000, on ? 4000 : 1500, 'bandpass');
+    },
+    lockTone(on) {   // Dauerton bei Zielerfassung (wie ein Suchkopf, der das Ziel hält)
+      if (!ctx) return; const t = ctx.currentTime;
+      if (!lockO) {
+        lockO = ctx.createOscillator(); lockO.type = 'sine'; lockO.frequency.value = 1180; lockG = ctx.createGain(); lockG.gain.value = 0;
+        lockO.connect(lockG); lockG.connect(master); lockO.start();
+      }
+      lockG.gain.setTargetAtTime(on ? 0.014 : 0, t, 0.02);
     },
     beep(hi) { if (!ctx) return; tone(hi ? 1320 : 880, ctx.currentTime, hi ? 0.5 : 0.12, 0.045, 'sine'); },
     land() { burst(0.25, 0.3, 500, 80, 'lowpass'); },

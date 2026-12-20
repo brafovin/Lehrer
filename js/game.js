@@ -26,7 +26,7 @@
       hp: 80, slots: 3, gunBase: { cd: 0.08, dmg: 18, ammo: 260, spread: 12, name: 'CANNON' }, msl: [0, 1, 2, 3], barrage: true, bmb: [0, 2, 4], bombR: 40, laser: true
     },
     stealth: {
-      name: 'Nighthawk N-117', desc: 'Faceted stealth aircraft. Very fast. Cloak (X). Bays take missiles, homing missiles (T) that find mimic airfields and ships by themselves, and two huge laser-guided bombs (camera C).',
+      name: 'Nighthawk N-117', desc: 'Faceted stealth aircraft. Very fast. Cloak (X). Bays take missiles, homing missiles that lock on by themselves (R) and find mimic airfields and ships, and two huge laser-guided bombs (camera C).',
       price: 250, maxSpeed: 235, cruise: 170, stall: 70, takeoff: 88, accel: 46, grav: 32,
       pitchRate: 1.1, rollRate: 2.4, yawRate: 0.3, turn: 0.85, missions: ['small'], kind: 'jet',
       hp: 70, slots: 3, msl: [0, 2, 4, 6], homing: [0, 2, 4, 6], bmb: [0, 1, 2], bombR: 230, laser: true, cloak: true
@@ -44,7 +44,7 @@
       hp: 120, slots: 3, gunBase: { cd: 0.08, dmg: 16, ammo: 220, spread: 8, name: 'CANNON (mouse)', turret: true }, msl: [0, 4, 8, 14], heliCam: true
     },
     sr71: {
-      name: 'Blackbird SR-71', desc: 'The fastest thing in the sky. Light cannon, cloak (X). Missiles, bombs and up to six homing missiles (T) can be fitted. Flies every kind of contract.',
+      name: 'Blackbird SR-71', desc: 'The fastest thing in the sky. Light cannon, cloak (X). Missiles, bombs and up to six homing missiles (auto lock, R) can be fitted. Flies every kind of contract.',
       price: 360, maxSpeed: 400, cruise: 300, stall: 85, takeoff: 100, accel: 60, grav: 36,
       pitchRate: 0.95, rollRate: 2.0, yawRate: 0.3, turn: 0.8, missions: ['passenger', 'small', 'large', 'shoot', 'bomb'], kind: 'jet',
       hp: 130, slots: 6, gunBase: { cd: 0.07, dmg: 20, ammo: 260, spread: 10, name: 'CANNON' }, msl: [0, 4, 8, 12], bmb: [0, 3, 6, 10], homing: [0, 2, 4, 6], cloak: true
@@ -69,16 +69,16 @@
       hp: 110, slots: 16, gunPod: true, bmb: [0, 4, 8, 12], msl: [0, 2, 4]
     },
     galaxy: {
-      name: 'Titan G-5', desc: 'Giant strategic transport. Slow to turn, enormous hold. Its racks take a few very large bombs, and it carries four cruise missiles: open the map (M), click a target, point the nose at it.',
+      name: 'Titan G-5', desc: 'Giant strategic transport. Slow to turn, enormous hold. Its racks take a few very large bombs, and it carries four cruise missiles: mark a target on the map (M), point the nose at it, fire with Space once the lock turns green.',
       price: 400, maxSpeed: 135, cruise: 105, stall: 45, takeoff: 58, accel: 9, grav: 22,
       pitchRate: 0.55, rollRate: 1.0, yawRate: 0.25, turn: 0.6, missions: ['large', 'small', 'bomb'], kind: 'jet',
       hp: 320, slots: 30, bmb: [2, 3, 4, 6], bigBomb: true, cruiseMsl: 4
     },
     b2: {
-      name: 'Shroud S-2', desc: 'Flying-wing stealth bomber. Cloak (X). Its belly camera (C) steers falling bombs, and it carries four cruise missiles: open the map (M), click a target, point the nose at it.',
+      name: 'Shroud S-2', desc: 'Flying-wing stealth bomber. Cloak (X). Its belly camera (C) steers falling bombs, and it carries eight cruise missiles: mark a target on the map (M), point the nose at it, fire with Space once the lock turns green.',
       price: 480, maxSpeed: 175, cruise: 135, stall: 50, takeoff: 66, accel: 22, grav: 26,
       pitchRate: 0.75, rollRate: 1.4, yawRate: 0.25, turn: 0.7, missions: ['large', 'small', 'bomb'], kind: 'jet',
-      hp: 180, slots: 8, bmb: [16, 24, 32, 40], laser: true, cruiseMsl: 4, cloak: true
+      hp: 180, slots: 8, bmb: [16, 24, 32, 40], laser: true, cruiseMsl: 8, cloak: true
     },
     blackhawk: {
       name: 'Shade SH-60', desc: 'Stealth helicopter. Quiet, fast, chin gun follows the mouse. Cloak (X): almost invisible, the thing in the fog loses its trail. Barrage racks: seven missiles per load (R), also aimed by the nose camera (C).',
@@ -93,10 +93,10 @@
       hp: 420, slots: 12, gunship: true
     },
     airship: {
-      name: 'Leviathan LZ-9', desc: 'Rigid airship. The largest thing in the sky, with four gunners aboard. The autopilot holds course and altitude. Takes homing missiles (T), bombs and a gondola cannon on the camera (C, fire with Space).',
+      name: 'Leviathan LZ-9', desc: 'Rigid airship. The largest thing in the sky, with four gunners aboard. The autopilot holds course and altitude. Two cruise missiles (map M, Space). Takes homing missiles, bombs and a gondola cannon on the camera (C, fire with Space).',
       price: 280, maxSpeed: 88, cruise: 70, maxFwd: 88, climb: 15, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true, airship: true,
-      hp: 500, slots: 40, gunners: 4, gunnerName: 'Gunners', homing: [0, 2, 4, 6], bmb: [0, 10, 20, 40], bombR: 60, camGunUpg: true
+      hp: 500, slots: 40, cruiseMsl: 2, gunners: 4, gunnerName: 'Gunners', homing: [0, 2, 4, 6], bmb: [0, 10, 20, 40], bombR: 60, camGunUpg: true
     }
   };
   const MTYPES = {
@@ -245,7 +245,7 @@
   function spec() { return eff(P.key); }
   function setPlane(key) {
     if (model) scene.remove(model.group);
-    P.cloak = false; cm.tgt = null; barrage.n = 0;
+    P.cloak = false; cm.tgt = null; cm.locked = false; barrage.n = 0; hl.tgt = null; hl.locked = false; Snd.lockTone(false);
     P.key = key; save.plane = key; persist(); auto.manual = false; auto.alt = -1;
     model = BUILD[key]();
     scene.add(model.group);
@@ -475,7 +475,6 @@
       $('bigmapWrap').classList.toggle('aim', mapAim);
       if (mapAim) unlockPtr(); else if (mode === 'flying' && !paused && !document.pointerLockElement) { lookBlock = performance.now() + 300; lockPtr(); }
     }
-    if (e.code === 'KeyT' && mode === 'flying') fireHoming();
     if (e.code === 'KeyX' && mode === 'flying') toggleCloak();
     if ((e.code === 'KeyP' || e.code === 'Escape') && started && !(e.code === 'Escape' && document.pointerLockElement)) togglePause();
     if (e.code === 'KeyV') { look.y = 0; look.p = 0; laser.act = false; }
@@ -483,7 +482,8 @@
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
     const gk = { Digit1: 'radar', Digit2: 'horizon', Digit3: 'gpws' }[e.code];
     if (gk && started && save.gear[gk]) { save.gearOff[gk] = !save.gearOff[gk]; persist(); say(GEAR[gk].name + (save.gearOff[gk] ? ' off' : ' on'), 'SYSTEM', 1.8); }
-    if (e.code === 'KeyR' && mode === 'flying') { if (gsCam()) fireGs(1); else fireMissile(); }
+    if (e.code === 'KeyR' && mode === 'flying') { if (gsCam()) fireGs(1); else if (!fireHoming()) fireMissile(); }
+    if (e.code === 'Space' && mode === 'flying') fireCruise();
     if (e.code === 'KeyB' && mode === 'flying') { if (gsCam()) fireGs(2); else dropBomb(); }
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -636,7 +636,7 @@
     if (id === 'missiles') return b.barrage ? b.msl[l] + ' barrage load' + (b.msl[l] > 1 ? 's' : '') + ' (7 missiles each)' : b.msl[l] + ' missile' + (b.msl[l] > 1 ? 's' : '');
     if (id === 'bombs') return b.bmb[l] + (b.laser ? ' laser-guided' : '') + ' bombs' + (b.bombR ? (b.bombR > 150 ? ' · huge blast' : b.bombR < 50 ? ' · small blast' : '') : '');
     if (id === 'gunner') return key === 'huey' ? 'Two door gunners, port and starboard' : key === 'bomber' ? (l > 1 ? 'Nose and tail gunner' : 'Tail gunner') : 'Automatic tail gunner';
-    if (id === 'homing') return b.homing[l] + ' homing missiles (T)';
+    if (id === 'homing') return b.homing[l] + ' homing missiles (auto lock, R)';
     if (id === 'camgun') return '120 mm gondola cannon on the camera (C, Space)';
     if (id === 'engine') return '+' + (l * 6) + ' % speed';
     if (id === 'armor') return '+' + Math.round(([1, 1.25, 1.5, 1.8][l] - 1) * 100) + ' % hull';
@@ -832,7 +832,7 @@
   function updateShells(dt) {
     for (let i = 0; i < 3; i++) gsCd[i] -= dt;
     if (gsCam() && keys.Space) fireGs(0);
-    acCd -= dt; if (acCam() && keys.Space) fireAc();
+    acCd -= dt; if (acCam() && keys.Space && !cm.locked) fireAc();
     for (let i = shells.length - 1; i >= 0; i--) {
       const s = shells[i]; s.t += dt;
       s.g.position.lerpVectors(s.from, s.to, Math.min(1, s.t / s.T));
@@ -920,16 +920,36 @@
     for (const c of homingCands()) { const d = c.pos.distanceTo(P.pos); if (d < bd && d > 40) { bd = d; best = c; } }
     return best;
   }
-  let homingLook = null, homingLookT = 0;
+  /* Zielerfassung wie bei Suchkopf-Raketen: Ziel vor der Nase halten, Rahmen zieht sich zusammen, Ton -> R feuert */
+  const hl = { tgt: null, t: 0, locked: false, beepT: 0 };
+  const LOCK_T = 1.3, LOCK_COS = Math.cos(0.6);
+  function homingReady() { return !!spec().homing && P.ammo.homing > 0 && mode === 'flying' && !P.onGround; }
+  function updateHoming(dt) {
+    if (!homingReady()) { if (hl.tgt || hl.locked) Snd.lockTone(false); hl.tgt = null; hl.locked = false; hl.t = 0; return; }
+    const f = cockpit && laser.act ? new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion) : forward(new THREE.Vector3());
+    let best = null, bs = LOCK_COS;
+    for (const c of homingCands()) {
+      const d = c.pos.clone().sub(P.pos), L = d.length(); if (L > 6500 || L < 60) continue;
+      const dot = d.divideScalar(L).dot(f) + (hl.tgt && c.ref === hl.tgt.ref ? 0.05 : 0);   // aktuelles Ziel bevorzugt halten
+      if (dot > bs) { bs = dot; best = c; }
+    }
+    if (!best) { if (hl.locked) Snd.lockTone(false); hl.tgt = null; hl.locked = false; hl.t = 0; return; }
+    if (!hl.tgt || best.ref !== hl.tgt.ref) { if (hl.locked) Snd.lockTone(false); hl.t = 0; hl.locked = false; hl.beepT = 0; }
+    hl.tgt = best;
+    if (!hl.locked) {
+      hl.t += dt; hl.beepT -= dt;
+      if (hl.beepT <= 0) { hl.beepT = 0.22 - 0.1 * Math.min(1, hl.t / LOCK_T); Snd.beep(false); }
+      if (hl.t >= LOCK_T) { hl.locked = true; Snd.lockTone(true); }
+    }
+  }
   function fireHoming() {
-    if (!spec().homing || P.onGround) return;
-    if (P.ammo.homing <= 0) { say('No homing missiles left.', 'SYSTEM', 2); return; }
-    const t = homingTarget();
-    if (!t) { say('Homing: no target within 6.5 km.', 'SYSTEM', 2.2); Snd.beep(false); return; }
+    if (!spec().homing || P.onGround) return false;
+    if (!hl.locked || !hl.tgt || P.ammo.homing <= 0) return false;
+    const t = hl.tgt;
     P.ammo.homing--;
-    launchMissile({ homing: true, target: t, r: 60, dmg: 500, side: P.ammo.homing % 2 ? 3 : -3 });
-    Snd.missile(); Snd.beep(true);
-    say('Homing missile away · ' + t.label + ' · ' + (t.pos.distanceTo(P.pos) / 1000).toFixed(1) + ' km', 'SYSTEM', 2.5);
+    launchMissile({ homing: true, target: { pos: t.pos, ref: t.ref, label: t.label }, r: 60, dmg: 500, side: P.ammo.homing % 2 ? 3 : -3 });
+    Snd.missile(); Snd.lockTone(false); hl.locked = false; hl.t = 0;
+    return true;
   }
   /* Bordschützen: schießen selbstständig auf das Wesen und auf Stellungen in der Nähe. Sie reden selten. */
   const gn = { t: 0, talkCd: 20, idle: 90 + Math.random() * 90, contact: false, flown: false };
@@ -993,7 +1013,7 @@
     say(P.cloak ? 'Cloak on.' : 'Cloak off.', 'SYSTEM', 1.8);
   }
   /* Marschflugkörper: Ziel auf der Karte (M) anklicken, Nase hinrichten, 5 s Zielerfassung, dann startet er */
-  const cm = { tgt: null, lock: 0, beepN: 0 };
+  const cm = { tgt: null, lock: 0, beepN: 0, locked: false };
   function cruiseCands() {
     const out = [];
     if (mission) for (const t of mission.targets) if (t.alive) out.push({ pos: t.pos, ref: t, label: 'POSITION' });
@@ -1003,7 +1023,7 @@
     let best = null, bd = 900;
     for (const c of cruiseCands()) { const d = Math.hypot(c.pos.x - x, c.pos.z - z); if (d < bd) { bd = d; best = c; } }
     cm.tgt = best || { pos: new THREE.Vector3(x, World.heightAt(x, z), z), ref: null, label: 'MAP POINT' };
-    cm.lock = 0; cm.beepN = 0; Snd.beep(false);
+    cm.lock = 0; cm.beepN = 0; cm.locked = false; Snd.beep(false);
     say('Cruise missile: ' + cm.tgt.label.toLowerCase() + ' marked, ' + (Math.hypot(cm.tgt.pos.x - P.pos.x, cm.tgt.pos.z - P.pos.z) / 1000).toFixed(1) + ' km. Point the nose at it.', 'SYSTEM', 4);
   }
   function cruiseAim() {
@@ -1013,20 +1033,26 @@
     return { d, ang, hdg: hdgOf(Math.atan2(-dx, -dz)) };
   }
   function updateCruise(dt) {
-    if (!spec().cruiseMsl) { cm.tgt = null; return; }
-    if (cm.tgt && cm.tgt.ref && cm.tgt.ref.alive === false) { cm.tgt = null; say('Cruise target already destroyed.', 'SYSTEM', 2.5); }
-    if (!cm.tgt || mode !== 'flying' || P.onGround || P.ammo.cm <= 0) { cm.lock = 0; return; }
+    if (!spec().cruiseMsl) { cm.tgt = null; cm.locked = false; return; }
+    if (cm.tgt && cm.tgt.ref && cm.tgt.ref.alive === false) { cm.tgt = null; cm.locked = false; say('Cruise target already destroyed.', 'SYSTEM', 2.5); }
+    if (!cm.tgt || mode !== 'flying' || P.onGround || P.ammo.cm <= 0) { cm.lock = 0; cm.locked = false; return; }
     const a = cruiseAim();
+    if (cm.locked) {   // Erfassung hält, solange die Nase grob in Zielrichtung zeigt
+      if (a.ang > 0.45 || a.d < 400) { cm.locked = false; cm.lock = 0; cm.beepN = 0; Snd.beep(false); say('Cruise lock lost.', 'SYSTEM', 2); }
+      return;
+    }
     if (a.ang < 0.2 && a.d > 500) {
       cm.lock += dt;
       const n = Math.floor(cm.lock); if (n > cm.beepN) { cm.beepN = n; Snd.beep(false); }
-      if (cm.lock >= 5) {
-        P.ammo.cm--; cm.lock = 0; cm.beepN = 0;
-        launchMissile({ cruise: true, target: { pos: cm.tgt.pos.clone(), ref: cm.tgt.ref }, r: 240, dmg: 1600, side: 0 });
-        Snd.missile(); Snd.beep(true); say('Cruise missile away. ' + P.ammo.cm + ' left.', 'SYSTEM', 3);
-        cm.tgt = null;
-      }
+      if (cm.lock >= 5) { cm.locked = true; Snd.beep(true); say('Cruise missile locked. SPACE to fire.', 'SYSTEM', 3); }
     } else { cm.lock = 0; cm.beepN = 0; }
+  }
+  function fireCruise() {
+    if (!cm.locked || !cm.tgt || P.ammo.cm <= 0) return false;
+    P.ammo.cm--; cm.lock = 0; cm.beepN = 0; cm.locked = false;
+    launchMissile({ cruise: true, target: { pos: cm.tgt.pos.clone(), ref: cm.tgt.ref }, r: 240, dmg: 1600, side: 0 });
+    Snd.missile(); Snd.beep(true); say('Cruise missile away. ' + P.ammo.cm + ' left.', 'SYSTEM', 3);
+    cm.tgt = null; return true;
   }
   function dropBomb() {
     if (!spec().bombs || P.ammo.bombs <= 0 || P.onGround) return;
@@ -1122,8 +1148,8 @@
   }
   function updateWeapons(dt) {
     cannonCd -= dt;
-    if (spec().gun && keys.Space && mode === 'flying' && !P.onGround && !acCam()) fireCannon();
-    updateBarrage(dt); updateCruise(dt); updateGunners(dt);
+    if (spec().gun && keys.Space && mode === 'flying' && !P.onGround && !acCam() && !cm.locked) fireCannon();
+    updateBarrage(dt); updateCruise(dt); updateHoming(dt); updateGunners(dt);
     updateShells(dt);
     const p0 = new THREE.Vector3();
     for (let i = bullets.length - 1; i >= 0; i--) {
@@ -1705,7 +1731,7 @@
   /* Luftschiff: Auftrieb statt Rotor; träge Gierbewegung, W schaltet Autopilot (Kurs + Höhe halten) */
   function updateAirship(dt) {
     const sp = spec();
-    const upIn = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp || (keys.Space && !acCam()) ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)));
+    const upIn = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp || (keys.Space && !acCam() && !cm.locked) ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)));
     const turnIn = (keys.KeyA || keys.ArrowLeft || keys.KeyQ ? 1 : 0) - (keys.KeyD || keys.ArrowRight || keys.KeyE ? 1 : 0);
     if (keys.ShiftLeft || keys.ShiftRight) P.throttle = Math.min(1, P.throttle + 0.3 * dt);
     if (keys.ControlLeft || keys.ControlRight) P.throttle = Math.max(0, P.throttle - 0.4 * dt);
@@ -1999,6 +2025,16 @@
         place(bsight, new THREE.Vector3(ix, ih, iz), false);
       }
     }
+    document.body.classList.toggle('cmLock', !!cm.locked && mode === 'flying');
+    const lb = $('lockBox');
+    if (hl.tgt && mode === 'flying') {
+      if (place(lb, hl.tgt.pos, false)) {
+        const k = hl.locked ? 0 : 1 - Math.min(1, hl.t / LOCK_T), sz = Math.round(30 + 46 * k);
+        lb.firstChild.style.cssText = 'left:' + (-sz / 2) + 'px;top:' + (-sz / 2) + 'px;width:' + sz + 'px;height:' + sz + 'px';
+        lb.classList.toggle('lk', hl.locked);
+        lb.lastChild.textContent = hl.locked ? 'LOCKED · R' : hl.tgt.label;
+      }
+    } else lb.style.display = 'none';
     const camOn = cockpit && mode === 'flying', tgtOn = camOn && !!(spec().laser || spec().gunship || spec().heliCam || spec().camgun);
     $('camOv').classList.toggle('hidden', !camOn); $('camOv').classList.toggle('tgt', tgtOn);
     canvas.classList.toggle('cam', camOn && !tgtOn); canvas.classList.toggle('tgt', tgtOn);
@@ -2040,9 +2076,9 @@
     const sw = [];
     if (spec().gun) sw.push(spec().gun.name + ' ' + P.ammo.cannon);
     if (spec().missiles) sw.push((spec().barrage ? 'BARRAGE ×7 ' : 'MISSILES ') + P.ammo.missiles + (barrage.n ? ' · FIRING' : ''));
-    if (spec().homing) { homingLookT -= 0.1; if (homingLookT <= 0) { homingLookT = 0.6; homingLook = P.ammo.homing ? homingTarget() : null; } sw.push('HOMING (T) ' + P.ammo.homing + (homingLook ? ' · ' + homingLook.label + ' ' + (homingLook.pos.distanceTo(P.pos) / 1000).toFixed(1) + 'km' : P.ammo.homing ? ' · NO TARGET' : '')); }
+    if (spec().homing) sw.push('<span class="' + (hl.locked ? 'hLock' : '') + '">HOMING ' + P.ammo.homing + (hl.tgt ? (hl.locked ? ' · LOCKED · R' : ' · LOCKING…') + ' · ' + hl.tgt.label : P.ammo.homing ? ' · NO TARGET AHEAD' : '') + '</span>');
     if (spec().bombs) sw.push((spec().laser ? 'GUIDED BOMBS ' : 'BOMBS ') + P.ammo.bombs);
-    if (spec().cruiseMsl) { const a = cruiseAim(); sw.push('CRUISE ' + P.ammo.cm + (cm.tgt ? ' · TGT ' + a.hdg + ' ' + (a.d / 1000).toFixed(1) + 'km' : P.ammo.cm ? ' · M: MARK' : '')); }
+    if (spec().cruiseMsl) { const a = cruiseAim(); sw.push('CRUISE ' + P.ammo.cm + (cm.locked ? ' · LOCKED · SPACE' : cm.tgt ? ' · TGT ' + a.hdg + ' ' + (a.d / 1000).toFixed(1) + 'km' : P.ammo.cm ? ' · M: MARK' : '')); }
     if (spec().camgun) sw.push('GONDOLA 120MM ' + P.ammo.ac + ' (C)');
     if (spec().gunners) sw.push((spec().gunnerName || 'GUNNERS').toUpperCase() + ' ×' + spec().gunners);
     if (spec().cloak) sw.push('<span class="' + (P.cloak ? 'cloakOn' : '') + '">CLOAK (X) ' + (P.cloak ? 'ON' : 'OFF') + '</span>');
@@ -2071,7 +2107,7 @@
       if (gpws && gearOn('gpws')) warn = 'TERRAIN! PULL UP!';
       else if (borderK > 0.02) warn = 'STORM FRONT – TURN BACK';
       else if (danger > 0.55) warn = 'IT IS CLOSE';
-      else if (cm.tgt && P.ammo.cm && !P.onGround) { const a = cruiseAim(); warn = cm.lock > 0 ? 'CRUISE LOCK ' + Math.max(1, Math.ceil(5 - cm.lock)) + '…' : a.d <= 500 ? 'CRUISE TARGET TOO CLOSE' : 'TURN TO ' + a.hdg + ' FOR CRUISE LOCK'; }
+      else if (cm.tgt && P.ammo.cm && !P.onGround) { const a = cruiseAim(); warn = cm.locked ? 'CRUISE LOCKED · SPACE TO FIRE' : cm.lock > 0 ? 'CRUISE LOCK ' + Math.max(1, Math.ceil(5 - cm.lock)) + '…' : a.d <= 500 ? 'CRUISE TARGET TOO CLOSE' : 'TURN TO ' + a.hdg + ' FOR CRUISE LOCK'; }
       else if (P.speed < sp.stall && !P.onGround) warn = 'STALL';
     }
     $('warn').textContent = warn;
@@ -2323,5 +2359,5 @@
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
   window.World = World; window.__flewby = { setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
-    T: { fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill } };
+    T: { hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill } };
 })();

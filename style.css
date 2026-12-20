@@ -130,3 +130,12 @@ body.hv #hud{display:none}
 #dither{position:fixed;inset:0;pointer-events:none;opacity:.5;background:repeating-conic-gradient(rgba(0,0,10,.09) 0 25%,transparent 0 50%) 0 0/3px 3px;mix-blend-mode:multiply}
 
 .cloakOn{color:#9fe0ff;text-shadow:0 0 6px rgba(140,210,255,.7)}
+#lockBox{position:absolute;left:0;top:0;width:0;height:0;display:none}
+#lockBox i{position:absolute;border:2px dashed #ffd24a;box-sizing:border-box;transition:width .08s,height .08s,left .08s,top .08s}
+#lockBox span{position:absolute;left:-60px;top:42px;width:120px;text-align:center;font-size:11px;letter-spacing:1px;color:#ffd24a}
+#lockBox.lk i{border:2px solid #ff4a3a;box-shadow:0 0 8px rgba(255,74,58,.7)}
+#lockBox.lk span{color:#ff6a5a}
+.hLock{color:#ff7a6a}
+body.cmLock #hud,body.cmLock #hud *{color:#7dff9a!important;border-color:#7dff9a!important}
+body.cmLock #hud::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 140px rgba(70,255,120,.32)}
+body.cmLock #gThr{background:#7dff9a!important}

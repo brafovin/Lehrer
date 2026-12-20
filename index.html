@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>FLEW BY</title>
-<link rel="stylesheet" href="style.css?v=20270143">
+<link rel="stylesheet" href="style.css?v=20270144">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -26,6 +26,7 @@
     <div class="bar"><div id="gThr"></div></div><div class="barLabel">THR</div>
   </div>
   <div id="weapons"></div>
+  <div id="lockBox"><i></i><span></span></div>
   <canvas id="mini" width="180" height="180"></canvas>
   <canvas id="radar" width="140" height="140"></canvas>
   <canvas id="horizon" width="130" height="130"></canvas>
@@ -43,7 +44,7 @@
   <div id="msg"></div>
 </div>
 <div id="fullmapWrap" class="hidden"><canvas id="fullmap" width="900" height="900"></canvas><div class="mapHint">G – close world map</div></div>
-<div id="bigmapWrap" class="hidden"><canvas id="bigmap" width="720" height="720"></canvas><div class="mapHint">M – close map</div><div class="aimHint">CRUISE MISSILE · click a target on the map, close the map (M) and point the nose at it · lock takes 5 s</div></div>
+<div id="bigmapWrap" class="hidden"><canvas id="bigmap" width="720" height="720"></canvas><div class="mapHint">M – close map</div><div class="aimHint">CRUISE MISSILE · click a target on the map, close the map (M), point the nose at it · after 5 s the HUD turns green · SPACE fires</div></div>
 
 <div id="title" class="overlay">
   <h1>FLEW BY</h1>
@@ -53,7 +54,7 @@
     <b>CONTROLS</b><br>
     <span>Mouse</span> look around the aircraft &nbsp; <span>V</span> reset view &nbsp; <span>Wheel</span> up = throttle, down = less throttle / brake<br>
     <span>W / S</span> nose up / down &nbsp; <span>A / D</span> bank (turn) &nbsp; <span>Q / E</span> rudder &nbsp; <span>Y</span> invert W/S<br>
-    <span>Space</span> cannon / MG / tank gun &nbsp; <span>R</span> missile / barrage &nbsp; <span>T</span> homing missile &nbsp; <span>B</span> bomb &nbsp; <span>X</span> cloak (Shade, Nighthawk, Blackbird, Shroud) &nbsp; <span>M</span> + click: cruise missile target (Titan, Shroud) &nbsp; <span>F</span> flare &nbsp; <span>1 / 2 / 3</span> radar / horizon / ground warning on-off &nbsp; <span>C</span> camera (Shroud S-2: laser-guided bombs · Warden GS-13: side guns, Space / R / B · Tiger KH-9 / Shade SH-60: nose camera aims cannon and laser-guided missiles, Q / E turn · Wraith / Nighthawk: guided bombs · Leviathan: gondola cannon, Space) &nbsp; <span>M</span> local map &nbsp; <span>G</span> world map<br>
+    <span>Space</span> cannon / MG / tank gun &nbsp; <span>R</span> missile / barrage / homing missile once the lock box closes &nbsp; <span>B</span> bomb &nbsp; <span>X</span> cloak (Shade, Nighthawk, Blackbird, Shroud) &nbsp; <span>M</span> + click: cruise missile target (Titan, Shroud, Leviathan), nose on target, <span>Space</span> when the HUD turns green &nbsp; <span>F</span> flare &nbsp; <span>1 / 2 / 3</span> radar / horizon / ground warning on-off &nbsp; <span>C</span> camera (Shroud S-2: laser-guided bombs · Warden GS-13: side guns, Space / R / B · Tiger KH-9 / Shade SH-60: nose camera aims cannon and laser-guided missiles, Q / E turn · Wraith / Nighthawk: guided bombs · Leviathan: gondola cannon, Space) &nbsp; <span>M</span> local map &nbsp; <span>G</span> world map<br>
     <b>Helicopters:</b> <span>W / S</span> climb / descend &nbsp; <span>A / D</span> sideways &nbsp; <span>Mouse</span> turn (up/down = Tiger cannon elevation) &nbsp; <span>Wheel</span> forward thrust<br>
     <b>Airship:</b> like a helicopter, <span>A / D</span> turn; release the keys and the autopilot holds course and altitude<br>
     <span>Esc</span> / <span>P</span> pause (also in the hangar) &nbsp; <span>H</span> help &nbsp; <span>N</span> music on/off &nbsp; land &amp; throttle to 0 = airfield menu
@@ -64,11 +65,11 @@
 <div id="dead" class="overlay hidden"></div>
 <div id="pause" class="overlay hidden"><h1>PAUSED</h1><p class="sub">Esc or click to resume</p></div>
 
-<script src="js/three.min.js?v=20270143"></script>
-<script src="js/audio.js?v=20270143"></script>
-<script src="js/ending.js?v=20270143"></script>
-<script src="js/models.js?v=20270143"></script>
-<script src="js/world.js?v=20270143"></script>
-<script src="js/game.js?v=20270143"></script>
+<script src="js/three.min.js?v=20270144"></script>
+<script src="js/audio.js?v=20270144"></script>
+<script src="js/ending.js?v=20270144"></script>
+<script src="js/models.js?v=20270144"></script>
+<script src="js/world.js?v=20270144"></script>
+<script src="js/game.js?v=20270144"></script>
 </body>
 </html>
