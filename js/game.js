@@ -57,10 +57,10 @@
       gunBase: { cd: 2.4, dmg: 260, ammo: 16, spread: 0, name: 'TANK GUN', shell: true }
     },
     cessna: {
-      name: 'Wren C-72', desc: 'Small single-engine high-wing aircraft. Unarmed. Carries flares and little else.',
+      name: 'Wren C-72', desc: 'Small single-engine high-wing aircraft. Unarmed. Carries flares and little else. Some pilots have paid a great deal to have something fitted under the belly. Nobody who used it has asked for a refund.',
       price: 0, maxSpeed: 82, cruise: 60, stall: 22, takeoff: 28, accel: 13, grav: 22,
       pitchRate: 1.05, rollRate: 2.3, yawRate: 0.5, turn: 1.0, missions: ['passenger', 'small'], kind: 'prop',
-      hp: 45, slots: 3
+      hp: 45, slots: 3, speerUpg: true
     },
     courier: {
       name: 'Courier T-8', desc: 'Twin-turboprop regional transport. Fast, roomy, unarmed. A gun pod, up to four missiles or bomb racks can be fitted.',
@@ -197,8 +197,8 @@
     horizon: { name: 'Artificial Horizon', price: 40, desc: 'Attitude display for pitch and roll.' },
     gpws: { name: 'Ground Warning', price: 50, desc: 'Warns of terrain and water ahead.' }
   };
-  const UPG_BASE = { gun: 40, missiles: 55, bombs: 50, gunner: 90, engine: 70, armor: 50, cargo: 35, homing: 85, camgun: 120 };
-  const UPG_NAMES = { gun: 'Gun', missiles: 'Missiles', bombs: 'Bombs', gunner: 'Tail Gunner', engine: 'Engine', armor: 'Armour', cargo: 'Hold', homing: 'Homing Missiles', camgun: 'Gondola Cannon' };
+  const UPG_BASE = { gun: 40, missiles: 55, bombs: 50, gunner: 90, engine: 70, armor: 50, cargo: 35, homing: 85, camgun: 120, speer: 0 };
+  const UPG_NAMES = { gun: 'Gun', missiles: 'Missiles', bombs: 'Bombs', gunner: 'Tail Gunner', engine: 'Engine', armor: 'Armour', cargo: 'Hold', homing: 'Homing Missiles', camgun: 'Gondola Cannon', speer: 'SPEER' };
   const upgName = (key, id) => id === 'gun' && PLANES[key].gunPod ? 'Gun pod' : id === 'gunner' && PLANES[key].gunnerName ? PLANES[key].gunnerName : id === 'missiles' && PLANES[key].barrage ? 'Barrage Racks' : UPG_NAMES[id];
   const GUN_AM = [1, 1.6, 2.4, 3.4], GUN_DM = [1, 1.12, 1.25, 1.4], POD_AM = [0, 1, 1.8, 2.6], POD_DM = [0, 1, 1.15, 1.3];
   const effCache = {};
@@ -211,10 +211,11 @@
     if (b.homing) out.push({ id: 'homing', max: b.homing.length - 1 });
     if (b.gunnerUpg) out.push({ id: 'gunner', max: b.gunnerSeats ? b.gunnerSeats.length : 1 });
     if (b.camGunUpg) out.push({ id: 'camgun', max: 1 });
+    if (b.speerUpg) out.push({ id: 'speer', max: 1 });
     out.push({ id: 'engine', max: 3 }, { id: 'armor', max: 3 }, { id: 'cargo', max: 3 });
     return out;
   }
-  function upgCost(key, id, level) { const m = 0.6 + PLANES[key].price / 200; return Math.max(10, Math.round(UPG_BASE[id] * (level + 1) * m / 5) * 5); }
+  function upgCost(key, id, level) { if (id === 'speer') return 80000; const m = 0.6 + PLANES[key].price / 200; return Math.max(10, Math.round(UPG_BASE[id] * (level + 1) * m / 5) * 5); }
   function eff(key) {
     if (effCache[key]) return effCache[key];
     const b = PLANES[key], e = Object.assign({}, b), en = lvl(key, 'engine'), sc = PW * (1 + 0.06 * en);
@@ -233,6 +234,7 @@
     e.gunner = e.gunners > 0;
     e.homing = b.homing ? b.homing[lvl(key, 'homing')] : 0;
     e.camgun = !!b.camGunUpg && lvl(key, 'camgun') > 0;
+    e.speer = !!b.speerUpg && lvl(key, 'speer') > 0;
     e.flares = FLARES[key] || 4;
     return (effCache[key] = e);
   }
@@ -262,6 +264,7 @@
     P.ammo.homing = spec().homing || 0;
     P.ammo.cm = spec().cruiseMsl || 0;
     P.ammo.ac = spec().camgun ? AC.ammo : 0;
+    P.ammo.speer = spec().speer ? 1 : 0;
     P.flares = spec().flares || 0;
   }
   function runwayStart(ap) {
@@ -483,7 +486,7 @@
     const gk = { Digit1: 'radar', Digit2: 'horizon', Digit3: 'gpws' }[e.code];
     if (gk && started && save.gear[gk]) { save.gearOff[gk] = !save.gearOff[gk]; persist(); say(GEAR[gk].name + (save.gearOff[gk] ? ' off' : ' on'), 'SYSTEM', 1.8); }
     if (e.code === 'KeyR' && mode === 'flying') { if (gsCam()) fireGs(1); else if (!fireHoming()) fireMissile(); }
-    if (e.code === 'Space' && mode === 'flying') fireCruise();
+    if (e.code === 'Space' && mode === 'flying') { fireCruise(); fireSpeer(); }
     if (e.code === 'KeyB' && mode === 'flying') { if (gsCam()) fireGs(2); else dropBomb(); }
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -638,6 +641,7 @@
     if (id === 'gunner') return key === 'huey' ? 'Two door gunners, port and starboard' : key === 'bomber' ? (l > 1 ? 'Nose and tail gunner' : 'Tail gunner') : 'Automatic tail gunner';
     if (id === 'homing') return b.homing[l] + ' homing missiles (auto lock, R)';
     if (id === 'camgun') return '120 mm gondola cannon on the camera (C, Space)';
+    if (id === 'speer') return 'Laser designator in the belly (C, Space). Something very high up is listening. One use.';
     if (id === 'engine') return '+' + (l * 6) + ' % speed';
     if (id === 'armor') return '+' + Math.round(([1, 1.25, 1.5, 1.8][l] - 1) * 100) + ' % hull';
     return '+' + [0, 1, 2, 4][l] + ' Inventar-Slots';
@@ -646,7 +650,7 @@
     const e = eff(key), b = PLANES[key];
     return '<div id="hvStats"><h3>' + b.name + '</h3><div>Cruise ' + Math.round(e.cruise * 3) + ' km/h · Max ' + Math.round(e.maxSpeed * 3) + '</div><div>Hull ' + e.maxHp + ' · Inventory ' + e.slots + ' slots</div>' +
       '<div>Gun: ' + (e.gun ? e.gun.name + ' ' + e.gun.ammo + ' rounds' : '—') + '</div><div>' + (b.barrage ? 'Barrages: ' : 'Missiles: ') + (e.missiles || '—') + ' · Bombs: ' + (e.bombs || '—') + (e.homing ? ' · Homing: ' + e.homing : '') + (e.cruiseMsl ? ' · Cruise: ' + e.cruiseMsl : '') + '</div>' +
-      (e.gunners || b.cloak || e.camgun ? '<div>' + [e.gunners ? e.gunners + ' gunner' + (e.gunners > 1 ? 's' : '') : '', b.cloak ? 'Cloak (X)' : '', e.camgun ? 'Gondola cannon' : ''].filter(Boolean).join(' · ') + '</div>' : '') +
+      (e.gunners || b.cloak || e.camgun || e.speer ? '<div>' + [e.gunners ? e.gunners + ' gunner' + (e.gunners > 1 ? 's' : '') : '', b.cloak ? 'Cloak (X)' : '', e.camgun ? 'Gondola cannon' : '', e.speer ? 'SPEER' : ''].filter(Boolean).join(' · ') + '</div>' : '') +
       '<div style="opacity:.7;margin-top:4px">' + b.missions.map((m) => MTYPES[m].name).join(', ') + '</div></div>';
   }
   function renderMenu() {
@@ -817,6 +821,43 @@
     const g = Models.glowSprite(0xffb060, 44); g.position.copy(from); scene.add(g);
     shells.push({ g, from, to, t: 0, T: L / AC.v, w: AC });
     Snd.tankGun(); gunKick = 1;
+  }
+  /* SPEER (Wren, Witz-Upgrade): ein Laserpunkt. Dann antwortet der Himmel. Für alle im Umkreis, auch den Absender. */
+  const SPEER = { T: 6.5, R: 2600 };
+  const speer = { on: false, t: 0, pt: new THREE.Vector3(), beam: null, core: null, glow: null, n: -1 };
+  const speerCam = () => cockpit && mode === 'flying' && !!spec().speer;
+  function fireSpeer() {
+    if (!speerCam() || speer.on || !P.ammo.speer || !laser.on) return;
+    P.ammo.speer = 0; speer.on = true; speer.t = 0; speer.n = -1; speer.pt.copy(laser.pt);
+    const mat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, fog: false, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const geo = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
+    speer.beam = new THREE.Mesh(geo, mat(0xff5030, 0.0)); speer.core = new THREE.Mesh(geo, mat(0xfff2e0, 0.0));
+    for (const m of [speer.beam, speer.core]) { m.scale.set(1, 6000, 1); m.position.copy(speer.pt).add(new THREE.Vector3(0, 3000, 0)); m.frustumCulled = false; scene.add(m); }
+    speer.glow = Models.glowSprite(0xff6040, 60); speer.glow.position.copy(speer.pt).add(new THREE.Vector3(0, 4, 0)); scene.add(speer.glow);
+    Snd.speerCharge(SPEER.T);
+    say('SPEER: point received. Do not wait for confirmation.', 'UPLINK', 3);
+  }
+  function speerClear() { for (const m of [speer.beam, speer.core, speer.glow]) if (m) scene.remove(m); speer.beam = speer.core = speer.glow = null; speer.on = false; }
+  function updateSpeer(dt) {
+    if (!speer.on) return;
+    if (mode !== 'flying') { speerClear(); return; }
+    speer.t += dt; const k = Math.min(1, speer.t / SPEER.T), left = Math.ceil(SPEER.T - speer.t);
+    if (left !== speer.n && left > 0) { speer.n = left; Snd.beep(left <= 2); if (left <= 3) say(['', 'There is no point in running.', 'Above you, something has opened.', 'Something is coming down.'][left], '', 1.2); }
+    const w = 2 + k * k * 70;
+    speer.beam.scale.set(w * 2.4, 6000, w * 2.4); speer.beam.material.opacity = 0.12 + 0.35 * k;
+    speer.core.scale.set(w * 0.5, 6000, w * 0.5); speer.core.material.opacity = 0.3 + 0.6 * k;
+    speer.glow.scale.setScalar(60 + k * k * 900); speer.glow.material.opacity = 0.6 + 0.4 * Math.random();
+    if (speer.t >= SPEER.T) speerStrike();
+  }
+  function speerStrike() {
+    const p = speer.pt.clone(), R = SPEER.R; speerClear();
+    explode(p.clone().add(new THREE.Vector3(0, 30, 0)), R * 0.6, true, 1e6, true); booms[booms.length - 1].dur = 6;
+    for (let j = 0; j < 10; j++) { const a = j / 10 * 6.283, r = R * (0.3 + Math.random() * 0.5), q = new THREE.Vector3(p.x + Math.cos(a) * r, 0, p.z + Math.sin(a) * r); q.y = World.heightAt(q.x, q.z) + 20; explode(q, 260, true, 1e6, true); }
+    if (mission) for (const t of mission.targets) if (t.alive && t.pos.distanceTo(p) < R) damageTarget(t, 1e6);
+    for (const ap of World.airportsNear(p.x, p.z, R)) if (ap.mimic && !ap.gone && !ap.dead) killMimic(ap);
+    shipHit(new THREE.Vector3(p.x, World.heightAt(p.x, p.z), p.z), R, 1e6);
+    if (cr.active && cr.pos.distanceTo(p) < R * 1.5) { cr.hp = 0; cr.mode = 'retreat'; }
+    crash('speer');
   }
   function fireGs(i) {
     const w = GS[i];
@@ -1149,7 +1190,7 @@
   function updateWeapons(dt) {
     cannonCd -= dt;
     if (spec().gun && keys.Space && mode === 'flying' && !P.onGround && !acCam() && !cm.locked) fireCannon();
-    updateBarrage(dt); updateCruise(dt); updateHoming(dt); updateGunners(dt);
+    updateBarrage(dt); updateCruise(dt); updateHoming(dt); updateGunners(dt); updateSpeer(dt);
     updateShells(dt);
     const p0 = new THREE.Vector3();
     for (let i = bullets.length - 1; i >= 0; i--) {
@@ -1609,6 +1650,7 @@
     if (reason === 'shipmimic') scene = 'shipmimic';
     if (reason === 'platform') scene = 'water';
     if (reason === 'water') scene = 'water';
+    if (reason === 'speer') scene = 'crater';
     const S = {
       creature: { title: 'IT FOLLOWED THE AIRCRAFT DOWN', sub: 'The lights in the fog were never stars.', last: ['The wreck was found three weeks later. Something had been sitting beside it. The snow around it had not been touched.', 'The search party turned back before they reached it. None of them would say why.', 'The radio kept transmitting for an hour after the impact. Only breathing.'] },
       mimic: { title: 'THE RUNWAY TOOK IT', sub: 'One light was missing. Nobody counted.', last: ['There was no wreckage. There was no airfield. By morning the snow lay smooth and unbroken.', 'The approach lights went out one by one, as if something were finishing a meal.', 'The aircraft is still listed as missing. The airfield was never on any chart.'] },
@@ -1616,6 +1658,7 @@
       illusion: { title: 'THERE WAS NEVER AN AIRFIELD', sub: 'The snow had known from the start.', last: ['The approach lights went dark the moment the wheels touched. There had never been a runway.', 'Later, nobody could find the airfield on any chart. Only the wreck, in an empty valley.'] },
       platform: { title: 'STRUCK THE PLATFORM', sub: 'The steel skeleton had always been there.', last: ['The platform crew heard the impact. Nobody went down to look. The sea did the rest.', 'The legs of the platform still carry a dark streak, just above the waterline.'] },
       storm: { title: 'TORN APART', sub: 'Beyond the edge of the map, the sky simply ends.', last: ['Pieces were found on three different shores. None of them fit together.', 'The storm did not take notice. It never does.'] },
+      speer: { title: 'THE SKY ANSWERED', sub: 'You marked the ground. The ground was everything within three kilometres. That included you.', last: ['There was no wreck to cover. The snow fell on glass for a week before it would settle.', 'A refund was never requested.', 'The crater appears on the new charts. It is named after the aircraft. Nobody remembers who chose that.', 'Somewhere very high up, something logged the strike as a success.', 'The flight recorder was found forty kilometres away. The last thing on it is a pilot saying: oh.'] },
       flak: { title: 'SHOT DOWN', sub: 'The positions had been waiting.', last: ['Whoever fired never reported it. There was nobody to report it to.', 'The guns fell silent once it was over. As if that had been the only reason they were there.'] },
       water: { title: 'LOST AT SEA', sub: 'The sea closed over it within minutes.', last: ['No one ever found the wreckage. Only an oil slick, and by morning even that was gone.', 'A fishing boat passed the spot two hours later. The crew saw nothing but grey water.', 'The tide brought a single seat cushion ashore in spring. Nobody claimed it.'] }
     };
@@ -1639,7 +1682,8 @@
     explode(P.pos.clone(), 70, true, undefined, true);   // Ton kommt allein von crashBig, sonst stapeln sich zwei Knalle
     model.group.visible = false;
     Snd.crashBig();
-    $('flash').style.opacity = 0.9; setTimeout(() => { $('flash').style.opacity = 0; }, 70);
+    if (reason === 'speer') { const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 1; setTimeout(() => { f.style.transition = 'opacity 2.4s'; f.style.opacity = 0; setTimeout(() => { f.style.transition = ''; }, 2500); }, 900); }
+    else { $('flash').style.opacity = 0.9; setTimeout(() => { $('flash').style.opacity = 0; }, 70); }
     $('fade').style.transition = 'opacity .12s'; $('fade').style.opacity = 1;
     if (reason === 'terrain' && T - lastGhost < 45) reason = 'illusion';
     const end = deathStory(reason);
@@ -1731,7 +1775,7 @@
   /* Luftschiff: Auftrieb statt Rotor; träge Gierbewegung, W schaltet Autopilot (Kurs + Höhe halten) */
   function updateAirship(dt) {
     const sp = spec();
-    const upIn = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp || (keys.Space && !acCam() && !cm.locked) ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)));
+    const upIn = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp || (keys.Space && !acCam() && !speerCam() && !cm.locked) ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)));
     const turnIn = (keys.KeyA || keys.ArrowLeft || keys.KeyQ ? 1 : 0) - (keys.KeyD || keys.ArrowRight || keys.KeyE ? 1 : 0);
     if (keys.ShiftLeft || keys.ShiftRight) P.throttle = Math.min(1, P.throttle + 0.3 * dt);
     if (keys.ControlLeft || keys.ControlRight) P.throttle = Math.max(0, P.throttle - 0.4 * dt);
@@ -1896,7 +1940,7 @@
   }
   function updateCamera(dt, shake) {
     const sp = model;
-    const hc = !!spec().heliCam, ac = !!spec().camgun, tgt = cockpit && (spec().laser || spec().gunship || hc || ac) && mode === 'flying', side = !!spec().gunship;
+    const hc = !!spec().heliCam, ac = !!spec().camgun, tgt = cockpit && (spec().laser || spec().gunship || hc || ac || spec().speer) && mode === 'flying', side = !!spec().gunship;
     const fov = tgt ? 34 : 68;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (tgt) {
@@ -2035,14 +2079,14 @@
         lb.lastChild.textContent = hl.locked ? 'LOCKED · R' : hl.tgt.label;
       }
     } else lb.style.display = 'none';
-    const camOn = cockpit && mode === 'flying', tgtOn = camOn && !!(spec().laser || spec().gunship || spec().heliCam || spec().camgun);
+    const camOn = cockpit && mode === 'flying', tgtOn = camOn && !!(spec().laser || spec().gunship || spec().heliCam || spec().camgun || spec().speer);
     $('camOv').classList.toggle('hidden', !camOn); $('camOv').classList.toggle('tgt', tgtOn);
     canvas.classList.toggle('cam', camOn && !tgtOn); canvas.classList.toggle('tgt', tgtOn);
     if (laser.dot) { laser.dot.visible = laser.on && tgtOn; if (laser.on) laser.dot.position.copy(laser.pt).add(new THREE.Vector3(0, 1.5, 0)); }
     if (tgtOn) { sight.style.display = 'none'; bsight.style.display = 'none'; }
     if (camOn) {
       const secs = Math.floor(T), ts = String(Math.floor(secs / 3600)).padStart(2, '0') + ':' + String(Math.floor(secs / 60) % 60).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
-      $('camTL').textContent = tgtOn ? (spec().gunship ? 'GUNSHIP · PORT SENSOR · IR' : spec().camgun ? 'GONDOLA · 120 MM · IR' : spec().heliCam ? (P.key === 'blackhawk' ? 'FLIR · CHIN SENSOR · IR' : 'TADS · NOSE TURRET · IR') : 'TGT POD · BELLY · ZOOM 2×') : 'CAM 1 · ' + (spec().heli ? 'NOSE' : 'COCKPIT');
+      $('camTL').textContent = tgtOn ? (spec().gunship ? 'GUNSHIP · PORT SENSOR · IR' : spec().camgun ? 'GONDOLA · 120 MM · IR' : spec().speer ? 'SPEER · DESIGNATOR · UPLINK' : spec().heliCam ? (P.key === 'blackhawk' ? 'FLIR · CHIN SENSOR · IR' : 'TADS · NOSE TURRET · IR') : 'TGT POD · BELLY · ZOOM 2×') : 'CAM 1 · ' + (spec().heli ? 'NOSE' : 'COCKPIT');
       $('camTR').innerHTML = '<i></i>REC ' + ts;
       let bl = 'ALT ' + Math.round(P.pos.y) + ' · SPD ' + Math.round(P.speed * 3) + ' · HDG ' + hdgOf(P.yaw);
       if (tgtOn && spec().gunship) {
@@ -2050,6 +2094,8 @@
         bl = rng + '<br>' + GS.map((w, i) => '<span class="gw' + (gsCd[i] > 0.15 ? ' rl' : '') + '">' + ['SPACE', 'R', 'B'][i] + ' ' + w.name + ' ' + P.ammo.gs[i] + '</span>').join(' · ') + '<br>' + bl;
       } else if (tgtOn && spec().camgun) {
         bl = (laser.on ? 'RANGE ' + (laser.pt.distanceTo(P.pos) / 1000).toFixed(2) + ' KM' : 'NO RETURN') + '<br><span class="gw' + (acCd > 0.15 ? ' rl' : '') + '">SPACE ' + AC.name + ' ' + P.ammo.ac + '</span>' + (spec().bombs ? ' · B BOMBS ' + P.ammo.bombs : '') + '<br>' + bl;
+      } else if (tgtOn && spec().speer) {
+        bl = (laser.on ? 'LASER ON · RANGE ' + (laser.pt.distanceTo(P.pos) / 1000).toFixed(2) + ' KM' : 'LASER · NO RETURN') + '<br>' + (speer.on ? '<span class="gw rl">SPEER · DESIGNATED · ' + Math.max(0, Math.ceil(SPEER.T - speer.t)) + '</span>' : P.ammo.speer ? '<span class="gw">SPACE · SPEER</span>' : 'SPEER · SPENT') + '<br>' + bl;
       } else if (tgtOn && spec().heliCam) {
         const inAir = missiles.filter((m) => m.laser).length;
         bl = (laser.on ? 'LASER ON · RANGE ' + (laser.pt.distanceTo(P.pos) / 1000).toFixed(2) + ' KM' : 'LASER · NO RETURN') + '<br>SPACE CANNON ' + P.ammo.cannon + (spec().missiles ? (spec().barrage ? ' · R BARRAGE ' : ' · R MISSILES ') + P.ammo.missiles + (inAir ? ' · ' + inAir + ' GUIDED' : '') : '') + ' · Q/E TURN<br>' + bl;
@@ -2080,6 +2126,7 @@
     if (spec().bombs) sw.push((spec().laser ? 'GUIDED BOMBS ' : 'BOMBS ') + P.ammo.bombs);
     if (spec().cruiseMsl) { const a = cruiseAim(); sw.push('CRUISE ' + P.ammo.cm + (cm.locked ? ' · LOCKED · SPACE' : cm.tgt ? ' · TGT ' + a.hdg + ' ' + (a.d / 1000).toFixed(1) + 'km' : P.ammo.cm ? ' · M: MARK' : '')); }
     if (spec().camgun) sw.push('GONDOLA 120MM ' + P.ammo.ac + ' (C)');
+    if (spec().speer) sw.push(speer.on ? '<span class="cloakOn">SPEER ' + Math.max(0, Math.ceil(SPEER.T - speer.t)) + '</span>' : 'SPEER ' + (P.ammo.speer ? '1' : '—') + ' (C, Space)');
     if (spec().gunners) sw.push((spec().gunnerName || 'GUNNERS').toUpperCase() + ' ×' + spec().gunners);
     if (spec().cloak) sw.push('<span class="' + (P.cloak ? 'cloakOn' : '') + '">CLOAK (X) ' + (P.cloak ? 'ON' : 'OFF') + '</span>');
     if (spec().gunship) sw.push(cockpit ? '25MM ' + P.ammo.gs[0] + ' · 40MM ' + P.ammo.gs[1] + ' · 105MM ' + P.ammo.gs[2] : 'GUNS: CAMERA (C)');
@@ -2264,7 +2311,7 @@
       hudGlitch = Math.max(0, hudGlitch - dt); if (hand.t > 0) hand.t -= dt;
       updateSmile(dt); updateLights(dt); updatePhantom(dt);
       gunKick = Math.max(0, gunKick - dt * 2.5);
-      updateCamera(dt, dangerSm * dangerSm * 3.5 + stormK * stormK * 6 + gunKick * 1.2 + (mode === 'flying' && !P.onGround ? 0.06 : 0));
+      updateCamera(dt, dangerSm * dangerSm * 3.5 + stormK * stormK * 6 + gunKick * 1.2 + (speer.on ? Math.pow(speer.t / SPEER.T, 2) * 2.5 : 0) + (mode === 'flying' && !P.onGround ? 0.06 : 0));
       World.update(P.pos.x, P.pos.z, T, false);
       updateSnow(dt); updateRain(dt);
       updateMsg(dt);
@@ -2359,5 +2406,5 @@
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
   window.World = World; window.__flewby = { setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
-    T: { hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill } };
+    T: { hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats } };
 })();

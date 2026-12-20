@@ -414,6 +414,15 @@ const Snd = (function () {
       }
       lockG.gain.setTargetAtTime(on ? 0.014 : 0, t, 0.02);
     },
+    speerCharge(sec) {   // etwas sehr Großes lädt auf: tiefes Brummen steigt, Obertöne kreischen hoch
+      if (!ctx) return; const t = ctx.currentTime;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + sec); g.gain.setValueAtTime(0.0001, t + sec + 0.05); g.connect(master);
+      [[38, 160, 'sine', 1], [76, 620, 'triangle', 0.35], [150, 2400, 'sine', 0.12]].forEach(([f0, f1, ty, v]) => {
+        const o = ctx.createOscillator(), og = ctx.createGain(); o.type = ty; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + sec);
+        og.gain.value = v; o.connect(og); og.connect(g); o.start(t); o.stop(t + sec + 0.1);
+      });
+      burst(sec, 0.05, 300, 6000, 'bandpass');
+    },
     beep(hi) { if (!ctx) return; tone(hi ? 1320 : 880, ctx.currentTime, hi ? 0.5 : 0.12, 0.045, 'sine'); },
     land() { burst(0.25, 0.3, 500, 80, 'lowpass'); },
     scare() { burst(1.6, 0.35, 1800, 90, 'bandpass'); if (ctx) thump(ctx.currentTime, 0.8); },

@@ -15,6 +15,7 @@ const Ending = (function () {
   let seed = 1; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
   function groundBase(x) {
     if (scene === 'runway' || scene === 'mimic') return GROUND;
+    if (scene === 'crater') { const d = (x - AX) / 120; return GROUND - 4 * Math.exp(-Math.pow((Math.abs(d) - 1) * 4, 2)) + 16 * Math.max(0, 1 - d * d); }   // Kraterschüssel mit Wall
     const k = Math.min(1, Math.abs(x - AX) / 150);
     return GROUND + (Math.sin(x * 0.021) * 3 + Math.sin(x * 0.057 + 1.3) * 1.5) * k;
   }
@@ -394,6 +395,11 @@ const Ending = (function () {
       trees(c, 26, 112, 126);
       c.fillStyle = 'rgba(40,46,54,.9)'; c.fillRect(288, 92, 1, 32); c.fillRect(283, 95, 11, 1); c.fillRect(284, 99, 9, 1);
       c.strokeStyle = 'rgba(40,46,54,.6)'; c.beginPath(); c.moveTo(283, 95); c.quadraticCurveTo(250, 104, 214, 99); c.stroke();
+    } else if (scene === 'crater') {
+      // nach dem Speer: verbrannter Himmel, kein Wald mehr, nur Stümpfe – und die Säule, die noch steht
+      sky(c, '#2a1d1c', '#6a4434', '#8f6a55');
+      hills(c, [[100, '#4a3a34', 6, 0.012], [112, '#3d302b', 4, 0.022]]);
+      for (let i = 0; i < 22; i++) { const x = rnd() * W; if (Math.abs(x - AX) < 150) continue; const h = 2 + rnd() * 6; c.fillStyle = '#1e1816'; c.fillRect(Math.round(x), Math.round(118 - h + rnd() * 8), 1, Math.round(h)); }
     } else if (scene === 'runway' || scene === 'mimic') {
       sky(c, '#1c232b', '#3e4954', '#5a6570');
       hills(c, [[104, '#4c5761', 6, 0.015], [116, '#434e58', 4, 0.025]]);
@@ -430,7 +436,7 @@ const Ending = (function () {
 
   function drawWreck() {
     wreck = mk(W, H); frost = mk(W, H); topY = new Float32Array(W).fill(-1);
-    if (scene === 'mimic' || scene === 'shipmimic') return;
+    if (scene === 'mimic' || scene === 'shipmimic' || scene === 'crater') return;   // nach dem Speer bleibt nichts zum Zudecken
     const c = wreck.getContext('2d');
     c.setTransform(1, 0, 0, 1, AX, isSea() ? WL : GROUND);
     marks = (WRECKS[plane] || WRECKS.prop)(c);
@@ -449,7 +455,7 @@ const Ending = (function () {
   /* ================= simulation ================= */
   function groundY(x, t) {
     if (isSea()) return WL + 2;
-    const rise = (scene === 'runway' || scene === 'mimic' ? 22 : 30) * (1 - Math.exp(-t / 120));
+    const rise = (scene === 'crater' ? 6 : scene === 'runway' || scene === 'mimic' ? 22 : 30) * (1 - Math.exp(-t / 120));
     return groundBase(x) - rise - drift[x];
   }
   function sinkY(t) { return isSea() ? 6 + 70 * (1 - Math.exp(-t / 70)) : 0; }
@@ -531,7 +537,14 @@ const Ending = (function () {
     if (sk) c.restore();
     const ex = AX + marks.ember[0], ey = (isSea() ? WL : GROUND) + marks.ember[1] + sk;
     // glow of the fire / embers lighting the snow
-    if (scene !== 'mimic' && scene !== 'shipmimic') {
+    if (scene === 'crater') {
+      // die Pilzwolke steigt noch, der Kraterboden glüht nach
+      const up = Math.min(1, t / 40), top = 92 - up * 26;
+      c.fillStyle = 'rgba(120,88,72,.85)'; c.fillRect(Math.round(AX - 5 - up * 3), Math.round(top), Math.round(10 + up * 6), GROUND - Math.round(top));
+      for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + t * 0.03; c.fillStyle = 'rgba(' + (150 - k * 6) + ',' + (110 - k * 5) + ',' + (90 - k * 3) + ',.92)'; c.beginPath(); c.arc(AX + Math.cos(a) * (20 + up * 16), top - 8 + Math.sin(a) * (6 + up * 4), 13 + up * 9, 0, 6.283); c.fill(); }
+      c.fillStyle = 'rgba(255,170,110,' + (0.35 * Math.exp(-t / 25)) + ')'; c.beginPath(); c.arc(AX, top - 4, 16 + up * 8, 0, 6.283); c.fill();   // glüht von innen
+    }
+    if (scene !== 'mimic' && scene !== 'shipmimic' && scene !== 'crater') {
       const em = scene === 'runway' ? 0.35 + fk : isSea() ? Math.exp(-t / 6) : Math.exp(-t / 14);
       if (em > 0.02) {
         const fl = em * (0.7 + Math.random() * 0.3), r = scene === 'runway' ? 30 + 90 * Math.exp(-t / 3) + 30 * fk : 14;
@@ -568,7 +581,7 @@ const Ending = (function () {
       }
       for (let i = 0; i < 6; i++) { const x = ((i * 61 + t * 2) % (W + 30)) - 15; c.fillStyle = 'rgba(210,222,230,.5)'; c.fillRect(Math.round(x), WL + 6 + (i * 5) % 30, 5 + i % 3 * 3, 1); }   // drifting ice
     } else {
-      c.fillStyle = '#d3dbe2'; c.beginPath(); c.moveTo(0, H);
+      c.fillStyle = scene === 'crater' ? '#6e6762' : '#d3dbe2'; c.beginPath(); c.moveTo(0, H);
       for (let x = 0; x <= W; x++) c.lineTo(x, groundY(Math.min(W - 1, x), t));
       c.lineTo(W, H); c.closePath(); c.fill();
       if (scene === 'runway' || scene === 'mimic') {                       // runway, disappearing under the snow
@@ -577,7 +590,15 @@ const Ending = (function () {
         c.fillStyle = 'rgba(205,210,215,' + (0.6 * cov) + ')'; for (let x = 0; x < W; x += 24) c.fillRect(x, GROUND + 9, 12, 1);
         runwayLights(c, t);
       }
-      c.fillStyle = '#e8eef2'; for (let x = 0; x < W; x++) c.fillRect(x, Math.round(groundY(x, t)), 1, 1);
+      c.fillStyle = scene === 'crater' ? '#8a827c' : '#e8eef2'; for (let x = 0; x < W; x++) c.fillRect(x, Math.round(groundY(x, t)), 1, 1);
+      if (scene === 'crater') {                                              // der Kraterboden glüht nach
+        c.fillStyle = 'rgba(30,24,22,.6)'; c.beginPath(); c.ellipse(AX, GROUND + 15, 96, 8, 0, 0, 6.283); c.fill();
+        c.globalCompositeOperation = 'lighter';
+        const gl = 0.3 + 0.5 * Math.exp(-t / 30) + Math.random() * 0.06;
+        const g = c.createRadialGradient(AX, GROUND + 15, 0, AX, GROUND + 15, 90);
+        g.addColorStop(0, 'rgba(255,130,50,' + gl + ')'); g.addColorStop(0.5, 'rgba(255,70,20,' + gl * 0.3 + ')'); g.addColorStop(1, 'rgba(255,60,20,0)');
+        c.fillStyle = g; c.fillRect(AX - 90, GROUND - 20, 180, 60); c.globalCompositeOperation = 'source-over';
+      }
       if (scene === 'runway') {                                              // firelight on the snow
         c.globalCompositeOperation = 'lighter';
         const g = c.createRadialGradient(ex, GROUND + 6, 0, ex, GROUND + 6, 80);
@@ -589,10 +610,12 @@ const Ending = (function () {
       c.fillStyle = 'rgba(235,241,246,' + (0.08 + gust * 0.12) + ')';
       for (let i = 0; i < 40; i++) { const x = ((i * 53.7 + t * (40 + gust * 90)) % (W + 40)) - 20, y = groundY(Math.max(0, Math.min(W - 1, Math.round(x))), t) - 1 - (i % 5); c.fillRect(Math.round(x), Math.round(y), 6 + (i % 4) * 3, 1); }
     }
-    for (const f of flakes) { c.fillStyle = 'rgba(240,245,250,' + f.a + ')'; c.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s); }
+    const fc = scene === 'crater' ? '150,135,125,' : '240,245,250,';
+    for (const f of flakes) { c.fillStyle = 'rgba(' + fc + f.a + ')'; c.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s); }
     const fg = c.createLinearGradient(0, 0, 0, H); fg.addColorStop(0, 'rgba(120,132,145,.25)'); fg.addColorStop(0.7, 'rgba(150,162,174,' + (0.1 + gust * 0.12) + ')'); fg.addColorStop(1, 'rgba(150,162,174,0)');
     c.fillStyle = fg; c.fillRect(0, 0, W, H);
     c.fillStyle = 'rgba(8,12,18,' + Math.min(0.55, t / 260) + ')'; c.fillRect(0, 0, W, H);
+    if (scene === 'crater' && t < 3) { c.fillStyle = 'rgba(255,250,240,' + (1 - t / 3) + ')'; c.fillRect(0, 0, W, H); }
     if (scene === 'runway' && t < 0.6) { c.fillStyle = 'rgba(255,220,170,' + (0.7 * (1 - t / 0.6)) + ')'; c.fillRect(0, 0, W, H); }
     // to the screen: pixelated, very slow zoom
     const ow = out.width, oh = out.height, o = out.getContext('2d');
