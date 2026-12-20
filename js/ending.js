@@ -617,7 +617,91 @@ const Ending = (function () {
     c.fillStyle = 'rgba(8,12,18,' + Math.min(0.55, t / 260) + ')'; c.fillRect(0, 0, W, H);
     if (scene === 'crater' && t < 3) { c.fillStyle = 'rgba(255,250,240,' + (1 - t / 3) + ')'; c.fillRect(0, 0, W, H); }
     if (scene === 'runway' && t < 0.6) { c.fillStyle = 'rgba(255,220,170,' + (0.7 * (1 - t / 0.6)) + ')'; c.fillRect(0, 0, W, H); }
-    // to the screen: pixelated, very slow zoom
+    present(t);   // to the screen: pixelated, very slow zoom
+  }
+
+  /* ================= der Engel: die schönere Form, ganz nah ================= */
+  let aBg = null, clouds = null, motes = [], feathers = [];
+  const SX = 222, SY = 46;                                                   // Sonne hinter dem Engel
+  function angelBg() {
+    aBg = mk(W, H); const c = aBg.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2c4a7a'); g.addColorStop(0.35, '#6f8fc0'); g.addColorStop(0.62, '#f0c9a0'); g.addColorStop(0.8, '#ffe6c4'); g.addColorStop(1, '#fff3de');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const sg = c.createRadialGradient(SX, SY, 0, SX, SY, 120); sg.addColorStop(0, 'rgba(255,250,230,1)'); sg.addColorStop(0.15, 'rgba(255,238,200,.75)'); sg.addColorStop(1, 'rgba(255,220,170,0)');
+    c.fillStyle = sg; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(255,255,255,' + (0.3 + rnd() * 0.5) + ')'; c.fillRect(Math.floor(rnd() * W), Math.floor(rnd() * 40), 1, 1); }   // letzte Sterne oben
+    // ferne Wolkenbänder
+    for (const [y, col] of [[112, 'rgba(255,226,200,.55)'], [120, 'rgba(255,236,214,.6)']]) { c.fillStyle = col; for (let x = -10; x < W + 10; x += 6) { const r = 3 + rnd() * 6; c.beginPath(); c.arc(x, y - rnd() * 3, r, 0, 6.283); c.fill(); } c.fillRect(0, y, W, H - y); }
+    // Wolkenmeer zum Scrollen: doppelt so breit
+    clouds = mk(W * 2, 60); const k = clouds.getContext('2d');
+    for (let layer = 0; layer < 3; layer++) {
+      const y0 = 18 + layer * 12, base = ['#f7dcc6', '#fbe8d8', '#fff6ee'][layer], shade = ['#d9b3a2', '#e6c6b4', '#f0dccd'][layer];
+      for (let x = -8; x < W * 2 + 8; x += 5 + rnd() * 6) { const r = 6 + rnd() * (10 - layer * 2), xx = x % (W * 2), yy = y0 - rnd() * 6;
+        for (const dx of [0, W * 2, -W * 2]) { k.fillStyle = shade; k.beginPath(); k.arc(xx + dx, yy + 2, r, 0, 6.283); k.fill(); k.fillStyle = base; k.beginPath(); k.arc(xx + dx - 1, yy, r - 1, 0, 6.283); k.fill(); } }
+      k.fillStyle = base; k.fillRect(0, y0 + 4, W * 2, 60);
+    }
+  }
+  function wing(c, s, t) {
+    // Schwingenbogen nach oben-außen, Federn hängen davon herab, außen die längsten
+    const rx = SX + s * 3, ry = 90, lift = 1 + 0.07 * Math.sin(t * 0.55), N = 16;
+    const E = (u) => [rx + s * (4 + 50 * u), ry - 40 * Math.sin(u * 1.85) * lift];
+    const fe = (u, k) => { const [x, y] = E(u), a = (0.12 + 0.75 * u) * s + Math.sin(t * 0.55 + u) * 0.04 * s, L = (12 + 44 * Math.pow(u, 1.25)) * k; return [x, y, Math.sin(a), Math.cos(a), L]; };
+    const fill = [];                                                         // Grundfläche ohne Lücken
+    for (let i = 0; i <= N; i++) { const [x, y] = E(i / N); fill.push(x, y); }
+    for (let i = N; i >= 0; i--) { const [x, y, dx, dy, L] = fe(i / N, 0.92); fill.push(x + dx * L, y + dy * L); }
+    P(c, fill, '#e4d3b4');
+    for (const [k, col, edge, w] of [[1, '#efe4cf', '#cdb893', 3.4], [0.62, '#f8f1e4', '#dccbaa', 3], [0.3, '#ffffff', '#eadfca', 2.6]]) {
+      for (let i = N; i >= 0; i--) {
+        const [x, y, dx, dy, L] = fe(i / N, k), nx = -dy, ny = dx, tx = x + dx * L, ty = y + dy * L;
+        P(c, [x - nx * w, y - ny * w, x + nx * w, y + ny * w, tx + nx * w * 0.5, ty + ny * w * 0.5, tx + dx * 1.5, ty + dy * 1.5, tx - nx * w * 0.7, ty - ny * w * 0.7], col);
+        L_(c, x, y, tx, ty, edge);
+      }
+    }
+    for (let i = 0; i < N; i++) { const [x1, y1] = E(i / N), [x2, y2] = E((i + 1) / N); L_(c, x1, y1 - 1, x2, y2 - 1, '#fffaf0'); }   // Lichtkante oben
+  }
+  const L_ = (c, x1, y1, x2, y2, col) => L(c, x1, y1, x2, y2, col, 0.6);
+  function renderAngel(t, dt) {
+    const c = lc; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    c.drawImage(aBg, 0, 0);
+    // Strahlen, langsam drehend
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + t * 0.02, a2 = a + 0.08; c.fillStyle = 'rgba(255,240,210,' + (0.05 + 0.03 * Math.sin(t * 0.4 + i * 1.7)) + ')'; c.beginPath(); c.moveTo(SX, SY); c.lineTo(SX + Math.cos(a) * 400, SY + Math.sin(a) * 400); c.lineTo(SX + Math.cos(a2) * 400, SY + Math.sin(a2) * 400); c.closePath(); c.fill(); }
+    c.globalCompositeOperation = 'source-over';
+    // der Pilot: ein kleines Flugzeug, das neben dem Engel fliegt
+    const py = 104 + Math.sin(t * 0.7) * 2.5, px = 92 + Math.sin(t * 0.21) * 6;
+    P(c, [px - 9, py, px + 8, py - 1, px + 11, py, px + 8, py + 1, px - 9, py + 1], '#4a4f66');
+    P(c, [px - 1, py - 1, px + 3, py - 1, px - 2, py - 6, px - 4, py - 6], '#3e435a'); P(c, [px - 1, py + 1, px + 3, py + 1, px - 3, py + 4, px - 5, py + 4], '#555a72');
+    P(c, [px - 9, py, px - 7, py, px - 9, py - 4, px - 10, py - 4], '#3e435a');
+    // der Engel: menschlich, groß, still – Flügel, Gewand, ausgestreckte Hand
+    const by = Math.sin(t * 0.5) * 2; c.save(); c.translate(SX, 104 + by); c.scale(1.35, 1.35); c.translate(-SX, -104);
+    c.globalCompositeOperation = 'lighter';
+    const hg = c.createRadialGradient(SX, 92, 0, SX, 92, 70); hg.addColorStop(0, 'rgba(255,240,210,.25)'); hg.addColorStop(1, 'rgba(255,230,190,0)'); c.fillStyle = hg; c.fillRect(SX - 70, 22, 140, 140);
+    c.globalCompositeOperation = 'source-over';
+    wing(c, -1, t); wing(c, 1, t);
+    const sway = Math.sin(t * 0.8) * 2;
+    P(c, [SX - 5, 88, SX + 5, 88, SX + 8, 108, SX + 12 + sway, 128, SX + 4 + sway * 1.5, 136, SX - 2, 128, SX - 9, 112], '#f1ebe0');   // Gewand
+    P(c, [SX + 1, 90, SX + 5, 88, SX + 8, 108, SX + 12 + sway, 128, SX + 6 + sway, 126], '#cfc4b0');
+    L(c, SX - 4, 90, SX - 16, 96, '#f4efe6', 2); O(c, SX - 17, 96.5, 1.2, '#f3dcc4');                     // die Hand, zum Flugzeug hin
+    L(c, SX + 4, 90, SX + 7, 101, '#ebe4d8', 2);
+    O(c, SX, 82, 3.6, '#f3dcc4');                                                                         // Kopf
+    P(c, [SX - 3.5, 80, SX + 3.5, 79, SX + 5, 86 + sway * 0.3, SX + 6, 92, SX + 3, 88, SX - 1, 79.5], '#ead08e');   // Haar, im Wind
+    c.strokeStyle = 'rgba(255,236,170,' + (0.5 + 0.2 * Math.sin(t * 1.3)) + ')'; c.lineWidth = 1; c.beginPath(); c.ellipse(SX, 75, 5, 1.4, 0, 0, 6.283); c.stroke();   // Lichtkranz
+    c.restore();
+    // Wolkenmeer, langsam ziehend
+    const off = (t * 3) % (W * 2); c.drawImage(clouds, -off, H - 50); c.drawImage(clouds, W * 2 - off, H - 50);
+    // Lichtfunken steigen auf, Federn sinken
+    if (motes.length < 70) motes.push({ x: Math.random() * W, y: H + 2, v: 3 + Math.random() * 6, ph: Math.random() * 6.3 });
+    if (Math.random() < dt * 0.6) feathers.push({ x: SX + (Math.random() - 0.5) * 80, y: 70 + Math.random() * 30, v: 4 + Math.random() * 3, ph: Math.random() * 6.3 });
+    c.globalCompositeOperation = 'lighter';
+    for (const m of motes) { m.y -= m.v * dt; m.x += Math.sin(t + m.ph) * 3 * dt; const a = 0.35 + 0.35 * Math.sin(t * 2 + m.ph); c.fillStyle = 'rgba(255,226,160,' + a + ')'; c.fillRect(Math.round(m.x), Math.round(m.y), 1, 1); }
+    c.globalCompositeOperation = 'source-over';
+    motes = motes.filter((m) => m.y > -2);
+    for (const f of feathers) { f.y += f.v * dt; f.x += Math.sin(t * 1.4 + f.ph) * 8 * dt; c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(Math.round(f.x), Math.round(f.y), 2, 1); }
+    feathers = feathers.filter((f) => f.y < H - 30);
+    if (t < 4) { c.fillStyle = 'rgba(255,246,226,' + (1 - t / 4) + ')'; c.fillRect(0, 0, W, H); }
+    present(t);
+  }
+  function present(t) {
     const ow = out.width, oh = out.height, o = out.getContext('2d');
     o.imageSmoothingEnabled = false;
     const z = 1 + Math.min(0.12, t * 0.0016), sw = W / z, sh = H / z, sx = (W - sw) * 0.52, sy = (H - sh) * 0.62;
@@ -630,7 +714,7 @@ const Ending = (function () {
     if (!running) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const t = (now - t0) / 1000 + skip;
-    step(dt, t); render(t);
+    if (scene === 'angel') renderAngel(t, dt); else { step(dt, t); render(t); }
     raf = requestAnimationFrame(loop);
   }
   function resize() { if (!out) return; out.width = Math.round(innerWidth / 2); out.height = Math.round(innerHeight / 2); }
@@ -643,7 +727,7 @@ const Ending = (function () {
     plane = WRECKS[opts.plane] ? opts.plane : 'prop'; scene = opts.scene || 'wild'; creature = !!opts.creature; platformBg = !!opts.platform;
     seed = 1 + Math.floor(Math.random() * 100000); lightsOut = []; skip = opts.skip || 0;
     low = mk(W, H); lc = low.getContext('2d');
-    drawBg(); drawWreck();
+    if (scene === 'angel') { angelBg(); motes = []; feathers = []; } else { drawBg(); drawWreck(); }
     cap = new Float32Array(W); drift = new Float32Array(W); flakes = []; smoke = []; fire = [];
     for (let i = 0; i < 260; i++) flakes.push(flake(false));
     out = document.createElement('canvas'); out.id = 'endCanvas'; host.prepend(out); resize();

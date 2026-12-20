@@ -346,7 +346,11 @@
       '…it is larger than the sky. I cannot look at it any more…',
       '…is it smiling? Tell me it is not smiling…',
       '…whoever you are: do not turn west. There is nothing there. There never was…',
-      '…radio discipline. I repeat: radio discipline. It is listening…'
+      '…radio discipline. I repeat: radio discipline. It is listening…',
+      '…they call it the Angel. Nobody who says that is joking…',
+      '…it was right beside me. It did not touch me. It only looked. As if it knew me…',
+      '…trumpets again. Above the cloud. Everybody hold your course and do not look up…',
+      '…it took him out of the sky gently. Like lifting a bird off a wire…'
     ],
     echo: [
       'Raider to tower… Raider to tower… landing now. Landing now. Already landed.',
@@ -903,7 +907,6 @@
     const f = forward(new THREE.Vector3()); let best = null, bs = 0.9;
     const cands = [];
     if (mission) for (const t of mission.targets) if (t.alive) cands.push({ pos: t.pos, ref: t });
-    if (cr.active) cands.push({ pos: cr.pos, ref: cr });
     for (const c of cands) {
       const d = c.pos.clone().sub(P.pos), L = d.length(); if (L > 3500 || L < 30) continue;
       const dot = d.normalize().dot(f);
@@ -953,7 +956,6 @@
     if (mission) for (const t of mission.targets) if (t.alive) out.push({ pos: t.pos, ref: t, label: 'POSITION' });
     for (const ap of World.airportsNear(P.pos.x, P.pos.z, 6500)) if (ap.mimic && !ap.gone && !ap.dead) out.push({ pos: new THREE.Vector3(ap.x, ap.h + 4, ap.z), ref: ap, label: 'MIMIC AIRFIELD' });
     for (const sm of World.shipMimicsNear(P.pos.x, P.pos.z, 6500)) out.push({ pos: new THREE.Vector3(sm.x, sm.h - 14, sm.z), ref: sm.c, label: 'MIMIC SHIP' });
-    if (cr.active) out.push({ pos: cr.pos, ref: cr, label: 'CONTACT' });
     return out;
   }
   function homingTarget() {
@@ -996,8 +998,8 @@
   const gn = { t: 0, talkCd: 20, idle: 90 + Math.random() * 90, contact: false, flown: false };
   const GLINES = {
     takeoff: ['Doors open.', '…', 'We watch the back. You watch the front.', 'Same sky as last time. Not the same fog.', 'Fly. We will tell you if it matters.'],
-    contact: ['It is here.', 'Left side. Do not look.', 'We have met it before.', 'There. Under the fog line.', 'Keep flying. We have it.'],
-    retreat: ['It goes. It always comes back.', 'Not today.', 'Quiet again.', '…it learned something.'],
+    contact: ['It is here. Hold fire. It would not matter.', 'Left side. Do not look at its face.', 'We have met it before. It remembers you.', 'There. Under the fog line. Guns down.', 'Keep flying. Do not let it catch you. Not yet.'],
+    retreat: ['It goes. It always comes back.', 'Not today.', 'Quiet again.', '…it looked back at you. Did you see?'],
     kill: ['One less.', 'Down.', 'Quiet now.', 'That one will not get up.'],
     hit: ['Hold her steady.', 'We are still here.', 'Breathe.'],
     idle: ['…', 'Do you hear that? No. Good.', 'Someone is standing on the ridge. Was.', 'We do not count the lights anymore.', 'Cold up here.', 'Your radio is not talking to anyone.'],
@@ -1022,7 +1024,6 @@
     gn.idle -= dt; if (gn.idle <= 0) { gn.idle = 120 + Math.random() * 120; gunnerSay('idle', 0.5); }
     let tgt = null;
     if (cr.active && cr.mode === 'hunt' && cr.dist < 1000) {
-      tgt = cr.pos; damageCreature(12 * n * dt);
       if (!gn.contact) { gn.contact = true; gn.talkCd = 0; gunnerSay('contact'); }
     } else {
       if (gn.contact && (!cr.active || cr.mode !== 'hunt')) { gn.contact = false; gunnerSay('retreat', 0.8); }
@@ -1176,10 +1177,10 @@
       else say('Position destroyed. ' + left + ' remaining.', 'INTERCOM', 3);
     }
   }
-  function damageCreature(d) {
-    if (cr.mode === 'pass') { cr.mode = 'hunt'; cr.dir.copy(P.pos).sub(cr.pos).normalize(); say('It has noticed the aircraft.', '', 3.5); }
-    cr.hp -= d; cr.hit = 0.5;
-    if (cr.hp <= 0 && cr.mode !== 'retreat') { cr.mode = 'retreat'; say('It screams, and draws back.', '', 4); Snd.scare(); }
+  function damageCreature(d) {   // der Engel ist kein Gegner: Feuer geht durch das Licht, es bemerkt dich nur
+    if (cr.mode === 'pass') { cr.mode = 'hunt'; cr.dir.copy(P.pos).sub(cr.pos).normalize(); say('It has noticed the aircraft. It turns toward you, almost glad.', '', 4); }
+    cr.hit = 0.5;
+    if (!cr.shot) { cr.shot = true; say(bagPick('angelShot', ['The rounds pass through the light. It does not mind.', 'It does not flinch. Fire was never going to matter.', 'You are shooting at it. It forgives you. That is worse.']), '', 4); }
   }
   const _a = new THREE.Vector3(), _b = new THREE.Vector3();
   function segHitsSphere(p0, p1, c, r) {
@@ -1292,8 +1293,11 @@
       cr.dir.copy(back).multiplyScalar(-1);
     }
     cr.active = true; cr.mode = pass ? 'pass' : 'hunt'; cr.age = 0; cr.gunnerMsg = false; cr.hp = cr.maxHp = cr.maxHp * 1.0; cr.hp = cr.maxHp; cr.mesh.visible = true;
-    if (pass) { cr.seen = true; return; }
+    cr.close = false; cr.shot = false; cr.hold = 0;
+    Snd.trumpets(false);
+    if (pass) { if (!cr.named) { cr.named = true; setTimeout(() => say('Somewhere above the fog: trumpets. Old pilots call it the Angel.', '', 6), 2500); } cr.seen = true; return; }
     if (!cr.seen) { cr.seen = true; say('…lights in the fog. They do not move like stars.', '', 5); }
+    if (!cr.named) { cr.named = true; setTimeout(() => say('Trumpets, out of the fog. Old pilots call it the Angel. It is coming for you. It is not angry.', '', 6.5), 5200); }
     else say(bagPick('radio', LINES.radio), 'RADIO', 4.5);
   }
   const _t = new THREE.Vector3();
@@ -1341,7 +1345,9 @@
     }
     if (cr.mode === 'retreat' && (dist > 3600 || (cr.hp <= 0 && dist > 2400))) { cr.active = false; cr.mesh.visible = false; cr.cool = 170 + Math.random() * 150; cr.maxHp = Math.min(500, cr.maxHp + 60); return 0; }
     if (cr.mode === 'hunt' && dist > 4600) { cr.active = false; cr.mesh.visible = false; cr.cool = 120 + Math.random() * 90; say('It falls behind. For now.', '', 4); return 0; }
-    if (cr.mode === 'hunt' && dist < 300) damagePlayer((22 + (1 - dist / 300) * 100) * dt, 'creature');
+    if (cr.mode === 'hunt' && dist < 700 && !cr.close) { cr.close = true; say(bagPick('angelNear', ['It is close enough to see its face. You do not look.', 'It is not angry. That is the worst part.', 'It reaches out. Not for the aircraft. For you.', 'Something in you wants to slow down. Do not.']), '', 4); }
+    cr.hold = cr.mode === 'hunt' && dist < 420 ? (cr.hold || 0) + dt : Math.max(0, (cr.hold || 0) - dt * 0.5);
+    if (cr.mode === 'hunt' && (dist < 240 || cr.hold > 2.5) && grace <= 0) { cr.hold = 0; embrace(); return 0; }   // der Engel hat dich eingeholt
     // Darstellung
     const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir));
     const u = m.userData;
@@ -1652,7 +1658,6 @@
     if (reason === 'water') scene = 'water';
     if (reason === 'speer') scene = 'crater';
     const S = {
-      creature: { title: 'IT FOLLOWED THE AIRCRAFT DOWN', sub: 'The lights in the fog were never stars.', last: ['The wreck was found three weeks later. Something had been sitting beside it. The snow around it had not been touched.', 'The search party turned back before they reached it. None of them would say why.', 'The radio kept transmitting for an hour after the impact. Only breathing.'] },
       mimic: { title: 'THE RUNWAY TOOK IT', sub: 'One light was missing. Nobody counted.', last: ['There was no wreckage. There was no airfield. By morning the snow lay smooth and unbroken.', 'The approach lights went out one by one, as if something were finishing a meal.', 'The aircraft is still listed as missing. The airfield was never on any chart.'] },
       shipmimic: { title: 'THE SHIP TOOK IT', sub: 'The containers were never cargo.', last: ['The ship was sighted again the following week. Further north. Riding lower in the water.', 'No wreckage was recovered. The vessel answered no calls, and its name matched no registry.'] },
       illusion: { title: 'THERE WAS NEVER AN AIRFIELD', sub: 'The snow had known from the start.', last: ['The approach lights went dark the moment the wheels touched. There had never been a runway.', 'Later, nobody could find the airfield on any chart. Only the wreck, in an empty valley.'] },
@@ -1673,6 +1678,44 @@
     if (reason === 'storm' && !sea) scene = 'wild';
     if (reason === 'flak' && scene === 'runway') scene = 'wild';
     return { title: st.title, sub: st.sub, last: pickOne(st.last), scene };
+  }
+
+  /* ================= Der Engel holt dich ein: kein Absturz – eine Begegnung ================= */
+  const ANGEL = [
+    { sub: 'For a moment the fog was gone. There was only sky, and someone who had been waiting a very long time.', last: '"Stay," said the Angel. The pilot shook their head. "Not yet." For a long moment neither of them moved. Then the fog came back.' },
+    { sub: 'It was never hunting. It was trying to catch up.', last: '"You always turn back," said the Angel. "One day you will not." — "I know," said the pilot. "Not yet."' },
+    { sub: 'Above the fog, the sky goes on forever. Nobody had ever told the pilot that.', last: 'The Angel flew beside the aircraft, close enough to touch. "Not yet," said the pilot, and the Angel heard what was meant: soon.' },
+    { sub: 'Up close, it was not terrible at all. Only very bright, and very patient.', last: 'The Angel held out a hand. "Not yet," said the pilot. "But I will come." The hand stayed open a while longer, and then let go.' },
+    { sub: 'There was no impact. There was only warmth, and a voice the pilot had always known.', last: '"There is so much sky up here," said the Angel. "Enough for both of us." — "Keep it for me," said the pilot. "Not yet."' }
+  ];
+  function embrace() {
+    if (mode === 'dead') return;
+    mode = 'dead'; unlockPtr(); speerClear();
+    Snd.trumpets(true);
+    const f = $('flash'); f.style.transition = 'opacity 1.6s'; f.style.background = '#fff4dc'; f.style.opacity = 1;
+    const st = pickOne(ANGEL);
+    setTimeout(() => {
+      if (mode !== 'dead') return;
+      model.group.visible = false; cr.active = false; cr.mesh.visible = false;
+      const D = $('dead');
+      D.classList.add('ending', 'angel');
+      D.innerHTML = '<div class="endText"><h1 class="e1">THE ANGEL</h1><p class="sub e2">' + st.sub + '</p><p class="e3">' + st.last + '</p><button class="big e4" id="btnRespawn">NOT YET</button></div>';
+      Ending.start(D, { plane: P.key, scene: 'angel' });
+      D.classList.remove('hidden');
+      f.style.transition = 'opacity 4s'; f.style.opacity = 0; setTimeout(() => { f.style.transition = ''; f.style.background = ''; }, 4200);
+      Snd.angelPad(true);
+      setTimeout(() => { const b = $('btnRespawn'); if (b) b.classList.add('ready'); }, 9500);
+      $('btnRespawn').onclick = () => { Ending.stop(); Snd.angelPad(false); D.classList.remove('angel'); respawn('You woke in the hangar. The aircraft was cold, as if it had stood there all night. The contract had gone to someone else. Your hands smelled faintly of snow and something warmer.'); };
+    }, 1700);
+  }
+  function respawn(note) {
+    const D = $('dead');
+    D.classList.add('hidden'); D.classList.remove('ending'); model.group.visible = true;
+    stormT = 0; clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 150; if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
+    P.hp = P.maxHp; save.hp[P.key] = P.hp; clearFlak(); grace = 3;
+    let ap = lastDock || World.airportInCell(0, 0); if (ap.heliOnly && !spec().heli) ap = World.airportInCell(0, 0); placeAtAirport(ap);
+    $('fade').style.transition = 'opacity .6s'; $('fade').style.opacity = 0; mode = 'docked'; dock(ap);
+    menuNote = note; renderMenu();
   }
 
   /* ================= Absturz ================= */
@@ -1697,15 +1740,7 @@
       $('fade').style.transition = 'opacity 5s'; $('fade').style.opacity = 0;
       Snd.deathWind(true);
       setTimeout(() => { const b = $('btnRespawn'); if (b) b.classList.add('ready'); }, 9500);
-      $('btnRespawn').onclick = () => {
-        Ending.stop(); Snd.deathWind(false);
-        D.classList.add('hidden'); D.classList.remove('ending'); model.group.visible = true;
-        stormT = 0; clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 150; if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
-        P.hp = P.maxHp; save.hp[P.key] = P.hp; clearFlak(); grace = 3;
-        let ap = lastDock || World.airportInCell(0, 0); if (ap.heliOnly && !spec().heli) ap = World.airportInCell(0, 0); placeAtAirport(ap);
-        $('fade').style.transition = 'opacity .6s'; $('fade').style.opacity = 0; mode = 'docked'; dock(ap);
-        menuNote = 'Contract failed. A replacement aircraft was waiting in the hangar. Nobody mentioned the last one.'; renderMenu();
-      };
+      $('btnRespawn').onclick = () => { Ending.stop(); Snd.deathWind(false); respawn('Contract failed. A replacement aircraft was waiting in the hangar. Nobody mentioned the last one.'); };
     }, 2600);
   }
 
@@ -2405,6 +2440,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats } };
 })();

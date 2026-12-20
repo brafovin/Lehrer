@@ -340,6 +340,47 @@ const Snd = (function () {
     setTimeout(() => { if (dying && ctx) { const t2 = ctx.currentTime; nb(t2, 0.3, 0.09, 'bandpass', 900, 400, 4); ring(t2, 140, 2.5, 0.03); } }, 4800);
   }
 
+  /* ---------- Der Engel: Posaunen hinter dem Nebel. Majestätisch, fern, ein wenig zu tief am Ende ---------- */
+  function trumpets(big) {
+    if (!ctx) return; boomChain();
+    const t0 = ctx.currentTime + 0.05, out = ctx.createGain(); out.gain.value = big ? 0.55 : 0.32;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = big ? 5200 : 2600;   // fern = dumpfer
+    out.connect(lp); lp.connect(master); lp.connect(boomVerb);
+    // Rufe: [Start, Frequenz, Dauer] – erst einer allein, dann antworten die anderen, darunter ein tiefer Grundton
+    const calls = [[0, 440, 3.6], [1.3, 554.4, 3.4], [1.9, 659.3, 3.2], [2.4, 293.7, 3.8], [2.9, 880, 2.6], [0.4, 146.8, 5.6]];
+    for (const [d, f, dur] of calls) {
+      const t = t0 + d + Math.random() * 0.08, g = ctx.createGain(), bf = ctx.createBiquadFilter();
+      bf.type = 'lowpass'; bf.Q.value = 2; bf.frequency.setValueAtTime(300, t); bf.frequency.exponentialRampToValueAtTime(f * 4.5, t + 0.5); bf.frequency.setTargetAtTime(f * 3, t + 0.9, 0.6);
+      const v = f < 200 ? 0.05 : 0.035;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.45); g.gain.setTargetAtTime(v * 0.75, t + 0.6, 0.8); g.gain.setTargetAtTime(0.0001, t + dur - 0.6, 0.35);
+      bf.connect(g); g.connect(out);
+      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 4.6 + Math.random(); vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f * 0.006, t + 1.2); vib.connect(vg);
+      for (const det of [-6, 0, 7]) {
+        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = det;
+        o.frequency.setValueAtTime(f * 0.97, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.25);
+        o.frequency.setValueAtTime(f, t + dur - 1.1); o.frequency.exponentialRampToValueAtTime(f * 0.955, t + dur);   // sackt am Ende ab
+        vg.connect(o.frequency); o.connect(bf); o.start(t); o.stop(t + dur + 0.6);
+      }
+      vib.start(t); vib.stop(t + dur + 0.6);
+    }
+  }
+  // Nach der Umarmung: warmer, atmender A-Dur-Klang statt Wind
+  let aPad = null;
+  function angelPad(on) {
+    if (!ctx) return; const t = ctx.currentTime;
+    if (!on) { if (aPad) { const a = aPad; aPad = null; a.g.gain.cancelScheduledValues(t); a.g.gain.setTargetAtTime(0, t, 0.8); setTimeout(() => a.o.forEach((o) => { try { o.stop(); } catch (e) { } }), 5000); } return; }
+    if (aPad) return;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 6); g.connect(master); g.connect(delay);
+    const o = [];
+    [[110, 0.05], [164.8, 0.04], [220, 0.035], [277.2, 0.03], [329.6, 0.025], [440, 0.015], [554.4, 0.01]].forEach(([f, v], i) => {
+      const x = ctx.createOscillator(), xg = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
+      x.type = 'sine'; x.frequency.value = f; x.detune.value = (Math.random() - 0.5) * 6; xg.gain.value = v;
+      l.frequency.value = 0.05 + i * 0.013; lg.gain.value = v * 0.6; l.connect(lg); lg.connect(xg.gain);
+      x.connect(xg); xg.connect(g); x.start(t); l.start(t); o.push(x, l);
+    });
+    aPad = { g, o };
+  }
+
   /* ---------- Wind über dem Wrack: Heulen + Böen ---------- */
   function deathWind(on) {
     if (!ctx) return;
@@ -377,7 +418,7 @@ const Snd = (function () {
     })();
   }
   const api = {
-    init, update, crashBig, deathWind,
+    init, update, crashBig, deathWind, trumpets, angelPad,
     get gust() { return dWind ? dWind.gust : 0; },
     click() { if (!ctx) return; tone(660, ctx.currentTime, 0.12, 0.05, 'triangle'); },
     cannon() { burst(0.06, 0.12, 4000, 900, 'bandpass'); },
