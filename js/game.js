@@ -471,6 +471,7 @@
   addEventListener('keydown', (e) => {
     if (e.repeat && !['Space'].includes(e.code)) { if (e.code !== 'ArrowUp') { /* keep */ } }
     keys[e.code] = true;
+    if (e.ctrlKey && started && mode === 'flying' && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'BracketRight', 'Slash'].includes(e.code)) e.preventDefault();
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
     if (started && (e.code === 'Enter' || e.code === 'NumpadEnter')) { devMenu(!dev.open); return; }
@@ -528,11 +529,13 @@
     if (look.y > Math.PI) look.y -= 2 * Math.PI; if (look.y < -Math.PI) look.y += 2 * Math.PI;
   });
   addEventListener('wheel', (e) => {
-    if (mode !== 'flying' || paused) return;
+    // Strg ist die Bremse: Strg + Rad darf im Flug nicht die ganze Seite zoomen
+    if (e.ctrlKey && started && (mode === 'flying' || mode === 'dead')) e.preventDefault();
+    if (mode !== 'flying' || paused || walk.on) return;
     const d = Math.sign(e.deltaY);
     if (d < 0) P.throttle = Math.min(1, P.throttle + 0.06);
     else if (d > 0) { if (P.throttle <= 0.001) brakeT = 0.4; P.throttle = Math.max(0, P.throttle - 0.06); }
-  }, { passive: true });
+  }, { passive: false });
   let mapAim = false;
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused && !mapAim && !dev.open) togglePause(); });
   $('bigmap').addEventListener('mousedown', (e) => {
