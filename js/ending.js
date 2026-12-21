@@ -699,6 +699,7 @@ const Ending = (function () {
       c.globalAlpha = 1;
     }
     const sw = Math.sin(t * 0.7) * 1.5, sw2 = Math.sin(t * 0.7 + 1) * 2.5;
+    c.scale(0.74, 1.04);                                                               // schlank
     P(c, [-4.6, -30, 4.6, -30, 7.5, -16, 8 + sw, 2, 4.5, 6, -4.5, 6, -8 + sw, 2, -7.5, -16], '#efe5cf');            // langes Haar, hinter ihr
     P(c, [-7, -17, 7, -17, 5.2, -9, 4, 0, 6, 14, 10 + sw2 * 0.5, 34, 15 + sw2, 60, 6 + sw2, 63, -6 + sw2 * 0.6, 63, -15 + sw2 * 0.4, 60, -10, 34, -6, 14, -4, 0, -5.2, -9], '#ffffff');   // Gewand
     for (const [x0, x1] of [[-1.5, -6], [1.5, 5], [-3, -11], [3, 11 + sw2 * 0.5], [0, sw2 * 0.4]]) L(c, x0, 2, x1 + sw2 * 0.3, 61, '#e8e2d6', 0.6);   // Falten
@@ -713,24 +714,34 @@ const Ending = (function () {
   }
   // Bild 3: von hinten – sie und der Pilot auf den Wolken, Blick zum Horizont
   function drawBacks(c, t) {
-    const ax = 180, ay = 102, s = 0.8, sw = Math.sin(t * 0.7) * 1.2;
+    const ax = 180, ay = 108, s = 0.38, sw = Math.sin(t * 0.7) * 1.2;   // kleiner als der Pilot, die Flügel bleiben groß
     c.save(); c.translate(ax, ay); c.scale(s, s);
+    c.save(); c.scale(0.74, 1.04);
     P(c, [-7, -17, 7, -17, 5.2, -9, 4, 0, 6, 14, 10 + sw, 34, 14 + sw, 60, -14 + sw, 60, -10, 34, -6, 14, -4, 0, -5.2, -9], '#ffffff');   // Gewand
     L(c, -6.5, -16, -9, 6, '#fbf6ee', 1.6); L(c, 6.5, -16, 8.5, 6, '#fbf6ee', 1.6);
-    for (const [len, rot, ry, ph] of [[34, 0.8, -6, 2], [34, -0.55, -15, 4], [44, -0.08, -11, 0]]) for (const sx of [-1, 1]) {   // Flügel an den Schulterblättern, zur Seite
-      c.save(); c.translate(sx * 4.5, ry); c.scale(sx, 1); c.rotate(rot); wing(c, len * 0.62, t, ph); c.restore();
+    c.restore();
+    // sechs Flügel, angelegt: drei Paare fallen wie ein Mantel über den Rücken, leicht gefächert
+    for (let i = 2; i >= 0; i--) for (const sx of [-1, 1]) {
+      const br = Math.sin(t * 0.55 + i) * 0.8, o = 8 + i * 5.5 + br, top = -27 + i * 5, tip = 34 + i * 12;
+      P(c, [sx * 3, -14 + i * 2, sx * (o - 2), top, sx * (o + 1.5), top + 4, sx * (o + 2 + i), tip * 0.45, sx * (o - 1 + i * 0.5), tip, sx * (o - 4), tip - 6, sx * 4, 8], ['#f6efe2', '#eee4d0', '#e4d6bc'][i]);
+      for (let k = 1; k < 5; k++) { const y = top + 4 + (tip - top) * k / 5; L(c, sx * (o - 3), y, sx * (o + 1.2 + i * 0.6), y + 6, '#d6c6a6', 0.7); }   // Federkanten
+      L(c, sx * (o - 2), top, sx * (o + 1.5), top + 4, '#fffaf0', 1);
     }
+    c.save(); c.scale(0.74, 1.04);
     P(c, [-4.8, -30, 4.8, -30, 6.2, -16, 5.5 + sw, 4, 0, 7, -5.5 + sw, 4, -6.2, -16], '#efe5cf');   // Haar über den Rücken, über den Flügelwurzeln
     c.fillStyle = '#efe5cf'; c.beginPath(); c.ellipse(0, -26.5, 4, 5, 0, 0, 6.283); c.fill();
-    c.strokeStyle = 'rgba(255,236,170,.6)'; c.lineWidth = 0.7; c.beginPath(); c.ellipse(0, -36.5, 5.5, 1.4, 0, 0, 6.283); c.stroke();
     c.restore();
-    const px = 150, py = 136;                                                         // der Pilot, von hinten
+    c.strokeStyle = 'rgba(255,240,180,.95)'; c.lineWidth = 2.6; c.beginPath(); c.ellipse(0, -39, 6.5, 2, 0, 0, 6.283); c.stroke();
+    c.restore();
+    const px = 140, py = 140;
+    c.save(); c.translate(px, py); c.scale(1.45, 1.45); c.translate(-px, -py);          // der Pilot, größer als sie                                                         // der Pilot, von hinten
     P(c, [px - 3, py, px - 1, py - 11, px + 1, py - 11, px + 3, py], '#2f3442');
     P(c, [px - 4.5, py - 10, px - 4.5, py - 20, px + 4.5, py - 20, px + 4.5, py - 10], '#5b4634');
     P(c, [px - 4.5, py - 20, px + 4.5, py - 20, px + 3.5, py - 18.5, px - 3.5, py - 18.5], '#7a6047');
     L(c, px - 4, py - 19, px - 5, py - 11, '#4e3b2c', 2); L(c, px + 4, py - 19, px + 6, py - 12, '#4e3b2c', 2);
     P(c, [px + 1, py - 19, px + 3, py - 19, px + 9 + sw * 2, py - 15, px + 8 + sw * 2, py - 14], '#a65a3c');   // Schal weht
     O(c, px, py - 23.5, 2.9, '#4a3a2c');
+    c.restore();
   }
   function glowFig(c, t, alpha, glow, outline) {   // Ebene in Licht hüllen: weicher Schein + Umriss + Gestalt + Nachbild
     const b1 = bl1.getContext('2d'), b2 = bl2.getContext('2d');
@@ -740,9 +751,10 @@ const Ending = (function () {
     c2.globalAlpha = glow; c2.drawImage(bl2, 0, 0, W, H); c2.globalAlpha = glow * 0.7; c2.drawImage(bl1, 0, 0, W, H);
     c2.imageSmoothingEnabled = false; c2.globalCompositeOperation = 'source-over';
     if (outline) { const tc = tint.getContext('2d'); tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, W, H); tc.drawImage(fig, 0, 0); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = outline; tc.fillRect(0, 0, W, H);
-      c2.globalAlpha = 0.3 * alpha; for (const [ox, oy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) c2.drawImage(tint, ox, oy); }
-    c2.globalAlpha = alpha; c2.drawImage(fig, 0, 0);
-    c2.globalCompositeOperation = 'lighter'; c2.globalAlpha = 0.08; c2.drawImage(fig, Math.round(Math.sin(t * 3.1) * 1.5), Math.round(Math.cos(t * 2.3)));
+      c2.globalAlpha = 0.18 * alpha; for (const [ox, oy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) c2.drawImage(tint, ox, oy); }
+    c2.globalAlpha = alpha * (Math.random() < 0.03 ? 0.6 : 1); c2.drawImage(fig, 0, 0);
+    c2.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 3; k++) { c2.globalAlpha = 0.045; c2.drawImage(fig, Math.round(Math.sin(t * (2.1 + k) + k * 2) * 2), Math.round(Math.cos(t * (1.7 + k * 0.6) + k) * 1.5) - k); }   // zitternde Nachbilder
     c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over';
   }
   // Ablauf: 0–6.5 s die Form vor dem Flugzeug, flutet den Himmel · 5.6–8.6 s heller als alles · bis 16 s sie, von vorn, Flügel ab 10 s · danach von hinten
@@ -776,7 +788,7 @@ const Ending = (function () {
         const vg = c.createRadialGradient(160, 80, 10, 160, 80, 120); vg.addColorStop(0, 'rgba(40,36,72,.5)'); vg.addColorStop(1, 'rgba(40,36,72,.2)'); c.fillStyle = vg; c.fillRect(0, 0, W, H);                      // etwas Tiefe, damit das Weiß trägt
         const cx = 160, cy = 82 + Math.sin(t * 0.5) * 1.5;
         drawLady(f, cx, cy, 1.15, t, wk);
-        glowFig(c, t, 0.95 * breathe, 0.08 + 0.08 * wk, '#5e4e3e');
+        glowFig(c, t, 0.75 * breathe, 0.07 + 0.05 * wk, '#5e4e3e');
         c.globalCompositeOperation = 'lighter';
         const hg = c.createRadialGradient(cx, cy, 0, cx, cy, 70); hg.addColorStop(0, 'rgba(255,250,235,.08)'); hg.addColorStop(1, 'rgba(255,230,190,0)'); c.fillStyle = hg; c.fillRect(cx - 70, cy - 70, 140, 140);
         c.globalCompositeOperation = 'source-over';
@@ -785,7 +797,7 @@ const Ending = (function () {
         c.globalCompositeOperation = 'lighter'; c.fillStyle = hz; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
         c.fillStyle = 'rgba(40,36,72,.35)'; c.fillRect(0, 0, W, H);
         drawBacks(f, t);
-        glowFig(c, t, 0.95 * breathe, 0.1, '#4e3e30');
+        glowFig(c, t, 0.8 * breathe, 0.06, '#4e3e30');
       }
     }
     const off = (t * 3) % (W * 2); c.drawImage(clouds, -off, H - 50); c.drawImage(clouds, W * 2 - off, H - 50);
