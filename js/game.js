@@ -486,6 +486,7 @@
     if (e.code === 'KeyE' && walk.on) interact();
     if (e.code === 'KeyC') cockpit = !cockpit;
     if (e.code === 'KeyY') { invertY = !invertY; say('Controls ' + (invertY ? 'inverted' : 'normal'), 'SYSTEM', 2); }
+    if (e.code === 'KeyL' && started && (mode === 'flying' || mode === 'docked')) { lightsOn = !lightsOn; Interiors.setLights(lightsOn); say(lightsOn ? 'Onboard lights on.' : 'Onboard lights off. Only the glass between you and the dark.', 'SYSTEM', 2.5); }
     if (e.code === 'KeyN' && started) say('Music ' + (Snd.toggleMusic() ? 'on' : 'off'), 'SYSTEM', 2);
     if (e.code === 'KeyG' && started) { const w = $('fullmapWrap'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) { drawFull(); fullT = 0; } }
     if (e.code === 'KeyM' && started) {
@@ -2183,6 +2184,7 @@
 
   /* ================= Ego-Perspektive, Aussteigen und Begehen ================= */
   let fp = false;
+  let lightsOn = true;   // Bordlicht (L)
   const walk = { on: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, sit: null, back: null, ladder: null, lt: 0, cd: 0, bob: 0, gy: 0, gp: 0, zone: null, near: null, eyeH: 1.62 };
   const NOKEYS = {};
   const _ib = new THREE.Box3(), _im = new THREE.Matrix4(), _iv = new THREE.Vector3(), _ie = new THREE.Vector3(), _iq = new THREE.Quaternion(), _ieu = new THREE.Euler();
@@ -2222,6 +2224,7 @@
       }
       inn.dash = Interiors.dash(model, P.key); model.group.add(inn.dash);
     }
+    if (!lightsOn) Interiors.setLights(false);
     return (model.inner = inn);
   }
   // st: '' außen, 'in' Innenraum, 'dash' Brett; show: Gruppen, die trotzdem sichtbar bleiben
@@ -2867,7 +2870,7 @@
       skyMat.uniforms.gk.value = Math.max(0, 1 - Math.max(fogK, stormK, dangerSm) * 1.2) * (0.45 + dk * 0.3);
       stars.position.copy(camera.position); stars.material.opacity = 0.85 * (1 - dk) * Math.max(0, 1 - Math.max(fogK, stormK) * 1.5);
       stars.visible = stars.material.opacity > 0.02;
-      lamp.intensity = (mode === 'flying' || mode === 'docked' ? 1 : 0) * (3.2 - dk * 2.2);
+      lamp.intensity = (mode === 'flying' || mode === 'docked' ? 1 : 0) * (lightsOn ? 1 : 0) * (3.2 - dk * 2.2);
       if (model) {
         const ff = forward(new THREE.Vector3());
         lamp.position.copy(P.pos).addScaledVector(ff, model.radius * 0.8);

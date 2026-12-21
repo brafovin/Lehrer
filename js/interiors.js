@@ -17,6 +17,16 @@ const Interiors = (function () {
   }
   // Glas: leichte Tönung mit Schlieren, Flecken und Kratzern, damit man die Scheibe als Scheibe erkennt
   let GLM = null;
+  const DM = [];   // Materialien der Ego-Cockpits
+  // Bordlicht aus: Lampen, Bildschirme und Eigenleuchten dunkel, Glas fast unsichtbar
+  function setLights(on) {
+    for (const m of Object.values(MC).concat(DM)) {
+      const u = m.userData; if (!u.c0) { u.c0 = m.color.clone(); if (m.emissive) u.e0 = m.emissive.clone(); }
+      if (m.isMeshBasicMaterial) { const c = u.c0, lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; m.color.copy(c).multiplyScalar(on ? 1 : m.map ? 0.4 : lum > 0.5 ? 0.12 : 0.5); }
+      else if (u.e0) m.emissive.copy(u.e0).multiplyScalar(on ? 1 : 0.12);
+    }
+    glassMat().opacity = on ? 1 : 0.15;
+  }
   function glassMat() {
     if (GLM) return GLM;
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
@@ -292,6 +302,12 @@ const Interiors = (function () {
     b.tube(sec, brk(-16.2, 13.2, 0.6, edgesZ(W)), abrk(28, edgesA(W)), holes(W), SKIN);
     b.glass(sec, brk(-16.2, 13.2, 0.6, edgesZ(W)), abrk(28, edgesA(W)), holes(W.filter((w) => w[3] < 2)));   // Geschützpforten links bleiben offen
     b.disc(sec, 13.2, FRAME);
+    { const fs = (z) => { const s = sec(z); return [s[0] * 0.982, s[1] * 0.982, s[2] * 0.982, s[3]]; };   // Scheibenrahmen
+      for (const a of [0.3, PI - 0.3]) b.tube(fs, brk(-15.6, -14.0, 0.25, []), [a - 0.025, a + 0.025], null, DARK);   // Scheibenrand
+      for (const a of [0.95, PI / 2, PI - 0.95]) b.tube(fs, brk(-15.75, -14.0, 0.25, []), [a - 0.022, a + 0.022], null, DARK);   // Pfosten
+      b.tube(fs, [-14.06, -13.98], brk(0.3, PI - 0.3, 0.15, []), null, DARK);
+      for (const [a0, a1] of [[0.08, 0.6], [PI - 0.6, PI - 0.08]]) { for (const a of [a0, a1]) b.tube(fs, brk(-14.0, -12.85, 0.3, []), [a - 0.025, a + 0.025], null, DARK); for (const z of [-14.0, -13.42, -12.85]) b.tube(fs, [z - 0.035, z + 0.035], brk(a0, a1, 0.1, []), null, DARK); }
+      for (const z of [-7.5, -3.5, 0.5, 4.5]) { for (const a of [0.1, 0.32]) b.tube(fs, [z - 0.22, z + 0.22], [a - 0.02, a + 0.02], null, DARK); for (const zz of [z - 0.22, z + 0.22]) b.tube(fs, [zz - 0.025, zz + 0.025], [0.1, 0.32], null, DARK); } }
     for (let z = -11.5; z < 12.5; z += 1.5) b.ring(sec, z, 0.04, FRAME);
     // Flugdeck, Stufen, Frachtboden, Rampe
     b.box(3.6, 0.08, 2.8, FLOOR, 0, FD - 0.04, -13.95); b.box(3.8, FD - FL, 0.08, FRAME, 0, (FD + FL) / 2, -12.6);
@@ -441,6 +457,13 @@ const Interiors = (function () {
       v.push(...a, ...c, ...bb, ...bb, ...c, ...d);
     }
     b.raw(v, WALL);
+    { const yb = FL + 0.78, fx = brk(-XW, XW, 0.37, [-1.12, -0.1, 0.1, 1.12]), fv = [];
+      for (let i = 0; i < fx.length - 1; i++) { const xa = fx[i], xb = fx[i + 1], xm = (xa + xb) / 2, a = [xa, yb, Z0], bq = [xb, yb, Z0], c = [xa, ceil(xa, Z0), Z0], d = [xb, ceil(xb, Z0), Z0];
+        if (Math.abs(xm) > 0.1 && Math.abs(xm) < 1.12) b.gquad(a, bq, c, d); else fv.push(...a, ...c, ...bq, ...bq, ...c, ...d); }
+      b.raw(fv, WALL);
+      const FR = (p, q) => b.beam(p, q, 0.05, DARK);
+      for (const sx of [-1, 1]) { for (const x of [0.1, 0.61, 1.12]) FR([sx * x, yb, Z0], [sx * x, ceil(sx * x, Z0), Z0]); FR([sx * 0.1, yb, Z0], [sx * 1.12, yb, Z0]); FR([sx * 0.1, ceil(sx * 0.1, Z0), Z0], [sx * 1.12, ceil(sx * 1.12, Z0), Z0]); }
+      for (const w of WIN) { const P = (x, z) => [x, ceil(x, z) + 0.06, z]; FR(P(w[0], w[2]), P(w[1], w[2])); FR(P(w[0], w[3]), P(w[1], w[3])); FR(P(w[0], w[2]), P(w[0], w[3])); FR(P(w[1], w[2]), P(w[1], w[3])); } }
     // Seitenwände und Rückwand folgen der Oberseite
     const sv = [];
     for (const sx of [-1, 1]) for (let j = 0; j < zs.length - 1; j++) { const za = zs[j], zb = zs[j + 1], x = sx * XW; sv.push(x, FL, za, x, ceil(x, za), za, x, FL, zb, x, FL, zb, x, ceil(x, za), za, x, ceil(x, zb), zb); }
@@ -760,8 +783,8 @@ const Interiors = (function () {
     const e = model.eye, g = new THREE.Group(), C = PIT[key] || { cw: 0.5, S: -0.4, top: 0.32, kind: 'bubble', col: 0x3a3f44, heli: ['huey', 'blackhawk'].includes(key) };
     g.position.set(e[0], e[1], e[2]);
     const cw = C.cw, S = C.S, FL = -1.05, Z0 = -0.88, Z1 = 0.72;
-    const L = (c, k) => new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(k === undefined ? 0.35 : k), fog: false });
-    const B = (c) => new THREE.MeshBasicMaterial({ color: c, fog: false });
+    const L = (c, k) => { const m = new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(k === undefined ? 0.35 : k), fog: false }); DM.push(m); return m; };
+    const B = (c) => { const m = new THREE.MeshBasicMaterial({ color: c, fog: false }); DM.push(m); return m; };
     const wall = L(C.col), dark = L(0x1c1f22, 0.4), rail = L(new THREE.Color(C.col).multiplyScalar(1.35).getHex()), frameM = L(0x16181a, 0.3), seatM = L(0x2e2a26, 0.35);
     const box = (w, h, d, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; };
     const cyl = (r, h, m, x, y, z, rx, rz) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 8), m); o.position.set(x, y, z); o.rotation.set(rx || 0, 0, rz || 0); g.add(o); return o; };
@@ -782,7 +805,7 @@ const Interiors = (function () {
     box(0.52, 0.06, 0.5, seatM, C.yoke ? 0 : 0, FL + 0.3, 0.15); box(0.52, 0.85, 0.08, seatM, 0, FL + 0.75, 0.42, -0.12); box(0.32, 0.2, 0.08, seatM, 0, FL + 1.3, 0.48, -0.12);
     // Instrumentenbrett: zwei Reihen, Blendschutz darüber
     const pw = 2 * cw - 0.08, ph = pw / 3.2, PT = S + 0.17, py = PT - ph / 2;
-    const pmat = new THREE.MeshBasicMaterial({ map: dashTexture(), color: 0xbdbdbd, fog: false });
+    const pmat = new THREE.MeshBasicMaterial({ map: dashTexture(), color: 0xbdbdbd, fog: false }); DM.push(pmat);
     const p1 = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), pmat); p1.position.set(0, py, -0.7); p1.rotation.x = -0.3; g.add(p1);
     const p2 = new THREE.Mesh(new THREE.PlaneGeometry(pw * 0.8, ph * 0.8), pmat); p2.position.set(0, py - ph * 0.92, -0.67); p2.rotation.x = -0.1; g.add(p2);
     box(pw + 0.04, PT - FL, 0.1, dark, 0, (PT + FL) / 2, -0.8);
@@ -821,5 +844,5 @@ const Interiors = (function () {
     g.visible = false; return g;
   }
   const WPN = { mg: { cd: 0.075, dmg: 11, spread: 7 }, g25: { cd: 0.05, dmg: 10, spread: 9 }, g40: { cd: 0.55, dmg: 55, shell: true, rad: 12 }, g105: { cd: 2.2, dmg: 260, shell: true, rad: 32 } };
-  return { has, build, dash, WPN, glassMat };
+  return { has, build, dash, WPN, glassMat, setLights };
 })();
