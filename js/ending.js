@@ -741,13 +741,13 @@ const Ending = (function () {
   // langes weißes Haar als Silhouette: Strähnen vom Scheitel, vom Wind nach rechts getragen (back=0: nur kurze Stirnsträhnen)
   function hair(c, hx, hy, sc, t, back) {   // langes Haar als weich fließende Bänder mit glattem Umriss, vom Wind nach rechts getragen
     if (!back) return;
-    for (const [ox, oy, len, drop, w0, ph, col] of [[0.4, 3.0, 15, 24, 2.6, 1.2, '#f2f7fe'], [0.2, 0.2, 23, 15, 3.6, 0, '#ffffff']]) {
+    for (const [ox, oy, len, drop, w0, ph, col] of [[0.3, 1.2, 21, 19, 4.4, 0, '#ffffff']]) {
       const N = 24, cl = [];
       for (let i = 0; i <= N; i++) { const u = i / N, wav = Math.sin(t * 1.0 + ph - u * 2.4) * u * u * 1.5; cl.push([hx + (ox + u * len) * sc, hy + (oy + u * u * drop + wav) * sc]); }
       const A = [], B = [];
       for (let i = 0; i <= N; i++) {
         const a = cl[Math.max(0, i - 1)], b = cl[Math.min(N, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, u = i / N;
-        const w = w0 * sc * Math.pow(1 - u, 0.75) * (0.85 + 0.15 * Math.sin(u * 3.14));
+        const w = w0 * sc * Math.pow(1 - u, 0.9) * (0.8 + 0.35 * Math.sin(Math.min(1, u * 2.2) * 1.57));
         A.push(cl[i][0] - dy / l * w, cl[i][1] + dx / l * w); B.unshift(cl[i][0] + dy / l * w, cl[i][1] - dx / l * w);
       }
       c.fillStyle = col; c.beginPath(); c.moveTo(A[0], A[1]); for (let k = 2; k < A.length; k += 2) c.lineTo(A[k], A[k + 1]); for (let k = 0; k < B.length; k += 2) c.lineTo(B[k], B[k + 1]); c.closePath(); c.fill();
