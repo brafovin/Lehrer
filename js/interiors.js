@@ -463,7 +463,7 @@ const Interiors = (function () {
     // Gaszellen zwischen den Spanten
     const FR = [-96, -80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80, 92];
     for (let i = 0; i < FR.length - 1; i++) {
-      const a = FR[i] + 0.8, c = FR[i + 1] - 0.8, cs = (z) => { const e = Math.sqrt(Math.max(0.06, Math.min(1, (z - a) / 3, (c - z) / 3))), r = Math.max(0.8, rAt(z) * 0.8 * e); return [r, r, r, 4]; };
+      const a = FR[i] + 0.8, c = FR[i + 1] - 0.8, cs = (z) => { const e = Math.sqrt(Math.max(0.06, Math.min(1, (z - a) / 3, (c - z) / 3))), r = Math.max(0.8, rAt(z) * 0.76 * e); return [r, r, r, 5.2]; };
       b.tube(cs, brk(a, c, 2, []), abrk(14), null, i % 2 ? CELL : 0xb5ac9b, { em: 0.3 });
       for (let z = a + 3; z < c - 2; z += 3.2) { const q = cs(z); b.geo(new THREE.TorusGeometry(1, 0.05, 3, 20), 0x7a7264, {}, 0, q[3], z, 0, 0, 0, q[0] * 1.01, q[0] * 1.01, 1); }
       b.tube((z) => { const s = cs(z); return [s[0] * 1.002, s[1] * 1.002, s[2] * 1.002, s[3]]; }, brk(a, c, 2, []), brk(-0.05, 0.05, 0.1), null, 0x8a8273);
