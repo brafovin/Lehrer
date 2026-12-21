@@ -713,8 +713,9 @@ const Ending = (function () {
     c.restore();
   }
   // Bild 3: von hinten – sie und der Pilot auf den Wolken, Blick zum Horizont
-  function drawBacks(c, t) {
+  function drawBacks(c, t, pc) {
     const ax = 180, ay = 108, s = 0.38, sw = Math.sin(t * 0.7) * 1.2;   // kleiner als der Pilot, die Flügel bleiben groß
+    if (c) {
     c.save(); c.translate(ax, ay); c.scale(s, s);
     c.save(); c.scale(0.74, 1.04);
     P(c, [-7, -17, 7, -17, 5.2, -9, 4, 0, 6, 14, 10 + sw, 34, 14 + sw, 60, -14 + sw, 60, -10, 34, -6, 14, -4, 0, -5.2, -9], '#ffffff');   // Gewand
@@ -733,6 +734,9 @@ const Ending = (function () {
     c.restore();
     c.strokeStyle = 'rgba(255,240,180,.95)'; c.lineWidth = 2.6; c.beginPath(); c.ellipse(0, -39, 6.5, 2, 0, 0, 6.283); c.stroke();
     c.restore();
+    }
+    if (!pc) return;
+    c = pc;                                                                           // der Pilot leuchtet nicht mit
     const px = 140, py = 140;
     c.save(); c.translate(px, py); c.scale(1.45, 1.45); c.translate(-px, -py);          // der Pilot, größer als sie                                                         // der Pilot, von hinten
     P(c, [px - 3, py, px - 1, py - 11, px + 1, py - 11, px + 3, py], '#2f3442');
@@ -754,8 +758,14 @@ const Ending = (function () {
       c2.globalAlpha = 0.18 * alpha; for (const [ox, oy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) c2.drawImage(tint, ox, oy); }
     c2.globalAlpha = alpha * (Math.random() < 0.03 ? 0.6 : 1); c2.drawImage(fig, 0, 0);
     c2.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < 3; k++) { c2.globalAlpha = 0.045; c2.drawImage(fig, Math.round(Math.sin(t * (2.1 + k) + k * 2) * 2), Math.round(Math.cos(t * (1.7 + k * 0.6) + k) * 1.5) - k); }   // zitternde Nachbilder
+    for (let k = 0; k < 3; k++) { c2.globalAlpha = 0.12; c2.drawImage(fig, Math.round(Math.sin(t * (2.1 + k) + k * 2) * 2), Math.round(Math.cos(t * (1.7 + k * 0.6) + k) * 1.5) - k); }   // zitternde Nachbilder
     c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over';
+  }
+  function whiteOut(c, x, y, r, a) {   // blendendes Weiß um sie herum: man ahnt nur noch die Umrisse
+    c.globalCompositeOperation = 'lighter';
+    const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,253,246,' + a + ')'); g.addColorStop(0.5, 'rgba(255,250,236,' + a * 0.45 + ')'); g.addColorStop(1, 'rgba(255,245,225,0)');
+    c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+    c.globalCompositeOperation = 'source-over';
   }
   // Ablauf: 0–6.5 s die Form vor dem Flugzeug, flutet den Himmel · 5.6–8.6 s heller als alles · bis 16 s sie, von vorn, Flügel ab 10 s · danach von hinten
   const A1 = 6.5, A2 = 16;
@@ -788,7 +798,7 @@ const Ending = (function () {
         const vg = c.createRadialGradient(160, 80, 10, 160, 80, 120); vg.addColorStop(0, 'rgba(40,36,72,.5)'); vg.addColorStop(1, 'rgba(40,36,72,.2)'); c.fillStyle = vg; c.fillRect(0, 0, W, H);                      // etwas Tiefe, damit das Weiß trägt
         const cx = 160, cy = 82 + Math.sin(t * 0.5) * 1.5;
         drawLady(f, cx, cy, 1.15, t, wk);
-        glowFig(c, t, 0.75 * breathe, 0.07 + 0.05 * wk, '#5e4e3e');
+        glowFig(c, t, 1, 0.5 + 0.2 * wk, null); whiteOut(c, cx, cy, 90, 0.55 * breathe);
         c.globalCompositeOperation = 'lighter';
         const hg = c.createRadialGradient(cx, cy, 0, cx, cy, 70); hg.addColorStop(0, 'rgba(255,250,235,.08)'); hg.addColorStop(1, 'rgba(255,230,190,0)'); c.fillStyle = hg; c.fillRect(cx - 70, cy - 70, 140, 140);
         c.globalCompositeOperation = 'source-over';
@@ -796,8 +806,9 @@ const Ending = (function () {
         const hz = c.createRadialGradient(160, 124, 0, 160, 124, 150); hz.addColorStop(0, 'rgba(255,236,200,.28)'); hz.addColorStop(1, 'rgba(255,220,180,0)');   // tiefe Sonne am Horizont
         c.globalCompositeOperation = 'lighter'; c.fillStyle = hz; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
         c.fillStyle = 'rgba(40,36,72,.35)'; c.fillRect(0, 0, W, H);
-        drawBacks(f, t);
-        glowFig(c, t, 0.8 * breathe, 0.06, '#4e3e30');
+        drawBacks(f, t, null);
+        glowFig(c, t, 1, 0.36, null); whiteOut(c, 180, 112, 50, 0.32 * breathe);
+        drawBacks(null, t, c);
       }
     }
     const off = (t * 3) % (W * 2); c.drawImage(clouds, -off, H - 50); c.drawImage(clouds, W * 2 - off, H - 50);
