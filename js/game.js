@@ -121,6 +121,7 @@
   const FOG = 0x928a93;   // warmer Dämmerdunst
   const canvas = $('gl');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.localClippingEnabled = true;
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(FOG);
@@ -2001,6 +2002,8 @@
     P.vel.x += (tvx - P.vel.x) * k; P.vel.z += (tvz - P.vel.z) * k;
     let vyT = upIn * sp.climb;
     if (was && vyT < 0) vyT = 0;
+    // Autopilot beim Herumlaufen: in den Schwebeflug gehen, Höhe halten, vor Gelände steigen
+    if (walk.on && !was) { P.throttle = Math.max(0, P.throttle - 0.25 * dt); let g = World.surfaceAt(P.pos.x, P.pos.z); for (let t = 1; t <= 6; t += 1.25) g = Math.max(g, World.surfaceAt(P.pos.x + P.vel.x * t, P.pos.z + P.vel.z * t)); if (P.pos.y - g < 110) vyT = sp.climb; }
     { const gc = P.pos.y - model.gearY - padInfo().h; if (vyT < 0 && gc < 35) vyT = Math.max(vyT, -(1.5 + gc * 0.22)); }
     P.vel.y += (vyT - P.vel.y) * (1 - Math.exp(-2 * dt));
     if (stormK > 0 && !was) { P.vel.x += (Math.random() - 0.5) * stormK * 90 * dt; P.vel.z += (Math.random() - 0.5) * stormK * 90 * dt; P.vel.y += (Math.random() - 0.5) * stormK * 60 * dt; }
@@ -2185,7 +2188,7 @@
   function ensureInner() {
     if (!model) return null;
     if (model.inner) return model.inner;
-    const inn = { data: null, groups: {}, dash: null, near: [], hidden: [], state: '' };
+    const inn = { data: null, groups: {}, dash: null, near: [], hidden: [], clip: [], glass: [], swapped: [], edges: [], state: '', plane: new THREE.Plane(), lplane: new THREE.Plane(new THREE.Vector3(0, -1, 0), model.eye[1] - 0.3) };
     model.group.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(model.group.matrixWorld).invert(), list = [];
     model.group.traverse((o) => { if ((o.isMesh || o.isSprite || o.isLine || o.isPoints) && o.geometry) list.push(o); });
@@ -2193,32 +2196,66 @@
     if (Interiors.has(P.key)) {
       const d = Interiors.build(P.key), allWing = P.key === 'b2' || d.hideWide;
       inn.data = d;
+      const ext = [];
       for (const o of list) {
         const b = boxOf(o), s = b.getSize(_ie);
+        ext.push([o, b.clone(), Math.max(s.x, s.y, s.z)]);
         if (!allWing && s.x > 6 && s.x > s.z * 1.2) continue;   // Flügel und Leitwerk bleiben sichtbar
         const g = d.hide(b.getCenter(_iv), o); if (g) (inn.groups[g] || (inn.groups[g] = [])).push(o);
       }
+      // bemannte Geschütze: Außenteile direkt vor dem Schützen (Kuppeln, Läufe, Figuren) verschwinden
+      for (const sp of d.spots) if (sp.type === 'gun' && sp.mesh) { const e = new THREE.Vector3().fromArray(sp.eye); sp.ext = ext.filter((q) => q[2] < 30 && q[1].distanceToPoint(e) < 2.6).map((q) => q[0]);
+        d.group.traverse((o) => { if (o.isMesh && o !== sp.mesh && !o.material.transparent && o.geometry && (o.geometry.computeBoundingBox(), o.geometry.boundingBox.distanceToPoint(e) < 0.7)) { let p = o.parent, gun = false; while (p) { if (p === sp.mesh) gun = true; p = p.parent; } if (!gun) sp.ext.push(o); } }); }
       model.group.add(d.group);
     } else {
       const e = new THREE.Vector3().fromArray(model.eye);
-      for (const o of list) { const b = boxOf(o), s = b.getSize(_ie), dd = b.distanceToPoint(e); if (dd < 0.3 || (dd < 1.3 && Math.max(s.x, s.y, s.z) < 3)) inn.near.push(o); }
+      const ray = new THREE.Raycaster(e.clone().applyMatrix4(model.group.matrixWorld), new THREE.Vector3(0, 1, 0).transformDirection(model.group.matrixWorld), 0, 2.5);
+      for (const o of list) {
+        const b = boxOf(o), s = b.getSize(_ie), dd = b.distanceToPoint(e), mx = Math.max(s.x, s.y, s.z), mn = Math.min(s.x, s.y, s.z);
+        if (!o.isMesh) continue;
+        if (o.material.transparent) { if (dd < 2.5) inn.glass.push(o); continue; }
+        if ((dd < 0.45 && mx < 0.8) || (dd < 0.2 && mn < 0.2)) { inn.near.push(o); continue; }   // Pilot, Streben direkt vor dem Auge
+        // geschlossener Rumpf über dem Kopf: oberhalb der Brüstung aufschneiden, damit man hinaussieht
+        if (dd === 0 && mx > 3 && o.material.side === THREE.DoubleSide && ray.intersectObject(o, false).length) inn.clip.push(o);
+      }
       inn.dash = Interiors.dash(model, P.key); model.group.add(inn.dash);
     }
     return (model.inner = inn);
   }
   // st: '' außen, 'in' Innenraum, 'dash' Brett; show: Gruppen, die trotzdem sichtbar bleiben
-  function innerShow(st, show) {
+  const GLASS_IN = new THREE.MeshPhongMaterial({ color: 0xa9c4d4, emissive: 0x1a2630, specular: 0xffffff, shininess: 70, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide });
+  const FRAME_IN = new THREE.LineBasicMaterial({ color: 0x15181b });
+  function innerShow(st, show, extra) {
     const inn = model && model.inner; if (!inn) return;
-    const key = st + (show ? show.join(',') : '');
+    const key = st + (show ? show.join(',') : '') + (extra ? '#' + extra.length + (extra[0] ? extra[0].id : '') : '');
     if (inn.state === key) return;
     for (const o of inn.hidden) o.visible = o.userData.iv;
     inn.hidden.length = 0;
+    for (const q of inn.swapped) q[0].material = q[1];
+    inn.swapped.length = 0;
+    for (const l of inn.edges) l.visible = false;
     if (gear.parts.length) poseGear();
     const hideO = (o) => { o.userData.iv = o.visible; o.visible = false; inn.hidden.push(o); };
     if (inn.data) inn.data.group.visible = st === 'in';
     if (inn.dash) inn.dash.visible = st === 'dash';
     if (st === 'in') for (const g in inn.groups) { if (!show || !show.includes(g)) for (const o of inn.groups[g]) hideO(o); }
-    if (st === 'dash') for (const o of inn.near) hideO(o);
+    if (st === 'dash') {
+      for (const o of inn.near) hideO(o);
+      for (const o of inn.glass) {
+        inn.swapped.push([o, o.material]); o.material = GLASS_IN;
+        if (!o.userData.edge) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 38), FRAME_IN); o.add(l); o.userData.edge = l; inn.edges.push(l); }
+        o.userData.edge.visible = true;
+      }
+      for (const o of inn.clip) {
+        if (!o.userData.clipMat) { o.userData.clipMat = o.material.clone(); o.userData.clipMat.clippingPlanes = [inn.plane]; }
+        inn.swapped.push([o, o.material]); o.material = o.userData.clipMat;
+      }
+    }
+    if (extra) for (const o of extra) {   // Außenteile vor dem Schützen: halbdurchsichtig statt im Weg
+      const m = o.material; if (!m || m === GLASS_IN || Array.isArray(m)) continue;
+      if (!m.userData.ghost) { const gm = m.clone(); gm.transparent = true; gm.opacity = Math.min(m.opacity, 0.22); gm.depthWrite = false; m.userData.ghost = gm; }
+      inn.swapped.push([o, m]); o.material = m.userData.ghost;
+    }
     inn.state = key;
   }
   const canDismount = () => mode === 'flying' && !eat && Interiors.has(P.key) && (!P.onGround || P.speed < 3);
@@ -2409,7 +2446,7 @@
       const s = walk.sit; let yaw = walk.yaw, pit = walk.pitch;
       if (s) { _iv.fromArray(s.eye); if (s.type === 'gun') { yaw = s.yaw + walk.gy; pit = walk.gp; } else yaw = s.yaw + walk.yaw; }
       else _iv.set(walk.x, walk.y + Math.min(walk.eyeH, (walk.zone ? walk.zone.h : 2) - 0.14) + Math.sin(walk.bob) * 0.035, walk.z);
-      innerShow('in', s ? s.show : walk.zone && walk.zone.show);
+      innerShow('in', s ? s.show : walk.zone && walk.zone.show, s && s.ext);
       camera.position.copy(_iv).applyQuaternion(P.quat).add(P.pos);
       camera.quaternion.copy(P.quat).multiply(_iq.setFromEuler(_ieu.set(pit, yaw, 0, 'YXZ')));
     } else if (tgt) {
@@ -2431,7 +2468,7 @@
     } else if (fp && mode === 'flying') {
       laser.on = false; laser.act = false; model.group.visible = true;
       const inn = ensureInner(), pl = inn.data && inn.data.pilot;
-      if (pl) innerShow('in', pl.show); else innerShow('dash');
+      if (pl) innerShow('in', pl.show); else { innerShow('dash'); if (inn.clip.length) { model.group.updateMatrixWorld(); inn.plane.copy(inn.lplane).applyMatrix4(model.group.matrixWorld); } }
       camera.position.copy(_iv.fromArray(pl ? pl.eye : sp.eye)).applyQuaternion(P.quat).add(P.pos);
       camera.quaternion.copy(P.quat).multiply(_iq.setFromEuler(_ieu.set(look.p * 0.9, look.y, 0, 'YXZ')));
     } else if (cockpit) {
@@ -2453,9 +2490,11 @@
       const gh = World.heightAt(camera.position.x, camera.position.z) + 4;
       if (camera.position.y < gh) camera.position.y = gh;
     }
-    if (shake > 0) {
-      camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
-      camera.rotateZ((Math.random() - 0.5) * shake * 0.01);
+    // Wackeln: von innen nur als leichtes Drehen, sonst zittert das ganze Cockpit vor dem Auge
+    const inside = walk.on || (fp && mode === 'flying' && !tgt);
+    if (shake > 0.08 || (shake > 0 && !inside)) {
+      if (inside) { const k = Math.max(0, shake - 0.08) * 0.004; camera.rotateX((Math.random() - 0.5) * k); camera.rotateY((Math.random() - 0.5) * k); }
+      else { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; camera.rotateZ((Math.random() - 0.5) * shake * 0.01); }
     }
   }
   let snowVel = new THREE.Vector3();

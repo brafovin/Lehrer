@@ -15,6 +15,19 @@ const Interiors = (function () {
       : new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(o.em === undefined ? 0.42 : o.em), flatShading: true, fog: false, side: THREE.DoubleSide });
     return (MC[k] = m);
   }
+  // Glas: leichte Tönung mit Schlieren, Flecken und Kratzern, damit man die Scheibe als Scheibe erkennt
+  let GLM = null;
+  function glassMat() {
+    if (GLM) return GLM;
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = 'rgba(160,188,204,0.13)'; g.fillRect(0, 0, 256, 256);
+    let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 3; k++) { const x = rnd() * 256, gr = g.createLinearGradient(x, 0, x + 90, 256); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.09)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+    for (let k = 0; k < 140; k++) { const r = 1 + rnd() * 5, x = rnd() * 256, y = rnd() * 256, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(235,240,240,' + (0.06 + rnd() * 0.16) + ')'); gr.addColorStop(1, 'rgba(235,240,240,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    g.lineWidth = 1; for (let k = 0; k < 18; k++) { const x = rnd() * 256, y = rnd() * 256, a = rnd() * PI, l = 10 + rnd() * 50; g.strokeStyle = 'rgba(255,255,255,' + (0.1 + rnd() * 0.15) + ')'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return (GLM = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  }
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   // Stützstellen: gleichmäßig plus Zusatzkanten (Fensterränder)
   function brk(a, b, step, extra) {
@@ -41,7 +54,7 @@ const Interiors = (function () {
   const halfW = (sec) => (z, y) => { const s = sec(z), dy = y - s[3], r = dy > 0 ? s[1] : s[2]; return s[0] * Math.sqrt(Math.max(0, 1 - (dy / r) * (dy / r))); };
 
   function Builder() {
-    const parts = new Map(), dyn = new THREE.Group();
+    const parts = new Map(), dyn = new THREE.Group(), gpos = [], guv = [];
     const R = { zones: [], spots: [], dyn };
     const push = (geo, m) => { const g = geo.index ? geo.toNonIndexed() : geo; if (!parts.has(m)) parts.set(m, []); parts.get(m).push(g.attributes.position.array); };
     R.geo = (geo, c, o, x, y, z, rx, ry, rz, sx, sy, sz) => {
@@ -76,6 +89,17 @@ const Interiors = (function () {
     R.ring = (sec, z, th, c, k) => { const s = sec(z); k = k || 0.985; return R.geo(new THREE.TorusGeometry(1, th, 3, 24), c, {}, 0, s[3], z, 0, 0, 0, s[0] * k, (s[1] + s[2]) / 2 * k, 1); };
     // Ellipsenscheibe quer zur Flugrichtung (Schott)
     R.disc = (sec, z, c, k) => { const s = sec(z); k = k || 1; return R.geo(new THREE.CylinderGeometry(1, 1, 0.06, 20), c, {}, 0, s[3], z, PI / 2, 0, 0, s[0] * k, 1, (s[1] + s[2]) / 2 * k); };
+    // Scheibe als Viereck a-b-c-d (a→b Breite, a→c Höhe), UV in Metern
+    R.gquad = (a, bq, c, d) => {
+      const L = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) * 0.45, u = L(a, bq), w = L(a, c), o = (a[0] * 0.3 + a[2] * 0.3) % 1;
+      gpos.push(...a, ...c, ...bq, ...bq, ...c, ...d); guv.push(o, o, o, o + w, o + u, o, o + u, o, o, o + w, o + u, o + w); return R;
+    };
+    // Glas in den Fensterlöchern einer Schale
+    R.glass = (sec, zs, as, inHole) => {
+      const P = (z, a) => { const s = sec(z), sn = Math.sin(a); return [s[0] * Math.cos(a) * 0.995, s[3] + (sn > 0 ? s[1] : s[2]) * sn * 0.995, z]; };
+      for (let i = 0; i < zs.length - 1; i++) for (let j = 0; j < as.length - 1; j++) if (inHole((zs[i] + zs[i + 1]) / 2, (as[j] + as[j + 1]) / 2)) R.gquad(P(zs[i], as[j]), P(zs[i + 1], as[j]), P(zs[i], as[j + 1]), P(zs[i + 1], as[j + 1]));
+      return R;
+    };
     R.zone = (x0, x1, z0, z1, y0, y1, h, extra) => { R.zones.push(Object.assign({ x0, x1, z0, z1, y0, y1: y1 === undefined ? y0 : y1, h: h || 2.6 }, extra || {})); return R; };
     // Gang entlang z in Stücken, Boden folgt fy(z)
     R.run = (x0, x1, za, zb, fy, fh, step, extra) => {
@@ -122,6 +146,7 @@ const Interiors = (function () {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(all, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
         const me = new THREE.Mesh(g, m); if (m.transparent) me.renderOrder = 3; grp.add(me);
       }
+      if (gpos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(gpos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(guv, 2)); g.computeBoundingSphere(); const me = new THREE.Mesh(g, glassMat()); me.renderOrder = 4; grp.add(me); }
       grp.add(dyn); grp.visible = false; R.group = grp; return R;
     };
     return R;
@@ -138,6 +163,7 @@ const Interiors = (function () {
     const W = [[-12.95, -11.4, 0.18, PI - 0.18], ...both(-11.3, -10.72, 0.22, 0.55)];
     for (let i = 0; i < 17; i++) { const z0 = -8.42 + i * 1.02; W.push(...both(z0, z0 + 0.42, 0.14, 0.43)); }
     b.tube(sec, brk(-12.95, 10.6, 0.7, edgesZ(W)), abrk(28, edgesA(W)), holes(W), WALL);
+    b.glass(sec, brk(-12.95, 10.6, 0.7, edgesZ(W)), abrk(28, edgesA(W)), holes(W));
     b.disc(sec, 10.6, WALL2); b.box(0.8, 1.9, 0.05, GREY, 0, FL + 0.95, 10.55);
     // Boden, Teppich, Gepäckfächer, Licht
     b.box(2 * hw(0, FL) - 0.04, 0.08, 21.0, FLOOR, 0, FL - 0.04, -0.15);
@@ -192,6 +218,7 @@ const Interiors = (function () {
     const W = [[-10.35, -8.35, -0.5, PI + 0.5], [-7.7, -6.1, 0.55, PI - 0.55], ...both(-6.9, -5.75, 0.12, 0.55), [-5.35, -3.85, 1.1, PI - 1.1],
       ...both(-1.6, -1.0, 0.05, 0.35), [-0.45, 0.6, 1.2, PI - 1.2], ...both(3.55, 4.85, -0.12, 0.62), [11.95, 12.95, -0.4, PI + 0.4]];
     b.tube(sec, brk(-10.3, 12.9, 0.45, edgesZ(W)), abrk(26, edgesA(W)), holes(W), SKIN);
+    b.glass(sec, brk(-10.3, 12.9, 0.45, edgesZ(W)), abrk(26, edgesA(W)), holes(W.filter((w) => !(w[0] > -5.5 && w[1] < -3.8) && !(w[0] > 3.5 && w[1] < 4.9))));   // Turmluke und Rumpfschützen bleiben offen
     for (let z = -5.8; z < 11.5; z += 0.85) b.ring(sec, z, 0.03, FRAME);
     // Böden
     const fl = (za, zb, k) => b.slab(za, fy(za), zb, fy(zb), -(Math.min(hw(za, fy(za)), hw(zb, fy(zb))) * (k || 1)), Math.min(hw(za, fy(za)), hw(zb, fy(zb))) * (k || 1), WOOD);
@@ -209,7 +236,7 @@ const Interiors = (function () {
     // Cockpit auf Podest
     for (const sx of [-1, 1]) { b.box(0.75, 0.6, 1.2, DARK, sx * 0.62, -0.6, -6.5); b.seat(sx * 0.6, -0.3, -6.4, 0, 0x6b4a32, null, { h: 0.42 }); b.box(0.36, 0.06, 0.06, DARK, sx * 0.6, 0.48, -6.98); b.box(0.06, 0.06, 0.5, DARK, sx * 0.6, 0.35, -7.15, -0.5, 0, 0); }
     b.box(2.6, 0.5, 0.4, DARK, 0, 0.55, -7.45);
-    for (let k = 0; k < 12; k++) b.cyl(0.045, 0.045, 0.02, 10, 0xd8d2b8, -1.0 + (k % 6) * 0.4, 0.5 + Math.floor(k / 6) * 0.18, -7.24, PI / 2, 0, 0, { basic: true });
+    for (let k = 0; k < 12; k++) { const gx = -1.0 + (k % 6) * 0.4, gy = 0.5 + Math.floor(k / 6) * 0.18; b.cyl(0.038, 0.038, 0.02, 10, 0x8f8a76, gx, gy, -7.245, PI / 2, 0, 0, { basic: true }); b.cyl(0.031, 0.031, 0.02, 10, 0x15181a, gx, gy, -7.235, PI / 2, 0, 0, { basic: true }); b.box(0.004, 0.026, 0.01, 0xe8dfc0, gx, gy, -7.224, 0, 0, k * 1.7, { basic: true }); }
     b.box(0.3, 0.4, 0.5, DARK, 0, 0.0, -6.95);
     const pilot = b.spot({ type: 'pilot', x: -0.6, y: -0.3, z: -6.4, eye: [-0.6, 0.95, -6.45], yaw: 0, label: 'Take the controls' });
     b.spot({ type: 'seat', x: 0.6, y: -0.3, z: -6.4, eye: [0.6, 0.95, -6.45], yaw: 0, label: 'Sit in the co-pilot seat' });
@@ -229,7 +256,7 @@ const Interiors = (function () {
     for (let z = -8.5; z < 11; z += 3) b.box(0.15, 0.06, 0.3, LAMP, 0, top(z) - 0.08, z, 0, 0, 0, { basic: true });
     // Geschützstände
     const G = (o) => b.spot(Object.assign({ type: 'gun', wpn: 'mg', mesh: b.gun(o.kind || 'twin') }, o));
-    G({ x: 0, y: fy(-9.2), z: -9.2, eye: [0, -0.5, -9.75], yaw: 0, yawR: 0.8, p0: -0.9, p1: 0.25, label: 'Man the chin turret' });
+    G({ x: 0, y: fy(-9.2), z: -9.2, eye: [0, -1.35, -9.45], yaw: 0, yawR: 1.0, p0: -1.1, p1: 0.25, label: 'Man the chin turret' });
     G({ x: 0, y: -0.9, z: -4.6, eye: [0, 1.88, -4.6], yaw: 0, yawR: PI, p0: -0.08, p1: 1.35, label: 'Man the top turret' });
     G({ x: 0, y: -0.9, z: 1.6, eye: [0, -2.05, 1.55], yaw: 0, yawR: PI, p0: -1.5, p1: 0.1, label: 'Climb into the ball turret' });
     G({ x: -0.75, y: fy(4.2), z: 4.2, eye: [-1.15, 0.5, 4.2], yaw: PI / 2, yawR: 1.1, p0: -0.8, p1: 0.75, kind: 'single', label: 'Man the left waist gun' });
@@ -263,6 +290,7 @@ const Interiors = (function () {
     const W = [[-16.25, -14.0, 0.3, PI - 0.3], ...both(-14.0, -12.85, 0.08, 0.6), [-9.95, -8.85, PI - 0.25, PI + 0.38], [2.25, 3.45, PI - 0.22, PI + 0.3], [5.55, 6.95, PI - 0.22, PI + 0.38]];
     for (const z of [-7.5, -3.5, 0.5, 4.5]) W.push([z - 0.22, z + 0.22, 0.1, 0.32]);
     b.tube(sec, brk(-16.2, 13.2, 0.6, edgesZ(W)), abrk(28, edgesA(W)), holes(W), SKIN);
+    b.glass(sec, brk(-16.2, 13.2, 0.6, edgesZ(W)), abrk(28, edgesA(W)), holes(W.filter((w) => w[3] < 2)));   // Geschützpforten links bleiben offen
     b.disc(sec, 13.2, FRAME);
     for (let z = -11.5; z < 12.5; z += 1.5) b.ring(sec, z, 0.04, FRAME);
     // Flugdeck, Stufen, Frachtboden, Rampe
@@ -320,6 +348,7 @@ const Interiors = (function () {
     for (let k = 0; k < 9; k++) { const z = -27 + k * 2.2; W.push(...both(z - 0.22, z + 0.22, 0.7, 0.88)); }
     for (const z of [-2, 1.5, 5, 8.5, 12]) W.push(...both(z - 0.18, z + 0.18, 0.2, 0.33));
     b.tube(sec, brk(-35.8, 33, 1.0, edgesZ(W)), abrk(32, edgesA(W)), holes(W), SKIN);
+    b.glass(sec, brk(-35.8, 33, 1.0, edgesZ(W)), abrk(32, edgesA(W)), holes(W));
     b.disc(sec, 30, FRAME, 0.98);
     for (let z = -30; z < 29; z += 3) b.ring(sec, z, 0.035, FRAME);
     // Unterer Frachtraum
@@ -407,8 +436,8 @@ const Interiors = (function () {
     const v = [];
     for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
       const xm = (xs[i] + xs[i + 1]) / 2, zm = (zs[j] + zs[j + 1]) / 2;
-      if (WIN.some((w) => xm > w[0] && xm < w[1] && zm > w[2] && zm < w[3])) continue;
       const P = (x, z) => [x, ceil(x, z), z], a = P(xs[i], zs[j]), bb = P(xs[i + 1], zs[j]), c = P(xs[i], zs[j + 1]), d = P(xs[i + 1], zs[j + 1]);
+      if (WIN.some((w) => xm > w[0] && xm < w[1] && zm > w[2] && zm < w[3])) { const G = (q) => [q[0], q[1] + 0.1, q[2]]; b.gquad(G(a), G(bb), G(c), G(d)); continue; }
       v.push(...a, ...c, ...bb, ...bb, ...c, ...d);
     }
     b.raw(v, WALL);
@@ -457,6 +486,7 @@ const Interiors = (function () {
     const W = [...both(-23.2, -20.8, -1.13, -0.78), [-60.8, -59.2, -1.56, -1.46], [-32.9, -30.7, 1.46, 1.56]];
     for (let k = 0; k < 17; k++) { const z0 = -40.6 + k * 2.1; W.push(...both(z0, z0 + 1.5, -1.13, -0.92)); }
     b.tube(sec, brk(-96, 92, 4, edgesZ(W).concat([-80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80])), abrk(36, edgesA(W)), holes(W), ENV);
+    b.glass(sec, brk(-96, 92, 4, edgesZ(W).concat([-80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80])), abrk(36, edgesA(W)), holes(W.filter((w) => w[0] > -41 && w[1] < -4 && w[1] - w[0] < 1.6)));   // Promenadenfenster
     b.cyl(rAt(-96) * IR, rAt(-96) * IR, 0.1, 18, FRAME, 0, 0, -96, PI / 2, 0, 0);
     b.geo(new THREE.RingGeometry(2.25, rAt(92) * IR + 1.5, 20), FRAME, {}, 0, -1.2, 92);
     for (const z of [-80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80]) b.geo(new THREE.TorusGeometry(1, 0.012, 4, 36), FRAME, {}, 0, 0, z, 0, 0, 0, rAt(z) * 0.955, rAt(z) * 0.955, 1);
@@ -466,7 +496,7 @@ const Interiors = (function () {
       const a = FR[i] + 0.8, c = FR[i + 1] - 0.8, cs = (z) => { const e = Math.sqrt(Math.max(0.06, Math.min(1, (z - a) / 3, (c - z) / 3))), r = Math.max(0.8, rAt(z) * 0.76 * e); return [r, r, r, 5.2]; };
       b.tube(cs, brk(a, c, 2, []), abrk(14), null, i % 2 ? CELL : 0xb5ac9b, { em: 0.3 });
       for (let z = a + 3; z < c - 2; z += 3.2) { const q = cs(z); b.geo(new THREE.TorusGeometry(1, 0.05, 3, 20), 0x7a7264, {}, 0, q[3], z, 0, 0, 0, q[0] * 1.01, q[0] * 1.01, 1); }
-      b.tube((z) => { const s = cs(z); return [s[0] * 1.002, s[1] * 1.002, s[2] * 1.002, s[3]]; }, brk(a, c, 2, []), brk(-0.05, 0.05, 0.1), null, 0x8a8273);
+      for (const ang of [0, PI / 4, PI / 2, 3 * PI / 4, PI, 5 * PI / 4, -PI / 4]) b.tube((z) => { const s = cs(z); return [s[0] * 1.004, s[1] * 1.004, s[2] * 1.004, s[3]]; }, brk(a, c, 2, []), [ang - 0.035, ang + 0.035], null, 0x7a7264);   // Haltegurte
     }
     // Kiel-Laufgang mit Geländer und Lampen
     for (let z = -88; z < 92; z += 4) {
@@ -486,6 +516,8 @@ const Interiors = (function () {
       for (let z = G0; z <= G1 + 0.01; z += 1.38) b.box(0.1, WT - WB, 0.08, CAR, sx * GW, (WT + WB) / 2, z);
     }
     b.box(2 * GW, WB - GF, 0.08, CAR, 0, (WB + GF) / 2, G0); b.box(2 * GW, GC - WT, 0.08, CAR, 0, (GC + WT) / 2, G0);
+    for (const sx of [-1, 1]) b.gquad([sx * GW, WB, G0], [sx * GW, WB, G1], [sx * GW, WT, G0], [sx * GW, WT, G1]);
+    b.gquad([-GW, WB, G0], [GW, WB, G0], [-GW, WT, G0], [GW, WT, G0]);
     for (let x = -GW; x <= GW + 0.01; x += 0.82) b.box(0.08, WT - WB, 0.1, CAR, x, (WT + WB) / 2, G0);
     b.box(2 * GW, GC - GF, 0.08, CAR, 0, (GC + GF) / 2, G1);
     b.box(2 * GW, 0.25, 0.25, WOOD, 0, WB - 0.12, G0 + 0.15);
@@ -524,12 +556,12 @@ const Interiors = (function () {
     b.box(1.55, 1.0, 1.6, 0x2b1d14, 2.4, DK + 0.5, -40.2); b.box(1.5, 0.06, 0.4, 0xe8e0c8, 2.4, DK + 0.95, -39.5, 0, 0, 0, { basic: true });
     b.seat(2.4, DK, -38.85, 0, 0x2b1d14, 'Sit at the piano', { h: 0.45, noHead: true, noArm: true });
     for (const sx of [-1, 1]) { b.box(1.0, 0.05, 5.6, 0xe8e0c8, sx * 4.6, DK + 0.75, -9.0); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) b.seat(sx * 4.6 + s * 0.85, DK, -11.1 + k * 1.4, s * PI / 2, RED, k % 2 ? null : 'Sit at the table', { h: 0.42 }); }
-    b.zone(-9.0, -3.7, -41.6, -4.4, DK, DK, 4.0); b.zone(3.7, 9.0, -41.6, -4.4, DK, DK, 4.0);
-    b.zone(-9.0, 9.0, -41.6, -30.3, DK, DK, 4.0); b.zone(-9.0, 9.0, -13.7, -4.4, DK, DK, 4.0);
+    b.zone(-8.5, -3.7, -41.6, -4.4, DK, DK, 4.0); b.zone(3.7, 8.5, -41.6, -4.4, DK, DK, 4.0);
+    b.zone(-8.5, 8.5, -41.6, -30.3, DK, DK, 4.0); b.zone(-8.5, 8.5, -13.7, -4.4, DK, DK, 4.0);
     // Gänge zu den Seitenständen
     for (const sx of [-1, 1]) {
       b.box(2.9, 0.1, 1.8, WOOD, sx * 10.35, DK - 0.05, -22); b.box(2.5, 0.1, 5.6, 0x4a4f55, sx * 13.0, -17.22, -22);
-      b.zone(sx > 0 ? 8.9 : -11.8, sx > 0 ? 11.8 : -8.9, -22.8, -21.2, DK, DK, 3.0);
+      b.zone(sx > 0 ? 8.4 : -11.8, sx > 0 ? 11.8 : -8.4, -22.8, -21.2, DK, DK, 3.0);
       b.zone(sx > 0 ? 11.8 : -14.0, sx > 0 ? 14.0 : -11.8, -24.6, -19.4, -17.17, -17.17, 4.6);
       b.spot({ type: 'gun', wpn: 'mg', mesh: b.gun('twin'), x: sx * 13.0, y: -17.17, z: -22, eye: [sx * 24.4, -13.3, -22], yaw: -sx * PI / 2, yawR: 1.2, p0: -0.8, p1: 0.6, show: ['env'], label: 'Man the ' + (sx < 0 ? 'left' : 'right') + ' gun station' });
     }
@@ -567,6 +599,45 @@ const Interiors = (function () {
       b.box(3.2, 0.1, 3.4, 0x4a4f55, 0, TY - 0.05, -29.8); for (const sx of [-1, 1]) b.beam([sx * 1.6, TY, -31.5], [sx * 1.6, TY + 1.0, -31.5], 0.05, METAL);
       b.zone(-1.6, 1.6, LZ1, -28.4, TY, TY, 6, { show: ['env'] });
       b.spot({ type: 'gun', wpn: 'mg', mesh: b.gun('twin'), x: 0, y: TY, z: -30.0, eye: [0, TY + 2.1, -31.4], yaw: 0, yawR: PI, p0: -0.35, p1: 1.35, show: ['env'], label: 'Man the dorsal gun' }); }
+    // --- Ausstattung: Passagierdeck ---
+    const PAN = 0x4a3324, RUG = 0x5e2420, GOLD = 0xc9a45a, LEAF = 0x3c5a32;
+    b.box(1.2, 0.02, D1 - D0 - 0.6, RUG, 0, DK + 0.01, (D0 + D1) / 2);   // Läufer im Mittelgang
+    for (const [x0, x1, z0, z1] of [[-6.6, 6.6, -40.8, -31.2], [-6.6, 6.6, -12.9, -5.2]]) { b.box(x1 - x0, 0.02, z1 - z0, RUG, (x0 + x1) / 2, DK + 0.012, (z0 + z1) / 2); b.box(x1 - x0 - 0.5, 0.022, z1 - z0 - 0.5, 0x7a3a2c, (x0 + x1) / 2, DK + 0.014, (z0 + z1) / 2); }
+    for (const sx of [-1, 1]) {
+      for (const x of [sx * 0.735, sx * 3.615]) {   // Wandvertäfelung, Handlauf, Leuchten an den Kabinenblöcken
+        b.box(0.02, 0.95, 16, PAN, x, DK + 0.475, -22); b.box(0.035, 0.05, 16, GOLD, x, DK + 0.98, -22); b.box(0.02, 0.08, 16, PAN, x, DC - 0.6, -22);
+        for (let z = -29.2; z < -14; z += 2.6) { b.box(0.06, 0.06, 0.06, GOLD, x + (x > 0 ? 0 : 0) + Math.sign(x) * (Math.abs(x) < 1 ? -0.04 : 0.04), DK + 1.0, z + 0.3); b.box(0.05, 0.12, 0.2, GOLD, x + Math.sign(x) * (Math.abs(x) < 1 ? -0.035 : 0.035), DK + 2.15, z); }
+        for (let z = -27.9; z < -14; z += 2.6) { b.box(0.07, 0.2, 0.14, GOLD, x + Math.sign(x) * (Math.abs(x) < 1 ? -0.05 : 0.05), DK + 1.75, z); b.box(0.09, 0.14, 0.1, LAMP, x + Math.sign(x) * (Math.abs(x) < 1 ? -0.1 : 0.1), DK + 1.9, z, 0, 0, 0, { basic: true }); }
+      }
+      // Geländer an den Promenadenfenstern
+      for (const [z0, z1] of [[-41.4, -22.9], [-21.1, -4.6]]) { b.beam([sx * 8.7, DK + 1.0, z0], [sx * 8.7, DK + 1.0, z1], 0.05, BRASS); b.beam([sx * 8.7, DK + 0.5, z0], [sx * 8.7, DK + 0.5, z1], 0.03, BRASS); for (let z = z0; z <= z1 + 0.01; z += (z1 - z0) / 6) b.beam([sx * 8.7, DK, z], [sx * 8.7, DK + 1.0, z], 0.035, BRASS); }
+      // Topfpalmen und Sessel
+      for (const z of [-41.2, -30.8, -13.4, -4.8]) { const x = sx * 7.9; b.cyl(0.22, 0.17, 0.45, 8, 0x6a4a30, x, DK + 0.22, z); for (let k = 0; k < 5; k++) b.box(0.08, 0.04, 0.85, LEAF, x + Math.cos(k * 1.26) * 0.25, DK + 0.85 + (k % 2) * 0.12, z + Math.sin(k * 1.26) * 0.25, 0.5 * (k % 2 ? 1 : -1), k * 1.26, 0); b.cyl(0.03, 0.03, 0.5, 5, 0x4a3a28, x, DK + 0.65, z); }
+      b.seat(sx * 7.6, DK, -35.6, sx < 0 ? -PI / 2 : PI / 2, RED, 'Sit in the armchair', { h: 0.42, noHead: true });
+      b.seat(sx * 7.6, DK, -34.2, sx < 0 ? -PI / 2 : PI / 2, RED, null, { h: 0.42, noHead: true });
+      b.cyl(0.3, 0.3, 0.04, 10, WOOD, sx * 6.7, DK + 0.55, -34.9); b.cyl(0.04, 0.04, 0.55, 6, DARK, sx * 6.7, DK + 0.27, -34.9);
+    }
+    for (const sx of [-1, 1]) for (const [z, f] of [[-30.02, -1], [-13.98, 1]]) {   // Stirnseiten der Kabinenblöcke
+      const x = sx * 2.175; b.box(2.85, 0.95, 0.02, PAN, x, DK + 0.475, z); b.box(2.85, 0.05, 0.035, GOLD, x, DK + 0.98, z);
+      b.box(1.3, 0.9, 0.03, 0x2b1d14, x, DK + 1.75, z + f * 0.01); b.box(1.15, 0.75, 0.02, sx > 0 ? 0x5a6a7a : 0x7a6a4a, x, DK + 1.75, z + f * 0.025, 0, 0, 0, { basic: true });
+      for (const dx of [-1.0, 1.0]) b.box(0.09, 0.14, 0.1, LAMP, x + dx, DK + 1.85, z + f * 0.06, 0, 0, 0, { basic: true });
+    }
+    for (let z = D0 + 1.5; z < D1; z += 3) b.box(17.6, 0.14, 0.18, PAN, 0, DC - 0.07, z);   // Deckenbalken
+    for (const x of [-6.5, -2, 2, 6.5]) for (let z = D0 + 2; z < D1; z += 3) b.cyl(0.32, 0.12, 0.14, 10, GOLD, x, DC - 0.1, z);   // Lampenschirme
+    b.box(2.6, 1.3, 0.06, 0x2b1d14, 0, DK + 1.6, D0 + 0.08); b.box(2.4, 1.1, 0.03, 0x8a7a5a, 0, DK + 1.6, D0 + 0.12, 0, 0, 0, { basic: true });   // Gemälde
+    b.box(1.2, 1.0, 0.5, PAN, -2.6, DK + 0.5, D1 - 0.35); b.box(1.25, 0.05, 0.55, 0xe8e0c8, -2.6, DK + 1.02, D1 - 0.35); for (let k = 0; k < 5; k++) b.cyl(0.04, 0.04, 0.24, 6, k % 2 ? 0x6a8a5a : 0x8a5a3a, -3.0 + k * 0.2, DK + 1.17, D1 - 0.4);   // Bar
+    // --- Kiel: Treibstoff- und Ballasttanks, Frachtnetze, Lampenschirme ---
+    for (const z of [-84, -76, -52, 36, 44, 52, 60, 68]) for (const sx of [-1, 1]) {
+      const y = yk(z) + 1.0, fuel = z < 0;
+      b.cylZ(0.55, 3.2, 12, fuel ? 0x6a6a5a : 0x5a6a70, sx * 1.75, y, z); for (const dz of [-1.2, 1.2]) b.cylZ(0.58, 0.08, 12, METAL, sx * 1.75, y, z + dz);
+      b.box(0.1, 0.5, 0.1, METAL, sx * 1.75, y - 0.7, z - 1.2); b.box(0.1, 0.5, 0.1, METAL, sx * 1.75, y - 0.7, z + 1.2);
+      b.box(0.02, 0.06, 0.6, fuel ? 0xb83a2a : 0xe8e0c8, sx * (1.75 - 0.56), y + 0.1, z, 0, 0, 0, { basic: true });
+    }
+    for (const z of [-68, -60, 72, 80]) { const y = yk(z); for (const sx of [-1, 1]) { b.box(0.9, 0.7, 0.9, WOOD, sx * 1.55, y + 0.35, z); b.box(0.7, 0.5, 0.7, 0x8a7a5a, sx * 1.5, y + 0.95, z + 0.1, 0, 0.4, 0); b.sph(0.35, 0x8a8070, sx * 1.55, y + 0.3, z + 1.0, 1, 0.7, 1.2); } }
+    for (let z = -88; z < 92; z += 8) { if (z >= -44 && z < 32) continue; b.cyl(0.08, 0.3, 0.18, 8, DARK, 0, yk(z + 2) + 2.75, z + 2); b.beam([0, yk(z + 2) + 2.84, z + 2], [0, yk(z + 2) + 3.6, z + 2], 0.02, METAL); }
+    // --- Messe der Mannschaft ---
+    { const y = yk(28); b.box(0.6, 0.9, 0.6, DARK, -3.8, y + 0.45, 29.4); b.cyl(0.12, 0.12, 0.22, 8, 0xb0b4b6, -3.8, y + 1.0, 29.4); b.box(1.2, 0.8, 0.03, 0x6b5a44, 0, y + 1.55, 29.94); for (let k = 0; k < 5; k++) b.box(0.18, 0.24, 0.01, 0xe8e0c8, -0.45 + k * 0.22, y + 1.55 + (k % 2) * 0.1, 29.92, 0, 0, (k - 2) * 0.08, { basic: true });
+      for (const sx of [-1, 1]) b.beam([sx * 3.9, y + CH - 0.2, 26.2], [sx * 3.9, y + CH - 0.25, 29.8], 0.06, 0x8a6a4a); }
     const r = b.done();
     const hide = (c, o) => {
       if (anc(o, 'fig')) return 'fig';
@@ -578,7 +649,85 @@ const Interiors = (function () {
     return Object.assign(r, { pilot, start: { x: 0, y: GF, z: -71.2, yaw: PI }, hide });
   }
 
-  const BUILDERS = { courier, bomber, gunship, galaxy, b2, airship };
+
+  /* ================= Huey UH-1: Cockpit, offene Kabine, Tür-MGs ================= */
+  function huey() {
+    const b = Builder();
+    const CAB = [[-3.9, 0.3, 0.28, 0.28, -0.25], [-3.65, 0.82, 0.8, 0.72, -0.12], [-3.25, 1.08, 1.04, 0.95, -0.02], [-2.65, 1.22, 1.18, 1.05, 0.02], [-1.6, 1.27, 1.22, 1.1, 0.02],
+      [1.6, 1.27, 1.22, 1.1, 0.02], [2.4, 1.17, 1.15, 0.95, 0.06], [3.1, 0.9, 0.95, 0.7, 0.16]];
+    const sec = secST(CAB, 0.94), hw = halfW(sec), FL = -0.92, top = (z) => { const s = sec(z); return s[3] + s[1]; };
+    const SKIN = 0x5b6450, DARK = 0x1f2326, FLOOR = 0x3c4136, RED = 0x6b2f28, METAL = 0x6a7279, LAMP = 0xffe0b0, GRN = 0x2f7a4c;
+    const aY = (y) => { const s = sec(-1), d = y - s[3]; return Math.asin(Math.max(-1, Math.min(1, d / (d > 0 ? s[1] : s[2])))); };
+    const side = (z0, z1, y0, y1) => both(z0, z1, aY(y0), aY(y1));
+    const GL = [[-3.78, -2.7, 0.3, PI - 0.3], [-3.72, -3.05, PI + 0.55, A1], [-3.72, -3.05, A0, -0.55], [-2.7, -1.75, 1.15, PI - 1.15],
+      ...side(-2.55, -1.3, 0.05, 0.92), ...side(-2.35, -1.6, -0.75, -0.1), ...side(1.6, 2.1, 0.15, 0.75)];
+    const DOOR = side(-0.85, 1.45, -1.0, 0.98), W = GL.concat(DOOR);
+    const zs = brk(-3.75, 2.35, 0.3, edgesZ(W)), as = abrk(28, edgesA(W));
+    b.tube(sec, zs, as, holes(W), SKIN); b.glass(sec, zs, as, holes(GL));
+    b.disc(sec, 2.35, 0x4a5240, 0.99);
+    b.box(2 * hw(-1, FL) - 0.05, 0.06, 6.0, FLOOR, 0, FL - 0.03, -0.7);
+    for (let x = -0.9; x <= 0.91; x += 0.45) b.box(0.04, 0.012, 3.0, DARK, x, FL + 0.006, 0.5);
+    // Cockpit
+    b.box(1.8, 0.42, 0.22, DARK, 0, -0.27, -2.85); b.box(1.9, 0.05, 0.4, DARK, 0, -0.04, -2.92);
+    for (let k = 0; k < 10; k++) { const gx = -0.8 + (k % 5) * 0.4, gy = -0.36 + Math.floor(k / 5) * 0.16; b.cyl(0.034, 0.034, 0.02, 10, 0x8f8a76, gx, gy, -2.735, PI / 2, 0, 0, { basic: true }); b.cyl(0.027, 0.027, 0.02, 10, 0x15181a, gx, gy, -2.725, PI / 2, 0, 0, { basic: true }); b.box(0.004, 0.022, 0.01, 0xe8dfc0, gx, gy, -2.714, 0, 0, k * 1.7, { basic: true }); }
+    b.box(0.3, 0.55, 0.8, DARK, 0, FL + 0.27, -2.3); for (let k = 0; k < 3; k++) b.box(0.2, 0.08, 0.02, k ? GRN : 0x8a6a22, 0, FL + 0.4 + k * 0.1, -1.9, 0, 0, 0, { basic: true });
+    for (const sx of [-1, 1]) {
+      b.seat(sx * 0.55, FL, -2.0, 0, 0x4a4f44, null, { h: 0.45 });
+      b.box(0.05, 0.6, 0.05, DARK, sx * 0.55, FL + 0.4, -2.45, 0.25, 0, 0); b.box(0.04, 0.04, 0.5, DARK, sx * 0.85, FL + 0.35, -2.05, -0.35, 0, 0);
+    }
+    const pilot = b.spot({ type: 'pilot', x: 0.55, y: FL, z: -2.0, eye: [0.55, FL + 1.24, -2.05], yaw: 0, label: 'Take the controls' });
+    b.spot({ type: 'seat', x: -0.55, y: FL, z: -2.0, eye: [-0.55, FL + 1.24, -2.05], yaw: 0, label: 'Sit in the co-pilot seat' });
+    // Kabine: Bank an der Rückwand, Netze, Kisten, Lampe
+    for (const x of [-0.9, -0.3, 0.3, 0.9]) b.seat(x, FL, 2.05, 0, RED, Math.abs(x) < 0.5 ? 'Sit down' : null, { h: 0.42, noHead: true, noArm: true });
+    b.box(2.2, 0.6, 0.04, 0x4a4f30, 0, FL + 1.1, 2.3);
+    for (const [x, z] of [[-0.6, 1.05], [0.55, 1.2]]) b.box(0.55, 0.4, 0.45, 0x4d5536, x, FL + 0.2, z);
+    b.box(0.25, 0.03, 0.25, LAMP, 0, top(0) - 0.05, 0, 0, 0, 0, { basic: true }); b.box(0.12, 0.03, 0.12, 0xb83a2a, 0, top(-1.6) - 0.05, -1.6, 0, 0, 0, { basic: true });
+    for (const sx of [-1, 1]) b.box(0.06, 0.06, 2.6, DARK, sx * (hw(0.3, 0.95) - 0.05), 0.95, 0.3);
+    // Tür-MGs auf Lafette
+    for (const sx of [-1, 1]) {
+      b.box(0.06, 0.85, 0.06, DARK, sx * 1.05, FL + 0.42, -0.45);
+      b.spot({ type: 'gun', wpn: 'mg', mesh: b.gun('single'), x: sx * 0.75, y: FL, z: -0.45, eye: [sx * 1.0, FL + 1.32, -0.25], yaw: -sx * PI / 2, yawR: 1.25, p0: -1.0, p1: 0.45, label: 'Man the ' + (sx < 0 ? 'left' : 'right') + ' door gun' });
+    }
+    b.zone(-1.0, 1.0, -1.55, 1.85, FL, FL, 2.0);
+    b.zone(-0.24, 0.24, -2.5, -1.5, FL, FL, 1.9);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: FL, z: 0.6, yaw: 0 }, hide: (c) => inBox(c, -1.35, 1.35, -1.25, 1.3, -3.95, 2.5) ? 'hull' : null });
+  }
+
+  /* ================= Shade SH-60: Kampfkabine mit Rotlicht ================= */
+  function blackhawk() {
+    const b = Builder();
+    const ST = [[-6.5, 0.6, 0.34, 0.42, -0.34], [-5.6, 0.86, 0.6, 0.58, -0.26], [-4.6, 1.1, 1.02, 0.74, -0.14], [-3.4, 1.3, 1.38, 0.88, -0.04], [-1.6, 1.42, 1.5, 0.96, 0], [1.2, 1.42, 1.46, 0.96, 0.02],
+      [2.7, 1.22, 1.28, 0.76, 0.1], [4.0, 0.78, 0.9, 0.42, 0.26]];
+    const sec = secST(ST, 0.95), hw = halfW(sec), FL = -0.84, top = (z) => { const s = sec(z); return s[3] + s[1]; };
+    const SKIN = 0x3a4047, DARK = 0x16181b, FLOOR = 0x2a2e33, RED = 0xff3a2a, SEAT = 0x3c3a36, METAL = 0x575e66, GRN = 0x2f7a4c, BLUE = 0x1d4a6e;
+    const aY = (y) => { const s = sec(-1), d = y - s[3]; return Math.asin(Math.max(-1, Math.min(1, d / (d > 0 ? s[1] : s[2])))); };
+    const GL = [[-5.55, -2.4, 0.32, PI - 0.32], ...both(-1.9, -0.6, aY(0.2), aY(0.75))];
+    const zs = brk(-5.6, 2.6, 0.35, edgesZ(GL)), as = abrk(28, edgesA(GL));
+    b.tube(sec, zs, as, holes(GL), SKIN); b.glass(sec, zs, as, holes(GL));
+    b.disc(sec, -5.6, DARK, 0.99); b.disc(sec, 2.6, 0x30353b, 0.99);
+    b.box(2 * hw(-1, FL) - 0.05, 0.06, 7.6, FLOOR, 0, FL - 0.03, -1.6);
+    for (let z = -2.0; z < 2.5; z += 0.6) b.box(2 * hw(z, FL) - 0.1, 0.012, 0.04, DARK, 0, FL + 0.006, z);
+    // Cockpit nebeneinander, Bildschirme statt Uhren
+    b.box(1.9, 0.6, 0.3, DARK, 0, -0.1, -4.45); b.box(2.0, 0.05, 0.45, DARK, 0, 0.21, -4.55);
+    for (const [x, c] of [[-0.7, GRN], [-0.25, BLUE], [0.25, BLUE], [0.7, GRN]]) b.box(0.26, 0.18, 0.02, c, x, -0.1, -4.29, -0.2, 0, 0, { basic: true, op: 0.75 });
+    b.box(0.3, 0.5, 0.9, DARK, 0, FL + 0.25, -3.8);
+    for (const sx of [-1, 1]) { b.seat(sx * 0.48, FL, -3.45, 0, SEAT, null, { h: 0.45 }); b.box(0.05, 0.55, 0.05, DARK, sx * 0.48, FL + 0.37, -3.9, 0.25, 0, 0); }
+    const pilot = b.spot({ type: 'pilot', x: 0.48, y: FL, z: -3.45, eye: [0.48, FL + 1.22, -3.5], yaw: 0, label: 'Take the controls' });
+    b.spot({ type: 'seat', x: -0.48, y: FL, z: -3.45, eye: [-0.48, FL + 1.22, -3.5], yaw: 0, label: 'Sit at the weapons console' });
+    // Kabine: Sitze an den Wänden, Waffenständer, Konsole, Rotlicht
+    for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) { const z = -1.6 + i * 0.85; b.seat(sx * 1.0, FL, z, sx * PI / 2, SEAT, i % 2 ? null : 'Sit down', { h: 0.42, noArm: true }); }
+    b.box(1.4, 1.2, 0.35, DARK, 0, FL + 0.6, 2.35); for (let k = 0; k < 6; k++) b.box(0.05, 0.9, 0.05, METAL, -0.55 + k * 0.22, FL + 0.6, 2.15, 0.1, 0, 0);
+    b.box(0.5, 0.3, 0.02, GRN, 0.95, FL + 1.25, 2.38, 0, 0, 0, { basic: true });
+    for (const z of [-2.0, 0, 1.8]) b.box(0.5, 0.03, 0.08, RED, 0, top(z) - 0.04, z, 0, 0, 0, { basic: true });
+    for (const sx of [-1, 1]) b.box(0.05, 0.05, 4.2, DARK, sx * 0.55, top(0) - 0.15, 0.2);
+    b.zone(-0.75, 0.75, -2.7, 2.1, FL, FL, 2.1);
+    b.zone(-0.2, 0.2, -4.05, -2.7, FL, FL, 1.95);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: FL, z: 0.9, yaw: 0 }, hide: (c) => inBox(c, -1.5, 1.5, -1.0, 1.58, -7.9, 4.6) ? 'hull' : null });
+  }
+
+  const BUILDERS = { courier, bomber, gunship, galaxy, b2, airship, huey, blackhawk };
   const has = (key) => !!BUILDERS[key];
   function build(key) { return BUILDERS[key] ? BUILDERS[key]() : null; }
 
@@ -606,8 +755,17 @@ const Interiors = (function () {
     hood.position.set(e[0], e[1] - (heli ? 0.42 : 0.36) + w * 0.16, e[2] - 0.82); g.add(hood);
     const body = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.5, 0.35), new THREE.MeshLambertMaterial({ color: 0x24282c, emissive: 0x101214, fog: false }));
     body.position.set(e[0], e[1] - (heli ? 0.42 : 0.36) - 0.3, e[2] - 0.86); g.add(body);
+    // Frontscheibe mit Rahmen (außer beim offenen Doppeldecker)
+    if (key !== 'biplane') {
+      const sw = w + (heli ? 0.7 : 0.35), sh = heli ? 0.95 : 0.58, tilt = heli ? 0.25 : 0.6, y0 = e[1] - (heli ? 0.42 : 0.36) + w * 0.16 + 0.02, z0 = e[2] - 0.95;
+      const ws = new THREE.Group(); ws.position.set(e[0], y0, z0); ws.rotation.x = tilt; g.add(ws);
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), glassMat()); pane.position.y = sh / 2; pane.renderOrder = 4; ws.add(pane);
+      const fm = new THREE.MeshLambertMaterial({ color: 0x1c1f22, emissive: 0x0c0d0e, fog: false });
+      for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.04, sh, 0.04), fm); p.position.set(sx * sw / 2, sh / 2, 0); ws.add(p); }
+      const bow = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.05, 0.05, 0.05), fm); bow.position.y = sh; ws.add(bow);
+    }
     g.visible = false; return g;
   }
   const WPN = { mg: { cd: 0.075, dmg: 11, spread: 7 }, g25: { cd: 0.05, dmg: 10, spread: 9 }, g40: { cd: 0.55, dmg: 55, shell: true, rad: 12 }, g105: { cd: 2.2, dmg: 260, shell: true, rad: 32 } };
-  return { has, build, dash, WPN };
+  return { has, build, dash, WPN, glassMat };
 })();
