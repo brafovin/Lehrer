@@ -1751,11 +1751,12 @@
 
   /* ================= Der Engel holt dich ein: kein Absturz – eine Begegnung ================= */
   const ANGEL = [
-    { sub: 'For a moment the fog was gone. There was only sky, and someone who had been waiting a very long time.', last: '"Stay," said the Angel. The pilot shook his head. "Not yet." For a long moment neither of them moved. Then the fog came back.' },
+    { sub: 'For a moment the fog was gone. There was only sky, and someone who had been waiting a very long time.', last: '"You found me again," said the pilot, and did not know why he had said again. The Angel smiled. "You found me first. A long time ago." Then the fog came back.' },
     { sub: 'Up close, she was not terrible at all. Only very bright, and very patient.', last: '"Not yet," said the pilot. "But one day I will come back to you." He took her hand and stayed with her a little while. Then he said goodbye, and thanked her for coming.' },
     { sub: 'There was no impact. There was only warmth, and a voice the pilot had always known.', last: '"There is so much sky up here," said the Angel. "Enough for both of us." — "Keep it nice and free for me," said the pilot. "But I can\'t be at your side just yet."' },
-    { sub: 'Close to her, the pilot remembered. Not everything. Enough.', last: '"You still don\'t know why you went down there," said the Angel. "I know it was my choice," said the pilot. "Hold on to the rest for me." She did. She always had.' },
-    { sub: 'For a few breaths, the pilot was someone else again. Someone older than the fog.', last: '"Your work below is not finished," said the Angel. "I forget it every time I land," said the pilot. "But I never forget you." — "Not yet, then." — "Not yet."' }
+    { sub: 'Close to her, the pilot almost remembered. A house. A long winter. A hand he had once pulled out of the dark.', last: '"You saved me once," said the Angel. "Down there, before any of this." — "I don\'t remember that." — "You will," she said. "Not yet."' },
+    { sub: 'For a few breaths, the pilot was not afraid of the dark sky anymore.', last: '"The sun is going out," said the pilot. "I know," said the Angel. "That is why we are both still working." She held him a little longer than she meant to.' },
+    { sub: 'She could only stay a moment. She always stayed a moment longer.', last: '"Why do you keep finding me?" asked the pilot. "Because I promised," said the Angel. "And because the things in the fog are listening, and we cannot be seen together for long." — "Not yet," he said. She laughed softly. "That is my line."' }
   ];
   function embrace() {
     if (mode === 'dead') return;
