@@ -14,12 +14,13 @@ const Snd = (function () {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = 0.7;
-    // Limiter vor dem Ausgang: nichts kann mehr hart übersteuern
-    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 4; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.25;
-    const clip = ctx.createWaveShaper(), cc = new Float32Array(2048);
-    for (let i = 0; i < 2048; i++) { const x = i / 1023.5 - 1, a = Math.abs(x); cc[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); }
-    clip.curve = cc; clip.oversample = '4x';
-    master.connect(lim); lim.connect(clip); clip.connect(ctx.destination);
+    // Ausgang: feste Anhebung, dann ein weicher Sicherheits-Clipper. Bewusst KEIN Kompressor:
+    // Chromes DynamicsCompressor hebt selbst an und pumpt – laute Stöße knackten und drückten danach alles weg.
+    const post = ctx.createGain(); post.gain.value = 0.8;   // entspricht dem Ruhepegel des früheren Limiters
+    const clip = ctx.createWaveShaper(), cc = new Float32Array(4096);
+    for (let i = 0; i < 4096; i++) { const x = (i / 2047.5 - 1) * 2, a = Math.abs(x); cc[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); }
+    clip.curve = cc;
+    master.connect(post); post.connect(clip); clip.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); let last = 0;
     for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.04 * w) / 1.04; d[i] = w * 0.5 + last * 6; }
@@ -181,32 +182,32 @@ const Snd = (function () {
   }
 
   /* ---------- Einschlag: Knall, Druckstoß, Körper, Grollen, Trümmer, Hall – gedämpft und mit Entfernung verzögert ---------- */
-  let boomVerb = null, boomBus = null;
+  let boomVerb = null, boomBus = null; const BOOMV = 0.8;
   function boomChain() {
     if (boomBus) return;
-    boomBus = ctx.createDynamicsCompressor(); boomBus.threshold.value = -20; boomBus.knee.value = 8; boomBus.ratio.value = 12; boomBus.attack.value = 0.001; boomBus.release.value = 0.5;
-    const bm = ctx.createGain(); bm.gain.value = 0.85; boomBus.connect(bm); bm.connect(master);
+    boomBus = ctx.createGain(); boomBus.gain.value = BOOMV; boomBus.connect(master);   // kein Kompressor: der pumpte bis −19 dB
     // Hall: abklingendes, nach hinten dunkler werdendes Rauschen als Impulsantwort (offenes Gelände, Echo von Hügeln)
-    const len = Math.floor(ctx.sampleRate * 3.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) {
+    const len = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(1, len, ctx.sampleRate);   // mono und kürzer: halbiert die Rechenlast (Überlast knistert wie Übersteuern)
+    for (let c = 0; c < 1; c++) {
       const d = ir.getChannelData(c); let lp = 0;
       for (let i = 0; i < len; i++) { const x = i / len, a = 0.12 + 0.6 * x; lp += (Math.random() * 2 - 1 - lp) * (0.5 - 0.47 * x); d[i] = lp * Math.pow(1 - x, 2.4) * (x < 0.02 ? x / 0.02 : 1) * (1 + 0.6 * Math.exp(-((x - 0.18) ** 2) / 0.002)) * (1 - a * 0.3); }
     }
     boomVerb = ctx.createConvolver(); boomVerb.buffer = ir; boomVerb.connect(boomBus);
   }
-  let boomShape = null, boomLive = [];
+  let boomShape = null, boomLive = []; const EXPV = 0.2;
   function explosion(big, dist) {
     if (!ctx) return; boomChain();
-    if (!boomShape) { boomShape = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; boomShape[i] = Math.tanh(x * 2) / Math.tanh(2); } }
+    if (!boomShape) { boomShape = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; boomShape[i] = Math.tanh(x * 1.3) / Math.tanh(1.3); } }
     // Kinoartiger Einschlag: sofort da, satter Bauch, kurzer Feuerball, knappes Nachgrollen
     const d = Math.max(0, dist || 0), near = Math.max(0.15, Math.min(1, 1 - d / 2500));
     const t = ctx.currentTime + Math.min(d / 340 * 0.25, 0.5) + 0.01, size = big ? 1 : 0.65, rl = big ? 3.2 : 2.0;
-    boomLive = boomLive.filter((e) => e > ctx.currentTime); const stack = 1 / Math.sqrt(1 + boomLive.length); boomLive.push(t + (big ? 2 : 1.3));
-    const out = ctx.createGain(); out.gain.value = 0.2 * size * (0.4 + 0.6 * near) * stack;
-    const sh = ctx.createWaveShaper(); sh.curve = boomShape; sh.oversample = '2x';
+    boomLive = boomLive.filter((e) => e > ctx.currentTime); const stack = 1 / (1 + 0.6 * boomLive.length); boomLive.push(t + (big ? 2 : 1.3));   // gleichzeitige Einschläge: leiser, damit sie sich nicht übersteuern
+    const out = ctx.createGain(); out.gain.value = EXPV * size * (0.4 + 0.6 * near) * stack;
+    const shIn = ctx.createGain(); shIn.gain.value = 0.25;   // Rauschspitzen bis ~2.6: so bleibt der Sättiger im weichen Bereich
+    const sh = ctx.createWaveShaper(); sh.curve = boomShape; const shOut = ctx.createGain(); shOut.gain.value = 4;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600 + 9000 * Math.pow(near, 2); lp.Q.value = 0.4;
-    const send = ctx.createGain(); send.gain.value = 0.22 + 0.4 * (1 - near);
-    out.connect(sh); sh.connect(lp); lp.connect(boomBus); lp.connect(send); send.connect(boomVerb);
+    const send = ctx.createGain(); send.gain.value = 0.55 + 0.4 * (1 - near);
+    out.connect(shIn); shIn.connect(sh); sh.connect(shOut); shOut.connect(lp); lp.connect(boomBus); lp.connect(send); send.connect(boomVerb);
     const noise = (start, dur, type, f0, f1, vol, att, q) => {
       const s = noiseSource(false), f = ctx.createBiquadFilter(), g = ctx.createGain();
       f.type = type; f.Q.value = q || 0.7; f.frequency.setValueAtTime(f0, start); f.frequency.exponentialRampToValueAtTime(f1, start + dur);
@@ -214,16 +215,16 @@ const Snd = (function () {
       s.connect(f); f.connect(g); g.connect(out); s.start(start, Math.random() * 1.5); s.stop(start + dur + 0.05); return g;
     };
     // nur Rauschen, keine Töne: tonale Sinus-Sweeps klangen nach Bassdrum
-    noise(t, 0.09, 'highpass', 400, 250, 1.0 * near, 0.001);                                 // breitbandiger Aufprall
+    noise(t, 0.09, 'highpass', 400, 250, 0.6 * near, 0.001);                                 // breitbandiger Aufprall
     noise(t, big ? 1.6 : 1.0, 'lowpass', 5500, 380, 1.0, 0.004);                                // Explosionsrauschen, dunkelt ab
-    noise(t, big ? 1.9 : 1.2, 'lowpass', 140, 110, 1.6, 0.01, 0.5);                             // Bassdruck als Rauschen
+    noise(t, big ? 1.9 : 1.2, 'lowpass', 140, 110, 1.1, 0.01, 0.5);                             // Bassdruck als Rauschen
     noise(t + 0.03, big ? 1.1 : 0.7, 'bandpass', 1400, 380, 0.5, 0.07, 0.8);                     // Feuer-Fauchen
-    const rg = noise(t + 0.15, rl, 'lowpass', 380, 60, 0.35, 0.25);                             // Nachgrollen
-    for (let k = 0.4; k < rl - 0.3; k += 0.15 + Math.random() * 0.2) rg.gain.setTargetAtTime(0.35 * Math.pow(1 - k / rl, 1.5) * (0.6 + Math.random() * 0.6), t + k, 0.05);
-    noise(t + 0.6 + Math.random() * 0.3, big ? 1.0 : 0.6, 'lowpass', 600, 120, big ? 0.13 : 0.08, 0.05);   // ein Echo
-    if (near > 0.4) for (let i = 0, n = big ? 26 : 14; i < n; i++) {                          // Trümmer und Feuerknistern
+    const rg = noise(t + 0.15, rl, 'lowpass', 380, 60, 1.2, 0.25);                             // Nachgrollen
+    for (let k = 0.4; k < rl - 0.3; k += 0.15 + Math.random() * 0.2) rg.gain.setTargetAtTime(1.2 * Math.pow(1 - k / rl, 1.5) * (0.6 + Math.random() * 0.6), t + k, 0.05);
+    noise(t + 0.6 + Math.random() * 0.3, big ? 1.0 : 0.6, 'lowpass', 600, 120, big ? 0.3 : 0.18, 0.05);   // ein Echo
+    if (near > 0.4) for (let i = 0, n = big ? 12 : 7; i < n; i++) {                          // Trümmer und Feuerknistern
       const st = t + 0.15 + Math.pow(Math.random(), 0.9) * (big ? 2.4 : 1.5);
-      noise(st, 0.02 + Math.random() * 0.05, 'bandpass', 900 + Math.random() * 3000, 400, (0.05 + Math.random() * 0.1) * near, 0.002, 1.6);
+      noise(st, 0.02 + Math.random() * 0.05, 'bandpass', 900 + Math.random() * 3000, 400, (0.08 + Math.random() * 0.14) * near, 0.002, 1.6);
     }
   }
 
@@ -374,7 +375,7 @@ const Snd = (function () {
     const t0 = ctx.currentTime + 0.05;
     if (tBus) { const o = tBus; o.gain.cancelScheduledValues(t0); o.gain.setTargetAtTime(0, t0, 0.25); setTimeout(() => { try { o.disconnect(); } catch (e) { } }, 2500); }   // vorige Hörner ausblenden, nie zwei Signale übereinander
     if (big) angelOn = true;
-    const out = ctx.createGain(); out.gain.value = big ? 0.42 : 0.28; tBus = out;
+    const out = ctx.createGain(); out.gain.value = big ? 1.05 : 1.05; tBus = out;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = big ? 6000 : 2200;
     const dry = ctx.createGain(); dry.gain.value = big ? 0.9 : 0.5;
     const wet = ctx.createGain(); wet.gain.value = big ? 0.6 : 1.0;
@@ -393,7 +394,7 @@ const Snd = (function () {
     }
     // darunter: Grollen, als würde der Himmel aufreißen
     const n = noiseSource(true), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); nf.type = 'lowpass'; nf.frequency.value = 80;
-    ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(big ? 0.3 : 0.2, t0 + 2); ng.gain.setTargetAtTime(0.0001, t0 + 11, 0.9);
+    ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(big ? 0.12 : 0.08, t0 + 2); ng.gain.setTargetAtTime(0.0001, t0 + 11, 0.9);
     n.connect(nf); nf.connect(ng); ng.connect(out); n.start(t0, Math.random()); n.stop(t0 + 15);
   }
   // Nach der Umarmung: warmer, atmender A-Dur-Klang statt Wind
