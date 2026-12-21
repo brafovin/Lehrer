@@ -771,10 +771,15 @@ const Ending = (function () {
     }
     const sw = Math.sin(t * 0.6) * 1.4;
     c.save(); c.scale(0.8, 1);
-    P(c, [-4.5, -17, 4.5, -17, 3, -8, 2.2, -1, 5, 14, 10 + sw * 0.3, 36, 17 + sw, 60, 10 + sw, 64, 0 + sw * 0.6, 65, -10 + sw * 0.3, 64, -17 + sw * 0.6, 60, -10, 36, -5, 14, -2.2, -1, -3, -8], '#ffffff');   // Gewand, lang und weit fallend
-    P(c, [2, -1, 5, 14, 10 + sw * 0.3, 36, 17 + sw, 60, 10 + sw, 64, 6, 40, 2.5, 14], '#dceafa');   // weiche blaue Seite
-    L(c, -2.4, -1, 2.4, -1, '#e8d79a', 0.8);                                                         // ein Hauch Gold
-    for (const sx of [-1, 1]) { L(c, sx * 4.2, -16, sx * 10, 2, '#ffffff', 1.5); L(c, sx * 10, 2, sx * 13.5, 16, '#ffffff', 1.1); }   // lange, dünne, offene Arme
+    // Gewand als weiche Kurve: schmale Taille, deutlich gerundete Hüfte, dann lang und weit fallend
+    const rs = [[4.5, -17], [3.9, -10], [1.5, -1.5], [5.0, 6], [6.4, 11.5], [5.6, 19], [10 + sw * 0.3, 38], [17 + sw, 60], [10 + sw, 64], [sw * 0.6, 65]];
+    const ls = [[-10 + sw * 0.3, 64], [-17 + sw * 0.6, 60], [-10, 38], [-5.6, 19], [-6.4, 11.5], [-5.0, 6], [-1.5, -1.5], [-3.9, -10], [-4.5, -17]];
+    const smooth = (pts, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; c.quadraticCurveTo(pts[i][0], pts[i][1], mx, my); } c.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]); c.closePath(); c.fill(); };
+    smooth([[-4.5, -17]].concat(rs, ls), '#ffffff');
+    smooth([[1.4, -1.5], [5.0, 6], [6.4, 11.5], [5.6, 19], [10 + sw * 0.3, 38], [17 + sw, 60], [10 + sw, 64], [6.5, 40], [4.2, 18], [4.6, 10], [2.2, 2]], '#d3e3f7');   // weiche blaue Seite, folgt der Hüfte
+    smooth([[-1.4, -1.5], [-5.0, 6], [-6.4, 11.5], [-5.6, 19], [-5.9, 24], [-4.6, 18], [-5.0, 11.5], [-3.6, 5], [-1.6, 0]], '#e2ecf9');   // zarte Schattierung, betont die Hüftkurve links
+    L(c, -1.9, -1.5, 1.9, -1.5, '#e8d79a', 0.8);                                                         // ein Hauch Gold
+    for (const sx of [-1, 1]) { L(c, sx * 4.2, -16, sx * 11, 1, '#ffffff', 1.4); L(c, sx * 11, 1, sx * 15.5, 14, '#ffffff', 1.0); }   // lange, dünne, offene Arme
     c.fillStyle = '#ffffff'; c.fillRect(-0.9, -24, 1.8, 8);                                           // langer Hals
     c.restore();
     const hy = -29.5;
