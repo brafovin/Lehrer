@@ -691,16 +691,6 @@ const Ending = (function () {
     });
     c.restore();
   }
-  // ein Flugzeug von der Seite, Nase nach rechts (Ursprung = Mitte)
-  function drawPlane(c, x, y, s, col, dark) {
-    c.save(); c.translate(x, y); c.scale(s, s);
-    P(c, [-9, -0.6, 6, -1.4, 9, -0.2, 9.4, 0.6, 6, 1.4, -8, 1, -9.5, 0.4], col);              // Rumpf
-    P(c, [-8.6, -0.6, -6.8, -0.6, -8.4, -4.6, -9.4, -4.6], dark);                              // Seitenleitwerk
-    P(c, [-1.5, -0.2, 2.6, -0.2, 0.6, 0.6, -3, 0.6], dark);                                     // Tragfläche (von der Seite)
-    P(c, [3.4, -1.3, 5.4, -1.3, 5.9, -0.5, 3.4, -0.5], 'rgba(170,200,230,.8)');               // Kanzel
-    c.fillStyle = 'rgba(200,210,220,.35)'; c.fillRect(9.3, -2.6, 0.5, 5.4);                    // Propellerscheibe
-    c.restore();
-  }
   // Szene 3: sie in Menschengröße vor dem Flugzeug – ein kleiner leuchtender Körper mit angelegten Flügeln
   function drawSmallAngel(c, x, y, t) {
     const b = Math.sin(t * 1.2) * 0.6;
@@ -753,64 +743,155 @@ const Ending = (function () {
     c.fillStyle = 'rgba(130,195,255,' + (0.75 + 0.25 * Math.sin(t * 2)) + ')'; c.fillRect(-2.4, -28.6, 4.8, 0.9);   // Lichtschlitz
     c.restore();
   }
-  // Szene 5: das Flugzeug schräg von hinten, in Perspektive (Hochdecker, Nase weg nach rechts hinten)
-  function drawPlane34(c, cx, cy, s, t, F) {
-    F = F || [0.86, 0.51]; const R = [F[1], -F[0]];
-    const pr = (x, y, z) => { const a = x * F[0] + y * R[0], d = x * F[1] + y * R[1]; return [cx + s * a, cy - s * z - s * d * 0.34, d]; };
-    const face = (pts, col) => { const q = []; for (const p of pts) { const [sx, sy] = pr(...p); q.push(sx, sy); } P(c, q, col); };
-    const sh = c.createRadialGradient(cx + s * 0.5, cy + 0.5, 0, cx + s * 0.5, cy + 0.5, s * 5); sh.addColorStop(0, 'rgba(60,70,110,.28)'); sh.addColorStop(1, 'rgba(60,70,110,0)');
-    c.fillStyle = sh; c.fillRect(cx - s * 6, cy - s * 2, s * 12, s * 4);                                   // weicher Schatten auf der Wolke
-    for (const [x, y] of [[1, -1.2], [1, 1.2], [3, 0]]) { const [x1, y1] = pr(x, y, 0.5), [x2, y2] = pr(x, y, 0.05); L(c, x1, y1, x2, y2, '#22273a', 0.8); O(c, x2, y2, 0.9, '#1c2030'); }   // Fahrwerk
-    const T = [-4, 0.25, 0.75, 1.2], N = [3.2, 0.6, 0.45, 1.5];                                           // Rumpf: hinten schmal, vorn breit
-    const v = (e, sy, top) => [e[0], sy * e[1], top ? e[3] : e[2]];
-    const fus = [
-      [[v(T, -1, 0), v(N, -1, 0), v(N, -1, 1), v(T, -1, 1)], '#2e3347'],   // linke Seite
-      [[v(T, 1, 0), v(N, 1, 0), v(N, 1, 1), v(T, 1, 1)], '#3c4259'],       // rechte Seite
-      [[v(T, -1, 0), v(T, 1, 0), v(T, 1, 1), v(T, -1, 1)], '#353b51'],     // Heck
-      [[v(T, -1, 1), v(N, -1, 1), v(N, 1, 1), v(T, 1, 1)], '#4a5270'],     // Oberseite
-    ];
-    fus.sort((a, b) => b[0].reduce((m, p) => m + pr(...p)[2], 0) - a[0].reduce((m, p) => m + pr(...p)[2], 0));
-    for (const [f, col] of fus) face(f, col);
-    face([[2.2, -0.55, 1.5], [3.1, -0.55, 1.5], [3.1, 0.55, 1.5], [2.2, 0.55, 1.5]], '#5a6584');
-    face([[1.6, -0.58, 1.45], [2.3, -0.58, 1.45], [2.4, -0.58, 1.0], [1.4, -0.58, 1.0]], 'rgba(160,190,225,.75)');   // Fenster
-    for (const sy of [-1, 1]) { const [a1, b1] = pr(1, sy * 0.6, 0.5), [a2, b2] = pr(1.2, sy * 2.6, 1.55); L(c, a1, b1, a2, b2, '#2a2f42', 0.6); }   // Streben
-    face([[0.6, -5.6, 1.55], [2.2, -5.6, 1.6], [2.2, 5.6, 1.6], [0.6, 5.6, 1.55]], '#454c68');   // Tragfläche oben
-    { const [a1, b1] = pr(0.6, -5.6, 1.55), [a2, b2] = pr(0.6, 5.6, 1.55); L(c, a1, b1, a2, b2, '#2a2f42', 0.7); }
-    face([[-4, -1.9, 0.95], [-3.1, -1.9, 0.95], [-3.1, 1.9, 0.95], [-4, 1.9, 0.95]], '#3c4259');   // Höhenleitwerk
-    face([[-4.1, 0, 1.15], [-3.0, 0, 1.15], [-3.7, 0, 2.7], [-4.3, 0, 2.7]], '#30354a');          // Seitenleitwerk
-    { const [px, py] = pr(3.35, 0, 0.95); c.fillStyle = 'rgba(200,210,225,.3)'; c.beginPath(); c.ellipse(px, py, 1.2, s * 0.75, 0, 0, 6.283); c.fill(); }   // Propeller
-    for (const [sy, col] of [[-1, 'rgba(255,90,80,'], [1, 'rgba(110,255,150,']]) { const [px, py] = pr(1.4, sy * 5.6, 1.6); c.fillStyle = col + (0.5 + 0.5 * Math.sin(t * 3)) + ')'; c.fillRect(px - 0.6, py - 0.6, 1.2, 1.2); }
+  // ---- Fahrzeuge für das Engel-Ende: ein kleines 3D-Modell je Typ (x vorn, y rechts, z oben, Meter, Räder bei z=0) ----
+  function craftModel(key) {
+    const F = [], add = (pts, col, a) => F.push({ pts, col, a: a == null ? 1 : a }), ln = [];
+    const box = (x0, x1, w0, w1, b0, t0, b1, t1, col, yc) => {
+      yc = yc || 0;
+      const A = [[x0, yc - w0, b0], [x0, yc + w0, b0], [x0, yc + w0, t0], [x0, yc - w0, t0]], B = [[x1, yc - w1, b1], [x1, yc + w1, b1], [x1, yc + w1, t1], [x1, yc - w1, t1]];
+      add(A, col); add(B, col);
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; add([A[i], A[j], B[j], B[i]], col); }
+    };
+    const wing = (x, ch, span, z, sweep, dih, tipF, col, th, y0) => {
+      th = th || 0.15; y0 = y0 || 0;
+      for (const s of [-1, 1]) {
+        const ty = s * span / 2, tz = z + dih * span / 2, tx = x - sweep;
+        add([[x, s * y0, z + th], [x + ch, s * y0, z + th], [tx + ch * tipF, ty, tz + th], [tx, ty, tz + th]], col);
+        add([[x, s * y0, z], [x + ch, s * y0, z], [tx + ch * tipF, ty, tz], [tx, ty, tz]], col);
+        add([[x, s * y0, z], [x, s * y0, z + th], [tx, ty, tz + th], [tx, ty, tz]], col);
+      }
+    };
+    const fin = (x, ch, h, z, sweep, tipF, col, y, cant) => { y = y || 0; cant = cant || 0; add([[x, y, z], [x + ch, y, z], [x - sweep + ch * tipF, y + cant * h, z + h], [x - sweep, y + cant * h, z + h]], col); };
+    const disk = (x, y, z, r, col, a, vert) => { const p = []; for (let i = 0; i < 14; i++) { const q = i / 14 * 6.283; p.push(vert ? [x, y + Math.cos(q) * r, z + Math.sin(q) * r] : [x + Math.cos(q) * r, y + Math.sin(q) * r, z]); } add(p, col, a); };
+    const hull = (x0, x1, R, zc, col) => {
+      const N = 12, M = 10, ring = (u) => { const r = R * Math.pow(Math.max(0, 1 - Math.pow(2 * u - 1, 2)), 0.42), x = x0 + (x1 - x0) * u; const p = []; for (let j = 0; j < M; j++) { const q = j / M * 6.283; p.push([x, Math.cos(q) * r, zc + Math.sin(q) * r]); } return p; };
+      let prev = ring(0);
+      for (let i = 1; i <= N; i++) { const cur = ring(i / N); for (let j = 0; j < M; j++) { const k = (j + 1) % M; add([prev[j], prev[k], cur[k], cur[j]], col); } prev = cur; }
+    };
+    const gear = (pts, top) => { for (const [x, y] of pts) ln.push([x, y, top, 0.05, 0.12]); };
+    let col = '#4f5b49', m = { len: 7, span: 10 };
+    switch (key) {
+      case 'cessna': col = '#c9ced2';
+        box(-4, 3.2, 0.25, 0.6, 0.75, 1.2, 0.45, 1.5, col); wing(0.6, 1.6, 11.2, 1.45, 0, 0, 1, col);
+        wing(-4, 0.9, 3.8, 0.95, 0, 0, 1, col); fin(-4.1, 1.1, 1.55, 1.15, 0.6, 0.6, col);
+        disk(3.3, 0, 0.95, 0.9, '#c8d0dc', 0.25, true); gear([[1, -1.2], [1, 1.2], [3, 0]], 0.5); m = { len: 7.6, span: 11.2 }; break;
+      case 'prop': col = '#4f5b49';
+        box(-4.2, 3.6, 0.25, 0.6, 0.75, 1.25, 0.5, 1.4, col); wing(0.2, 1.8, 10.5, 0.55, 0, 0.06, 0.7, col);
+        wing(-4.2, 0.9, 3.6, 1.0, 0, 0, 0.7, col); fin(-4.3, 1.2, 1.4, 1.2, 0.5, 0.6, col);
+        box(1.2, 2.2, 0.35, 0.35, 1.4, 1.7, 1.4, 1.65, '#6f8ea2'); disk(3.7, 0, 0.95, 1.0, '#c8d0dc', 0.25, true); gear([[1, -1.4], [1, 1.4], [-3.8, 0]], 0.55); m = { len: 7.9, span: 10.5 }; break;
+      case 'biplane': col = '#ab9f78';
+        box(-3.6, 2.6, 0.2, 0.55, 0.8, 1.2, 0.5, 1.45, col); wing(0.1, 1.4, 8.4, 0.45, 0, 0.05, 1, '#c4b98e'); wing(0.4, 1.4, 8.8, 2.1, 0, 0, 1, '#c4b98e');
+        wing(-3.6, 0.8, 3, 1.0, 0, 0, 1, '#c4b98e'); fin(-3.7, 0.9, 1.3, 1.15, 0.4, 0.6, '#8c2b2b');
+        for (const s of [-1, 1]) { ln.push([0.8, s * 3.2, 2.1, 0.6, 0.07]); ln.push([0.8, s * 1.2, 2.1, 0.6, 0.07]); }
+        disk(2.7, 0, 0.95, 1.0, '#c8d0dc', 0.25, true); gear([[1, -0.9], [1, 0.9], [-3.4, 0]], 0.5); m = { len: 6.3, span: 8.8 }; break;
+      case 'jet': col = '#7b838a';
+        box(-6.5, 6.5, 0.6, 0.35, 0.7, 1.9, 0.9, 1.6, col); box(6.5, 8, 0.35, 0.05, 0.9, 1.6, 1.2, 1.3, col); wing(-3.5, 4.5, 10, 0.95, 2.8, 0, 0.3, col);
+        wing(-6.6, 1.8, 5.5, 1.2, 1.0, 0, 0.4, col); fin(-6.6, 2.6, 2.6, 1.9, 2.0, 0.35, col);
+        box(2.5, 4.6, 0.35, 0.3, 1.8, 2.25, 1.75, 2.05, '#8fb0c4'); gear([[-0.5, -1.4], [-0.5, 1.4], [5, 0]], 0.8); m = { len: 14.5, span: 10 }; break;
+      case 'stealth': col = '#2c3239';
+        box(-6, 7, 0.9, 0.1, 0.7, 1.8, 1.1, 1.4, col); wing(-5, 6.5, 13, 0.85, 4.8, 0, 0.15, col);
+        for (const s of [-1, 1]) fin(-6, 2.2, 2.0, 1.7, 1.4, 0.4, col, s * 0.8, s * 0.35);
+        box(2, 4.2, 0.4, 0.2, 1.6, 2.0, 1.5, 1.7, '#8a7442'); gear([[-1, -1.6], [-1, 1.6], [4.5, 0]], 0.75); m = { len: 13.2, span: 13 }; break;
+      case 'sr71': col = '#16191e';
+        box(-14, 12, 0.8, 0.15, 0.9, 1.8, 1.2, 1.5, col); box(12, 15, 0.15, 0.02, 1.2, 1.5, 1.3, 1.35, col);
+        wing(-12, 13, 16.9, 1.0, 9.5, 0, 0.12, col);
+        for (const s of [-1, 1]) { box(-14.5, 6, 0.75, 0.6, 0.6, 2.0, 0.9, 1.6, '#2a3038', s * 4); fin(-13.5, 3.2, 3.4, 2.0, 2.4, 0.4, col, s * 4, -s * 0.25); }
+        box(5, 8, 0.4, 0.3, 1.7, 2.1, 1.6, 1.9, '#2a3038'); gear([[-3, -2], [-3, 2], [7, 0]], 0.9); m = { len: 29, span: 16.9 }; break;
+      case 'bomber': col = '#6e7666';
+        box(-12, 10, 0.5, 1.2, 1.6, 3.0, 1.3, 3.6, col); box(10, 11.5, 1.2, 0.6, 1.3, 3.6, 1.8, 3.0, '#8fb0c4');
+        wing(0, 5, 31.6, 1.7, 0.8, 0.04, 0.45, col); wing(-12.5, 2.4, 10.5, 2.6, 0.3, 0, 0.5, col); fin(-12.6, 4.2, 4.8, 3.0, 3.0, 0.4, col);
+        for (const y of [-11, -5, 5, 11]) { box(3.5, 6.6, 0.7, 0.75, 1.2 + Math.abs(y) * 0.04, 2.6, 1.2 + Math.abs(y) * 0.04, 2.6, '#4a5048', y); disk(6.7, y, 1.9 + Math.abs(y) * 0.02, 1.7, '#c8d0dc', 0.22, true); }
+        gear([[3, -5], [3, 5], [-11, 0]], 1.4); m = { len: 23.5, span: 31.6 }; break;
+      case 'courier': col = '#c8ccd0';
+        box(-10, 9, 0.6, 1.3, 1.3, 2.6, 0.9, 3.3, col); box(9, 11, 1.3, 0.5, 0.9, 3.3, 1.6, 2.6, col); wing(0, 2.6, 24, 3.4, 0.4, 0, 0.55, col);
+        fin(-10.5, 3.6, 4.6, 2.6, 2.6, 0.55, '#46596c'); wing(-13.4, 1.8, 7.5, 7.1, 0.6, 0, 0.6, col);
+        for (const y of [-4.2, 4.2]) { box(0.2, 4.6, 0.5, 0.55, 2.6, 3.5, 2.7, 3.5, '#8b949b', y); disk(4.7, y, 3.1, 1.8, '#c8d0dc', 0.22, true); }
+        gear([[0.5, -2.6], [0.5, 2.6], [8, 0]], 1.2); m = { len: 21, span: 24 }; break;
+      case 'galaxy': col = '#6a7279';
+        box(-30, 24, 1.6, 3.4, 4, 7.5, 1.6, 8.2, col); box(24, 31, 3.4, 1.2, 1.6, 8.2, 3.0, 6.6, col); box(16, 26, 1.6, 1.6, 7.8, 9.6, 7.8, 8.4, col);
+        wing(-4, 10, 68, 8.2, 8, -0.03, 0.35, col); fin(-30, 10, 11, 7.5, 7, 0.6, col); wing(-38, 5, 21, 18.4, 3, 0, 0.5, col);
+        for (const y of [-12, -22, 12, 22]) box(0, 7.5, 1.1, 1.3, 5.2 - Math.abs(y) * 0.02, 7.4, 5.2 - Math.abs(y) * 0.02, 7.4, '#59616a', y);
+        gear([[-4, -3], [-4, 3], [3, -3], [3, 3], [22, 0]], 1.6); m = { len: 61, span: 68 }; break;
+      case 'b2': col = '#2e3338';
+        box(-4, 7, 1.6, 0.2, 0.9, 2.6, 1.3, 1.9, col);
+        for (const s of [-1, 1]) {
+          add([[7.5, 0, 1.8], [-8.5, s * 26, 1.5], [-10, s * 24, 1.5], [-6, s * 18, 1.6], [-8, s * 14, 1.6], [-4, s * 8, 1.7], [-6, s * 3, 1.8], [-4, 0, 1.9]], col);
+          add([[7.5, 0, 1.3], [-8.5, s * 26, 1.35], [-10, s * 24, 1.35], [-6, s * 18, 1.3], [-8, s * 14, 1.3], [-4, s * 8, 1.2], [-6, s * 3, 1.0], [-4, 0, 1.0]], col);
+          add([[-8.5, s * 26, 1.35], [-8.5, s * 26, 1.5], [-10, s * 24, 1.5], [-10, s * 24, 1.35]], col);
+          box(-5, 2, 1.2, 1.0, 1.9, 2.6, 1.9, 2.2, '#3d434a', s * 5);
+        }
+        box(3, 5.2, 0.8, 0.4, 2.5, 2.9, 2.2, 2.6, '#0c1217'); gear([[-1, -4], [-1, 4], [5, 0]], 1.0); m = { len: 21, span: 52 }; break;
+      case 'airship': col = '#4f565c';
+        hull(-55, 60, 10, 14, col);
+        for (const [y, z] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) add([[-50, y * 6.5, 14 + z * 6.5], [-38, y * 8.5, 14 + z * 8.5], [-52, y * 17, 14 + z * 17], [-58, y * 15, 14 + z * 15]], '#3a4046');
+        box(12, 26, 1.6, 1.8, 2.2, 4.6, 2.2, 4.4, '#2f3439'); ln.push([18, 0, 2.2, 0.3, 0.05]); m = { len: 118, span: 34 }; break;
+      case 'huey': col = '#525b49';
+        box(-1.4, 2.4, 1.1, 1.0, 0.6, 2.6, 0.7, 2.4, col); box(2.4, 3.6, 1.0, 0.6, 0.7, 2.4, 0.9, 1.9, '#7da2b4');
+        box(-8.4, -1.4, 0.2, 0.45, 1.6, 2.0, 1.4, 2.4, col); fin(-8.6, 0.9, 1.6, 1.8, 0.5, 0.6, col); wing(-6.6, 0.6, 2.4, 1.6, 0, 0, 1, col);
+        box(-0.4, 0.8, 0.35, 0.35, 2.6, 3.1, 2.6, 3.1, '#3c4237'); disk(0.2, 0, 3.2, 7.3, '#cfd6de', 0.18); disk(-8.2, 0.35, 2.6, 1.3, '#cfd6de', 0.2, false);
+        for (const s of [-1, 1]) { box(-1.8, 2.8, 0.06, 0.06, 0, 0.12, 0, 0.12, '#22262a', s * 1.2); ln.push([-0.6, s * 1.2, 0.6, 0.1, 0.08]); ln.push([1.8, s * 1.2, 0.6, 0.1, 0.08]); }
+        m = { len: 12, span: 14.6 }; break;
+      case 'tiger': col = '#434d40';
+        box(-1.8, 2.8, 0.6, 0.55, 0.7, 2.2, 0.8, 1.9, col); box(2.8, 4.4, 0.55, 0.2, 0.8, 1.9, 1.0, 1.5, col); box(-0.4, 3.2, 0.45, 0.4, 2.2, 2.7, 1.9, 2.3, '#5f8193');
+        box(-8.2, -1.8, 0.18, 0.4, 1.5, 1.9, 1.3, 2.1, col); fin(-8.4, 0.9, 1.6, 1.7, 0.5, 0.6, col); wing(-0.2, 1.1, 4.2, 1.3, 0, 0, 1, col);
+        disk(0.3, 0, 3.0, 6.5, '#cfd6de', 0.18); gear([[0, -1], [0, 1], [-6.8, 0]], 0.8); m = { len: 12.6, span: 13 }; break;
+      case 'blackhawk': col = '#363b42';
+        box(-2.4, 3.2, 1.2, 1.0, 0.6, 2.7, 0.8, 2.4, col); box(3.2, 4.6, 1.0, 0.5, 0.8, 2.4, 1.0, 1.8, '#1f2a33');
+        box(-9.4, -2.4, 0.25, 0.5, 1.7, 2.2, 1.5, 2.6, col); fin(-10, 1.4, 2.2, 1.9, 0.9, 0.6, col); wing(-9, 1.0, 4.2, 1.7, 0, 0, 1, col);
+        box(-1.4, 1.6, 0.6, 0.6, 2.7, 3.3, 2.4, 3.1, '#454b53'); disk(0, 0, 3.5, 8.2, '#cfd6de', 0.16); gear([[1.2, -1.3], [1.2, 1.3], [-8.6, 0]], 0.7); m = { len: 15, span: 16.4 }; break;
+      case 'gunship': col = '#4a5156';
+        box(-12, 11, 1.4, 2.0, 2.4, 5.0, 1.0, 5.2, col); box(11, 15, 2.0, 0.8, 1.0, 5.2, 2.2, 4.0, col); wing(0, 4.2, 40, 5.4, 0.4, 0, 0.55, col);
+        fin(-15, 5, 8, 5.0, 3.4, 0.5, col); wing(-15.6, 3, 16, 5.4, 1.2, 0, 0.5, col); box(-15, -12, 0.8, 1.4, 4.2, 5.2, 2.4, 5.0, col);
+        for (const y of [-14, -7, 7, 14]) { box(0.6, 6.4, 0.7, 0.8, 4.4, 5.6, 4.4, 5.6, '#3c4247', y); disk(6.5, y, 5.0, 2.0, '#c8d0dc', 0.22, true); }
+        gear([[0, -2.2], [0, 2.2], [10, 0]], 1.2); m = { len: 30, span: 40 }; break;
+    }
+    return { F, ln, col, m };
   }
-  // Szene 5: das Flugzeug in echter Zentralperspektive. Kamera 1.26 m über der Wolkendecke, Horizont bei y=108,
-  // Brennweite 182 px: die beiden sitzen 10 m entfernt (Sitzhöhe ~1.1 m = 20 px). Das Flugzeug steht rechts vor ihnen,
-  // Heck nah an der Kamera, Nase Richtung Horizont – also viel größer als die beiden.
-  function drawPlaneP(c, t, OX, OD, yaw) {
-    const FOC = 182, HC = 1.26, HY = 108, cy = Math.cos(yaw), sy = Math.sin(yaw);
-    const pr = (x, y, z) => { const X = OX + y * cy + x * sy, D = Math.max(0.4, OD + x * cy - y * sy); return [160 + FOC * X / D, HY + FOC * (HC - z) / D, D]; };
-    const faces = [];
-    const add = (pts, col) => faces.push([pts.map((p) => pr(...p)), col]);
-    const T = [-4, 0.25, 0.75, 1.2], N = [3.2, 0.6, 0.45, 1.5];
-    const v = (e, s2, top) => [e[0], s2 * e[1], top ? e[3] : e[2]];
-    add([v(T, -1, 0), v(N, -1, 0), v(N, -1, 1), v(T, -1, 1)], '#2e3347');
-    add([v(T, 1, 0), v(N, 1, 0), v(N, 1, 1), v(T, 1, 1)], '#3c4259');
-    add([v(T, -1, 0), v(T, 1, 0), v(T, 1, 1), v(T, -1, 1)], '#353b51');
-    add([v(T, -1, 0), v(N, -1, 0), v(N, 1, 0), v(T, 1, 0)], '#262a3b');
-    add([[0.6, -5.6, 1.4], [2.2, -5.6, 1.38], [2.2, 5.6, 1.38], [0.6, 5.6, 1.4]], '#2c3144');      // Tragfläche, Unterseite
-    add([[0.6, -5.6, 1.62], [0.6, 5.6, 1.62], [0.6, 5.6, 1.4], [0.6, -5.6, 1.4]], '#3e4560');       // Hinterkante, zur Kamera
-    add([[-4, -1.9, 0.95], [-3.1, -1.9, 0.95], [-3.1, 1.9, 0.95], [-4, 1.9, 0.95]], '#3c4259');     // Höhenleitwerk
-    add([[-4.1, 0, 1.15], [-3.0, 0, 1.15], [-3.7, 0, 2.7], [-4.3, 0, 2.7]], '#30354a');            // Seitenleitwerk
-    // weicher Schatten auf der Wolke
-    { const [sx1, sy1] = pr(-1, 0, 0), [sx2] = pr(-1, 5.6, 0), [sx3] = pr(-1, -5.6, 0); const rx = Math.abs(sx2 - sx3) * 0.45 + 4;
-      const g = c.createRadialGradient(sx1, sy1, 0, sx1, sy1, rx); g.addColorStop(0, 'rgba(50,60,100,.3)'); g.addColorStop(1, 'rgba(50,60,100,0)'); c.fillStyle = g; c.save(); c.translate(sx1, sy1); c.scale(1, 0.18); c.translate(-sx1, -sy1); c.fillRect(sx1 - rx, sy1 - rx, rx * 2, rx * 2); c.restore(); }
-    for (const [x, y] of [[1, -1.2], [1, 1.2], [3, 0]]) { const [x1, y1] = pr(x, y, 0.5), [x2, y2, d] = pr(x, y, 0.05); L(c, x1, y1, x2, y2, '#22273a', Math.max(0.8, 10 / d)); O(c, x2, y2, Math.max(0.9, 18 / d), '#1c2030'); }   // Fahrwerk
-    for (const sgn of [-1, 1]) { const [a1, b1, d] = pr(1, sgn * 0.6, 0.5), [a2, b2] = pr(1.2, sgn * 2.6, 1.56); L(c, a1, b1, a2, b2, '#2a2f42', Math.max(0.6, 6 / d)); }   // Streben
-    faces.sort((a, b) => b[0].reduce((m, p) => m + p[2], 0) / b[0].length - a[0].reduce((m, p) => m + p[2], 0) / a[0].length);
-    for (const [q, col] of faces) P(c, q.flatMap((p) => [p[0], p[1]]), col);
-    { const [a1, b1] = pr(-3.0, 0, 1.15), [a2, b2] = pr(-3.7, 0, 2.7); L(c, a1, b1, a2, b2, '#4a5270', 0.8); }   // Licht auf der Kante
-    { const w = [[1.4, -0.61, 1.0], [2.4, -0.61, 1.0], [2.3, -0.61, 1.42], [1.6, -0.61, 1.42]].map((p) => pr(...p)); P(c, w.flatMap((p) => [p[0], p[1]]), 'rgba(160,190,225,.7)'); }   // Fenster
-    { const [px, py, d] = pr(3.35, 0, 0.95); c.fillStyle = 'rgba(200,210,225,.25)'; c.beginPath(); c.ellipse(px, py, 18 / d, 120 / d, 0, 0, 6.283); c.fill(); }   // Propellerscheibe
-    for (const [s2, col] of [[-1, 'rgba(255,90,80,'], [1, 'rgba(110,255,150,']]) { const [px, py] = pr(1.4, s2 * 5.6, 1.58); c.fillStyle = col + (0.5 + 0.5 * Math.sin(t * 3)) + ')'; c.fillRect(px - 0.8, py - 0.8, 1.6, 1.6); }
-    { const [px, py] = pr(-4.3, 0, 2.7); c.fillStyle = 'rgba(255,255,255,' + (Math.sin(t * 2.2) > 0.6 ? 0.9 : 0.15) + ')'; c.fillRect(px - 0.8, py - 0.8, 1.6, 1.6); }   // Hecklicht
+  function shadeCol(hex, k, mix, mixK) {
+    let r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    if (mix) { const r2 = parseInt(mix.slice(1, 3), 16), g2 = parseInt(mix.slice(3, 5), 16), b2 = parseInt(mix.slice(5, 7), 16); r += (r2 - r) * mixK; g += (g2 - g) * mixK; b += (b2 - b) * mixK; }
+    return 'rgb(' + Math.round(r * k) + ',' + Math.round(g * k) + ',' + Math.round(b * k) + ')';
+  }
+  function faceLight(p) {   // Helligkeit aus der Flächennormalen: oben hell, Seiten mittel, unten dunkel
+    const a = p[0], b = p[1], c2 = p[2] || p[0];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c2[0] - a[0], vy = c2[1] - a[1], vz = c2[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    return 0.62 + 0.3 * Math.abs(nz) + 0.12 * Math.abs(nx);
+  }
+  const craftCache = {};
+  const craft = (k) => craftCache[k] || (craftCache[k] = craftModel(k));
+  // Seitenansicht, Nase nach rechts: Szenen 1–3. Größe wächst nur mäßig mit der echten Länge.
+  function craftSide(c, key, x, y, s, mix, mixK, t, al) {
+    al = al == null ? 1 : al;
+    const M = craft(key), u = s * 2.6 * Math.pow(7.6 / M.m.len, 0.68);
+    let x0 = 1e9, x1 = -1e9, z1 = 0; for (const f of M.F) for (const p of f.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z1 = Math.max(z1, p[2]); }
+    const mx = (x0 + x1) / 2, mz = z1 / 2, pr = (p) => [x + (p[0] - mx) * u, y - (p[2] - mz) * u];
+    const fs = M.F.map((f) => [f, f.pts.reduce((m, p) => m + p[1], 0) / f.pts.length]).sort((a, b) => b[1] - a[1]);
+    for (const [f] of fs) { c.globalAlpha = f.a * al; const q = f.pts.flatMap(pr); P(c, q, f.a < 1 ? f.col : shadeCol(f.col, faceLight(f.pts) * 0.9, mix, mixK)); }
+    c.globalAlpha = al;
+    for (const [lx, ly, z0, z1b, w] of M.ln) { const [a1, b1] = pr([lx, ly, z0]), [a2, b2] = pr([lx, ly, z1b]); L(c, a1, b1, a2, b2, shadeCol('#22262a', 1, mix, mixK * 0.5), Math.max(0.6, w * u * 2)); }
+    c.globalAlpha = 1;
+    return { nose: (x1 - mx) * u, tail: (mx - x0) * u };
+  }
+  // Szene 5: Zentralperspektive. Kamera 1.26 m über der Wolkendecke, Horizont y=108, Brennweite 182 px, die beiden sitzen 10 m entfernt.
+  // Große Maschinen werden etwas gestaucht, damit sie noch ins Bild passen; das Heck steht immer näher an der Kamera als die beiden.
+  function craftPersp(c, key, t, part) {
+    const M = craft(key), FOC = 182, HC = 1.26, HY = 108, yaw = key === 'airship' ? 1.25 : 0.62, cyw = Math.cos(yaw), syw = Math.sin(yaw);
+    const k = Math.max(M.m.len, M.m.span) / 11.2, cs = k > 1 ? Math.pow(k, -0.45) : 1;
+    let xmin = 1e9; for (const f of M.F) for (const p of f.pts) xmin = Math.min(xmin, p[0]);
+    const dT = key === 'airship' ? 16 : Math.min(9, 4.4 * Math.sqrt(Math.max(1, k * cs))), xT = (key === 'airship' ? 0.05 : 0.24) * dT, OX = xT - xmin * cs * syw, OD = dT - xmin * cs * cyw;
+    const pr = (p) => { const x = p[0] * cs, y = p[1] * cs, z = p[2] * cs, X = OX + y * cyw + x * syw, D = Math.max(0.4, OD + x * cyw - y * syw); return [160 + FOC * X / D, HY + FOC * (HC - z) / D, D]; };
+    const far = part === 'far';
+    if (far) {   // weicher Schatten auf der Wolke
+      const [sx1, sy1] = pr([xmin / 2, 0, 0]), [a] = pr([0, M.m.span / 2, 0]), [b] = pr([0, -M.m.span / 2, 0]), rx = Math.abs(a - b) * 0.45 + 6;
+      const g = c.createRadialGradient(sx1, sy1, 0, sx1, sy1, rx); g.addColorStop(0, 'rgba(50,60,100,.28)'); g.addColorStop(1, 'rgba(50,60,100,0)');
+      c.save(); c.fillStyle = g; c.translate(sx1, sy1); c.scale(1, 0.16); c.translate(-sx1, -sy1); c.fillRect(sx1 - rx, sy1 - rx, rx * 2, rx * 2); c.restore();
+    }
+    const fs = M.F.map((f) => { const q = f.pts.map(pr); return [f, q, q.reduce((m, p) => m + p[2], 0) / q.length]; }).filter((e) => far ? e[2] >= 10 : e[2] < 10).sort((a, b) => b[2] - a[2]);
+    if (!far) for (const [lx, ly, z0, z1b, w] of M.ln) { const [a1, b1, d] = pr([lx, ly, z0]), [a2, b2] = pr([lx, ly, z1b]); if (d < 10) { L(c, a1, b1, a2, b2, '#22273a', Math.max(0.7, FOC * w * cs / d)); if (z1b < 0.1) O(c, a2, b2, Math.max(0.9, FOC * 0.35 * cs / d), '#1c2030'); } }
+    for (const [f, q] of fs) { c.globalAlpha = f.a; P(c, q.flatMap((p) => [p[0], p[1]]), f.a < 1 ? f.col : shadeCol(f.col, faceLight(f.pts) * 0.78, '#2c3450', 0.35)); }
+    c.globalAlpha = 1;
+    if (!far) for (const [sg, cl] of [[-1, 'rgba(255,90,80,'], [1, 'rgba(110,255,150,']]) { const [px, py, d] = pr([0, sg * M.m.span / 2 * 0.98, key === 'airship' ? 14 : 1.5]); if (d < 10 && px < W) { c.fillStyle = cl + (0.5 + 0.5 * Math.sin(t * 3)) + ')'; c.fillRect(px - 0.8, py - 0.8, 1.6, 1.6); } }
   }
   // Szene 5: beide sitzen auf dem Wolkenrand, von hinten, aus der Ferne
   function drawSitting(c, t, who) {
@@ -880,7 +961,7 @@ const Ending = (function () {
       c.globalCompositeOperation = 'source-over';
       drawScary(f, cx, cy, 1.5 + t * 0.03, t);
       glowFig(c, t, 0.92, 0.15 + 0.35 * flood, '#3a3a48');
-      drawPlane(c, 62 + t * 4, 104 + Math.sin(t * 0.7) * 1.2, 0.7, '#2e3346', '#22273a');
+      craftSide(c, plane, 62 + t * 4, 104 + Math.sin(t * 0.7) * 1.2, 0.7, '#2e3346', 0.75, t);
       cloudsOn();
       if (t > S2 - 0.6) wh = Math.max(wh, (t - (S2 - 0.6)) / 0.6);
     } else if (t < S3) {                                            // 2: Licht füllt den Himmel, das Flugzeug kaum zu sehen
@@ -888,14 +969,14 @@ const Ending = (function () {
       c.globalCompositeOperation = 'lighter';
       const g = c.createRadialGradient(250, 80, 0, 250, 80, 150); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
       c.globalCompositeOperation = 'source-over';
-      c.globalAlpha = 0.2 + 0.06 * Math.sin(t * 3); drawPlane(c, 120, 96, 2.4, '#7c8496', '#6c7486'); c.globalAlpha = 1;
+      craftSide(c, plane, 120, 96, 2.4, '#7c8496', 0.85, t, 0.2 + 0.06 * Math.sin(t * 3));
       if (t > S3 - 0.5) wh = Math.max(wh, (t - (S3 - 0.5)) / 0.5 * 0.4);
     } else if (t < S4) {                                            // 3: das Licht verebbt – sie ist nur so groß wie ein Mensch
       c.drawImage(aBg, 0, 0); skyRays(c, t, 1);
       const px = 118 + (t - S3) * 1.5, py = 96 + Math.sin(t * 0.7) * 1;
-      drawPlane(c, px, py, 3.2, '#3a3f54', '#2c3144');
-      drawSmallAngel(f, px + 52, py - 2 + Math.sin(t * 0.9) * 1.2, t);
-      glowFig(c, t, 1, 0.45, '#7f9cc4', 0.4); whiteOut(c, px + 52, py - 3, 14, 0.22 * breathe);
+      const nx = craftSide(c, plane, px, py, 3.2, '#3a3f54', 0.6, t).nose + 22;
+      drawSmallAngel(f, px + nx, py - 2 + Math.sin(t * 0.9) * 1.2, t);
+      glowFig(c, t, 1, 0.45, '#7f9cc4', 0.4); whiteOut(c, px + nx, py - 3, 14, 0.22 * breathe);
       cloudsOn();
       wh = Math.max(wh, 0.6 * (1 - clamp01((t - S3) / 1.6)));
       if (t > S4 - 0.7) wh = Math.max(wh, (t - (S4 - 0.7)) / 0.7);
@@ -921,6 +1002,7 @@ const Ending = (function () {
       c.globalCompositeOperation = 'lighter'; c.fillStyle = hz; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
       c.restore();
       c.fillStyle = 'rgba(30,50,100,.3)'; c.fillRect(0, 0, W, H);
+      c.save(); cam(c); craftPersp(c, plane, t, 'far'); c.restore();                              // was vom Flugzeug weiter weg ist als die beiden
       f.save(); pair(f); drawSitting(f, t, 'angel'); f.restore();
       glowFig(c, t, 1, 0.1, '#5d8fd0', 0.5, true);
       c.save(); cam(c); whiteOut(c, 167, 113, 11, 0.07 * breathe, true); c.restore();
@@ -928,7 +1010,7 @@ const Ending = (function () {
       f.clearRect(0, 0, W, H); f.save(); pair(f); drawSitting(f, t, 'wrap'); f.restore();   // ihr Flügel um seine Schultern
       glowFig(c, t, 0.85, 0.06, '#5d8fd0', 0.4, true);
       c.save(); cam(c);
-      drawPlaneP(c, t, 4.4, 8, 0.45);                                                           // das Flugzeug steht hinter ihnen, nah an der Kamera, heil
+      craftPersp(c, plane, t, 'near');                                                           // das Flugzeug steht hinter ihnen, nah an der Kamera, heil
       cloudsOn(); c.restore();
       c.fillStyle = 'rgba(110,150,225,.13)'; c.fillRect(0, 0, W, H);
       wh = Math.max(wh, 1 - clamp01((t - S5) / 1.6));
