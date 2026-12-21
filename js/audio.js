@@ -6,8 +6,18 @@ const Snd = (function () {
   let lastEngF = 50, nextNote = 0, nextBeat = 0, beatPhase = 0, gpwsT = 0;
   const SCALE = [110, 130.8, 146.8, 164.8, 196, 220, 261.6, 293.7, 329.6, 392, 440];
 
+  // Filterfahrten pro 128er-Block statt pro Sample berechnen: klingt gleich, kostet einen Bruchteil
+  function kf(f) { try { f.frequency.automationRate = 'k-rate'; f.Q.automationRate = 'k-rate'; } catch (e) { } return f; }
   function noiseSource(loop) {
     const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = !!loop; return s;
+  }
+  // Rauschen für 'dur' Sekunden starten. Der Startpunkt im Puffer wird so gewählt, dass das Rauschen
+  // nie vorzeitig endet (vorher: zufälliger Start bis 1.5 s in einem 2-s-Puffer – lange Klänge brachen
+  // mitten im Pegel ab: harter Knack, danach war der Ausklang weg).
+  function noisePlay(s, t, dur) {
+    const len = noiseBuf.duration, room = len - dur - 0.1;
+    if (room > 0) s.start(t, Math.random() * room); else { s.loop = true; s.start(t, Math.random() * len); }
+    s.stop(t + dur + 0.05);
   }
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -21,9 +31,12 @@ const Snd = (function () {
     for (let i = 0; i < 4096; i++) { const x = (i / 2047.5 - 1) * 2, a = Math.abs(x); cc[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); }
     clip.curve = cc;
     master.connect(post); post.connect(clip); clip.connect(ctx.destination);
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); let last = 0;
     for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.04 * w) / 1.04; d[i] = w * 0.5 + last * 6; }
+    { const X = Math.floor(ctx.sampleRate * 0.25), L = d.length;   // Ende in den Anfang überblenden: Schleifen ohne Sprung
+      for (let i = 0; i < X; i++) { const k = i / X; d[i] = d[i] * k + d[L - X + i] * (1 - k); }
+      noiseBuf = (function (b) { const nb2 = ctx.createBuffer(1, L - X, ctx.sampleRate); nb2.getChannelData(0).set(b.subarray(0, L - X)); return nb2; })(d); }
     // Wind
     wind = noiseSource(true); const wf = ctx.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 500; wf.Q.value = 0.6;
     windG = ctx.createGain(); windG.gain.value = 0.05; wind.connect(wf); wf.connect(windG); windG.connect(master); wind.start();
@@ -170,10 +183,10 @@ const Snd = (function () {
   }
   function burst(dur, vol, f0, f1, type) {
     if (!ctx) return;
-    const s = noiseSource(false); const f = ctx.createBiquadFilter(); f.type = type || 'lowpass';
+    const s = noiseSource(false); const f = kf(ctx.createBiquadFilter()); f.type = type || 'lowpass';
     const t = ctx.currentTime; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+    s.connect(f); f.connect(g); g.connect(master); noisePlay(s, t, dur);
   }
   function thump(t, vol) {
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(75, t); o.frequency.exponentialRampToValueAtTime(32, t + 0.14);
@@ -190,41 +203,60 @@ const Snd = (function () {
     const len = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(1, len, ctx.sampleRate);   // mono und kürzer: halbiert die Rechenlast (Überlast knistert wie Übersteuern)
     for (let c = 0; c < 1; c++) {
       const d = ir.getChannelData(c); let lp = 0;
-      for (let i = 0; i < len; i++) { const x = i / len, a = 0.12 + 0.6 * x; lp += (Math.random() * 2 - 1 - lp) * (0.5 - 0.47 * x); d[i] = lp * Math.pow(1 - x, 2.4) * (x < 0.02 ? x / 0.02 : 1) * (1 + 0.6 * Math.exp(-((x - 0.18) ** 2) / 0.002)) * (1 - a * 0.3); }
+      for (let i = 0; i < len; i++) { const x = i / len, a = 0.12 + 0.6 * x; lp += (Math.random() * 2 - 1 - lp) * (0.5 - 0.47 * x); d[i] = lp * Math.pow(1 - x, 2.4) * (x < 0.02 ? x / 0.02 : 1) * (1 + 0.25 * Math.exp(-((x - 0.26) ** 2) / 0.003)) * (1 - a * 0.3); }
     }
     boomVerb = ctx.createConvolver(); boomVerb.buffer = ir; boomVerb.connect(boomBus);
   }
-  let boomShape = null, boomLive = []; const EXPV = 0.2;
+  let boomLive = []; const EXPV = 0.2;
+  let boomIn = null;
   function explosion(big, dist) {
     if (!ctx) return; boomChain();
-    if (!boomShape) { boomShape = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; boomShape[i] = Math.tanh(x * 1.3) / Math.tanh(1.3); } }
+    if (!boomIn) {   // ein gemeinsamer, sanfter Sättiger für alle Einschläge (vorher einer pro Explosion)
+      const c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; c[i] = Math.tanh(x * 1.3) / Math.tanh(1.3); }
+      boomIn = ctx.createGain(); boomIn.gain.value = 0.25;   // Rauschspitzen bis ~2.6: so bleibt der Sättiger im weichen Bereich
+      const sh = ctx.createWaveShaper(); sh.curve = c; const so = ctx.createGain(); so.gain.value = 4 * BOOMV;
+      boomIn.connect(sh); sh.connect(so); so.connect(master);
+    }
     // Kinoartiger Einschlag: sofort da, satter Bauch, kurzer Feuerball, knappes Nachgrollen
     const d = Math.max(0, dist || 0), near = Math.max(0.15, Math.min(1, 1 - d / 2500));
     const t = ctx.currentTime + Math.min(d / 340 * 0.25, 0.5) + 0.01, size = big ? 1 : 0.65, rl = big ? 3.2 : 2.0;
-    boomLive = boomLive.filter((e) => e > ctx.currentTime); const stack = 1 / (1 + 0.6 * boomLive.length); boomLive.push(t + (big ? 2 : 1.3));   // gleichzeitige Einschläge: leiser, damit sie sich nicht übersteuern
+    boomLive = boomLive.filter((e) => e > ctx.currentTime); const live = boomLive.length;
+    const stack = 1 / (1 + 0.8 * live); boomLive.push(t + (big ? 2 : 1.3));   // gleichzeitige Einschläge: leiser, damit sie sich nicht übersteuern
+    const lite = live >= 4;   // Salven: ab dem 5. gleichzeitigen Einschlag nur noch der Kern – spart Rechenzeit (Überlast knistert und reißt ab)
     const out = ctx.createGain(); out.gain.value = EXPV * size * (0.4 + 0.6 * near) * stack;
-    const shIn = ctx.createGain(); shIn.gain.value = 0.25;   // Rauschspitzen bis ~2.6: so bleibt der Sättiger im weichen Bereich
-    const sh = ctx.createWaveShaper(); sh.curve = boomShape; const shOut = ctx.createGain(); shOut.gain.value = 4;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600 + 9000 * Math.pow(near, 2); lp.Q.value = 0.4;
-    const send = ctx.createGain(); send.gain.value = 0.55 + 0.4 * (1 - near);
-    out.connect(shIn); shIn.connect(sh); sh.connect(shOut); shOut.connect(lp); lp.connect(boomBus); lp.connect(send); send.connect(boomVerb);
-    const noise = (start, dur, type, f0, f1, vol, att, q) => {
-      const s = noiseSource(false), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    const lp = kf(ctx.createBiquadFilter()); lp.type = 'lowpass'; lp.frequency.value = 600 + 9000 * Math.pow(near, 2); lp.Q.value = 0.4;
+    out.connect(lp); lp.connect(boomIn);
+    if (!lite) { const send = ctx.createGain(); send.gain.value = 0.28 + 0.4 * (1 - near); lp.connect(send); send.connect(boomVerb); }
+    // EINE Rauschquelle speist alle Schichten (vorher eine pro Schicht + bis zu 12 Trümmerstimmen: ~45 Knoten je Einschlag)
+    const src = noiseSource(false); noisePlay(src, t, rl + 0.1);
+    const layer = (start, dur, type, f0, f1, vol, att, q) => {
+      const f = kf(ctx.createBiquadFilter()), g = ctx.createGain();
       f.type = type; f.Q.value = q || 0.7; f.frequency.setValueAtTime(f0, start); f.frequency.exponentialRampToValueAtTime(f1, start + dur);
-      g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(vol, start + att); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-      s.connect(f); f.connect(g); g.connect(out); s.start(start, Math.random() * 1.5); s.stop(start + dur + 0.05); return g;
+      g.gain.setValueAtTime(0, t); g.gain.setValueAtTime(0.0001, start);
+      if (att > 0.1) g.gain.linearRampToValueAtTime(vol, start + att); else g.gain.exponentialRampToValueAtTime(vol, start + att);   // lange Anstiege linear: exponentiell kam alles in den letzten ms = zweiter Schlag
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur); g.gain.setValueAtTime(0, start + dur + 0.01);
+      src.connect(f); f.connect(g); g.connect(out); return g;
     };
     // nur Rauschen, keine Töne: tonale Sinus-Sweeps klangen nach Bassdrum
-    noise(t, 0.09, 'highpass', 400, 250, 0.6 * near, 0.001);                                 // breitbandiger Aufprall
-    noise(t, big ? 1.6 : 1.0, 'lowpass', 5500, 380, 1.0, 0.004);                                // Explosionsrauschen, dunkelt ab
-    noise(t, big ? 1.9 : 1.2, 'lowpass', 140, 110, 1.1, 0.01, 0.5);                             // Bassdruck als Rauschen
-    noise(t + 0.03, big ? 1.1 : 0.7, 'bandpass', 1400, 380, 0.5, 0.07, 0.8);                     // Feuer-Fauchen
-    const rg = noise(t + 0.15, rl, 'lowpass', 380, 60, 1.2, 0.25);                             // Nachgrollen
-    for (let k = 0.4; k < rl - 0.3; k += 0.15 + Math.random() * 0.2) rg.gain.setTargetAtTime(1.2 * Math.pow(1 - k / rl, 1.5) * (0.6 + Math.random() * 0.6), t + k, 0.05);
-    noise(t + 0.6 + Math.random() * 0.3, big ? 1.0 : 0.6, 'lowpass', 600, 120, big ? 0.3 : 0.18, 0.05);   // ein Echo
-    if (near > 0.4) for (let i = 0, n = big ? 12 : 7; i < n; i++) {                          // Trümmer und Feuerknistern
-      const st = t + 0.15 + Math.pow(Math.random(), 0.9) * (big ? 2.4 : 1.5);
-      noise(st, 0.02 + Math.random() * 0.05, 'bandpass', 900 + Math.random() * 3000, 400, (0.08 + Math.random() * 0.14) * near, 0.002, 1.6);
+    layer(t, big ? 1.6 : 1.0, 'lowpass', 5500, 380, 1.0, 0.004);                                // Explosionsrauschen, dunkelt ab
+    layer(t, big ? 1.9 : 1.2, 'lowpass', 140, 110, 1.1, 0.01, 0.5);                             // Bassdruck als Rauschen
+    if (lite) return;
+    layer(t, 0.09, 'highpass', 400, 250, 0.6 * near, 0.001);                                    // breitbandiger Aufprall
+    layer(t + 0.03, big ? 1.1 : 0.7, 'bandpass', 1400, 380, 0.5, 0.07, 0.8);                    // Feuer-Fauchen
+    const rg = layer(t + 0.02, rl, 'lowpass', 380, 60, 0.9, 0.45);                              // Nachgrollen
+    for (let k = 0.55; k < rl - 0.3; k += 0.15 + Math.random() * 0.2) rg.gain.setTargetAtTime(0.9 * Math.pow(1 - k / rl, 1.5) * (0.6 + Math.random() * 0.6), t + k, 0.05);
+    rg.gain.setTargetAtTime(0, t + rl - 0.3, 0.08);
+    layer(t + 0.6 + Math.random() * 0.3, big ? 1.0 : 0.6, 'lowpass', 600, 120, big ? 0.16 : 0.1, 0.12);   // ein Echo
+    if (near > 0.4) {   // Trümmer und Feuerknistern: ein Filter, viele kurze Pegelstöße
+      const f = kf(ctx.createBiquadFilter()), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = 1.2; g.gain.setValueAtTime(0, t);
+      const ts = []; for (let i = 0, n = big ? 12 : 7; i < n; i++) ts.push(t + 0.25 + Math.pow(Math.random(), 1.6) * (big ? 2.4 : 1.5));
+      ts.sort((a, b) => a - b); let free = t;
+      for (const st of ts) {
+        if (st < free) continue; const len = 0.05 + Math.random() * 0.08, v = (0.025 + Math.random() * 0.045) * near * (1 - (st - t) / 3);
+        f.frequency.setValueAtTime(900 + Math.random() * 2200, st);
+        g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(v, st + 0.006); g.gain.linearRampToValueAtTime(0, st + len); free = st + len + 0.01;
+      }
+      src.connect(f); f.connect(g); g.connect(out);
     }
   }
 
@@ -284,11 +316,11 @@ const Snd = (function () {
 
   /* ---------- Absturz: schweres, mehrschichtiges Krachen ---------- */
   function nb(t, dur, vol, type, f0, f1, q, out) {
-    const s = noiseSource(false), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    const s = noiseSource(false), f = kf(ctx.createBiquadFilter()), g = ctx.createGain();
     f.type = type; f.Q.value = q || 0.8;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(25, f1), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(out || master); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+    s.connect(f); f.connect(g); g.connect(out || master); noisePlay(s, t, dur);
   }
   function ring(t, freq, dur, vol, out) {   // Metall schwingt nach
     const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
