@@ -646,8 +646,9 @@
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       hangar.snow = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdfe8f6, size: 0.32, transparent: true, opacity: 0.7, depthWrite: false })); sc.add(hangar.snow); }
     // Gewölbtes Dach mit Stahlbögen
-    { const roof = new THREE.CylinderGeometry(1, 1, D * 2, 28, 1, true, -Math.PI / 2, Math.PI); roof.rotateX(Math.PI / 2); roof.rotateZ(0);
-      const rm = add(roof, new THREE.MeshLambertMaterial({ color: 0x1d2228, side: THREE.BackSide }), 0, WH, 0); rm.scale.set(W, 20, 1); rm.rotation.z = 0;
+    { const roof = new THREE.CylinderGeometry(1, 1, D * 2, 28, 1, true, -Math.PI / 2, Math.PI); roof.rotateX(-Math.PI / 2);
+      const rm = add(roof, new THREE.MeshLambertMaterial({ color: 0x1d2228, side: THREE.BackSide }), 0, WH, 0); rm.scale.set(W, 20, 1);
+      const gable = add(new THREE.CircleGeometry(1, 28, 0, Math.PI), wm(W * 2, 20), 0, WH, -D); gable.scale.set(W, 20, 1);   // Giebel über der Rückwand
       const steel = lam(0x5a4a3c);
       for (let z = -D + 8; z <= D - 8; z += 21) {
         const pts = []; for (let i = 0; i <= 24; i++) { const a = Math.PI - i / 24 * Math.PI; pts.push(new THREE.Vector3(Math.cos(a) * (W - 1), WH + Math.sin(a) * 19, z)); }
