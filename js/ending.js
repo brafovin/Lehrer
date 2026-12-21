@@ -621,7 +621,7 @@ const Ending = (function () {
   }
 
   /* ================= der Engel: die schönere Form, ganz nah ================= */
-  let aBg = null, clouds = null, motes = [], feathers = [];
+  let aBg = null, clouds = null, motes = [], feathers = [], fig = null, fx = null, bl1 = null, bl2 = null;
   const SX = 222, SY = 46;                                                   // Sonne hinter dem Engel
   function angelBg() {
     aBg = mk(W, H); const c = aBg.getContext('2d');
@@ -672,21 +672,41 @@ const Ending = (function () {
     P(c, [px - 9, py, px + 8, py - 1, px + 11, py, px + 8, py + 1, px - 9, py + 1], '#4a4f66');
     P(c, [px - 1, py - 1, px + 3, py - 1, px - 2, py - 6, px - 4, py - 6], '#3e435a'); P(c, [px - 1, py + 1, px + 3, py + 1, px - 3, py + 4, px - 5, py + 4], '#555a72');
     P(c, [px - 9, py, px - 7, py, px - 9, py - 4, px - 10, py - 4], '#3e435a');
-    // der Engel: menschlich, groß, still – Flügel, Gewand, ausgestreckte Hand
-    const by = Math.sin(t * 0.5) * 2; c.save(); c.translate(SX, 104 + by); c.scale(1.35, 1.35); c.translate(-SX, -104);
-    c.globalCompositeOperation = 'lighter';
-    const hg = c.createRadialGradient(SX, 92, 0, SX, 92, 70); hg.addColorStop(0, 'rgba(255,240,210,.25)'); hg.addColorStop(1, 'rgba(255,230,190,0)'); c.fillStyle = hg; c.fillRect(SX - 70, 22, 140, 140);
-    c.globalCompositeOperation = 'source-over';
-    wing(c, -1, t); wing(c, 1, t);
+    // der Engel: menschlich, groß, still – erst auf eine eigene Ebene gemalt, dann in Licht gehüllt
+    if (!fig) { fig = mk(W, H); fx = fig.getContext('2d'); bl1 = mk(W / 4, H / 4); bl2 = mk(W / 10, H / 10); }
+    const f = fx; f.setTransform(1, 0, 0, 1, 0, 0); f.globalAlpha = 1; f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, W, H);
+    const by = Math.sin(t * 0.5) * 2; f.save(); f.translate(SX, 104 + by); f.scale(1.35, 1.35); f.translate(-SX, -104);
+    wing(f, -1, t); wing(f, 1, t);
     const sway = Math.sin(t * 0.8) * 2;
-    P(c, [SX - 5, 88, SX + 5, 88, SX + 8, 108, SX + 12 + sway, 128, SX + 4 + sway * 1.5, 136, SX - 2, 128, SX - 9, 112], '#f1ebe0');   // Gewand
-    P(c, [SX + 1, 90, SX + 5, 88, SX + 8, 108, SX + 12 + sway, 128, SX + 6 + sway, 126], '#cfc4b0');
-    L(c, SX - 4, 90, SX - 16, 96, '#f4efe6', 2); O(c, SX - 17, 96.5, 1.2, '#f3dcc4');                     // die Hand, zum Flugzeug hin
-    L(c, SX + 4, 90, SX + 7, 101, '#ebe4d8', 2);
-    O(c, SX, 82, 3.6, '#f3dcc4');                                                                         // Kopf
-    P(c, [SX - 3.5, 80, SX + 3.5, 79, SX + 5, 86 + sway * 0.3, SX + 6, 92, SX + 3, 88, SX - 1, 79.5], '#ead08e');   // Haar, im Wind
-    c.strokeStyle = 'rgba(255,236,170,' + (0.5 + 0.2 * Math.sin(t * 1.3)) + ')'; c.lineWidth = 1; c.beginPath(); c.ellipse(SX, 75, 5, 1.4, 0, 0, 6.283); c.stroke();   // Lichtkranz
-    c.restore();
+    P(f, [SX - 5, 88, SX + 5, 88, SX + 8, 108, SX + 12 + sway, 128, SX + 4 + sway * 1.5, 136, SX - 2, 128, SX - 9, 112], '#f1ebe0');   // Gewand
+    P(f, [SX + 1, 90, SX + 5, 88, SX + 8, 108, SX + 12 + sway, 128, SX + 6 + sway, 126], '#cfc4b0');
+    L(f, SX - 4, 90, SX - 16, 96, '#f4efe6', 2); O(f, SX - 17, 96.5, 1.2, '#f3dcc4');                     // die Hand, zum Flugzeug hin
+    L(f, SX + 4, 90, SX + 7, 101, '#ebe4d8', 2);
+    O(f, SX, 82, 3.6, '#f3dcc4');                                                                         // Kopf
+    P(f, [SX - 3.5, 80, SX + 3.5, 79, SX + 5, 86 + sway * 0.3, SX + 6, 92, SX + 3, 88, SX - 1, 79.5], '#ead08e');   // Haar, im Wind
+    f.restore();
+    // weich zeichnen: klein rechnen, groß wieder auflegen (funktioniert ohne canvas-filter, auch in Safari)
+    const b1 = bl1.getContext('2d'), b2 = bl2.getContext('2d');
+    b1.clearRect(0, 0, bl1.width, bl1.height); b1.imageSmoothingEnabled = true; b1.drawImage(fig, 0, 0, bl1.width, bl1.height);
+    b2.clearRect(0, 0, bl2.width, bl2.height); b2.imageSmoothingEnabled = true; b2.drawImage(fig, 0, 0, bl2.width, bl2.height);
+    const breathe = 0.75 + 0.15 * Math.sin(t * 0.9) + 0.1 * Math.sin(t * 2.3 + 1), drop = Math.random() < 0.02 ? 0.55 : 1;
+    c.imageSmoothingEnabled = true; c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = 0.32 * breathe; c.drawImage(bl2, 0, -2, W, H);           // weiter Lichtschein
+    c.globalAlpha = 0.22 * breathe; c.drawImage(bl1, 0, 0, W, H);                                          // naher Schein
+    c.imageSmoothingEnabled = false; c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 0.58 * breathe * drop; c.drawImage(fig, 0, 0);                                         // die Gestalt selbst: halb durchsichtig
+    c.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 2; k++) { c.globalAlpha = 0.07; c.drawImage(fig, Math.round(Math.sin(t * 3.1 + k * 2) * 2), Math.round(Math.cos(t * 2.3 + k) * 1.5) - k); }   // zitternde Nachbilder
+    c.globalAlpha = 1;
+    const cy = 92 + by;
+    const hg = c.createRadialGradient(SX, cy, 0, SX, cy, 80); hg.addColorStop(0, 'rgba(255,250,235,' + (0.3 * breathe) + ')'); hg.addColorStop(0.35, 'rgba(255,238,205,' + (0.12 * breathe) + ')'); hg.addColorStop(1, 'rgba(255,230,190,0)');
+    c.fillStyle = hg; c.fillRect(SX - 80, cy - 80, 160, 160);                                            // in Licht gehüllt
+    for (let k = 0; k < 9; k++) {                                                                         // Lichtfäden steigen an ihr auf
+      const x = SX + Math.sin(k * 2.4) * 18 + Math.sin(t * 0.7 + k) * 2, h = ((t * 14 + k * 23) % 70), a = 0.18 * Math.sin(Math.PI * h / 70);
+      c.fillStyle = 'rgba(255,246,220,' + a + ')'; c.fillRect(Math.round(x), Math.round(cy + 40 - h), 1, 6);
+    }
+    c.strokeStyle = 'rgba(255,236,170,' + (0.35 + 0.2 * Math.sin(t * 1.3)) + ')'; c.lineWidth = 1; c.beginPath(); c.ellipse(SX, 104 + by - (104 - 75) * 1.35, 6.5, 1.8, 0, 0, 6.283); c.stroke();   // Lichtkranz
+    c.globalCompositeOperation = 'source-over';
     // Wolkenmeer, langsam ziehend
     const off = (t * 3) % (W * 2); c.drawImage(clouds, -off, H - 50); c.drawImage(clouds, W * 2 - off, H - 50);
     // Lichtfunken steigen auf, Federn sinken
