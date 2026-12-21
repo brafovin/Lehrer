@@ -602,44 +602,139 @@
   function closeMenu() { $('menu').classList.add('hidden'); $('menu').classList.remove('hv'); document.body.classList.remove('hv'); }
 
   /* ----- Hangar-Ansicht (3D) ----- */
-  const hangar = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(42, 1, 0.5, 400), group: null, key: null, model: null };
+  const hangar = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(40, 1, 0.5, 600), group: null, key: null, model: null, t: 0, deck: null, ring: [], dust: null, snow: null, shadow: null, sign: null, signFor: '' };
   (function initHangar() {
-    const sc = hangar.scene; sc.background = new THREE.Color(0x0a0d12); sc.fog = new THREE.Fog(0x0a0d12, 60, 200);
-    sc.add(new THREE.HemisphereLight(0xb4c4d4, 0x3a4450, 1.15));
-    const key = new THREE.DirectionalLight(0xffe6c0, 1.1); key.position.set(-30, 50, 40); sc.add(key);
-    const fill = new THREE.DirectionalLight(0x7aa4d4, 0.55); fill.position.set(40, 20, -10); sc.add(fill);
-    const rim = new THREE.DirectionalLight(0xffa860, 0.5); rim.position.set(-20, 14, -50); sc.add(rim);
-    const mat = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), mat(0x1c232a)); floor.rotation.x = -Math.PI / 2; sc.add(floor);
-    const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); sc.add(o); return o; };
-    add(new THREE.BoxGeometry(300, 80, 2), mat(0x232a32), 0, 40, -70);
-    add(new THREE.BoxGeometry(2, 80, 300), mat(0x20272e), -75, 40, 0);
-    add(new THREE.BoxGeometry(2, 80, 300), mat(0x20272e), 80, 40, 0);
-    for (let i = -3; i <= 3; i++) add(new THREE.BoxGeometry(2, 3, 160), mat(0x2d353d), i * 22, 56, 0);
-    for (let i = -2; i <= 2; i++) add(new THREE.BoxGeometry(160, 2, 3), mat(0x2d353d), 0, 58, i * 24);
-    for (let i = 0; i < 6; i++) { add(new THREE.BoxGeometry(6, 0.8, 2.4), new THREE.MeshBasicMaterial({ color: 0xfff0d0 }), -50 + i * 20, 54, (i % 2 ? 14 : -14)); }
-    for (let i = -4; i <= 4; i++) add(new THREE.BoxGeometry(2, 0.05, 90), mat(0x6e6a32), i * 14, 0.05, 0);
-    for (let i = 0; i < 6; i++) { add(new THREE.CylinderGeometry(2, 2, 4.4, 8), mat(i % 2 ? 0x7a3a2a : 0x3a4a6a), -48 + i * 4.5, 2.2, -52); }
-    add(new THREE.BoxGeometry(9, 5, 6), mat(0x35402f), 56, 2.5, -50); add(new THREE.BoxGeometry(7, 4, 5), mat(0x40382a), 56, 2, -44);
-    add(new THREE.CylinderGeometry(15, 15.5, 0.6, 24), mat(0x2c343c), 0, 0.3, 0); add(new THREE.TorusGeometry(15.3, 0.25, 4, 32), new THREE.MeshBasicMaterial({ color: 0x6a8fb8 }), 0, 0.62, 0).rotation.x = Math.PI / 2;
+    const sc = hangar.scene; sc.background = new THREE.Color(0x06080c); sc.fog = new THREE.Fog(0x0a0d12, 80, 230);
+    // Licht: wenig Grundlicht, warme Lampe über der Drehscheibe, kaltes Nachtlicht durchs Tor
+    sc.add(new THREE.HemisphereLight(0x8494aa, 0x3a3128, 0.8));
+    const coldL = new THREE.DirectionalLight(0x7f9fd0, 0.55); coldL.position.set(-10, 30, -90); sc.add(coldL);
+    const fillL = new THREE.DirectionalLight(0xffd8ac, 0.6); fillL.position.set(45, 26, 60); sc.add(fillL);
+    const spot = new THREE.SpotLight(0xffd9a6, 2.1, 0, 0.62, 0.55, 0); spot.position.set(0, 47, 6); spot.target.position.set(0, 0, 0); sc.add(spot, spot.target);
+    const canvasTex = (w, h, draw, rx, ry) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1); return t; };
+    const radial = (inner, outer) => canvasTex(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, inner); r.addColorStop(1, outer); g.fillStyle = r; g.fillRect(0, 0, w, w); });
+    const lam = (c, map) => new THREE.MeshLambertMaterial({ color: c, map: map || null, flatShading: true });
+    const basic = (c) => new THREE.MeshBasicMaterial({ color: c });
+    const add = (g, m, x, y, z, par) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); (par || sc).add(o); return o; };
+    const box = (w, h, d, m, x, y, z, par) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, par);
+    // Betonboden: Platten, Fugen, Ölflecken
+    const floorTex = canvasTex(256, 256, (g) => {
+      g.fillStyle = '#3a3f45'; g.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 2600; i++) { const v = 52 + Math.random() * 16; g.fillStyle = 'rgb(' + v + ',' + (v + 4) + ',' + (v + 9) + ')'; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+      for (let i = 0; i < 4; i++) { const x = Math.random() * 256, y = Math.random() * 256, r = 10 + Math.random() * 22, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(14,14,16,.55)'); gr.addColorStop(1, 'rgba(14,14,16,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+      g.fillStyle = '#272b30'; g.fillRect(0, 0, 256, 2); g.fillRect(0, 0, 2, 256); g.fillRect(0, 128, 256, 1); g.fillRect(128, 0, 1, 256);
+    }, 9, 9);
+    const floor = add(new THREE.PlaneGeometry(300, 300), lam(0xc8ccd2, floorTex), 0, 0, 0); floor.rotation.x = -Math.PI / 2;
+    // Wellblech
+    const ribTex = (base, dark) => canvasTex(32, 8, (g) => { for (let x = 0; x < 32; x++) { const k = 0.5 + 0.5 * Math.cos(x / 32 * Math.PI * 4); g.fillStyle = k > 0.75 ? base : k > 0.3 ? dark : '#1a1e23'; g.fillRect(x, 0, 1, 8); } });
+    const wallM = (rx) => lam(0x9aa3ad, ribTex('#4a535c', '#3a424a')).clone();
+    const wm = (w, h) => { const m = lam(0x9aa3ad, ribTex('#4a535c', '#3a424a')); m.map.repeat.set(w / 4, 1); return m; };
+    const W = 78, D = 75, WH = 40;
+    box(2, WH, D * 2, wm(150, WH), -W, WH / 2, 0); box(2, WH, D * 2, wm(150, WH), W, WH / 2, 0);
+    // Rückwand mit großem offenem Tor
+    const DW = 38, DH = 30;
+    box(W - DW, WH, 2, wm(W - DW, WH), -(W + DW) / 2, WH / 2, -D); box(W - DW, WH, 2, wm(W - DW, WH), (W + DW) / 2, WH / 2, -D);
+    box(DW * 2, WH - DH, 2, wm(DW * 2, WH - DH), 0, DH + (WH - DH) / 2, -D);
+    box(DW * 2 + 2, 1.6, 2.6, lam(0x2b2f33), 0, DH, -D + 0.6);                       // Torsturz
+    for (const sx of [-1, 1]) { const p = box(DW * 0.9, DH - 0.5, 1.4, wm(DW, DH), sx * (DW + DW * 0.45 - 2), DH / 2, -D + 2.2); p.material.color.setHex(0x86909a); }   // zur Seite geschobene Torflügel
+    box(DW * 2, 0.4, 1.2, lam(0x55585a), 0, 0.2, -D + 0.6);                          // Torschiene
+    // Draußen: Nacht, Schnee, Pistenlichter
+    const sky = add(new THREE.PlaneGeometry(260, 120), new THREE.MeshBasicMaterial({ fog: false, map: canvasTex(4, 64, (g) => { const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#04060b'); gr.addColorStop(0.65, '#0e1624'); gr.addColorStop(1, '#2a3446'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); }) }), 0, 50, -200);
+    const snowG = add(new THREE.PlaneGeometry(260, 130), lam(0xb8c6dc), 0, 0.02, -138); snowG.rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 14; i++) for (const sx of [-1, 1]) add(new THREE.SphereGeometry(0.35, 6, 4), basic(i % 4 === 0 ? 0xff6a3a : 0xe8eef8), sx * 9, 0.4, -82 - i * 8);
+    add(new THREE.SphereGeometry(0.6, 6, 4), basic(0xff3020), 70, 24, -196);         // ferne Warnleuchte
+    { const n = 220, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 80; pos[i * 3 + 1] = Math.random() * 36; pos[i * 3 + 2] = -77 - Math.random() * 30; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      hangar.snow = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdfe8f6, size: 0.32, transparent: true, opacity: 0.7, depthWrite: false })); sc.add(hangar.snow); }
+    // Gewölbtes Dach mit Stahlbögen
+    { const roof = new THREE.CylinderGeometry(1, 1, D * 2, 28, 1, true, -Math.PI / 2, Math.PI); roof.rotateX(Math.PI / 2); roof.rotateZ(0);
+      const rm = add(roof, new THREE.MeshLambertMaterial({ color: 0x1d2228, side: THREE.BackSide }), 0, WH, 0); rm.scale.set(W, 20, 1); rm.rotation.z = 0;
+      const steel = lam(0x5a4a3c);
+      for (let z = -D + 8; z <= D - 8; z += 21) {
+        const pts = []; for (let i = 0; i <= 24; i++) { const a = Math.PI - i / 24 * Math.PI; pts.push(new THREE.Vector3(Math.cos(a) * (W - 1), WH + Math.sin(a) * 19, z)); }
+        add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.7, 4), steel, 0, 0, 0);
+        const pin = pts.map((p) => new THREE.Vector3(p.x * 0.93, WH - 3 + (p.y - WH) * 0.93, z));
+        add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pin), 24, 0.45, 4), steel, 0, 0, 0);
+        for (let i = 0; i < 24; i += 2) { const a = pts[i], bb = pin[i + 1], mid = a.clone().add(bb).multiplyScalar(0.5), len = a.distanceTo(bb); const st = box(0.35, len, 0.35, steel, mid.x, mid.y, mid.z); st.lookAt(bb); st.rotateX(Math.PI / 2); }
+        box(1.2, WH, 1.2, steel, -W + 1.6, WH / 2, z); box(1.2, WH, 1.2, steel, W - 1.6, WH / 2, z);   // Stützen
+      }
+    }
+    // Lampen: Schirm, Glühbirne, Lichtkegel, Lichtpfütze
+    const pool = radial('rgba(255,214,160,.55)', 'rgba(255,214,160,0)'), beamTex = canvasTex(4, 64, (g) => { const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,220,170,.0)'); gr.addColorStop(0.15, 'rgba(255,220,170,.5)'); gr.addColorStop(1, 'rgba(255,220,170,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); });
+    const lamp = (x, z, y, r, strong) => {
+      box(0.15, 60 - y, 0.15, basic(0x111111), x, y + (60 - y) / 2, z);
+      add(new THREE.ConeGeometry(2.4, 2, 12, 1, true), new THREE.MeshLambertMaterial({ color: 0x3c4a3a, side: THREE.DoubleSide }), x, y + 0.6, z);
+      add(new THREE.SphereGeometry(0.75, 8, 6), basic(0xfff1d6), x, y - 0.2, z);
+      const beam = add(new THREE.ConeGeometry(r, y, 20, 1, true), new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: strong ? 0.16 : 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), x, y / 2, z);
+      const pl = add(new THREE.PlaneGeometry(r * 2.6, r * 2.6), new THREE.MeshBasicMaterial({ map: pool, transparent: true, opacity: strong ? 1 : 0.6, blending: THREE.AdditiveBlending, depthWrite: false }), x, 0.08, z); pl.rotation.x = -Math.PI / 2;
+    };
+    lamp(0, 3, 44, 17, true); lamp(-46, -40, 38, 9); lamp(46, -40, 38, 9); lamp(-50, 30, 38, 9);
+    // Staub im Licht
+    { const n = 120, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 13, y = Math.random() * 40; pos[i * 3] = Math.cos(a) * r * (1 - y / 52); pos[i * 3 + 1] = y; pos[i * 3 + 2] = 3 + Math.sin(a) * r * (1 - y / 52); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      hangar.dust = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xb08a5c, size: 0.12, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })); sc.add(hangar.dust); }
+    // Drehscheibe mit Warnstreifen und Randlichtern
+    const deck = new THREE.Group(); sc.add(deck); hangar.deck = deck;
+    add(new THREE.CylinderGeometry(15, 15.6, 0.6, 40), lam(0x30373e), 0, 0.3, 0, deck);
+    for (let i = 0; i < 8; i++) { const r = box(30, 0.04, 0.25, basic(0x22272c), 0, 0.62, 0, deck); r.rotation.y = i / 8 * Math.PI; }
+    const hz = add(new THREE.RingGeometry(15.7, 17.4, 48), new THREE.MeshLambertMaterial({ map: canvasTex(64, 8, (g) => { for (let x = -8; x < 64; x += 8) { g.fillStyle = '#d9b02a'; g.beginPath(); g.moveTo(x, 8); g.lineTo(x + 4, 0); g.lineTo(x + 8, 0); g.lineTo(x + 4, 8); g.fill(); } }, 12, 1) }), 0, 0.06, 0); hz.rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, l = add(new THREE.BoxGeometry(0.22, 0.1, 0.22), new THREE.MeshBasicMaterial({ color: 0xffb060 }), Math.cos(a) * 15.3, 0.62, Math.sin(a) * 15.3, deck); hangar.ring.push(l); }
+    hangar.shadow = add(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: radial('rgba(0,0,0,.75)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }), 0, 0.64, 0, deck); hangar.shadow.rotation.x = -Math.PI / 2;
+    // Bodenmarkierungen: Rollinie zum Tor, Parkrahmen
+    const yel = new THREE.MeshLambertMaterial({ color: 0xc9a52c });
+    box(1.1, 0.05, D - 18, yel, 0, 0.04, -D / 2 - 9);
+    for (const sx of [-1, 1]) { box(0.8, 0.05, 60, yel, sx * 30, 0.04, 0); box(8, 0.05, 0.8, yel, sx * 26, 0.04, 30); box(8, 0.05, 0.8, yel, sx * 26, 0.04, -30); }
+    // Einrichtung
+    const wood = lam(0x6b5236), red = lam(0x8a2a22), olive = lam(0x3c4630), dark = lam(0x2a2e33), metal = lam(0x6c737a);
+    box(16, 1, 5, wood, -W + 5, 6.5, -24); box(16, 6, 0.6, dark, -W + 5, 3.5, -26.2); box(0.6, 6, 4.4, dark, -W + 12.5, 3.5, -24); box(0.6, 6, 4.4, dark, -W - 2.5 + 5, 3.5, -24);   // Werkbank
+    box(10, 8, 0.3, lam(0x3a3f2c), -W + 1.3, 14, -24).rotation.y = Math.PI / 2;                       // Lochwand
+    for (let i = 0; i < 6; i++) box(0.3, 0.4 + Math.random() * 2.2, 0.3, metal, -W + 1.6, 13 + Math.random() * 3, -28 + i * 1.6);
+    box(4, 10, 3, red, -W + 4, 5, -12); for (let i = 0; i < 5; i++) box(3.6, 0.15, 0.2, basic(0x2a1512), -W + 4, 2 + i * 1.8, -10.4);   // Werkzeugschrank
+    for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(2.1, 0.9, 6, 12), lam(0x18191b), -W + 6, 0.9 + i * 1.75, 10).rotation.x = Math.PI / 2;   // Reifenstapel
+    for (let i = 0; i < 3; i++) box(6, 6, 6, wood, -W + 6 + (i % 2) * 2, 3 + Math.floor(i / 2) * 6, 22 + (i % 2) * 7);   // Kisten
+    for (let i = 0; i < 7; i++) add(new THREE.CylinderGeometry(1.9, 1.9, 4.4, 10), i % 3 === 0 ? red : i % 3 === 1 ? olive : lam(0x2e4560), 30 + (i % 4) * 4.4, 2.2, -64 + Math.floor(i / 4) * 4.4);   // Fässer
+    { const L = new THREE.Group(); L.position.set(22, 0, -50); L.rotation.y = 0.5; sc.add(L);          // Leiter
+      for (const sx of [-1.4, 1.4]) { const r1 = box(0.4, 18, 0.4, metal, sx, 8.6, -2, L); r1.rotation.x = 0.22; const r2 = box(0.4, 18, 0.4, metal, sx, 8.6, 2, L); r2.rotation.x = -0.22; }
+      for (let i = 1; i < 7; i++) box(3, 0.3, 0.6, metal, 0, i * 2.4, -2 + i * 0.12 - 0.4, L); }
+    { const cart = new THREE.Group(); cart.position.set(52, 0, 18); cart.rotation.y = -0.6; sc.add(cart);  // Tankwagen
+      add(new THREE.CylinderGeometry(3.2, 3.2, 12, 12), lam(0xb08a2c), 0, 5, 0, cart).rotation.z = Math.PI / 2; box(13, 1, 6, dark, 0, 1.8, 0, cart);
+      for (const sx of [-4, 4]) for (const sz of [-2.8, 2.8]) add(new THREE.CylinderGeometry(1.2, 1.2, 0.8, 10), lam(0x151515), sx, 1.2, sz, cart).rotation.x = Math.PI / 2; }
+    box(1.6, 3.2, 1.6, red, -W + 2.5, 1.6, 2); box(2.2, 1.4, 0.1, basic(0xd8d0c0), -W + 1.2, 9, 2).rotation.y = Math.PI / 2;   // Feuerlöscher + Schild
+    // Schild über dem Tor: Hallennummer + Flughafen
+    { const c = document.createElement('canvas'); c.width = 256; c.height = 48; hangar.signCv = c; hangar.signTex = new THREE.CanvasTexture(c); hangar.signTex.magFilter = THREE.NearestFilter;
+      hangar.sign = add(new THREE.PlaneGeometry(48, 9), new THREE.MeshBasicMaterial({ map: hangar.signTex, transparent: true }), 0, DH + 5.6, -D + 1.3); }
+    box(1.2, 1.2, 0.6, basic(0xff3a20), -DW - 3, DH - 2, -D + 1.4); box(1.2, 1.2, 0.6, basic(0xff3a20), DW + 3, DH - 2, -D + 1.4);   // Torwarnlichter
   })();
+  function hangarSign(name) {
+    if (hangar.signFor === name) return; hangar.signFor = name;
+    const g = hangar.signCv.getContext('2d'); g.clearRect(0, 0, 256, 48);
+    g.fillStyle = '#c9a52c'; g.font = 'bold 22px "Courier New",monospace'; g.textAlign = 'center'; g.fillText('HANGAR 2', 128, 21);
+    g.fillStyle = '#9aa3ad'; g.font = 'bold 13px "Courier New",monospace'; g.fillText(name.toUpperCase().split('').join(' '), 128, 40);
+    hangar.signTex.needsUpdate = true;
+  }
   function hangarShow(key) {
+    if (menuAp) hangarSign(menuAp.name);
     if (hangar.key === key && hangar.group) return;
-    hangar.key = key; if (hangar.group) hangar.scene.remove(hangar.group);
+    hangar.key = key; if (hangar.group) hangar.deck.remove(hangar.group);
     const m = BUILD[key](), sc = 11 / Math.max(m.radius, 6);
     m.group.scale.setScalar(sc); m.group.position.set(0, 0.6 + m.gearY * sc, 0);
     if (m.gunners) m.gunners.visible = eff(key).gunners > 0;
-    const holder = new THREE.Group(); holder.add(m.group); hangar.scene.add(holder); hangar.group = holder; hangar.model = m;
+    const holder = new THREE.Group(); holder.add(m.group); hangar.deck.add(holder); hangar.group = holder; hangar.model = m;
+    const bb = new THREE.Box3().setFromObject(m.group), sz = bb.getSize(new THREE.Vector3());
+    hangar.shadow.scale.set(sz.x * 1.15, sz.z * 1.15, 1);
   }
   function hangarActive() { return started && mode === 'docked' && !$('menu').classList.contains('hidden') && menuTab === 'hangar' && !!hangar.group; }
   function hangarFrame(dt) {
-    hangar.group.rotation.y += dt * 0.32;
+    hangar.t += dt; const t = hangar.t;
+    hangar.deck.rotation.y += dt * 0.25;
     const m = hangar.model;
     for (const p of m.props) p.rotation.z += 0.3 * dt;
     if (m.rotors) for (const r of m.rotors) r.g.rotation[r.axis] += r.w * 0.12 * dt;
-    const W = innerWidth, H = innerHeight;
+    hangar.ring.forEach((l, i) => { const k = 0.5 + 0.5 * Math.sin(t * 2 - i * 0.6); l.material.color.setRGB(0.45 + 0.55 * k, 0.28 + 0.4 * k, 0.12 + 0.2 * k); });
+    { const p = hangar.dust.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * (0.25 + (i % 5) * 0.08); if (y > 40) y = 0; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t * 0.5 + i) * dt * 0.15); } p.needsUpdate = true; }
+    { const p = hangar.snow.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * (2.2 + (i % 7) * 0.3); if (y < 0) y += 36; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t * 0.7 + i * 1.3) * dt * 0.8); } p.needsUpdate = true; }
+    const W = innerWidth, H = innerHeight, a = 0.3 + Math.sin(t * 0.06) * 0.08;
     hangar.cam.aspect = W / H; hangar.cam.setViewOffset(W, H, -W * 0.17, 0, W, H);
-    hangar.cam.position.set(24, 10, 32); hangar.cam.lookAt(0, 4.2, 0);
+    hangar.cam.position.set(Math.sin(a) * 47, 12 + Math.sin(t * 0.09) * 1.0, Math.cos(a) * 47); hangar.cam.lookAt(0, 6.5, -8);
   }
 
   /* ----- Menü ----- */
@@ -656,12 +751,25 @@
     if (id === 'armor') return '+' + Math.round(([1, 1.25, 1.5, 1.8][l] - 1) * 100) + ' % hull';
     return '+' + [0, 1, 2, 4][l] + ' Inventar-Slots';
   };
+  const firepower = (key) => { const e = eff(key), b = PLANES[key]; return (e.gun ? 2 + (e.gun.dmg || 10) / 10 : 0) + (e.missiles || 0) * (b.barrage ? 3 : 1) + (e.bombs || 0) * 0.5 + (e.homing || 0) * 1.2 + (e.cruiseMsl || 0) * 1.5 + (e.gunners || 0) * 1.5 + (e.camgun ? 3 : 0) + (b.cloak ? 1 : 0); };
+  function statBar(label, v, max, txt) {
+    const n = Math.max(v > 0 ? 1 : 0, Math.round(10 * v / max));
+    let seg = ''; for (let i = 0; i < 10; i++) seg += '<i class="' + (i < n ? 'on' : '') + '"></i>';
+    return '<div class="hvBar"><span>' + label + '</span><b>' + seg + '</b><em>' + txt + '</em></div>';
+  }
   function statsBox(key) {
-    const e = eff(key), b = PLANES[key];
-    return '<div id="hvStats"><h3>' + b.name + '</h3><div>Cruise ' + Math.round(e.cruise * 3) + ' km/h · Max ' + Math.round(e.maxSpeed * 3) + '</div><div>Hull ' + e.maxHp + ' · Inventory ' + e.slots + ' slots</div>' +
-      '<div>Gun: ' + (e.gun ? e.gun.name + ' ' + e.gun.ammo + ' rounds' : '—') + '</div><div>' + (b.barrage ? 'Barrages: ' : 'Missiles: ') + (e.missiles || '—') + ' · Bombs: ' + (e.bombs || '—') + (e.homing ? ' · Homing: ' + e.homing : '') + (e.cruiseMsl ? ' · Cruise: ' + e.cruiseMsl : '') + '</div>' +
-      (e.gunners || b.cloak || e.camgun || e.speer ? '<div>' + [e.gunners ? e.gunners + ' gunner' + (e.gunners > 1 ? 's' : '') : '', b.cloak ? 'Cloak (X)' : '', e.camgun ? 'Gondola cannon' : '', e.speer ? 'SPEER' : ''].filter(Boolean).join(' · ') + '</div>' : '') +
-      '<div style="opacity:.7;margin-top:4px">' + b.missions.map((m) => MTYPES[m].name).join(', ') + '</div></div>';
+    const e = eff(key), b = PLANES[key], ks = Object.keys(PLANES);
+    const mx = (f) => Math.max(...ks.map(f));
+    const owned = save.owned[key], active = P.key === key;
+    const arms = [e.gun ? e.gun.name.split(' (')[0].toLowerCase() : '', e.missiles ? e.missiles + (b.barrage ? ' barrages' : ' missiles') : '', e.bombs ? e.bombs + ' bombs' : '', e.homing ? e.homing + ' homing' : '', e.cruiseMsl ? e.cruiseMsl + ' cruise' : '',
+      e.gunners ? e.gunners + ' gunner' + (e.gunners > 1 ? 's' : '') : '', b.cloak ? 'cloak' : '', e.camgun ? 'gondola cannon' : '', e.speer ? 'SPEER' : ''].filter(Boolean);
+    return '<div id="hvStats"><div class="hvTop">HANGAR 2 · ' + menuAp.name.toUpperCase() + '</div><h3>' + b.name + '</h3><div class="hvRole">' + b.missions.map((m) => MTYPES[m].name).join(' · ') + '</div>' +
+      statBar('SPEED', e.cruise, mx((k) => eff(k).cruise), Math.round(e.cruise * 3) + ' km/h') +
+      statBar('HULL', e.maxHp, mx((k) => eff(k).maxHp), e.maxHp) +
+      statBar('CARGO', e.slots, mx((k) => eff(k).slots), e.slots + ' slots') +
+      statBar('ARMS', firepower(key), mx(firepower), arms.length ? '' : 'none') +
+      (arms.length ? '<div class="hvArms">' + arms.join(' · ') + '</div>' : '') +
+      '<div class="hvState">' + (active ? '<span class="act">● IN SERVICE</span>' : owned ? '<span>OWNED</span>' : '<span class="rw">● ' + b.price + '</span>') + '<span>max ' + Math.round(e.maxSpeed * 3) + ' km/h</span></div></div>';
   }
   function renderMenu() {
     const ap = menuAp, el = $('menu'), hv = menuTab === 'hangar';
@@ -670,8 +778,8 @@
     el.classList.toggle('hv', hv); document.body.classList.toggle('hv', hv);
     const prevKey = hvKey || P.key;
     if (hv) hangarShow(prevKey);
-    let h = '<div class="panel"><div class="top"><h2>' + ap.name.toUpperCase() + '</h2><div><span style="color:#f1d36a">● ' + save.coins + '</span> &nbsp; ' + spec().name + ' &nbsp; HULL ' + Math.round(P.hp) + '/' + P.maxHp +
-      '</div></div>';
+    let h = '<div class="panel"><div class="top"><h2>' + ap.name.toUpperCase() + '</h2><div class="topInfo"><span style="color:#f1d36a">● ' + save.coins + '</span><span>' + spec().name + '</span><span>HULL ' + Math.round(P.hp) + '/' + P.maxHp +
+      '</span></div></div>';
     if (menuNote) h += '<div class="card sel"><div>' + menuNote + '</div></div>';
     const tb = (id, n) => '<button data-a="tab" data-v="' + id + '" class="' + (menuTab === id ? 'on' : '') + '">' + n + '</button>';
     h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button></div><div class="tabs">' + tb('jobs', 'CONTRACTS') + tb('hangar', 'HANGAR') + tb('shop', 'SHOP') + tb('inv', 'INVENTORY') + '<button data-a="go">TAKE OFF ▶</button></div>';
@@ -691,12 +799,13 @@
         });
       }
     } else if (menuTab === 'hangar') {
-      h += '<div class="hint2">Click a card to view the aircraft in the hangar.</div>';
+      h += '<div class="hint2">Click an aircraft to roll it onto the turntable.</div>';
       for (const k of Object.keys(PLANES).sort((a, b) => PLANES[a].price - PLANES[b].price)) {
         const p = PLANES[k], e = eff(k), owned = save.owned[k], active = P.key === k;
         const blocked = (mission && !active) || (menuAp.heliOnly && !p.heli);
-        h += '<div class="card ' + (active ? 'sel' : '') + (prevKey === k ? ' view' : '') + '" data-view="' + k + '"><div><h3>' + p.name + '</h3><small>' + p.desc + '<br>Hull ' + e.maxHp + ' · Inventory ' + e.slots + ' · Speed ' + Math.round(e.cruise * 3) + ' km/h</small></div><div class="row">' +
-          (owned ? (active ? '<span>ACTIVE</span>' : '<button data-a="pick" data-v="' + k + '"' + (blocked ? ' disabled' : '') + '>SELECT</button>')
+        const tag = active ? '<em class="tag act">ACTIVE</em>' : owned ? '<em class="tag">OWNED</em>' : '';
+        h += '<div class="card hcard ' + (active ? 'sel' : '') + (prevKey === k ? ' view' : '') + (owned ? '' : ' locked') + '" data-view="' + k + '"><div><h3>' + p.name + ' ' + tag + '</h3><small>' + (prevKey === k ? p.desc + '<br>' : '') + (p.heli ? 'Helicopter' : 'Aircraft') + ' · Hull ' + e.maxHp + ' · ' + e.slots + ' slots · ' + Math.round(e.cruise * 3) + ' km/h</small></div><div class="row">' +
+          (owned ? (active ? '' : '<button data-a="pick" data-v="' + k + '"' + (blocked ? ' disabled' : '') + '>SELECT</button>')
             : '<span class="rw">● ' + p.price + '</span><button data-a="buy" data-v="' + k + '"' + (save.coins < p.price ? ' disabled' : '') + '>BUY</button>') + '</div></div>';
       }
       if (mission) h += '<small style="opacity:.6">Aircraft cannot be changed during a contract.</small>';

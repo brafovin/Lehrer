@@ -159,3 +159,30 @@ body.cmLock #gThr{background:#7dff9a!important}
 #dead.angel .endText .e2{animation-delay:26s}
 #dead.angel .endText .e3{animation-delay:28.5s}
 #dead.angel .endText .e4{animation-delay:31s;margin-top:18px}
+
+/* Hangar: Kopfzeile, kompakte Karten, Info-Panel mit Segmentbalken */
+.panel .top{flex-wrap:wrap;gap:4px 18px}
+.topInfo{display:flex;gap:14px;white-space:nowrap;font-size:14px;margin-left:auto;opacity:.92}
+#menu.hv .panel h2{font-size:26px;letter-spacing:5px}
+.card.hcard{padding:9px 14px;margin-bottom:7px}
+.card.hcard h3{font-size:16px;margin-bottom:2px}
+.card.hcard small{font-size:12px;line-height:1.45}
+.card.hcard.view{background:rgba(70,52,36,.45)}
+.card.hcard.locked h3{opacity:.75}
+.tag{font-style:normal;font-size:10px;letter-spacing:2px;border:1px solid #8f7d68;padding:1px 5px;margin-left:6px;vertical-align:2px;opacity:.85}
+.tag.act{border-color:#f1d36a;color:#f1d36a}
+#hvStats{right:30px;bottom:30px;min-width:0;width:330px;padding:14px 18px 12px;background:linear-gradient(180deg,rgba(18,13,10,.86),rgba(12,9,7,.9));border:1px solid #6a5848;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 8px 30px rgba(0,0,0,.45);line-height:1.5}
+#hvStats .hvTop{font-size:10px;letter-spacing:3px;opacity:.55;margin-bottom:6px}
+#hvStats h3{font-size:22px;letter-spacing:3px;margin-bottom:0;color:#f6ecdf}
+#hvStats .hvRole{font-size:11px;opacity:.6;margin-bottom:10px;letter-spacing:1px}
+.hvBar{display:grid;grid-template-columns:62px 1fr 82px;align-items:center;gap:8px;font-size:11px;letter-spacing:2px;margin:3px 0}
+.hvBar span{opacity:.7}
+.hvBar b{display:flex;gap:2px}
+.hvBar i{flex:1;height:8px;background:#2e2520;border:1px solid #3e322a}
+.hvBar i.on{background:#d8c3a0;border-color:#e9d8b8;box-shadow:0 0 6px rgba(216,195,160,.35)}
+.hvBar em{font-style:normal;text-align:right;opacity:.85;letter-spacing:1px}
+.hvArms{font-size:11px;opacity:.65;margin:6px 0 2px;line-height:1.5}
+.hvState{display:flex;justify-content:space-between;border-top:1px solid #4a3d33;margin-top:9px;padding-top:7px;font-size:12px;letter-spacing:2px}
+.hvState .act{color:#f1d36a}.hvState .rw{color:#f1d36a}
+.hvState span:last-child{opacity:.55;letter-spacing:1px}
+#hvStats{text-align:left}
