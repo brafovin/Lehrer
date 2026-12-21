@@ -139,8 +139,8 @@ const Snd = (function () {
   function musicUpdate(t, danger) {
     if (!mBus) return;
     // Gefahr und Absturz drücken die Musik weg
-    const want = dying ? 0 : (mOn ? 1 : 0) * Math.max(0.15, 1 - danger * 1.1);
-    if (Math.abs(want - mDuck) > 0.02) { mDuck = want; mOut.gain.setTargetAtTime(want * MVOL, t, dying ? 0.8 : 2.5); }
+    const want = dying || angelOn ? 0 : (mOn ? 1 : 0) * Math.max(0.15, 1 - danger * 1.1);
+    if (Math.abs(want - mDuck) > 0.02) { mDuck = want; mOut.gain.setTargetAtTime(want * MVOL, t, dying || angelOn ? 0.8 : 2.5); }
     if (!mOn) return;
     if (nextChord < t - 1) nextChord = t + 0.2;   // Tab war im Hintergrund: nicht nachholen, sondern neu ansetzen
     if (t > nextChord - 0.3 && padLive.filter((e) => e > t).length < 2) {
@@ -231,6 +231,12 @@ const Snd = (function () {
   function update(s) {
     if (!ctx) return;
     const t = ctx.currentTime;
+    if (angelOn && !dying) {   // Engel-Szene: nur Hörner, Pad und leiser Wind
+      engG.gain.setTargetAtTime(0, t, 0.5); rumbleG.gain.setTargetAtTime(0, t, 0.5);
+      staticG.gain.setTargetAtTime(0, t, 0.2); windG.gain.setTargetAtTime(0.015, t, 1.5);
+      musicUpdate(t, 0);
+      return;
+    }
     if (dying) {   // Todessequenz: Motor, Wind, Musik, Herzschlag schweigen
       engG.gain.setTargetAtTime(0, t, 0.08); rumbleG.gain.setTargetAtTime(0, t, 0.08);
       staticG.gain.setTargetAtTime(0, t, 0.2); windG.gain.setTargetAtTime(0, t, 0.6);
@@ -341,20 +347,20 @@ const Snd = (function () {
   }
 
   /* ---------- Der Engel: Kriegshörner des Jüngsten Gerichts – einzelne, gewaltige Stöße, die über den Himmel hallen ---------- */
-  let tShape = null;
+  let tShape = null, tBus = null, angelOn = false;
   function hornBlast(t, dur, f0, f1, fEnd, vol, out) {
     // ein Stoß: tief ansetzen, schnell hochziehen (Quarte), halten, am Ende ächzend abfallen
-    const sh = ctx.createWaveShaper(); sh.curve = tShape; sh.oversample = '2x';
-    const pre = ctx.createGain(); pre.gain.value = 2.2;
+    const sh = ctx.createWaveShaper(); sh.curve = tShape;
+    const pre = ctx.createGain(); pre.gain.value = 0.32;   // nur leicht angesättigt (vorher hart bis zum Rechteck verzerrt = Übersteuern)
     const br = ctx.createBiquadFilter(); br.type = 'lowpass'; br.Q.value = 1.5;
     br.frequency.setValueAtTime(250, t); br.frequency.exponentialRampToValueAtTime(3400, t + 0.35); br.frequency.setTargetAtTime(1800, t + 0.6, 0.8); br.frequency.setTargetAtTime(300, t + dur - 0.3, 0.25);
-    const horn = ctx.createBiquadFilter(); horn.type = 'peaking'; horn.frequency.value = 900; horn.Q.value = 2; horn.gain.value = 9;   // der schreiende Trichter
+    const horn = ctx.createBiquadFilter(); horn.type = 'peaking'; horn.frequency.value = 900; horn.Q.value = 1.4; horn.gain.value = 4;   // der schreiende Trichter
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.18); g.gain.setTargetAtTime(vol * 0.8, t + 0.4, 0.5); g.gain.setTargetAtTime(0.0001, t + dur - 0.25, 0.18);
     pre.connect(sh); sh.connect(br); br.connect(horn); horn.connect(g); g.connect(out);
     const growl = ctx.createOscillator(), gg = ctx.createGain(); growl.frequency.value = 28 + Math.random() * 6; gg.gain.value = f1 * 0.01;   // Knurren im Ton
     growl.connect(gg); growl.start(t); growl.stop(t + dur + 0.3);
-    const parts = [[1, 'sawtooth', 1, 0], [1, 'sawtooth', 1, 11], [2, 'sawtooth', 0.45, -6], [0.5, 'square', 0.35, 4], [2.76, 'sine', 0.18, 0], [5.4, 'sine', 0.08, 0]];   // + metallische, unharmonische Teiltöne
+    const parts = [[1, 'sawtooth', 1, 0], [1, 'sawtooth', 0.8, 11], [2, 'sawtooth', 0.35, -6], [0.5, 'sine', 0.4, 0], [2.76, 'sine', 0.1, 0]];   // + ein leiser metallischer Teilton
     for (const [m, type, a, det] of parts) {
       const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.detune.value = det; og.gain.value = a;
       o.frequency.setValueAtTime(f0 * m, t); o.frequency.exponentialRampToValueAtTime(f1 * m, t + 0.45);
@@ -364,9 +370,11 @@ const Snd = (function () {
   }
   function trumpets(big) {
     if (!ctx) return; boomChain();
-    if (!tShape) { tShape = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; tShape[i] = Math.tanh(x * 2.6) / Math.tanh(2.6); } }
+    if (!tShape) { tShape = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; tShape[i] = Math.tanh(x * 1.6) / Math.tanh(1.6); } }
     const t0 = ctx.currentTime + 0.05;
-    const out = ctx.createGain(); out.gain.value = big ? 0.3 : 0.2;
+    if (tBus) { const o = tBus; o.gain.cancelScheduledValues(t0); o.gain.setTargetAtTime(0, t0, 0.25); setTimeout(() => { try { o.disconnect(); } catch (e) { } }, 2500); }   // vorige Hörner ausblenden, nie zwei Signale übereinander
+    if (big) angelOn = true;
+    const out = ctx.createGain(); out.gain.value = big ? 0.42 : 0.28; tBus = out;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = big ? 6000 : 2200;
     const dry = ctx.createGain(); dry.gain.value = big ? 0.9 : 0.5;
     const wet = ctx.createGain(); wet.gain.value = big ? 0.6 : 1.0;
@@ -385,14 +393,14 @@ const Snd = (function () {
     }
     // darunter: Grollen, als würde der Himmel aufreißen
     const n = noiseSource(true), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); nf.type = 'lowpass'; nf.frequency.value = 80;
-    ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(big ? 0.45 : 0.28, t0 + 2); ng.gain.setTargetAtTime(0.0001, t0 + 11, 0.9);
+    ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(big ? 0.3 : 0.2, t0 + 2); ng.gain.setTargetAtTime(0.0001, t0 + 11, 0.9);
     n.connect(nf); nf.connect(ng); ng.connect(out); n.start(t0, Math.random()); n.stop(t0 + 15);
   }
   // Nach der Umarmung: warmer, atmender A-Dur-Klang statt Wind
   let aPad = null;
   function angelPad(on) {
     if (!ctx) return; const t = ctx.currentTime;
-    if (!on) { if (aPad) { const a = aPad; aPad = null; a.g.gain.cancelScheduledValues(t); a.g.gain.setTargetAtTime(0, t, 0.8); setTimeout(() => a.o.forEach((o) => { try { o.stop(); } catch (e) { } }), 5000); } return; }
+    if (!on) { angelOn = false; if (aPad) { const a = aPad; aPad = null; a.g.gain.cancelScheduledValues(t); a.g.gain.setTargetAtTime(0, t, 0.8); setTimeout(() => a.o.forEach((o) => { try { o.stop(); } catch (e) { } }), 5000); } return; }
     if (aPad) return;
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 6); g.connect(master); g.connect(delay);
     const o = [];
