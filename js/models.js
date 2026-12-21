@@ -1778,20 +1778,23 @@ const Models = (function () {
 
   /* ---------- Engel (biblisch: Räder voller Augen, sechs Flügel) ---------- */
   function buildCreature() {
-    const g = new THREE.Group();
-    const pale = new THREE.MeshLambertMaterial({ color: 0xe0d9c4, flatShading: true }), gold = bas(0xffe9a8, { fog: false }), ringM = new THREE.MeshLambertMaterial({ color: 0xcfc6a8, flatShading: true });
-    const eyeM = bas(0xffffff, { fog: false }), irisM = bas(0x6fa8ff, { fog: false });
+    // Der Engel im Spiel: reines Licht, durchscheinend, schemenhaft – additiv, ohne Nebel, flackert (shimmer)
+    const g = new THREE.Group(), mats = [];
+    const ghost = (c, o, side) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: side || THREE.FrontSide }); mats.push({ m, base: o }); return m; };
+    const pale = ghost(0xfff8ec, 0.32), gold = ghost(0xffe9a8, 0.9), ringM = ghost(0xfff0cc, 0.35);
+    const eyeM = ghost(0xffffff, 1), irisM = ghost(0xffc870, 0.9);
     const eyes = [];
-    // Körper: hohe, gesichtslose Gestalt
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), pale); core.scale.set(3.6, 11, 3.6); g.add(core);
-    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), pale); head.scale.set(3, 3.6, 3); head.position.set(0, 13, 0); g.add(head);
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.45, 4, 14), gold); halo.position.set(0, 18, 0); halo.rotation.x = Math.PI / 2 - 0.25; g.add(halo);
+    // Körper: hohe, gesichtslose Gestalt aus Licht
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), pale); core.scale.set(3.4, 11, 3.4); g.add(core);
+    const core2 = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), ghost(0xffffff, 0.09)); core2.scale.set(6, 15, 6); g.add(core2);   // weicher Schleier
+    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), pale); head.scale.set(3, 3.6, 3); head.position.set(0, 13, 0); g.add(head);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.35, 4, 24), gold); halo.position.set(0, 18, 0); halo.rotation.x = Math.PI / 2 - 0.25; g.add(halo);
     // Räder (Ophanim) mit Augen
     const rings = [];
     [[16, 0], [23, 1], [31, 2]].forEach(([r, i]) => {
       const holder = new THREE.Group(); holder.rotation.x = i * 0.9; holder.rotation.y = i * 0.6;
       const spin = new THREE.Group(); holder.add(spin);
-      spin.add(new THREE.Mesh(new THREE.TorusGeometry(r, 1.0, 5, 18), ringM));
+      spin.add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.7, 5, 28), ringM));
       const n = 8 + i * 4;
       for (let k = 0; k < n; k++) {
         const a = k / n * Math.PI * 2, e = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 0.8), eyeM);
@@ -1800,17 +1803,26 @@ const Models = (function () {
       }
       g.add(holder); rings.push(spin);
     });
-    // sechs Flügel in drei Paaren
+    // sechs Flügel in drei Paaren, je zwei leicht versetzte Schichten (wirkt verschwommen, wie ein Nachbild)
     const fg = new THREE.BufferGeometry();
     fg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 34, 6, -4, 30, -6, 6, 0, 0, 0, 30, -6, 6, 20, -14, 9, 0, 0, 0, 34, 6, -4, 24, 12, -8], 3)); fg.computeVertexNormals();
-    const wm = new THREE.MeshLambertMaterial({ color: 0xece6d4, side: THREE.DoubleSide, flatShading: true });
+    const wm = ghost(0xf2f4ff, 0.3, THREE.DoubleSide), wm2 = ghost(0xfff4dc, 0.14, THREE.DoubleSide);
     const wings = [];
     for (const [y, sc, rz] of [[10, 1.35, 0.5], [3, 1.6, 0.05], [-6, 1.2, -0.5]]) for (const sx of [-1, 1]) {
-      const w = new THREE.Group(); const m = new THREE.Mesh(fg, wm); m.scale.set(sx * sc, sc, sc); w.add(m); w.position.set(0, y, 0); w.rotation.z = rz * sx; g.add(w); wings.push({ w, sx, rz });
+      const w = new THREE.Group(); const m = new THREE.Mesh(fg, wm); m.scale.set(sx * sc, sc, sc); w.add(m);
+      const m2 = new THREE.Mesh(fg, wm2); m2.scale.set(sx * sc * 1.12, sc * 1.12, sc * 1.12); m2.rotation.z = -0.08 * sx; w.add(m2);
+      w.position.set(0, y, 0); w.rotation.z = rz * sx; g.add(w); wings.push({ w, sx, rz });
       for (let k = 0; k < 3; k++) { const e = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 0.6), eyeM); e.position.set(sx * (14 + k * 7) * sc, 1 - k, 0); w.add(e); eyes.push(e); }
     }
-    const halo2 = glowSprite(0xfff0c0, 110); halo2.position.set(0, 18, 0); g.add(halo2);
-    g.userData = { segs: [], rings, wings, wl: new THREE.Group(), wr: new THREE.Group(), eyes: eyes.concat([halo2]) };
+    const halo2 = glowSprite(0xfff4d8, 110); halo2.position.set(0, 18, 0); g.add(halo2);
+    const aura = glowSprite(0xf0f4ff, 260); g.add(aura); mats.push({ m: aura.material, base: 0.45 });
+    let drop = 0;
+    const shimmer = (t, dt) => {   // atmet, zittert, setzt kurz aus – nie ganz greifbar
+      if (drop > 0) drop -= dt || 0.016; else if (Math.random() < 0.012) drop = 0.06 + Math.random() * 0.18;
+      const k = (0.62 + 0.25 * Math.sin(t * 1.3) + 0.13 * Math.sin(t * 4.7 + 1)) * (drop > 0 ? 0.25 : 1);
+      for (const o of mats) o.m.opacity = o.base * k;
+    };
+    g.userData = { segs: [], rings, wings, wl: new THREE.Group(), wr: new THREE.Group(), eyes: eyes.concat([halo2]), shimmer };
     return g;
   }
 

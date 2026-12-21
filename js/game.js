@@ -1325,6 +1325,7 @@
       const u = m.userData;
       u.rings.forEach((r, i) => { r.rotation.z += dt * (0.3 + 0.22 * i) * (i % 2 ? -1 : 1); });
       u.wings.forEach((o, i) => { o.w.rotation.z = o.rz * o.sx + Math.sin(T * 0.7 + i) * 0.1 * o.sx; });
+      if (u.shimmer) u.shimmer(T, dt);
       return 0;
     }
     // Ziel: Leuchtfackel oder Spieler
@@ -1361,6 +1362,7 @@
     const u = m.userData;
     u.rings.forEach((r, i) => { r.rotation.z += dt * (0.5 + 0.3 * i) * (i % 2 ? -1 : 1); });
     u.wings.forEach((o, i) => { o.w.rotation.z = o.rz * o.sx + Math.sin(T * 1.1 + i) * 0.16 * o.sx; });
+    if (u.shimmer) u.shimmer(T, dt);
     const flick = cr.hit > 0 ? (Math.random() < 0.5) : true;
     u.eyes.forEach((e) => { e.visible = flick; });
     return cr.mode === 'hunt' ? Math.max(0, Math.min(1, 1 - dist / 2000)) : 0;
