@@ -340,44 +340,53 @@ const Snd = (function () {
     setTimeout(() => { if (dying && ctx) { const t2 = ctx.currentTime; nb(t2, 0.3, 0.09, 'bandpass', 900, 400, 4); ring(t2, 140, 2.5, 0.03); } }, 4800);
   }
 
-  /* ---------- Der Engel: Endzeit-Posaunen. Tief, verzerrt, dissonant, mit langem Absacken – wie Blech, das der Himmel selbst bläst ---------- */
+  /* ---------- Der Engel: Kriegshörner des Jüngsten Gerichts – einzelne, gewaltige Stöße, die über den Himmel hallen ---------- */
   let tShape = null;
+  function hornBlast(t, dur, f0, f1, fEnd, vol, out) {
+    // ein Stoß: tief ansetzen, schnell hochziehen (Quarte), halten, am Ende ächzend abfallen
+    const sh = ctx.createWaveShaper(); sh.curve = tShape; sh.oversample = '2x';
+    const pre = ctx.createGain(); pre.gain.value = 2.2;
+    const br = ctx.createBiquadFilter(); br.type = 'lowpass'; br.Q.value = 1.5;
+    br.frequency.setValueAtTime(250, t); br.frequency.exponentialRampToValueAtTime(3400, t + 0.35); br.frequency.setTargetAtTime(1800, t + 0.6, 0.8); br.frequency.setTargetAtTime(300, t + dur - 0.3, 0.25);
+    const horn = ctx.createBiquadFilter(); horn.type = 'peaking'; horn.frequency.value = 900; horn.Q.value = 2; horn.gain.value = 9;   // der schreiende Trichter
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.18); g.gain.setTargetAtTime(vol * 0.8, t + 0.4, 0.5); g.gain.setTargetAtTime(0.0001, t + dur - 0.25, 0.18);
+    pre.connect(sh); sh.connect(br); br.connect(horn); horn.connect(g); g.connect(out);
+    const growl = ctx.createOscillator(), gg = ctx.createGain(); growl.frequency.value = 28 + Math.random() * 6; gg.gain.value = f1 * 0.01;   // Knurren im Ton
+    growl.connect(gg); growl.start(t); growl.stop(t + dur + 0.3);
+    const parts = [[1, 'sawtooth', 1, 0], [1, 'sawtooth', 1, 11], [2, 'sawtooth', 0.45, -6], [0.5, 'square', 0.35, 4], [2.76, 'sine', 0.18, 0], [5.4, 'sine', 0.08, 0]];   // + metallische, unharmonische Teiltöne
+    for (const [m, type, a, det] of parts) {
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.detune.value = det; og.gain.value = a;
+      o.frequency.setValueAtTime(f0 * m, t); o.frequency.exponentialRampToValueAtTime(f1 * m, t + 0.45);
+      o.frequency.setValueAtTime(f1 * m, t + dur - 0.9); o.frequency.exponentialRampToValueAtTime(fEnd * m, t + dur);
+      gg.connect(o.frequency); o.connect(og); og.connect(pre); o.start(t); o.stop(t + dur + 0.3);
+    }
+  }
   function trumpets(big) {
     if (!ctx) return; boomChain();
-    if (!tShape) { tShape = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; tShape[i] = Math.tanh(x * 3.2) / Math.tanh(3.2); } }
-    const t0 = ctx.currentTime + 0.05, L = big ? 9.5 : 11;
-    const out = ctx.createGain(); out.gain.value = big ? 0.32 : 0.2;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = big ? 3200 : 1700;   // fern: dumpfer, mehr Hall
-    const dry = ctx.createGain(); dry.gain.value = big ? 0.8 : 0.45;
-    const wet = ctx.createGain(); wet.gain.value = big ? 0.7 : 1.1;
+    if (!tShape) { tShape = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; tShape[i] = Math.tanh(x * 2.6) / Math.tanh(2.6); } }
+    const t0 = ctx.currentTime + 0.05;
+    const out = ctx.createGain(); out.gain.value = big ? 0.3 : 0.2;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = big ? 6000 : 2200;
+    const dry = ctx.createGain(); dry.gain.value = big ? 0.9 : 0.5;
+    const wet = ctx.createGain(); wet.gain.value = big ? 0.6 : 1.0;
     out.connect(lp); lp.connect(dry); dry.connect(master); lp.connect(wet); wet.connect(boomVerb);
-    // Stimmen: [Einsatz, Frequenz, Absacken in Halbtönen] – kleine Sekunde und Tritonus reiben gegeneinander
-    const V = [[0, 98, -4], [0.9, 103.8, -5], [1.7, 138.6, -3], [2.3, 196, -6], [3.0, 69.3, -2]];
-    for (const [d, f, fall] of V) {
-      const t = t0 + d, end = t0 + L, sag = Math.pow(2, fall / 12);
-      const sh = ctx.createWaveShaper(); sh.curve = tShape; sh.oversample = '2x';
-      const pre = ctx.createGain(); pre.gain.value = 1.6;
-      const body = ctx.createBiquadFilter(); body.type = 'lowpass'; body.Q.value = 3;
-      body.frequency.setValueAtTime(180, t); body.frequency.exponentialRampToValueAtTime(1300, t + 2.2); body.frequency.setTargetAtTime(500, end - 3.2, 1.2);   // öffnet sich, dann erstickt es
-      const horn = ctx.createBiquadFilter(); horn.type = 'bandpass'; horn.frequency.value = 620 + Math.random() * 120; horn.Q.value = 5;   // das Blöken des Trichters
-      const hg = ctx.createGain(); hg.gain.value = 0.7;
-      const g = ctx.createGain(), v = f < 90 ? 0.09 : 0.06;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 1.6); g.gain.setTargetAtTime(v * 1.3, t + 2, 1.5); g.gain.setTargetAtTime(0.0001, end - 1.6, 0.6);
-      pre.connect(sh); sh.connect(body); sh.connect(horn); horn.connect(hg); hg.connect(body); body.connect(g); g.connect(out);
-      // langsames, unregelmäßiges Schwanken der Tonhöhe
-      const w1 = ctx.createOscillator(), w2 = ctx.createOscillator(), wg = ctx.createGain(); w1.frequency.value = 0.31 + Math.random() * 0.2; w2.frequency.value = 1.7 + Math.random(); wg.gain.value = f * 0.012;
-      w1.connect(wg); w2.connect(wg); w1.start(t); w2.start(t); w1.stop(end + 0.5); w2.stop(end + 0.5);
-      for (const det of [-14, -4, 9, 17]) {
-        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = det;
-        o.frequency.setValueAtTime(f * 0.94, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.9);
-        o.frequency.setValueAtTime(f, end - 3.4); o.frequency.exponentialRampToValueAtTime(f * sag, end - 0.4);   // das lange Absacken
-        wg.connect(o.frequency); o.connect(pre); o.start(t); o.stop(end + 0.5);
-      }
+    // Echos von Bergen und Wolkendecke: mehrere späte Wiederholungen, jede dumpfer
+    for (const [dt, a, fc] of [[0.42, 0.42, 1800], [0.95, 0.3, 1200], [1.7, 0.2, 800], [2.6, 0.12, 550]]) {
+      const d = ctx.createDelay(4); d.delayTime.value = dt; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = fc; const eg = ctx.createGain(); eg.gain.value = a * (big ? 0.7 : 1);
+      lp.connect(d); d.connect(f); f.connect(eg); eg.connect(master); eg.connect(boomVerb);
+    }
+    // Stoßfolge wie ein Signal: lang – kurz, kurz – sehr lang, höher, mit Ächzen am Ende. Zwei Hörner, eine Quinte auseinander, leicht versetzt.
+    const B = 98, seq = [[0, 3.2, 1], [4.0, 0.9, 1], [5.2, 0.9, 1], [6.6, 5.4, 1.335]];
+    for (const [d, dur, up] of seq) {
+      const last = up > 1.1, f1 = B * 1.335 * up;
+      hornBlast(t0 + d, dur, B * up, f1, last ? f1 * 0.7 : f1 * 0.94, 0.09, out);
+      hornBlast(t0 + d + 0.07, dur - 0.07, B * 1.5 * up, f1 * 1.5, last ? f1 * 1.5 * 0.66 : f1 * 1.5 * 0.94, 0.055, out);
     }
     // darunter: Grollen, als würde der Himmel aufreißen
-    const n = noiseSource(true), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); nf.type = 'lowpass'; nf.frequency.value = 90;
-    ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(big ? 0.5 : 0.3, t0 + 3); ng.gain.setTargetAtTime(0.0001, t0 + L - 2, 0.8);
-    n.connect(nf); nf.connect(ng); ng.connect(out); n.start(t0, Math.random()); n.stop(t0 + L + 0.5);
+    const n = noiseSource(true), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); nf.type = 'lowpass'; nf.frequency.value = 80;
+    ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(big ? 0.45 : 0.28, t0 + 2); ng.gain.setTargetAtTime(0.0001, t0 + 11, 0.9);
+    n.connect(nf); nf.connect(ng); ng.connect(out); n.start(t0, Math.random()); n.stop(t0 + 15);
   }
   // Nach der Umarmung: warmer, atmender A-Dur-Klang statt Wind
   let aPad = null;
