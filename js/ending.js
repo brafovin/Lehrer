@@ -698,7 +698,6 @@ const Ending = (function () {
     O(c, x, y - 4.2 + b, 1.1, '#f4f9ff');
     for (const sx of [-1, 1]) { P(c, [x + sx * 0.6, y - 2.6 + b, x + sx * 3.4, y - 5 + b, x + sx * 2.6, y + 3 + b], '#e6f0fb'); P(c, [x + sx * 0.6, y - 1.5 + b, x + sx * 4.2, y - 1.8 + b, x + sx * 2.2, y + 5 + b], '#dbe8f6'); }
   }
-  // Szene 4: die Offenbarung – sehr schlank, nicht ganz menschlich, glatter Helm mit Lichtschlitz, sechs Flügel, weiß und hellblau, ein Hauch Gold
   // ein Federblatt: lang, spitz zulaufend, leicht gebogen; Verlauf von hellblau (Wurzel) zu weiß (Spitze)
   function blade(c, len, w, bend, g0) {
     const N = 10, up = [], dn = [];
@@ -713,6 +712,23 @@ const Ending = (function () {
       c.save(); c.rotate(a * sp + Math.sin(t * 0.7 + ph + i * 0.8) * 0.03);
       blade(c, len * l, len * 0.2, (i - 2) * 0.04, i % 2 ? '#9bbde9' : '#7fa7e0'); c.restore();
     });
+  }
+  // langes weißes Haar als Silhouette: Strähnen vom Scheitel, vom Wind nach rechts getragen (back=0: nur kurze Stirnsträhnen)
+  function hair(c, hx, hy, sc, t, back) {
+    const strands = back ? [[-2.4, 0, 14, 30, 4.2], [-1.4, 1, 20, 24, 4.4], [-0.2, 2, 24, 17, 4.2], [1.0, 3, 22, 11, 3.8], [2.0, 4, 16, 6, 3.2], [2.6, 5, 11, 26, 3.4]] : [[-2.4, 0, 6, 7, 1.6], [-1.6, 1, 8, 5, 1.3]];
+    for (const [sx, ph, len, drop, w0] of strands) {
+      const pts = [];
+      for (let i = 0; i <= 12; i++) {
+        const u = i / 12, wav = Math.sin(t * 1.4 + ph * 0.6 - u * 3.5) * u * 1.6 * sc;
+        pts.push([hx + sx * sc * (1 - u * 0.5) + u * len * sc, hy - 1.5 * sc + u * u * drop * sc + wav]);
+      }
+      const L1 = [], L2 = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, w = w0 * sc * Math.pow(1 - i / 12, 0.8) * (0.6 + 0.4 * Math.sin(Math.min(1, i / 3) * 1.57));
+        L1.push(pts[i][0] - dy / l * w / 2, pts[i][1] + dx / l * w / 2); L2.unshift(pts[i][0] + dy / l * w / 2, pts[i][1] - dx / l * w / 2);
+      }
+      P(c, L1.concat(L2), back ? (ph % 2 ? '#f4f8fe' : '#ffffff') : '#ffffff');
+    }
   }
   // Szene 4: die Offenbarung – flache, weiße Silhouette, lang fallendes Gewand, sechs Klingenflügel, blaue Strahlenkrone
   function drawSeraph(c, cx, cy, s, t, wk) {
@@ -735,12 +751,14 @@ const Ending = (function () {
     c.fillStyle = '#ffffff'; c.fillRect(-0.9, -24, 1.8, 8);                                           // langer Hals
     c.restore();
     const hy = -29.5;
-    c.strokeStyle = 'rgba(140,195,255,.55)'; c.lineWidth = 0.6;                                       // blaue Strahlenkrone
-    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + t * 0.15, r0 = 6.5, r1 = i % 2 ? 10 : 14; c.beginPath(); c.moveTo(Math.cos(a) * r0, hy + Math.sin(a) * r0); c.lineTo(Math.cos(a) * r1, hy + Math.sin(a) * r1); c.stroke(); }
-    c.strokeStyle = 'rgba(150,200,255,.5)'; c.lineWidth = 1.8; c.beginPath(); c.arc(0, hy, 6.2, 0, 6.283); c.stroke();
-    c.strokeStyle = 'rgba(110,175,250,.95)'; c.lineWidth = 0.7; c.beginPath(); c.arc(0, hy, 6.2, 0, 6.283); c.stroke();
-    c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(0, -28.5, 3.2, 4.8, 0, 0, 6.283); c.fill();       // glatter Helm
-    c.fillStyle = 'rgba(130,195,255,' + (0.75 + 0.25 * Math.sin(t * 2)) + ')'; c.fillRect(-2.4, -28.6, 4.8, 0.9);   // Lichtschlitz
+    c.strokeStyle = 'rgba(160,205,255,.35)'; c.lineWidth = 0.5;                                       // feine Strahlen hinter dem Kopf, nur nach oben
+    for (let i = 0; i < 9; i++) { const a = Math.PI + (i + 0.5) / 9 * Math.PI, r0 = 7, r1 = i % 2 ? 11 : 14; c.beginPath(); c.moveTo(Math.cos(a) * r0, hy - 3 + Math.sin(a) * r0); c.lineTo(Math.cos(a) * r1, hy - 3 + Math.sin(a) * r1); c.stroke(); }
+    c.strokeStyle = 'rgba(150,200,255,.5)'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(0, hy - 6.2, 5.2, 1.3, 0, 0, 6.283); c.stroke();   // blauer Heiligenschein über dem Kopf
+    c.strokeStyle = 'rgba(110,175,250,.95)'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(0, hy - 6.2, 5.2, 1.3, 0, 0, 6.283); c.stroke();
+    hair(c, 0, -31, 1, t, 1);                                                                        // langes Haar, weht im Wind zur Seite
+    c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(0, -28.3, 2.7, 3.7, 0, 0, 6.283); c.fill();    // Kopf, ohne Gesicht – nur Licht
+    c.fillStyle = '#e4eefa'; c.beginPath(); c.ellipse(1.1, -28, 1.5, 3.4, 0, 0, 6.283); c.fill();
+    hair(c, 0, -31, 1, t, 0);                                                                        // Strähnen vor der Stirn
     c.restore();
   }
   // ---- Fahrzeuge für das Engel-Ende: ein kleines 3D-Modell je Typ (x vorn, y rechts, z oben, Meter, Räder bei z=0) ----
@@ -863,14 +881,26 @@ const Ending = (function () {
   const craftCache = {};
   const craft = (k) => craftCache[k] || (craftCache[k] = craftModel(k));
   // Seitenansicht, Nase nach rechts: Szenen 1–3. Größe wächst nur mäßig mit der echten Länge.
+  // in vierfacher Auflösung zeichnen und weich herunterrechnen: auch winzige Fahrzeuge bleiben saubere Silhouetten
+  let ss4 = null, ss2 = null;
   function craftSide(c, key, x, y, s, mix, mixK, t, al) {
+    if (!ss4) { ss4 = mk(W * 4, H * 4); ss2 = mk(W * 2, H * 2); }
+    const a4 = ss4.getContext('2d'), a2 = ss2.getContext('2d');
+    a4.setTransform(1, 0, 0, 1, 0, 0); a4.clearRect(0, 0, W * 4, H * 4); a4.setTransform(4, 0, 0, 4, 0, 0);
+    const r = craftSideRaw(a4, key, x, y, s, mix, mixK, t, 1);
+    a2.clearRect(0, 0, W * 2, H * 2); a2.imageSmoothingEnabled = true; a2.imageSmoothingQuality = 'high'; a2.drawImage(ss4, 0, 0, W * 2, H * 2);
+    const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    const ga = c.globalAlpha; c.globalAlpha = al == null ? 1 : al; c.drawImage(ss2, 0, 0, W, H); c.globalAlpha = ga; c.imageSmoothingEnabled = sm;
+    return r;
+  }
+  function craftSideRaw(c, key, x, y, s, mix, mixK, t, al) {
     al = al == null ? 1 : al;
     const M = craft(key), u = s * 2.6 * Math.pow(7.6 / M.m.len, 0.68);
     let x0 = 1e9, x1 = -1e9, z1 = 0; for (const f of M.F) for (const p of f.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z1 = Math.max(z1, p[2]); }
     const mx = (x0 + x1) / 2, mz = z1 / 2, pr = (p) => [x + (p[0] - mx) * u, y - (p[2] - mz) * u];
     const fs = M.F.map((f) => [f, f.pts.reduce((m, p) => m + p[1], 0) / f.pts.length]).sort((a, b) => b[1] - a[1]);
     for (const [f] of fs) { c.globalAlpha = f.a * al; const q = f.pts.flatMap(pr); const k2 = faceLight(f.pts) * 0.9; P(c, q, f.a < 1 ? f.col : shadeCol(f.col, k2, mix, mixK));
-      if (f.a >= 1) { c.strokeStyle = shadeCol(f.col, k2 * 0.72, mix, mixK); c.lineWidth = 0.5; c.beginPath(); c.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) c.lineTo(q[i], q[i + 1]); c.closePath(); c.stroke(); } }
+      if (f.a >= 1 && u >= 2.5) { c.strokeStyle = shadeCol(f.col, k2 * 0.72, mix, mixK); c.lineWidth = 0.5; c.beginPath(); c.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) c.lineTo(q[i], q[i + 1]); c.closePath(); c.stroke(); } }
     c.globalAlpha = al;
     for (const [lx, ly, z0, z1b, w] of M.ln) { const [a1, b1] = pr([lx, ly, z0]), [a2, b2] = pr([lx, ly, z1b]); L(c, a1, b1, a2, b2, shadeCol('#22262a', 1, mix, mixK * 0.5), Math.max(0.6, w * u * 2)); }
     const sh = (col, k2) => shadeCol(col, k2 || 0.95, mix, mixK);
@@ -912,7 +942,8 @@ const Ending = (function () {
       const x = 164.5, y = 126, b = Math.sin(t * 0.6) * 0.3;
       for (const [ry, rot, len] of [[-8, 1.05, 11], [-6.5, 1.3, 13], [-5, 1.5, 10]]) for (const sx of [-1, 1]) { c.save(); c.translate(x + sx * 1, y + ry + b); c.scale(sx, 1); c.rotate(rot + Math.sin(t * 0.7 + rot * 3) * 0.03); blade(c, len, 2.6, 0.02, '#9cbde9'); c.restore(); }   // sechs Flügel, angelegt
       P(c, [x - 1.6, y - 7 + b, x + 1.6, y - 7 + b, x + 2.2, y + 4, x - 2.2, y + 4], '#ffffff');   // schmaler Rücken
-      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x - 1, y - 8.8 + b, 1.5, 2.1, -0.35, 0, 6.283); c.fill();   // Helm, an seine Schulter gelehnt
+      c.save(); c.translate(x - 1, y - 8.8 + b); c.rotate(-0.35); hair(c, 0, 0.2, 0.32, t, 1); c.restore();   // Haar weht zur Seite
+      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x - 1, y - 8.8 + b, 1.5, 2.1, -0.35, 0, 6.283); c.fill();   // Kopf, an seine Schulter gelehnt
       c.strokeStyle = 'rgba(110,175,250,.9)'; c.lineWidth = 0.5; c.beginPath(); c.arc(x - 1.2, y - 9 + b, 2.9, 0, 6.283); c.stroke();   // blaue Krone
     } else if (who === 'wrap') {
       const x = 164.5, y = 126, b = Math.sin(t * 0.6) * 0.3;
