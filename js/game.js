@@ -126,7 +126,7 @@
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(FOG);
   scene.fog = new THREE.Fog(FOG, 150, 2500);
-  const camera = new THREE.PerspectiveCamera(68, 1, 1, 7000);
+  const camera = new THREE.PerspectiveCamera(68, 1, 1, 9000);
   const RES = 0.5;
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -1428,8 +1428,10 @@
   }
 
   /* ================= Das Wesen ================= */
+  const ANGEL_SCALE = 26;   // der Engel füllt fast den ganzen Himmel
   const cr = { active: false, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), hp: 200, maxHp: 200, mode: 'hunt', cool: 110, age: 0, hit: 0, seen: false, mesh: Models.buildCreature(), dist: 9999 };
-  cr.mesh.visible = false; cr.mesh.scale.setScalar(4.5); scene.add(cr.mesh);
+  cr.mesh.visible = false; cr.mesh.scale.setScalar(ANGEL_SCALE); scene.add(cr.mesh);
+  for (const gl of cr.mesh.userData.glows) gl.scale.multiplyScalar(0.3);   // Lichthof nicht mitwachsen lassen, sonst wird das Bild weiß
   function trySpawn(force) {   // force: 'hunt' | 'pass' (Testmenü)
     if (!force) {
       if (P.speed > 100) { cr.cool = 20; return; }
@@ -1473,7 +1475,7 @@
       cr.pos.addScaledVector(cr.dir, 52 * dt);
       const dd = cr.pos.distanceTo(P.pos); cr.dist = dd;
       if ((cr.age > 14 && dd > 4400) || cr.age > 160) { cr.active = false; cr.mesh.visible = false; cr.cool = 130 + Math.random() * 120; return 0; }
-      const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir));
+      const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir)); m.scale.setScalar(Math.max(ANGEL_SCALE, Math.min(95, cr.dist * 0.024)));   // wächst mit der Entfernung: füllt immer fast den Himmel
       const u = m.userData;
       u.rings.forEach((r, i) => { r.rotation.z += dt * (0.3 + 0.22 * i) * (i % 2 ? -1 : 1); });
       u.wings.forEach((o, i) => { o.w.rotation.z = o.rz * o.sx + Math.sin(T * 0.7 + i) * 0.1 * o.sx; });
@@ -1510,7 +1512,7 @@
     cr.hold = cr.mode === 'hunt' && dist < 420 ? (cr.hold || 0) + dt : Math.max(0, (cr.hold || 0) - dt * 0.5);
     if (cr.mode === 'hunt' && (dist < 240 || cr.hold > 2.5) && grace <= 0) { cr.hold = 0; embrace(); return 0; }   // der Engel hat dich eingeholt
     // Darstellung
-    const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir));
+    const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir)); m.scale.setScalar(Math.max(ANGEL_SCALE, Math.min(95, cr.dist * 0.024)));   // wächst mit der Entfernung: füllt immer fast den Himmel
     const u = m.userData;
     u.rings.forEach((r, i) => { r.rotation.z += dt * (0.5 + 0.3 * i) * (i % 2 ? -1 : 1); });
     u.wings.forEach((o, i) => { o.w.rotation.z = o.rz * o.sx + Math.sin(T * 1.1 + i) * 0.16 * o.sx; });

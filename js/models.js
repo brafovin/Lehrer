@@ -1822,7 +1822,7 @@ const Models = (function () {
       const k = (0.62 + 0.25 * Math.sin(t * 1.3) + 0.13 * Math.sin(t * 4.7 + 1)) * (drop > 0 ? 0.25 : 1);
       for (const o of mats) o.m.opacity = o.base * k;
     };
-    g.userData = { segs: [], rings, wings, wl: new THREE.Group(), wr: new THREE.Group(), eyes: eyes.concat([halo2]), shimmer };
+    g.userData = { segs: [], rings, wings, wl: new THREE.Group(), wr: new THREE.Group(), eyes: eyes.concat([halo2]), shimmer, glows: [halo2, aura] };
     return g;
   }
 
