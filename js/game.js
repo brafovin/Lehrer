@@ -602,7 +602,7 @@
   function closeMenu() { $('menu').classList.add('hidden'); $('menu').classList.remove('hv'); document.body.classList.remove('hv'); }
 
   /* ----- Hangar-Ansicht (3D) ----- */
-  const hangar = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(40, 1, 0.5, 600), group: null, key: null, model: null, t: 0, deck: null, ring: [], dust: null, snow: null, shadow: null, sign: null, signFor: '' };
+  const hangar = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(40, 1, 0.5, 600), group: null, key: null, model: null, t: 0, deck: null, plate: null, rim: null, camD: 0, camTD: 47, camY: 6.5, ring: [], dust: null, snow: null, shadow: null, sign: null, signFor: '' };
   (function initHangar() {
     const sc = hangar.scene; sc.background = new THREE.Color(0x06080c); sc.fog = new THREE.Fog(0x0a0d12, 80, 230);
     // Licht: wenig Grundlicht, warme Lampe über der Drehscheibe, kaltes Nachtlicht durchs Tor
@@ -673,17 +673,24 @@
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       hangar.dust = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xb08a5c, size: 0.12, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })); sc.add(hangar.dust); }
     // Drehscheibe mit Warnstreifen und Randlichtern
+    const iDeck = sc.children.length;
     const deck = new THREE.Group(); sc.add(deck); hangar.deck = deck;
-    add(new THREE.CylinderGeometry(15, 15.6, 0.6, 40), lam(0x30373e), 0, 0.3, 0, deck);
-    for (let i = 0; i < 8; i++) { const r = box(30, 0.04, 0.25, basic(0x22272c), 0, 0.62, 0, deck); r.rotation.y = i / 8 * Math.PI; }
-    const hz = add(new THREE.RingGeometry(15.7, 17.4, 48), new THREE.MeshLambertMaterial({ map: canvasTex(64, 8, (g) => { for (let x = -8; x < 64; x += 8) { g.fillStyle = '#d9b02a'; g.beginPath(); g.moveTo(x, 8); g.lineTo(x + 4, 0); g.lineTo(x + 8, 0); g.lineTo(x + 4, 8); g.fill(); } }, 12, 1) }), 0, 0.06, 0); hz.rotation.x = -Math.PI / 2;
-    for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, l = add(new THREE.BoxGeometry(0.22, 0.1, 0.22), new THREE.MeshBasicMaterial({ color: 0xffb060 }), Math.cos(a) * 15.3, 0.62, Math.sin(a) * 15.3, deck); hangar.ring.push(l); }
-    hangar.shadow = add(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: radial('rgba(0,0,0,.75)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }), 0, 0.64, 0, deck); hangar.shadow.rotation.x = -Math.PI / 2;
+    const plate = new THREE.Group(); deck.add(plate); hangar.plate = plate;
+    add(new THREE.CylinderGeometry(15, 15.6, 0.6, 40), lam(0x30373e), 0, 0.3, 0, plate);
+    for (let i = 0; i < 8; i++) { const r = box(29, 0.02, 0.25, basic(0x22272c), 0, 0.605, 0, plate); r.rotation.y = i / 8 * Math.PI; }
+    const hz = hangar.rim = add(new THREE.RingGeometry(15.7, 17.4, 48), new THREE.MeshLambertMaterial({ map: canvasTex(64, 8, (g) => { for (let x = -8; x < 64; x += 8) { g.fillStyle = '#d9b02a'; g.beginPath(); g.moveTo(x, 8); g.lineTo(x + 4, 0); g.lineTo(x + 8, 0); g.lineTo(x + 4, 8); g.fill(); } }, 12, 1) }), 0, 0.06, 0); hz.rotation.x = -Math.PI / 2;
+    { const glowT = radial('rgba(255,190,110,1)', 'rgba(255,150,60,0)'), lensG = new THREE.CylinderGeometry(0.18, 0.18, 0.04, 8), glowG = new THREE.PlaneGeometry(1.5, 1.5);
+      for (let i = 0; i < 32; i++) { const a = i / 32 * 6.283, x = Math.cos(a) * 14.3, z = Math.sin(a) * 14.3;
+        const ln = add(lensG, basic(0xffd7a0), x, 0.62, z, deck); ln.userData.a = a;
+        const g = add(glowG, new THREE.MeshBasicMaterial({ map: glowT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), x, 0.62, z, deck); g.rotation.x = -Math.PI / 2; g.userData.a = a; g.userData.lens = ln; hangar.ring.push(g); } }
+    hangar.shadow = add(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: radial('rgba(0,0,0,.7)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 0.68, 0, deck); hangar.shadow.rotation.x = -Math.PI / 2;
+    const iMark = sc.children.length;
     // Bodenmarkierungen: Rollinie zum Tor, Parkrahmen
     const yel = new THREE.MeshLambertMaterial({ color: 0xc9a52c });
     box(1.1, 0.05, D - 18, yel, 0, 0.04, -D / 2 - 9);
     for (const sx of [-1, 1]) { box(0.8, 0.05, 60, yel, sx * 30, 0.04, 0); box(8, 0.05, 0.8, yel, sx * 26, 0.04, 30); box(8, 0.05, 0.8, yel, sx * 26, 0.04, -30); }
     // Einrichtung
+    const iProps = sc.children.length;
     const wood = lam(0x6b5236), red = lam(0x8a2a22), olive = lam(0x3c4630), dark = lam(0x2a2e33), metal = lam(0x6c737a);
     box(16, 1, 5, wood, -W + 5, 6.5, -24); box(16, 6, 0.6, dark, -W + 5, 3.5, -26.2); box(0.6, 6, 4.4, dark, -W + 12.5, 3.5, -24); box(0.6, 6, 4.4, dark, -W - 2.5 + 5, 3.5, -24);   // Werkbank
     box(10, 8, 0.3, lam(0x3a3f2c), -W + 1.3, 14, -24).rotation.y = Math.PI / 2;                       // Lochwand
@@ -699,10 +706,20 @@
       add(new THREE.CylinderGeometry(3.2, 3.2, 12, 12), lam(0xb08a2c), 0, 5, 0, cart).rotation.z = Math.PI / 2; box(13, 1, 6, dark, 0, 1.8, 0, cart);
       for (const sx of [-4, 4]) for (const sz of [-2.8, 2.8]) add(new THREE.CylinderGeometry(1.2, 1.2, 0.8, 10), lam(0x151515), sx, 1.2, sz, cart).rotation.x = Math.PI / 2; }
     box(1.6, 3.2, 1.6, red, -W + 2.5, 1.6, 2); box(2.2, 1.4, 0.1, basic(0xd8d0c0), -W + 1.2, 9, 2).rotation.y = Math.PI / 2;   // Feuerlöscher + Schild
+    const iPropsEnd = sc.children.length;
     // Schild über dem Tor: Hallennummer + Flughafen
     { const c = document.createElement('canvas'); c.width = 256; c.height = 48; hangar.signCv = c; hangar.signTex = new THREE.CanvasTexture(c); hangar.signTex.magFilter = THREE.NearestFilter;
       hangar.sign = add(new THREE.PlaneGeometry(48, 9), new THREE.MeshBasicMaterial({ map: hangar.signTex, transparent: true }), 0, DH + 5.6, -D + 1.3); }
     box(1.2, 1.2, 0.6, basic(0xff3a20), -DW - 3, DH - 2, -D + 1.4); box(1.2, 1.2, 0.6, basic(0xff3a20), DW + 3, DH - 2, -D + 1.4);   // Torwarnlichter
+    // Maßstab: Flugzeuge in echter Größe (1:1 zur Welt). Die Halle ist so groß, dass auch der Leviathan
+    // auf der Drehscheibe Platz hat; die Einrichtung bleibt menschengroß.
+    const HF = 1.55, PF = 0.7, hall = new THREE.Group(); hall.scale.setScalar(HF);
+    sc.children.slice().forEach((o, i) => {
+      if (o === deck || o === hz || (i > iDeck && i < iMark)) return;
+      if (i >= iProps && i < iPropsEnd) { o.position.x *= HF; o.position.z *= HF; o.position.y *= PF; o.scale.multiplyScalar(PF); return; }
+      hall.add(o);
+    });
+    sc.add(hall);
   })();
   function hangarSign(name) {
     if (hangar.signFor === name) return; hangar.signFor = name;
@@ -715,12 +732,18 @@
     if (menuAp) hangarSign(menuAp.name);
     if (hangar.key === key && hangar.group) return;
     hangar.key = key; if (hangar.group) hangar.deck.remove(hangar.group);
-    const m = BUILD[key](), sc = 11 / Math.max(m.radius, 6);
-    m.group.scale.setScalar(sc); m.group.position.set(0, 0.6 + m.gearY * sc, 0);
+    const m = BUILD[key]();
+    m.group.position.set(0, 0.6 + m.gearY, 0);
     if (m.gunners) m.gunners.visible = eff(key).gunners > 0;
     const holder = new THREE.Group(); holder.add(m.group); hangar.deck.add(holder); hangar.group = holder; hangar.model = m;
     const bb = new THREE.Box3().setFromObject(m.group), sz = bb.getSize(new THREE.Vector3());
     hangar.shadow.scale.set(sz.x * 1.15, sz.z * 1.15, 1);
+    const rb = Math.hypot(sz.x, sz.z) / 2, ps = Math.max(1, rb * 0.82 / 14.2);
+    hangar.plate.scale.set(ps, 1, ps);
+    for (const g of hangar.ring) { const r = 14.3 * ps; g.position.x = g.userData.lens.position.x = Math.cos(g.userData.a) * r; g.position.z = g.userData.lens.position.z = Math.sin(g.userData.a) * r; }
+    if (hangar.rimPs !== ps) { hangar.rimPs = ps; const rim = hangar.rim; rim.geometry.dispose(); rim.geometry = new THREE.RingGeometry(15.6 * ps + 0.1, 15.6 * ps + 1.8, Math.round(48 * Math.sqrt(ps))); rim.material.map.repeat.set(12 * ps, ps); }
+    hangar.camTD = 44 + rb * 1.6 + rb * rb * 0.004; hangar.camY = 0.6 + sz.y * 0.45;
+    if (!hangar.camD) hangar.camD = hangar.camTD;
   }
   function hangarActive() { return started && mode === 'docked' && !$('menu').classList.contains('hidden') && menuTab === 'hangar' && !!hangar.group; }
   function hangarFrame(dt) {
@@ -729,12 +752,14 @@
     const m = hangar.model;
     for (const p of m.props) p.rotation.z += 0.3 * dt;
     if (m.rotors) for (const r of m.rotors) r.g.rotation[r.axis] += r.w * 0.12 * dt;
-    hangar.ring.forEach((l, i) => { const k = 0.5 + 0.5 * Math.sin(t * 2 - i * 0.6); l.material.color.setRGB(0.45 + 0.55 * k, 0.28 + 0.4 * k, 0.12 + 0.2 * k); });
+    hangar.ring.forEach((l, i) => { const k = 0.5 + 0.5 * Math.sin(t * 2 - i * 0.6); l.material.opacity = 0.25 + 0.75 * k * k; });
     { const p = hangar.dust.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * (0.25 + (i % 5) * 0.08); if (y > 40) y = 0; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t * 0.5 + i) * dt * 0.15); } p.needsUpdate = true; }
     { const p = hangar.snow.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * (2.2 + (i % 7) * 0.3); if (y < 0) y += 36; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t * 0.7 + i * 1.3) * dt * 0.8); } p.needsUpdate = true; }
     const W = innerWidth, H = innerHeight, a = 0.3 + Math.sin(t * 0.06) * 0.08;
+    hangar.camD += (hangar.camTD - hangar.camD) * (1 - Math.exp(-dt * 2.5)); const d = hangar.camD;
+    hangar.scene.fog.near = d + 50; hangar.scene.fog.far = d + 230;
     hangar.cam.aspect = W / H; hangar.cam.setViewOffset(W, H, -W * 0.17, 0, W, H);
-    hangar.cam.position.set(Math.sin(a) * 47, 12 + Math.sin(t * 0.09) * 1.0, Math.cos(a) * 47); hangar.cam.lookAt(0, 6.5, -8);
+    hangar.cam.position.set(Math.sin(a) * d, 5.5 + d * 0.14 + Math.sin(t * 0.09) * 1.0, Math.cos(a) * d); hangar.cam.lookAt(0, hangar.camY, -d * 0.17);
   }
 
   /* ----- Menü ----- */
