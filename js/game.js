@@ -1773,7 +1773,7 @@
       D.classList.remove('hidden');
       f.style.transition = 'opacity 4s'; f.style.opacity = 0; setTimeout(() => { f.style.transition = ''; f.style.background = ''; }, 4200);
       Snd.angelPad(true);
-      setTimeout(() => { const b = $('btnRespawn'); if (b) b.classList.add('ready'); }, 20500);
+      setTimeout(() => { const b = $('btnRespawn'); if (b) b.classList.add('ready'); }, 27500);
       $('btnRespawn').onclick = () => { Ending.stop(); Snd.angelPad(false); D.classList.remove('angel'); respawn('You woke in the hangar. The aircraft was cold, as if it had stood there all night. The contract had gone to someone else. Your hands smelled faintly of snow and something warmer.'); };
     }, 1700);
   }
