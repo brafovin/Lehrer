@@ -739,20 +739,23 @@ const Ending = (function () {
     });
   }
   // langes weißes Haar als Silhouette: Strähnen vom Scheitel, vom Wind nach rechts getragen (back=0: nur kurze Stirnsträhnen)
-  function hair(c, hx, hy, sc, t, back) {   // langes Haar als weich fließende Bänder mit glattem Umriss, vom Wind nach rechts getragen
+  function hair(c, hx, hy, sc, t, back) {   // langes, glattes Haar, das ruhig herabhängt – kein Wind; hinter dem Kopf, fällt beidseitig über die Schultern
     if (!back) return;
-    for (const [ox, oy, len, drop, w0, ph, col] of [[0.3, 1.6, 24, 15, 3.4, 0.9, '#f6f9fe'], [0.3, 0.6, 30, 5, 3.4, 0, '#ffffff']]) {   // ein Ansatz, der sich zur Seite hin in zwei Strähnen teilt
-      const N = 24, cl = [];
-      for (let i = 0; i <= N; i++) { const u = i / N, wav = Math.sin(t * 1.0 + ph - u * 2.4) * u * u * 1.8; cl.push([hx + (ox + u * len) * sc, hy + (oy + u * u * drop + wav) * sc]); }
-      const A = [], B = [];
-      for (let i = 0; i <= N; i++) {
-        const a = cl[Math.max(0, i - 1)], b = cl[Math.min(N, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, u = i / N;
-        const w = w0 * sc * Math.pow(1 - u, 0.9) * (0.8 + 0.35 * Math.sin(Math.min(1, u * 2.2) * 1.57));
-        A.push(cl[i][0] - dy / l * w, cl[i][1] + dx / l * w); B.unshift(cl[i][0] + dy / l * w, cl[i][1] - dx / l * w);
-      }
-      c.fillStyle = col; c.beginPath(); c.moveTo(A[0], A[1]); for (let k = 2; k < A.length; k += 2) c.lineTo(A[k], A[k + 1]); for (let k = 0; k < B.length; k += 2) c.lineTo(B[k], B[k + 1]); c.closePath(); c.fill();
-      c.beginPath(); c.arc(cl[0][0], cl[0][1], w0 * sc * 0.95, 0, 6.283); c.fill();   // runder Ansatz am Kopf
-    }
+    const X = (x) => hx + x * sc, Y = (y) => hy + y * sc, sw = Math.sin(t * 0.5) * 0.15;
+    c.fillStyle = '#dde9f8'; c.beginPath();
+    c.moveTo(X(0), Y(-2.2));
+    c.quadraticCurveTo(X(4.4), Y(-2.1), X(4.4), Y(3.2));                     // über den Kopf zur rechten Seite
+    c.quadraticCurveTo(X(4.8), Y(11), X(5.4 + sw), Y(20));                   // glatt herab
+    c.quadraticCurveTo(X(5.0 + sw), Y(21.8), X(2.8 + sw), Y(20.8));           // weiches Ende
+    c.quadraticCurveTo(X(2.4), Y(12), X(1.6), Y(7));                         // Innenkante am Hals
+    c.lineTo(X(-1.6), Y(7));
+    c.quadraticCurveTo(X(-2.4), Y(12), X(-2.8 - sw), Y(20.8));
+    c.quadraticCurveTo(X(-5.0 - sw), Y(21.8), X(-5.4 - sw), Y(20));
+    c.quadraticCurveTo(X(-4.8), Y(11), X(-4.4), Y(3.2));
+    c.quadraticCurveTo(X(-4.4), Y(-2.1), X(0), Y(-2.2));
+    c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(170,198,236,.6)'; c.lineWidth = 0.35 * sc;           // ein paar feine Linien für Haarfall
+    for (const x of [-3.2, -2.6, 2.6, 3.2]) { c.beginPath(); c.moveTo(X(x * 0.9), Y(4)); c.quadraticCurveTo(X(x * 1.1), Y(12), X(x * 1.15), Y(18.5)); c.stroke(); }
   }
   // Szene 4: die Offenbarung – flache, weiße Silhouette, lang fallendes Gewand, sechs Klingenflügel, blaue Strahlenkrone
   function drawSeraph(c, cx, cy, s, t, wk) {
