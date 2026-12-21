@@ -714,20 +714,19 @@ const Ending = (function () {
     });
   }
   // langes weißes Haar als Silhouette: Strähnen vom Scheitel, vom Wind nach rechts getragen (back=0: nur kurze Stirnsträhnen)
-  function hair(c, hx, hy, sc, t, back) {
-    const strands = back ? [[-2.4, 0, 14, 30, 4.2], [-1.4, 1, 20, 24, 4.4], [-0.2, 2, 24, 17, 4.2], [1.0, 3, 22, 11, 3.8], [2.0, 4, 16, 6, 3.2], [2.6, 5, 11, 26, 3.4]] : [[-2.4, 0, 6, 7, 1.6], [-1.6, 1, 8, 5, 1.3]];
-    for (const [sx, ph, len, drop, w0] of strands) {
-      const pts = [];
-      for (let i = 0; i <= 12; i++) {
-        const u = i / 12, wav = Math.sin(t * 1.4 + ph * 0.6 - u * 3.5) * u * 1.6 * sc;
-        pts.push([hx + sx * sc * (1 - u * 0.5) + u * len * sc, hy - 1.5 * sc + u * u * drop * sc + wav]);
+  function hair(c, hx, hy, sc, t, back) {   // langes Haar als weich fließende Bänder mit glattem Umriss, vom Wind nach rechts getragen
+    if (!back) return;
+    for (const [ox, oy, len, drop, w0, ph, col] of [[0.4, 3.0, 15, 24, 2.6, 1.2, '#f2f7fe'], [0.2, 0.2, 23, 15, 3.6, 0, '#ffffff']]) {
+      const N = 24, cl = [];
+      for (let i = 0; i <= N; i++) { const u = i / N, wav = Math.sin(t * 1.0 + ph - u * 2.4) * u * u * 1.5; cl.push([hx + (ox + u * len) * sc, hy + (oy + u * u * drop + wav) * sc]); }
+      const A = [], B = [];
+      for (let i = 0; i <= N; i++) {
+        const a = cl[Math.max(0, i - 1)], b = cl[Math.min(N, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, u = i / N;
+        const w = w0 * sc * Math.pow(1 - u, 0.75) * (0.85 + 0.15 * Math.sin(u * 3.14));
+        A.push(cl[i][0] - dy / l * w, cl[i][1] + dx / l * w); B.unshift(cl[i][0] + dy / l * w, cl[i][1] - dx / l * w);
       }
-      const L1 = [], L2 = [];
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, w = w0 * sc * Math.pow(1 - i / 12, 0.8) * (0.6 + 0.4 * Math.sin(Math.min(1, i / 3) * 1.57));
-        L1.push(pts[i][0] - dy / l * w / 2, pts[i][1] + dx / l * w / 2); L2.unshift(pts[i][0] + dy / l * w / 2, pts[i][1] - dx / l * w / 2);
-      }
-      P(c, L1.concat(L2), back ? (ph % 2 ? '#f4f8fe' : '#ffffff') : '#ffffff');
+      c.fillStyle = col; c.beginPath(); c.moveTo(A[0], A[1]); for (let k = 2; k < A.length; k += 2) c.lineTo(A[k], A[k + 1]); for (let k = 0; k < B.length; k += 2) c.lineTo(B[k], B[k + 1]); c.closePath(); c.fill();
+      c.beginPath(); c.arc(cl[0][0], cl[0][1], w0 * sc * 0.95, 0, 6.283); c.fill();   // runder Ansatz am Kopf
     }
   }
   // Szene 4: die Offenbarung – flache, weiße Silhouette, lang fallendes Gewand, sechs Klingenflügel, blaue Strahlenkrone
@@ -737,7 +736,7 @@ const Ending = (function () {
     c.fillStyle = pool; c.fillRect(-30, 34, 60, 60);                                                   // Lichtlache unter dem Saum
     if (wk > 0) {
       c.globalAlpha = Math.min(1, wk * 1.4);
-      for (const [ry, ang, len, ph] of [[2, 0.85, 46, 2], [-13, -1.05, 54, 4], [-6, -0.12, 60, 0]]) for (const sx of [-1, 1]) {
+      for (const [ry, ang, len, ph] of [[2, 0.85, 42, 2], [-13, -1.05, 48, 4], [-6, -0.12, 76, 0]]) for (const sx of [-1, 1]) {
         c.save(); c.translate(sx * 2, ry); c.scale(sx, 1); c.rotate(1.35 + (ang - 1.35) * wk); bladeWing(c, len * (0.35 + 0.65 * wk), t, ph + (sx > 0 ? 0.4 : 0), wk); c.restore();
       }
       c.globalAlpha = 1;
@@ -940,7 +939,7 @@ const Ending = (function () {
   function drawSitting(c, t, who) {
     if (who === 'angel') {
       const x = 164.5, y = 126, b = Math.sin(t * 0.6) * 0.3;
-      for (const [ry, rot, len] of [[-8, 1.05, 11], [-6.5, 1.3, 13], [-5, 1.5, 10]]) for (const sx of [-1, 1]) { c.save(); c.translate(x + sx * 1, y + ry + b); c.scale(sx, 1); c.rotate(rot + Math.sin(t * 0.7 + rot * 3) * 0.03); blade(c, len, 2.6, 0.02, '#9cbde9'); c.restore(); }   // sechs Flügel, angelegt
+      for (const [ry, rot, len] of [[-8, 1.05, 10], [-6.5, 1.3, 16], [-5, 1.5, 9]]) for (const sx of [-1, 1]) { c.save(); c.translate(x + sx * 1, y + ry + b); c.scale(sx, 1); c.rotate(rot + Math.sin(t * 0.7 + rot * 3) * 0.03); blade(c, len, 2.6, 0.02, '#9cbde9'); c.restore(); }   // sechs Flügel, angelegt
       P(c, [x - 1.6, y - 7 + b, x + 1.6, y - 7 + b, x + 2.2, y + 4, x - 2.2, y + 4], '#ffffff');   // schmaler Rücken
       c.save(); c.translate(x - 1, y - 8.8 + b); c.rotate(-0.35); hair(c, 0, 0.2, 0.32, t, 1); c.restore();   // Haar weht zur Seite
       c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x - 1, y - 8.8 + b, 1.5, 2.1, -0.35, 0, 6.283); c.fill();   // Kopf, an seine Schulter gelehnt
