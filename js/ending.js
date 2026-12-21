@@ -709,46 +709,61 @@ const Ending = (function () {
     for (const sx of [-1, 1]) { P(c, [x + sx * 0.6, y - 2.6 + b, x + sx * 3.4, y - 5 + b, x + sx * 2.6, y + 3 + b], '#e6f0fb'); P(c, [x + sx * 0.6, y - 1.5 + b, x + sx * 4.2, y - 1.8 + b, x + sx * 2.2, y + 5 + b], '#dbe8f6'); }
   }
   // Szene 4: die Offenbarung – sehr schlank, nicht ganz menschlich, glatter Helm mit Lichtschlitz, sechs Flügel, weiß und hellblau, ein Hauch Gold
+  // ein Federblatt: lang, spitz zulaufend, leicht gebogen; Verlauf von hellblau (Wurzel) zu weiß (Spitze)
+  function blade(c, len, w, bend, g0) {
+    const N = 10, up = [], dn = [];
+    for (let i = 0; i <= N; i++) { const u = i / N, x = u * len, y = bend * Math.sin(u * 2.8) * len, ww = w * Math.pow(1 - u, 0.75) * (0.55 + 0.45 * Math.sin(Math.min(1, u * 3) * 1.57)); up.push(x, y - ww / 2); dn.unshift(x, y + ww / 2); }
+    const gr = c.createLinearGradient(0, 0, len, 0); gr.addColorStop(0, g0); gr.addColorStop(0.6, '#d8e7f9'); gr.addColorStop(1, '#ffffff');
+    P(c, up.concat(dn), gr);
+  }
+  // ein Flügel aus fünf langen Klingenfedern, aufgefächert je nach k (0 = angelegt, 1 = offen)
+  function bladeWing(c, len, t, ph, k) {
+    const sp = 0.3 + 0.7 * k;
+    [[-0.26, 0.6], [-0.12, 0.86], [0, 1], [0.12, 0.8], [0.24, 0.58]].forEach(([a, l], i) => {
+      c.save(); c.rotate(a * sp + Math.sin(t * 0.7 + ph + i * 0.8) * 0.03);
+      blade(c, len * l, len * 0.2, (i - 2) * 0.04, i % 2 ? '#9bbde9' : '#7fa7e0'); c.restore();
+    });
+  }
+  // Szene 4: die Offenbarung – flache, weiße Silhouette, lang fallendes Gewand, sechs Klingenflügel, blaue Strahlenkrone
   function drawSeraph(c, cx, cy, s, t, wk) {
     c.save(); c.translate(cx, cy); c.scale(s, s);
+    const pool = c.createRadialGradient(0, 64, 0, 0, 64, 30); pool.addColorStop(0, 'rgba(170,205,250,.3)'); pool.addColorStop(1, 'rgba(170,205,250,0)');
+    c.fillStyle = pool; c.fillRect(-30, 34, 60, 60);                                                   // Lichtlache unter dem Saum
     if (wk > 0) {
-      c.globalAlpha = Math.min(1, wk * 1.3);
-      for (const [len, rot, ry, ph] of [[40, 0.9, 6, 2], [42, -1.15, -16, 4], [56, -0.28, -8, 0]]) for (const sx of [-1, 1]) {
-        c.save(); c.translate(sx * 2, ry); c.scale(sx, 1); c.rotate(rot * (0.35 + 0.65 * wk)); wing(c, len * (0.25 + 0.75 * wk), t, ph + (sx > 0 ? 0.3 : 0), WP_BLUE); c.restore();
+      c.globalAlpha = Math.min(1, wk * 1.4);
+      for (const [ry, ang, len, ph] of [[2, 0.85, 46, 2], [-13, -1.05, 54, 4], [-6, -0.12, 60, 0]]) for (const sx of [-1, 1]) {
+        c.save(); c.translate(sx * 2, ry); c.scale(sx, 1); c.rotate(1.35 + (ang - 1.35) * wk); bladeWing(c, len * (0.35 + 0.65 * wk), t, ph + (sx > 0 ? 0.4 : 0), wk); c.restore();
       }
       c.globalAlpha = 1;
     }
-    const sw = Math.sin(t * 0.6) * 1.6;
-    c.save(); c.scale(0.62, 1.08);                                                                    // sehr schlank, länger als ein Mensch
-    P(c, [-6, -16, 6, -16, 4, -6, 2.6, 2, 4, 16, 7 + sw * 0.4, 40, 9 + sw, 66, 0 + sw, 70, -9 + sw * 0.6, 66, -7, 40, -4, 16, -2.6, 2, -4, -6], '#fbfdff');   // Gewand, schmal
-    P(c, [1.5, -15, 6, -16, 4, -6, 2.6, 2, 4, 16, 7 + sw * 0.4, 40, 9 + sw, 66, 3 + sw, 64, 2, 30], '#b4cdec');   // Schattenseite hellblau
-    for (const [x0, x1] of [[-1, -5], [1, 4], [0, sw * 0.5]]) L(c, x0, 4, x1 + sw * 0.4, 66, '#bcd3ee', 0.6);
-    L(c, -2.6, 2, 2.6, 2, '#e6d38c', 0.9);                                                          // ein Hauch Gold
-    L(c, -5.5, -15, -8.5, 6, '#f2f7fd', 1.5); L(c, -8.5, 6, -9.5, 20, '#f2f7fd', 1.1);               // lange, dünne Arme, ohne Hände
-    L(c, 5.5, -15, 8.5, 6, '#e3edf8', 1.5); L(c, 8.5, 6, 9.5, 20, '#e3edf8', 1.1);
-    c.fillStyle = '#f6faff'; c.fillRect(-1, -24, 2, 8);                                               // langer Hals
-    c.beginPath(); c.ellipse(0, -28.5, 3.4, 5.2, 0, 0, 6.283); c.fill();                             // glatter Helm
-    c.fillStyle = '#d6e6f6'; c.beginPath(); c.ellipse(1.3, -28, 2, 4.8, 0, 0, 6.283); c.fill();
-    c.fillStyle = 'rgba(150,205,255,' + (0.75 + 0.25 * Math.sin(t * 2)) + ')'; c.fillRect(-2.6, -28.6, 5.2, 0.9);   // Lichtschlitz
-    L(c, 0, -33.7, 0, -36.5, '#eef5fd', 0.8);                                                         // Grat
+    const sw = Math.sin(t * 0.6) * 1.4;
+    c.save(); c.scale(0.8, 1);
+    P(c, [-4.5, -17, 4.5, -17, 3, -8, 2.2, -1, 5, 14, 10 + sw * 0.3, 36, 17 + sw, 60, 10 + sw, 64, 0 + sw * 0.6, 65, -10 + sw * 0.3, 64, -17 + sw * 0.6, 60, -10, 36, -5, 14, -2.2, -1, -3, -8], '#ffffff');   // Gewand, lang und weit fallend
+    P(c, [2, -1, 5, 14, 10 + sw * 0.3, 36, 17 + sw, 60, 10 + sw, 64, 6, 40, 2.5, 14], '#dceafa');   // weiche blaue Seite
+    L(c, -2.4, -1, 2.4, -1, '#e8d79a', 0.8);                                                         // ein Hauch Gold
+    for (const sx of [-1, 1]) { L(c, sx * 4.2, -16, sx * 10, 2, '#ffffff', 1.5); L(c, sx * 10, 2, sx * 13.5, 16, '#ffffff', 1.1); }   // lange, dünne, offene Arme
+    c.fillStyle = '#ffffff'; c.fillRect(-0.9, -24, 1.8, 8);                                           // langer Hals
     c.restore();
-    c.strokeStyle = 'rgba(150,200,255,.45)'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(0, -44, 4.8, 1.3, 0, 0, 6.283); c.stroke();   // Lichtkranz, blau, weich
-    c.strokeStyle = 'rgba(120,180,250,.95)'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(0, -44, 4.5, 1.1, 0, 0, 6.283); c.stroke();
+    const hy = -29.5;
+    c.strokeStyle = 'rgba(140,195,255,.55)'; c.lineWidth = 0.6;                                       // blaue Strahlenkrone
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + t * 0.15, r0 = 6.5, r1 = i % 2 ? 10 : 14; c.beginPath(); c.moveTo(Math.cos(a) * r0, hy + Math.sin(a) * r0); c.lineTo(Math.cos(a) * r1, hy + Math.sin(a) * r1); c.stroke(); }
+    c.strokeStyle = 'rgba(150,200,255,.5)'; c.lineWidth = 1.8; c.beginPath(); c.arc(0, hy, 6.2, 0, 6.283); c.stroke();
+    c.strokeStyle = 'rgba(110,175,250,.95)'; c.lineWidth = 0.7; c.beginPath(); c.arc(0, hy, 6.2, 0, 6.283); c.stroke();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(0, -28.5, 3.2, 4.8, 0, 0, 6.283); c.fill();       // glatter Helm
+    c.fillStyle = 'rgba(130,195,255,' + (0.75 + 0.25 * Math.sin(t * 2)) + ')'; c.fillRect(-2.4, -28.6, 4.8, 0.9);   // Lichtschlitz
     c.restore();
   }
   // Szene 5: beide sitzen auf dem Wolkenrand, von hinten, aus der Ferne
   function drawSitting(c, t, who) {
     if (who === 'angel') {
       const x = 164.5, y = 126, b = Math.sin(t * 0.6) * 0.3;
-      for (let i = 2; i >= 0; i--) for (const sx of [-1, 1]) { const o = 2.6 + i * 1.7; P(c, [x + sx * 0.8, y - 7 + i * 0.6 + b, x + sx * (o - 0.5), y - 9.5 + i * 1.6 + b, x + sx * (o + 0.6), y - 7 + i + b, x + sx * (o + 0.4), y + 4 + i * 1.2, x + sx * 1.2, y + 3], ['#f6faff', '#e6f0fa', '#d6e6f6'][i]); }   // sechs Flügel, angelegt
-      P(c, [x - 1.6, y - 7 + b, x + 1.6, y - 7 + b, x + 2, y + 4, x - 2, y + 4], '#ffffff');   // schmaler Rücken
-      c.fillStyle = '#f2f8ff'; c.beginPath(); c.ellipse(x - 1, y - 8.8 + b, 1.5, 2.1, -0.35, 0, 6.283); c.fill();   // Helm von hinten, an seine Schulter gelehnt
-      c.strokeStyle = 'rgba(130,190,255,.9)'; c.lineWidth = 0.5; c.beginPath(); c.ellipse(x - 1.6, y - 12.2 + b, 2, 0.55, -0.35, 0, 6.283); c.stroke();
+      for (const [ry, rot, len] of [[-8, 1.05, 11], [-6.5, 1.3, 13], [-5, 1.5, 10]]) for (const sx of [-1, 1]) { c.save(); c.translate(x + sx * 1, y + ry + b); c.scale(sx, 1); c.rotate(rot + Math.sin(t * 0.7 + rot * 3) * 0.03); blade(c, len, 2.6, 0.02, '#9cbde9'); c.restore(); }   // sechs Flügel, angelegt
+      P(c, [x - 1.6, y - 7 + b, x + 1.6, y - 7 + b, x + 2.2, y + 4, x - 2.2, y + 4], '#ffffff');   // schmaler Rücken
+      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x - 1, y - 8.8 + b, 1.5, 2.1, -0.35, 0, 6.283); c.fill();   // Helm, an seine Schulter gelehnt
+      c.strokeStyle = 'rgba(110,175,250,.9)'; c.lineWidth = 0.5; c.beginPath(); c.arc(x - 1.2, y - 9 + b, 2.9, 0, 6.283); c.stroke();   // blaue Krone
     } else if (who === 'wrap') {
       const x = 164.5, y = 126, b = Math.sin(t * 0.6) * 0.3;
-      P(c, [x - 1, y - 7.4 + b, x - 6, y - 8.6, x - 11, y - 7.4, x - 12.4, y - 4.6, x - 11.6, y + 1, x - 10.4, y - 3.6, x - 6, y - 5, x - 1.4, y - 4.6], 'rgba(234,242,252,.9)');
-      P(c, [x - 6, y - 7.6, x - 11, y - 6.6, x - 12, y - 4.2, x - 11.4, y - 0.4, x - 10.6, y - 3.8, x - 6, y - 5.6], 'rgba(200,222,248,.85)');
-      for (let i = 0; i < 4; i++) L(c, x - 4 - i * 2, y - 7.6 + i * 0.2, x - 4.6 - i * 2.2, y - 5.2 + i * 0.5, '#b8d0ee', 0.4);
+      for (const [rot, len, w] of [[3.0, 13, 3], [3.25, 11, 2.6]]) { c.save(); c.translate(x - 1, y - 7 + b); c.rotate(rot); blade(c, len, w, -0.04, '#a9c6ee'); c.restore(); }
     } else {
       const x = 157, y = 126;
       P(c, [x - 3.4, y - 8, x + 3.4, y - 8, x + 3.8, y + 4, x - 3.8, y + 4], '#5b4634');   // Jacke
@@ -773,7 +788,7 @@ const Ending = (function () {
       c2.globalAlpha = (oa || 0.18) * alpha; for (const [ox, oy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) c2.drawImage(tint, ox, oy); }
     c2.globalAlpha = alpha * (Math.random() < 0.03 ? 0.6 : 1); c2.drawImage(fig, 0, 0);
     c2.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < 3; k++) { c2.globalAlpha = 0.12; c2.drawImage(fig, Math.round(Math.sin(t * (2.1 + k) + k * 2) * 2), Math.round(Math.cos(t * (1.7 + k * 0.6) + k) * 1.5) - k); }   // zitternde Nachbilder
+    for (let k = 0; k < 3; k++) { c2.globalAlpha = soft ? 0.05 : 0.12; c2.drawImage(fig, Math.round(Math.sin(t * (2.1 + k) + k * 2) * 2), Math.round(Math.cos(t * (1.7 + k * 0.6) + k) * 1.5) - k); }   // zitternde Nachbilder
     c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over';
   }
   function whiteOut(c, x, y, r, a, blue) {   // blendendes Weiß um sie herum: man ahnt nur noch die Umrisse
@@ -826,15 +841,15 @@ const Ending = (function () {
       wh = Math.max(wh, 0.6 * (1 - clamp01((t - S3) / 1.6)));
       if (t > S4 - 0.7) wh = Math.max(wh, (t - (S4 - 0.7)) / 0.7);
     } else if (t < S5) {                                            // 4: die Offenbarung, fast nur weißes Licht
-      const bg = c.createRadialGradient(160, 84, 10, 160, 84, 220); bg.addColorStop(0, '#f8fbff'); bg.addColorStop(0.5, '#e0ecfa'); bg.addColorStop(1, '#adc8ea');
+      const bg = c.createRadialGradient(160, 84, 10, 160, 84, 220); bg.addColorStop(0, '#f6faff'); bg.addColorStop(0.5, '#d9e8f9'); bg.addColorStop(1, '#9dbde6');
       c.fillStyle = bg; c.fillRect(0, 0, W, H);
       c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 10; i++) { const x = 160 + (i - 4.5) * 34 + Math.sin(t * 0.3 + i) * 6; c.fillStyle = 'rgba(' + (i % 4 ? '190,215,250' : '235,230,200') + ',' + (0.08 + 0.04 * Math.sin(t * 0.8 + i)) + ')'; c.beginPath(); c.moveTo(x - 4, 0); c.lineTo(x + 4, 0); c.lineTo(x + 30, H); c.lineTo(x - 30, H); c.closePath(); c.fill(); }   // Lichtvorhänge
       c.globalCompositeOperation = 'source-over';
       const wk = ease(clamp01((t - (S4 + 1.8)) / 4.5)), cx = 160, cy = 76 + Math.sin(t * 0.5) * 1.2;
       drawSeraph(f, cx, cy, 1.05, t, wk);
-      glowFig(c, t, 0.95 * breathe, 0.12 + 0.08 * wk, '#5d8fd0', 0.55, true);
-      whiteOut(c, cx, cy - 20, 26, 0.16 * breathe, true);
+      glowFig(c, t, 0.97, 0.1 + 0.06 * wk, '#4f86cc', 0.75, true);
+      whiteOut(c, cx, cy - 30, 12, 0.12 * breathe, true);
       wh = Math.max(wh, 1 - clamp01((t - S4) / 1.4));
       if (t > S5 - 0.8) wh = Math.max(wh, (t - (S5 - 0.8)) / 0.8);
     } else {                                                        // 5: nebeneinander, aus der Ferne, Blick zum Horizont
