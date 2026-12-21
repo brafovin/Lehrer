@@ -2184,7 +2184,7 @@
 
   /* ================= Ego-Perspektive, Aussteigen und Begehen ================= */
   let fp = false;
-  let lightsOn = true;   // Bordlicht (L)
+  let lightsOn = false;   // Bordlicht (L), standardmäßig aus
   const walk = { on: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, sit: null, back: null, ladder: null, lt: 0, cd: 0, bob: 0, gy: 0, gp: 0, zone: null, near: null, eyeH: 1.62 };
   const NOKEYS = {};
   const _ib = new THREE.Box3(), _im = new THREE.Matrix4(), _iv = new THREE.Vector3(), _ie = new THREE.Vector3(), _iq = new THREE.Quaternion(), _ieu = new THREE.Euler();
