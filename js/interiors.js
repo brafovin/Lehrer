@@ -1,0 +1,613 @@
+'use strict';
+/* FLEW BY – begehbare Innenräume der großen Maschinen und Instrumentenbretter für die Ego-Perspektive.
+   Alles in Modellkoordinaten (Meter, Nase bei −Z, +X rechts). Statische Teile werden pro Material zu einem
+   einzigen Mesh verschmolzen, damit ein ganzes Luftschiff nur ein paar Draw-Calls kostet.
+   Begehbare Flächen sind Zonen (Rechteck in x/z, Boden linear entlang z); was außerhalb liegt, ist Wand. */
+const Interiors = (function () {
+  const PI = Math.PI, A0 = -PI / 2, A1 = PI * 1.5;
+  const MC = {};
+  function mat(c, o) {
+    o = o || {};
+    const k = c + '|' + (o.basic ? 'b' : 'l') + '|' + (o.op || 1) + '|' + (o.em === undefined ? '' : o.em);
+    if (MC[k]) return MC[k];
+    const m = o.basic
+      ? new THREE.MeshBasicMaterial({ color: c, fog: false, side: THREE.DoubleSide, transparent: !!o.op, opacity: o.op || 1, depthWrite: !o.op })
+      : new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(o.em === undefined ? 0.42 : o.em), flatShading: true, fog: false, side: THREE.DoubleSide });
+    return (MC[k] = m);
+  }
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  // Stützstellen: gleichmäßig plus Zusatzkanten (Fensterränder)
+  function brk(a, b, step, extra) {
+    const s = new Set(), n = Math.max(1, Math.round((b - a) / step));
+    for (let i = 0; i <= n; i++) s.add(+(a + (b - a) * i / n).toFixed(4));
+    for (const e of extra || []) if (e > a && e < b) s.add(+e.toFixed(4));
+    return [...s].sort((x, y) => x - y);
+  }
+  const abrk = (n, extra) => brk(A0, A1, (A1 - A0) / n, extra);
+  const holes = (list) => (z, a) => list.some((w) => z > w[0] && z < w[1] && a > w[2] && a < w[3]);
+  const edgesZ = (list) => list.flatMap((w) => [w[0], w[1]]), edgesA = (list) => list.flatMap((w) => [w[2], w[3]]);
+  const mir = (a0, a1) => [PI - a1, PI - a0];
+  const both = (z0, z1, a0, a1) => [[z0, z1, a0, a1], [z0, z1, ...mir(a0, a1)]];
+  // Querschnitte [z, rx, oben, unten, yMitte] → sec(z) = [rx, ryOben, ryUnten, yMitte] (verkleinert um S)
+  function secST(ST, S) {
+    return (z) => {
+      let i = 0; while (i < ST.length - 2 && z > ST[i + 1][0]) i++;
+      const A = ST[i], B = ST[i + 1], t = Math.max(0, Math.min(1, (z - A[0]) / (B[0] - A[0]))), f = (k) => A[k] + (B[k] - A[k]) * t;
+      return [f(1) * S, f(2) * S, f(3) * S, f(4)];
+    };
+  }
+  const lerpTab = (tab) => (z) => { if (z <= tab[0][0]) return tab[0][1]; for (let i = 0; i < tab.length - 1; i++) if (z <= tab[i + 1][0]) { const t = (z - tab[i][0]) / (tab[i + 1][0] - tab[i][0]); return tab[i][1] + (tab[i + 1][1] - tab[i][1]) * t; } return tab[tab.length - 1][1]; };
+  // halbe Innenbreite auf Höhe y
+  const halfW = (sec) => (z, y) => { const s = sec(z), dy = y - s[3], r = dy > 0 ? s[1] : s[2]; return s[0] * Math.sqrt(Math.max(0, 1 - (dy / r) * (dy / r))); };
+
+  function Builder() {
+    const parts = new Map(), dyn = new THREE.Group();
+    const R = { zones: [], spots: [], dyn };
+    const push = (geo, m) => { const g = geo.index ? geo.toNonIndexed() : geo; if (!parts.has(m)) parts.set(m, []); parts.get(m).push(g.attributes.position.array); };
+    R.geo = (geo, c, o, x, y, z, rx, ry, rz, sx, sy, sz) => {
+      _e.set(rx || 0, ry || 0, rz || 0); _q.setFromEuler(_e); _p.set(x || 0, y || 0, z || 0); _s.set(sx || 1, sy || 1, sz || 1);
+      geo.applyMatrix4(_m.compose(_p, _q, _s)); push(geo, mat(c, o)); return R;
+    };
+    R.box = (w, h, d, c, x, y, z, rx, ry, rz, o) => R.geo(new THREE.BoxGeometry(w, h, d), c, o, x, y, z, rx, ry, rz);
+    R.cyl = (rt, rb, h, seg, c, x, y, z, rx, ry, rz, o) => R.geo(new THREE.CylinderGeometry(rt, rb, h, seg), c, o, x, y, z, rx, ry, rz);
+    R.cylZ = (r, len, seg, c, x, y, z, o) => R.cyl(r, r, len, seg, c, x, y, z, PI / 2, 0, 0, o);
+    R.cylX = (r, len, seg, c, x, y, z, o) => R.cyl(r, r, len, seg, c, x, y, z, 0, 0, PI / 2, o);
+    R.sph = (r, c, x, y, z, sx, sy, sz, o) => R.geo(new THREE.SphereGeometry(r, 10, 7), c, o, x, y, z, 0, 0, 0, sx, sy, sz);
+    R.raw = (arr, c, o) => { const m = mat(c, o); if (!parts.has(m)) parts.set(m, []); parts.get(m).push(new Float32Array(arr)); return R; };
+    // Balken von a nach b
+    R.beam = (a, b, th, c, o) => {
+      const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), geo = new THREE.BoxGeometry(th, L, th);
+      _q.setFromUnitVectors(UP, d.normalize()); _p.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); _s.set(1, 1, 1);
+      geo.applyMatrix4(_m.compose(_p, _q, _s)); push(geo, mat(c, o)); return R;
+    };
+    // schräge Bodenplatte von (za, ya) nach (zb, yb)
+    R.slab = (za, ya, zb, yb, x0, x1, c, th, o) => { th = th || 0.08; const L = Math.hypot(zb - za, yb - ya), ang = Math.atan2(yb - ya, zb - za); return R.box(x1 - x0, th, L, c, (x0 + x1) / 2, (ya + yb) / 2 - th / 2 * Math.cos(ang), (za + zb) / 2, -ang, 0, 0, o); };
+    // Rumpfschale von innen. Winkel a: 0 = rechts, π/2 = oben, π = links; hole(z, a) lässt Fenster offen
+    R.tube = (sec, zs, as, hole, c, o) => {
+      const v = [], P = (z, a) => { const s = sec(z), sn = Math.sin(a); return [s[0] * Math.cos(a), s[3] + (sn > 0 ? s[1] : s[2]) * sn, z]; };
+      for (let i = 0; i < zs.length - 1; i++) for (let j = 0; j < as.length - 1; j++) {
+        if (hole && hole((zs[i] + zs[i + 1]) / 2, (as[j] + as[j + 1]) / 2)) continue;
+        const a = P(zs[i], as[j]), b = P(zs[i], as[j + 1]), cc = P(zs[i + 1], as[j]), d = P(zs[i + 1], as[j + 1]);
+        v.push(...a, ...cc, ...b, ...b, ...cc, ...d);
+      }
+      return R.raw(v, c, o);
+    };
+    // Spant als Ring an der Schale
+    R.ring = (sec, z, th, c, k) => { const s = sec(z); k = k || 0.985; return R.geo(new THREE.TorusGeometry(1, th, 3, 24), c, {}, 0, s[3], z, 0, 0, 0, s[0] * k, (s[1] + s[2]) / 2 * k, 1); };
+    // Ellipsenscheibe quer zur Flugrichtung (Schott)
+    R.disc = (sec, z, c, k) => { const s = sec(z); k = k || 1; return R.geo(new THREE.CylinderGeometry(1, 1, 0.06, 20), c, {}, 0, s[3], z, PI / 2, 0, 0, s[0] * k, 1, (s[1] + s[2]) / 2 * k); };
+    R.zone = (x0, x1, z0, z1, y0, y1, h, extra) => { R.zones.push(Object.assign({ x0, x1, z0, z1, y0, y1: y1 === undefined ? y0 : y1, h: h || 2.6 }, extra || {})); return R; };
+    // Gang entlang z in Stücken, Boden folgt fy(z)
+    R.run = (x0, x1, za, zb, fy, fh, step, extra) => {
+      const n = Math.max(1, Math.ceil((zb - za) / (step || 2)));
+      for (let i = 0; i < n; i++) { const a = za + (zb - za) * i / n, b = za + (zb - za) * (i + 1) / n; R.zone(x0, x1, a, b, fy(a), fy(b), fh ? Math.min(fh(a), fh(b)) : 2.6, extra); }
+      return R;
+    };
+    R.spot = (o) => { R.spots.push(o); return o; };
+    // Lokale Verschiebung (dx, dz) bei Blickrichtung yaw (0 = nach vorn, −Z)
+    R.at = (x, z, yaw, dx, dz) => [x + dx * Math.cos(yaw) + dz * Math.sin(yaw), z - dx * Math.sin(yaw) + dz * Math.cos(yaw)];
+    // Sitz mit Blick yaw; optional als Platz zum Hinsetzen
+    R.seat = (x, fy, z, yaw, col, label, opt) => {
+      opt = opt || {};
+      const h = opt.h || 0.45, frame = opt.frame || 0x2a2e33, p = (dx, dz) => R.at(x, z, yaw, dx, dz);
+      let q = p(0, 0); R.box(0.48, 0.12, 0.48, col, q[0], fy + h, q[1], 0, yaw, 0);
+      q = p(0, 0.25); R.box(0.48, 0.72, 0.1, col, q[0], fy + h + 0.4, q[1], -0.12, yaw, 0);
+      if (!opt.noHead) { q = p(0, 0.3); R.box(0.3, 0.17, 0.09, col, q[0], fy + h + 0.85, q[1], -0.12, yaw, 0); }
+      q = p(0, 0); R.box(0.36, h - 0.06, 0.36, frame, q[0], fy + (h - 0.06) / 2, q[1], 0, yaw, 0);
+      if (!opt.noArm) for (const s of [-0.26, 0.26]) { q = p(s, 0.02); R.box(0.05, 0.06, 0.42, frame, q[0], fy + h + 0.2, q[1], 0, yaw, 0); }
+      if (label) { const e = p(0, -0.02); return R.spot({ type: 'seat', x, y: fy, z, eye: [e[0], fy + h + 0.72, e[1]], yaw, label, show: opt.show, look: opt.look }); }
+      return null;
+    };
+    // Waffe in der Hand beim Bemannen (wird mit dem Blick gedreht)
+    R.gun = (kind) => {
+      const g = new THREE.Group(), dark = mat(0x1b1e21, { em: 0.2 }), metal = mat(0x5d646b, { em: 0.3 });
+      const add = (geo, m, x, y, z, rx) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.x = rx || 0; g.add(me); return me; };
+      if (kind === 'twin') {
+        for (const sx of [-0.14, 0.14]) { add(new THREE.CylinderGeometry(0.03, 0.035, 1.5, 6), dark, sx, -0.3, -1.15, PI / 2); add(new THREE.BoxGeometry(0.1, 0.15, 0.55), metal, sx, -0.32, -0.32); }
+        add(new THREE.BoxGeometry(0.52, 0.05, 0.08), metal, 0, -0.44, -0.12);
+        for (const sx of [-0.24, 0.24]) add(new THREE.BoxGeometry(0.05, 0.17, 0.05), dark, sx, -0.37, -0.04);
+        add(new THREE.BoxGeometry(0.03, 0.1, 0.03), metal, 0, -0.18, -0.8);
+      } else {
+        add(new THREE.CylinderGeometry(0.04, 0.05, 1.6, 6), dark, 0, -0.32, -1.1, PI / 2);
+        add(new THREE.BoxGeometry(0.14, 0.18, 0.6), metal, 0, -0.34, -0.3);
+        add(new THREE.BoxGeometry(0.05, 0.18, 0.05), dark, 0, -0.42, -0.05);
+      }
+      g.visible = false; dyn.add(g); return g;
+    };
+    R.done = () => {
+      const grp = new THREE.Group();
+      for (const [m, arrs] of parts) {
+        let n = 0; for (const a of arrs) n += a.length;
+        const all = new Float32Array(n); let o = 0; for (const a of arrs) { all.set(a, o); o += a.length; }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(all, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+        const me = new THREE.Mesh(g, m); if (m.transparent) me.renderOrder = 3; grp.add(me);
+      }
+      grp.add(dyn); grp.visible = false; R.group = grp; return R;
+    };
+    return R;
+  }
+  const inBox = (c, x0, x1, y0, y1, z0, z1) => c.x > x0 && c.x < x1 && c.y > y0 && c.y < y1 && c.z > z0 && c.z < z1;
+  const anc = (o, flag) => { for (let p = o; p; p = p.parent) if (p.userData && p.userData[flag]) return true; return false; };
+
+  /* ================= Courier T-8: Kabine mit Sitzreihen ================= */
+  function courier() {
+    const b = Builder();
+    const ST = [[-13.75, 0.15, 0.15, 0.15, -0.45], [-13.35, 0.9, 0.82, 0.86, -0.36], [-12.4, 1.5, 1.42, 1.45, -0.2], [-11.0, 1.88, 1.84, 1.86, -0.05], [-9.5, 2.0, 2.0, 2.0, 0], [9.0, 2.0, 2.0, 2.0, 0], [11.0, 1.86, 1.8, 1.72, 0.22], [13.0, 1.42, 1.36, 1.22, 0.62]];
+    const sec = secST(ST, 0.93), hw = halfW(sec), FL = -0.75;
+    const WALL = 0xd8d4cb, WALL2 = 0xc4c0b6, FLOOR = 0x3b4046, CARPET = 0x4a3a40, SEAT = 0x2f4f6e, DARK = 0x23272b, GREY = 0x8a9298, LAMP = 0xfff0d0;
+    const W = [[-12.95, -11.4, 0.18, PI - 0.18], ...both(-11.3, -10.72, 0.22, 0.55)];
+    for (let i = 0; i < 17; i++) { const z0 = -8.42 + i * 1.02; W.push(...both(z0, z0 + 0.42, 0.14, 0.43)); }
+    b.tube(sec, brk(-12.95, 10.6, 0.7, edgesZ(W)), abrk(28, edgesA(W)), holes(W), WALL);
+    b.disc(sec, 10.6, WALL2); b.box(0.8, 1.9, 0.05, GREY, 0, FL + 0.95, 10.55);
+    // Boden, Teppich, Gepäckfächer, Licht
+    b.box(2 * hw(0, FL) - 0.04, 0.08, 21.0, FLOOR, 0, FL - 0.04, -0.15);
+    b.box(2 * hw(-11.6, FL), 0.08, 2.4, FLOOR, 0, FL - 0.04, -11.75);
+    b.box(0.72, 0.012, 18.4, CARPET, 0, FL + 0.006, -1.0);
+    for (const sx of [-1, 1]) {
+      b.box(0.36, 0.3, 17.6, WALL2, sx * 0.95, 1.22, -0.6);
+      b.box(0.04, 0.02, 17.4, LAMP, sx * 0.78, 1.06, -0.6, 0, 0, 0, { basic: true });
+      for (let z = -9.6; z < 8.5; z += 1.7) b.box(0.12, 0.03, 0.05, 0xf2efe6, sx * 0.62, 1.06, z, 0, 0, 0, { basic: true });   // Leselampen
+    }
+    for (let z = -9; z < 8; z += 2.2) b.box(0.5, 0.02, 0.9, LAMP, 0, 1.7, z, 0, 0, 0, { basic: true });
+    // Sitzreihen 2 + 2
+    for (let i = 0; i < 17; i++) { const z = -8.2 + i * 1.02; if (z > 7.8) break; for (const x of [-1.12, -0.6, 0.6, 1.12]) b.seat(x, FL, z, 0, i % 5 === 4 ? 0x3d5a78 : SEAT, Math.abs(x) > 1 ? 'Take the window seat' : 'Sit down', { h: 0.42, look: x < 0 ? 0.85 : -0.85 }); }
+    // Schott zum Cockpit mit Tür
+    for (const sx of [-1, 1]) b.box(1.2, 2.5, 0.06, WALL2, sx * 1.02, FL + 1.25, -10.4);
+    b.box(0.84, 0.6, 0.06, WALL2, 0, FL + 2.2, -10.4); b.box(0.06, 1.95, 0.08, GREY, -0.42, FL + 0.97, -10.38); b.box(0.06, 1.95, 0.08, GREY, 0.42, FL + 0.97, -10.38);
+    // Bordküche und Toilette hinten
+    b.box(0.6, 0.95, 1.8, WALL2, 1.15, FL + 0.47, 9.2); b.box(0.62, 0.04, 1.82, 0x9aa1a6, 1.15, FL + 0.96, 9.2);
+    b.box(0.5, 0.6, 1.6, WALL2, 1.22, 1.0, 9.2); for (let k = 0; k < 3; k++) b.box(0.02, 0.5, 0.45, GREY, 0.96, FL + 0.45, 8.6 + k * 0.6);
+    b.box(0.95, 2.2, 1.3, WALL2, -1.0, FL + 1.1, 9.4); b.box(0.04, 1.9, 0.75, GREY, -0.52, FL + 0.95, 9.4);
+    b.box(0.9, 0.04, 0.6, LAMP, 0, 1.7, 9.3, 0, 0, 0, { basic: true });
+    // Cockpit
+    b.box(2.6, 0.95, 0.55, DARK, 0, FL + 0.47, -12.2); b.box(2.3, 0.07, 0.45, DARK, 0, FL + 1.0, -11.98);
+    for (const [x, c] of [[-0.95, 0x1d4a6e], [-0.48, 0x23562f], [0, 0x1d4a6e], [0.48, 0x23562f], [0.95, 0x1d4a6e]]) b.box(0.36, 0.27, 0.02, c, x, FL + 0.7, -11.92, -0.25, 0, 0, { basic: true });
+    b.box(0.38, 0.55, 0.85, DARK, 0, FL + 0.28, -11.3);
+    for (const x of [-0.09, 0.09]) { b.box(0.04, 0.24, 0.04, GREY, x, FL + 0.66, -11.45, -0.3, 0, 0); b.box(0.07, 0.05, 0.05, 0xb83a2a, x, FL + 0.78, -11.5); }
+    b.box(0.95, 0.06, 0.65, DARK, 0, 1.35, -11.3); for (let k = 0; k < 8; k++) b.box(0.05, 0.02, 0.05, k % 3 ? 0x6fd38a : 0xf0c060, -0.35 + k * 0.1, 1.31, -11.3, 0, 0, 0, { basic: true });
+    b.box(0.06, 0.9, 0.06, GREY, 0, FL + 1.45, -12.4, -0.65, 0, 0);
+    for (const sx of [-1, 1]) {
+      b.seat(sx * 0.5, FL, -11.0, 0, 0x3a3f44, null, { h: 0.45 });
+      b.box(0.32, 0.05, 0.05, DARK, sx * 0.5, FL + 0.9, -11.6); b.box(0.05, 0.05, 0.42, DARK, sx * 0.5, FL + 0.78, -11.8, -0.4, 0, 0);
+    }
+    const pilot = b.spot({ type: 'pilot', x: -0.5, y: FL, z: -11.0, eye: [-0.5, FL + 1.3, -11.05], yaw: 0, label: 'Take the controls' });
+    b.spot({ type: 'seat', x: 0.5, y: FL, z: -11.0, eye: [0.5, FL + 1.18, -11.05], yaw: 0, label: 'Sit in the right seat' });
+    // Zonen: Gang, Cockpit, Küche
+    b.zone(-0.36, 0.36, -10.45, 8.1, FL, FL, 2.4);
+    b.zone(-0.24, 0.24, -11.45, -10.3, FL, FL, 2.3);
+    b.zone(-0.5, 0.82, 8.0, 10.2, FL, FL, 2.3);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: FL, z: -10.1, yaw: PI }, hide: (c) => inBox(c, -2.3, 2.3, -2.4, 2.35, -14.2, 11.8) ? 'hull' : null });
+  }
+
+  /* ================= Fortress B-17: enger Rumpf, Geschützstände ================= */
+  function bomber() {
+    const b = Builder();
+    const ST = [[-10.3, 0.25, 0.25, 0.25, -0.35], [-9.8, 0.95, 0.9, 0.95, -0.3], [-8.8, 1.42, 1.38, 1.42, -0.2], [-7.7, 1.66, 1.58, 1.66, -0.1], [-6.9, 1.76, 2.08, 1.74, -0.05],
+      [-5.0, 1.86, 2.12, 1.86, 0], [-3.0, 1.86, 1.98, 1.86, 0], [1.0, 1.82, 1.92, 1.82, 0], [4.0, 1.62, 1.7, 1.6, 0.1], [7.0, 1.3, 1.36, 1.24, 0.28], [10.0, 0.92, 0.98, 0.86, 0.48], [12.2, 0.62, 0.68, 0.58, 0.6], [12.9, 0.46, 0.5, 0.42, 0.62]];
+    const sec = secST(ST, 0.92), hw = halfW(sec);
+    const fy = lerpTab([[-9.9, -0.55], [-8.4, -0.82], [-7.4, -0.9], [-0.6, -0.9], [2.6, -0.82], [5.5, -0.62], [8.0, -0.25], [10.2, 0.1], [12.4, 0.36]]);
+    const top = (z) => { const s = sec(z); return s[3] + s[1]; }, fh = (z) => top(z) - fy(z) - 0.05;
+    const SKIN = 0x8e959a, FRAME = 0x5e6b4a, WOOD = 0x6b5236, DARK = 0x22262a, OLIVE = 0x4b5235, GREY = 0x6c737a, LAMP = 0xffe2a8, Y = 0xc9a43a;
+    const W = [[-10.35, -8.35, -0.5, PI + 0.5], [-7.7, -6.1, 0.55, PI - 0.55], ...both(-6.9, -5.75, 0.12, 0.55), [-5.35, -3.85, 1.1, PI - 1.1],
+      ...both(-1.6, -1.0, 0.05, 0.35), [-0.45, 0.6, 1.2, PI - 1.2], ...both(3.55, 4.85, -0.12, 0.62), [11.95, 12.95, -0.4, PI + 0.4]];
+    b.tube(sec, brk(-10.3, 12.9, 0.45, edgesZ(W)), abrk(26, edgesA(W)), holes(W), SKIN);
+    for (let z = -5.8; z < 11.5; z += 0.85) b.ring(sec, z, 0.03, FRAME);
+    // Böden
+    const fl = (za, zb, k) => b.slab(za, fy(za), zb, fy(zb), -(Math.min(hw(za, fy(za)), hw(zb, fy(zb))) * (k || 1)), Math.min(hw(za, fy(za)), hw(zb, fy(zb))) * (k || 1), WOOD);
+    fl(-9.9, -8.4); fl(-8.4, -7.4); fl(-7.4, -4.0); fl(-0.6, 2.6); fl(2.6, 5.5); fl(5.5, 8.0); fl(8.0, 10.2); fl(10.2, 12.4);
+    b.box(0.36, 0.05, 3.5, GREY, 0, -0.93, -2.3);                                                   // Laufsteg im Bombenschacht
+    for (const sx of [-1, 1]) {
+      b.box(0.7, 0.04, 3.4, DARK, sx * 0.55, -1.55, -2.3);                                            // Schachtklappen
+      for (const z of [-3.6, -2.3, -1.0]) b.box(0.07, 2.4, 0.07, GREY, sx * 0.3, 0.1, z);
+      for (const z of [-3.0, -1.6]) for (const y of [-1.1, -0.45, 0.2]) { b.cylZ(0.2, 1.0, 8, OLIVE, sx * 0.62, y, z); b.sph(0.2, OLIVE, sx * 0.62, y, z - 0.5, 1, 1, 1.4); b.box(0.02, 0.36, 0.3, OLIVE, sx * 0.62, y, z + 0.62); b.box(0.36, 0.02, 0.3, OLIVE, sx * 0.62, y, z + 0.62); b.box(0.42, 0.03, 0.06, Y, sx * 0.62, y, z - 0.2, 0, 0, 0); }
+    }
+    // Nase: Bombenzielgerät, Navigator
+    b.box(0.2, 0.35, 0.25, DARK, 0, -0.18, -9.6); b.box(0.06, 0.4, 0.06, GREY, 0, -0.45, -9.55);
+    b.seat(0, -0.62, -9.05, 0, 0x5a4636, null, { h: 0.3, noHead: true, noArm: true });
+    b.box(0.7, 0.04, 0.8, WOOD, -0.72, 0.0, -8.6); b.box(0.12, 0.08, 0.12, LAMP, -0.6, 0.4, -8.5, 0, 0, 0, { basic: true });
+    // Cockpit auf Podest
+    for (const sx of [-1, 1]) { b.box(0.75, 0.6, 1.2, DARK, sx * 0.62, -0.6, -6.5); b.seat(sx * 0.6, -0.3, -6.4, 0, 0x6b4a32, null, { h: 0.42 }); b.box(0.36, 0.06, 0.06, DARK, sx * 0.6, 0.48, -6.98); b.box(0.06, 0.06, 0.5, DARK, sx * 0.6, 0.35, -7.15, -0.5, 0, 0); }
+    b.box(2.6, 0.5, 0.4, DARK, 0, 0.55, -7.45);
+    for (let k = 0; k < 12; k++) b.cyl(0.045, 0.045, 0.02, 10, 0xd8d2b8, -1.0 + (k % 6) * 0.4, 0.5 + Math.floor(k / 6) * 0.18, -7.24, PI / 2, 0, 0, { basic: true });
+    b.box(0.3, 0.4, 0.5, DARK, 0, 0.0, -6.95);
+    const pilot = b.spot({ type: 'pilot', x: -0.6, y: -0.3, z: -6.4, eye: [-0.6, 0.95, -6.45], yaw: 0, label: 'Take the controls' });
+    b.spot({ type: 'seat', x: 0.6, y: -0.3, z: -6.4, eye: [0.6, 0.95, -6.45], yaw: 0, label: 'Sit in the co-pilot seat' });
+    // Oberer Turm
+    b.cyl(0.5, 0.55, 0.3, 12, DARK, 0, -0.75, -4.6); b.box(0.08, 2.5, 0.08, GREY, 0, 0.5, -4.6);
+    b.geo(new THREE.TorusGeometry(0.82, 0.05, 4, 20), GREY, {}, 0, 1.74, -4.6, PI / 2, 0, 0);
+    b.sph(0.84, 0xa6c3d2, 0, 2.02, -4.6, 1, 0.75, 1, { basic: true, op: 0.14 });
+    // Funkraum
+    b.box(0.6, 0.05, 1.2, WOOD, 1.0, -0.1, -0.15); b.box(0.4, 0.55, 0.9, 0x3a4030, 1.2, 0.25, -0.15);
+    for (let k = 0; k < 4; k++) b.cyl(0.022, 0.022, 0.02, 8, k % 2 ? 0x6fd38a : 0xf0c060, 0.99, 0.3, -0.45 + k * 0.2, 0, 0, PI / 2, { basic: true });
+    const radio = b.seat(0.45, -0.9, -0.15, -PI / 2, 0x5a4636, 'Sit at the radio', { h: 0.42, noHead: true });
+    // Kugelturm, Rumpfseitenschützen, Munition
+    b.cyl(0.72, 0.72, 0.36, 16, DARK, 0, -0.72, 1.6); b.geo(new THREE.TorusGeometry(0.72, 0.05, 4, 18), GREY, {}, 0, -0.54, 1.6, PI / 2, 0, 0);
+    for (const sx of [-1, 1]) { b.box(0.35, 0.3, 0.4, OLIVE, sx * 0.9, fy(5.2) + 0.15, 5.2); b.box(0.1, 0.5, 0.1, GREY, sx * 1.12, 0.35, 4.2); b.box(0.06, 0.06, 0.8, GREY, sx * 1.18, 0.55, 3.9); }
+    for (const z of [-2.0, 6.0, 9.0]) for (const sx of [-1, 1]) b.cyl(0.11, 0.11, 0.6, 8, Y, sx * (hw(z, fy(z) + 0.6) - 0.18), fy(z) + 0.6, z);
+    b.box(0.5, 0.4, 0.06, 0x5a4636, 0, fy(12.0) + 0.3, 12.0);
+    for (let z = -8.5; z < 11; z += 3) b.box(0.15, 0.06, 0.3, LAMP, 0, top(z) - 0.08, z, 0, 0, 0, { basic: true });
+    // Geschützstände
+    const G = (o) => b.spot(Object.assign({ type: 'gun', wpn: 'mg', mesh: b.gun(o.kind || 'twin') }, o));
+    G({ x: 0, y: fy(-9.2), z: -9.2, eye: [0, -0.5, -9.75], yaw: 0, yawR: 0.8, p0: -0.9, p1: 0.25, label: 'Man the chin turret' });
+    G({ x: 0, y: -0.9, z: -4.6, eye: [0, 1.88, -4.6], yaw: 0, yawR: PI, p0: -0.08, p1: 1.35, label: 'Man the top turret' });
+    G({ x: 0, y: -0.9, z: 1.6, eye: [0, -2.05, 1.55], yaw: 0, yawR: PI, p0: -1.5, p1: 0.1, label: 'Climb into the ball turret' });
+    G({ x: -0.75, y: fy(4.2), z: 4.2, eye: [-1.15, 0.5, 4.2], yaw: PI / 2, yawR: 1.1, p0: -0.8, p1: 0.75, kind: 'single', label: 'Man the left waist gun' });
+    G({ x: 0.75, y: fy(4.2), z: 4.2, eye: [1.15, 0.5, 4.2], yaw: -PI / 2, yawR: 1.1, p0: -0.8, p1: 0.75, kind: 'single', label: 'Man the right waist gun' });
+    G({ x: 0, y: fy(11.9), z: 11.9, eye: [0, 0.72, 12.55], yaw: PI, yawR: 0.9, p0: -0.6, p1: 0.5, label: 'Man the tail guns' });
+    // Zonen
+    b.run(-0.42, 0.42, -9.7, -7.6, fy, fh, 1);
+    b.zone(-0.22, 0.22, -7.6, -7.0, -0.85, -0.3, 1.9);
+    b.zone(-0.22, 0.22, -7.0, -5.9, -0.3, -0.3, 2.0);
+    b.zone(-0.3, 0.3, -5.9, -5.4, -0.3, -0.9, 2.4);
+    b.zone(-1.0, 1.0, -5.4, -4.0, -0.9, -0.9, 2.8);
+    b.zone(-0.17, 0.17, -4.0, -0.6, -0.9, -0.9, 2.6);
+    b.zone(-1.05, 0.6, -0.6, 0.85, -0.9, -0.88, 2.6);
+    for (const sx of [-1, 1]) b.zone(sx > 0 ? 0.78 : -1.1, sx > 0 ? 1.1 : -0.78, 0.85, 2.4, -0.88, -0.83, 2.6);
+    b.run(-1.0, 1.0, 2.4, 5.5, fy, fh, 1);
+    b.run(-0.6, 0.6, 5.5, 8.0, fy, fh, 1);
+    b.run(-0.38, 0.38, 8.0, 10.2, fy, fh, 1);
+    b.run(-0.26, 0.26, 10.2, 12.2, fy, fh, 1);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: -0.3, z: -6.0, yaw: PI }, hide: (c) => inBox(c, -2.25, 2.25, -2.7, 2.95, -10.7, 13.0) ? 'hull' : null });
+  }
+
+  /* ================= Warden GS-13: Frachtraum mit Geschützstationen ================= */
+  function gunship() {
+    const b = Builder();
+    const F = [[-16.3, 0.2, 0.15, 0.15, -0.35], [-15.9, 1.0, 0.85, 0.95, -0.35], [-15.2, 1.55, 1.45, 1.5, -0.2], [-14.3, 1.95, 1.85, 1.9, -0.06], [-13.0, 2.2, 2.15, 2.1, 0],
+      [-11.0, 2.32, 2.3, 2.25, 0], [5.0, 2.32, 2.3, 2.25, 0], [7.0, 2.25, 2.28, 1.95, 0.25], [9.0, 2.05, 2.15, 1.4, 0.7], [11.0, 1.72, 1.85, 0.95, 1.2], [13.0, 1.25, 1.42, 0.62, 1.7], [15.0, 0.68, 0.85, 0.36, 2.15]];
+    const sec = secST(F, 0.93), hw = halfW(sec), FL = -1.4, FD = -0.3;
+    const fy = lerpTab([[7, FL], [9, -0.6], [11, 0.25], [12.6, 0.95]]), top = (z) => { const s = sec(z); return s[3] + s[1]; };
+    const SKIN = 0x6c7378, FRAME = 0x4f565b, FLOOR = 0x3a3f44, DARK = 0x1c2024, METAL = 0x6a7279, LAMP = 0xffe0b0, GRN = 0x2f7a4c, AMB = 0x8a6a22, RED = 0x7a2a26;
+    const W = [[-16.25, -14.0, 0.3, PI - 0.3], ...both(-14.0, -12.85, 0.08, 0.6), [-9.95, -8.85, PI - 0.25, PI + 0.38], [2.25, 3.45, PI - 0.22, PI + 0.3], [5.55, 6.95, PI - 0.22, PI + 0.38]];
+    for (const z of [-7.5, -3.5, 0.5, 4.5]) W.push([z - 0.22, z + 0.22, 0.1, 0.32]);
+    b.tube(sec, brk(-16.2, 13.2, 0.6, edgesZ(W)), abrk(28, edgesA(W)), holes(W), SKIN);
+    b.disc(sec, 13.2, FRAME);
+    for (let z = -11.5; z < 12.5; z += 1.5) b.ring(sec, z, 0.04, FRAME);
+    // Flugdeck, Stufen, Frachtboden, Rampe
+    b.box(3.6, 0.08, 2.8, FLOOR, 0, FD - 0.04, -13.95); b.box(3.8, FD - FL, 0.08, FRAME, 0, (FD + FL) / 2, -12.6);
+    for (let k = 0; k < 3; k++) b.box(1.0, 0.06, 0.3, METAL, 0, FD - (k + 1) * (FD - FL) / 4, -12.45 + k * 0.3);
+    b.box(2 * hw(0, FL), 0.08, 19.6, FLOOR, 0, FL - 0.04, -2.8);
+    for (let x = -1.2; x <= 1.21; x += 0.6) b.box(0.05, 0.012, 19.4, DARK, x, FL + 0.006, -2.8);
+    for (let i = 0; i < 3; i++) { const za = [7, 9, 11][i], zb = [9, 11, 12.6][i]; const w = Math.min(hw(za, fy(za)), hw(zb, fy(zb))) - 0.02; b.slab(za, fy(za), zb, fy(zb), -w, w, 0x454b50); }
+    // Cockpit
+    b.box(3.0, 0.8, 0.6, DARK, 0, FD + 0.4, -15.3);
+    for (const [x, c] of [[-1.0, 0x1d4a6e], [-0.5, GRN], [0, 0x1d4a6e], [0.5, GRN], [1.0, 0x1d4a6e]]) b.box(0.36, 0.28, 0.02, c, x, FD + 0.6, -14.99, -0.25, 0, 0, { basic: true });
+    b.box(0.4, 0.5, 0.8, DARK, 0, FD + 0.25, -14.35);
+    for (const sx of [-1, 1]) { b.seat(sx * 0.62, FD, -14.2, 0, 0x3a3f44, null, { h: 0.45 }); b.box(0.32, 0.05, 0.05, DARK, sx * 0.62, FD + 0.92, -14.8); b.box(0.05, 0.05, 0.45, DARK, sx * 0.62, FD + 0.78, -15.0, -0.4, 0, 0); }
+    b.box(1.2, 0.06, 0.8, DARK, 0, top(-14.0) - 0.12, -14.0);
+    b.box(0.5, 0.9, 1.1, DARK, -1.45, FD + 0.85, -13.2); for (const z of [-13.5, -12.95]) b.box(0.02, 0.32, 0.42, GRN, -1.19, FD + 1.0, z, 0, 0, 0, { basic: true });
+    b.seat(-0.55, FD, -13.2, PI / 2, 0x3a3f44, 'Sit at the navigator station');
+    const pilot = b.spot({ type: 'pilot', x: -0.62, y: FD, z: -14.2, eye: [-0.62, FD + 1.2, -14.25], yaw: 0, label: 'Take the controls' });
+    b.spot({ type: 'seat', x: 0.62, y: FD, z: -14.2, eye: [0.62, FD + 1.2, -14.25], yaw: 0, label: 'Sit in the co-pilot seat' });
+    // Gefechtszentrale rechts
+    b.box(0.55, 0.08, 5.6, 0x4a5055, 1.45, FL + 0.75, -4.0); b.box(0.55, 0.7, 5.6, DARK, 1.5, FL + 0.35, -4.0); b.box(0.4, 0.75, 5.6, DARK, 1.78, FL + 1.65, -4.0);
+    for (let k = 0; k < 4; k++) { const z = -6.2 + k * 1.45; b.box(0.03, 0.42, 0.62, k % 2 ? AMB : GRN, 1.58, FL + 1.12, z, 0, 0, 0.18, { basic: true }); b.box(0.03, 0.15, 0.3, 0x1d4a6e, 1.58, FL + 1.5, z, 0, 0, 0.18, { basic: true }); b.box(0.035, 0.012, 0.56, DARK, 1.575, FL + 1.12, z, 0, 0, 0.18); b.box(0.035, 0.36, 0.012, DARK, 1.575, FL + 1.12, z, 0, 0, 0.18); b.seat(0.66, FL, z, -PI / 2, 0x3a3f44, 'Sit at the sensor console'); }
+    // Geschütze links: 25 mm, 40 mm, 105 mm
+    b.box(1.1, 0.7, 1.0, DARK, -1.6, -0.45, -9.4); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; b.cylX(0.045, 1.0, 5, METAL, -2.1, -0.35 + Math.sin(a) * 0.14, -9.4 + Math.cos(a) * 0.14); }
+    b.cyl(0.45, 0.45, 1.1, 14, 0x3d4448, -1.55, FL + 0.55, -10.8); b.box(0.25, 0.2, 1.2, METAL, -1.55, -0.2, -10.15, 0.3, 0, 0);
+    b.box(1.2, 0.9, 1.4, 0x3d4448, -1.5, -0.55, 2.85); b.cylX(0.16, 1.0, 8, METAL, -2.2, -0.2, 2.85);
+    b.box(0.5, 1.0, 0.8, DARK, -1.6, FL + 0.5, 1.5); for (let k = 0; k < 6; k++) b.cyl(0.05, 0.05, 0.5, 6, 0xb08d4a, -1.75 + (k % 3) * 0.15, FL + 1.25, 1.3 + Math.floor(k / 3) * 0.3);
+    b.box(1.3, 1.1, 1.8, 0x3d4448, -1.45, -0.45, 6.25); for (const y of [-0.05, -0.85]) b.cylX(0.14, 1.3, 8, METAL, -1.4, y, 6.25);
+    b.box(0.5, 1.2, 1.3, DARK, -1.7, FL + 0.6, 4.6); for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) b.cylX(0.065, 0.55, 8, 0xb08d4a, -1.62, FL + 0.3 + r * 0.32, 4.1 + k * 0.2);
+    for (const z of [-9.4, 2.85, 6.25]) b.box(0.8, 0.012, 0.8, 0xb8902a, -0.95, FL + 0.007, z);
+    const G = (o) => b.spot(Object.assign({ type: 'gun', mesh: null, ammo: true, show: [] }, o));
+    G({ x: -0.75, y: FL, z: -9.4, eye: [-2.72, 0.28, -9.4], yaw: PI / 2, yawR: 0.7, p0: -1.0, p1: 0.25, wpn: 'g25', gs: 0, label: 'Take the 25 mm gun' });
+    G({ x: -0.75, y: FL, z: 2.85, eye: [-2.75, 0.5, 2.85], yaw: PI / 2, yawR: 0.6, p0: -1.0, p1: 0.2, wpn: 'g40', gs: 1, label: 'Take the 40 mm gun' });
+    G({ x: -0.75, y: FL, z: 6.25, eye: [-2.8, 0.45, 6.25], yaw: PI / 2, yawR: 0.5, p0: -1.0, p1: 0.15, wpn: 'g105', gs: 2, label: 'Take the 105 mm howitzer' });
+    // Kisten, Licht
+    for (const [x, z] of [[0.9, 8.6], [0.95, 9.6], [-0.95, 9.0]]) b.box(0.6, 0.5, 0.7, 0x4d5536, x, fy(z) + 0.25, z);
+    for (let z = -11; z < 9; z += 2.5) b.box(0.15, 0.04, 0.8, LAMP, 0, top(z) - 0.1, z, 0, 0, 0, { basic: true });
+    b.box(0.2, 0.04, 0.4, RED, 0, top(-13.5) - 0.2, -13.5, 0, 0, 0, { basic: true });
+    // Zonen
+    b.zone(-0.3, 0.3, -14.0, -12.6, FD, FD, 2.1); b.zone(-1.0, 1.0, -13.65, -12.6, FD, FD, 2.1);
+    b.zone(-0.5, 0.5, -12.6, -11.7, FD, FL, 2.6);
+    b.zone(-0.9, 0.9, -11.7, 7.0, FL, FL, 3.0);
+    b.run(-0.9, 0.9, 7.0, 12.3, fy, (z) => top(z) - fy(z) - 0.05, 1);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: FD, z: -12.9, yaw: PI }, hide: (c) => inBox(c, -2.6, 2.6, -2.6, 3.1, -16.7, 16.5) ? 'hull' : null });
+  }
+
+  /* ================= Titan G-5: Frachtraum, Oberdeck, Waffenstationen ================= */
+  function galaxy() {
+    const b = Builder();
+    const EL = [[-36.8, 0.5, 0.45, 0.3], [-36.0, 2.0, 1.8, 0.5], [-34.5, 3.3, 3.0, 0.6], [-32.0, 4.15, 4.0, 0.5], [-28.5, 4.45, 4.5, 0.35], [-20, 4.45, 4.55, 0.3], [10, 4.45, 4.45, 0], [16, 4.35, 4.25, 0.35], [22, 3.8, 3.4, 1.5], [28, 2.75, 2.35, 2.9], [33, 1.6, 1.35, 3.9], [36.5, 0.55, 0.5, 4.4]];
+    const sec = secST(EL.map(([z, rx, ry, yc]) => [z, rx, ry, ry, yc]), 0.95), hw = halfW(sec), FL = -2.6, FU = 2.35;
+    const fy = lerpTab([[18, FL], [22, -1.6], [26, 0.3], [28.5, 1.6]]), top = (z) => { const s = sec(z); return s[3] + s[1]; };
+    const SKIN = 0x7a8288, FRAME = 0x5a6167, FLOOR = 0x3a3f44, DARK = 0x1f2326, METAL = 0x6a7279, LAMP = 0xffe8c0, OLIVE = 0x4f5636, CANV = 0x5d5a3f, GRN = 0x2f7a4c, AMB = 0x8a6a22, RED = 0x7a2a26, WHITE = 0xd8dad6, SEAT = 0x45505a;
+    const W = [[-35.7, -32.4, 0.95, PI - 0.95], ...both(-33.0, -31.8, 0.55, 0.86)];
+    for (let k = 0; k < 9; k++) { const z = -27 + k * 2.2; W.push(...both(z - 0.22, z + 0.22, 0.7, 0.88)); }
+    for (const z of [-2, 1.5, 5, 8.5, 12]) W.push(...both(z - 0.18, z + 0.18, 0.2, 0.33));
+    b.tube(sec, brk(-35.8, 33, 1.0, edgesZ(W)), abrk(32, edgesA(W)), holes(W), SKIN);
+    b.disc(sec, 30, FRAME, 0.98);
+    for (let z = -30; z < 29; z += 3) b.ring(sec, z, 0.035, FRAME);
+    // Unterer Frachtraum
+    b.box(2 * hw(0, FL) - 0.1, 0.1, 50.4, FLOOR, 0, FL - 0.05, -7.2);
+    for (let x = -2.4; x <= 2.41; x += 1.2) b.box(0.08, 0.03, 50, METAL, x, FL + 0.015, -7.2);
+    for (let i = 0; i < 3; i++) { const za = [18, 22, 26][i], zb = [22, 26, 28.5][i], w = Math.min(hw(za, fy(za)), hw(zb, fy(zb))) - 0.05; b.slab(za, fy(za), zb, fy(zb), -w, w, 0x454b50); }
+    b.box(6.4, FU - FL, 0.1, FRAME, 0, (FU + FL) / 2, -32.4);
+    // Oberdeck: Boden, Rückwand mit Treppenöffnung, Treppe
+    b.box(5.2, 0.1, 3.8, FLOOR, 0, FU - 0.05, -32.9); b.box(7.2, 0.1, 22, FLOOR, 0, FU - 0.05, -20.0);
+    b.box(7.2, 0.14, 22, 0x2e3236, 0, FU - 0.17, -20.0);
+    b.box(4.95, 2.2, 0.08, FRAME, -1.13, FU + 1.1, -9.0); b.box(1.0, 2.2, 0.08, FRAME, 3.05, FU + 1.1, -9.0); b.box(1.2, 0.5, 0.08, FRAME, 1.95, FU + 1.95, -9.0);
+    for (let k = 0; k < 12; k++) b.box(1.0, 0.1, 0.36, METAL, 1.95, FU - (k + 0.5) * (FU - FL) / 12, -8.82 + k * 0.33);
+    for (const x of [1.42, 2.48]) { b.beam([x, FU + 0.9, -9.0], [x, FL + 0.9, -5.0], 0.05, METAL); b.beam([x, FU, -9.0], [x, FL, -5.0], 0.12, FRAME); }
+    b.box(0.05, 0.05, 1.2, METAL, 1.38, FU + 0.9, -9.6);
+    // Cockpit
+    b.box(3.9, 0.95, 0.7, DARK, 0, FU + 0.47, -34.7); b.box(3.6, 0.08, 0.5, DARK, 0, FU + 0.98, -34.45);
+    for (let k = 0; k < 6; k++) b.box(0.42, 0.32, 0.02, k % 2 ? GRN : 0x1d4a6e, -1.35 + k * 0.54, FU + 0.72, -34.33, -0.25, 0, 0, { basic: true });
+    b.box(0.5, 0.55, 1.0, DARK, 0, FU + 0.28, -33.6);
+    for (const sx of [-1, 1]) { b.seat(sx * 0.78, FU, -33.4, 0, 0x3a3f44, null, { h: 0.47 }); b.box(0.34, 0.05, 0.05, DARK, sx * 0.78, FU + 0.95, -34.0); }
+    b.box(1.4, 0.08, 1.2, DARK, 0, top(-33) - 0.15, -33.0);
+    b.box(0.35, 1.2, 2.0, DARK, 2.55, FU + 1.0, -31.6); for (let k = 0; k < 3; k++) b.box(0.02, 0.3, 0.45, k === 1 ? AMB : GRN, 2.37, FU + 1.1, -32.2 + k * 0.6, 0, 0, 0, { basic: true });
+    b.seat(1.45, FU, -31.6, -PI / 2, 0x3a3f44, 'Sit at the engineer panel');
+    const pilot = b.spot({ type: 'pilot', x: -0.78, y: FU, z: -33.4, eye: [-0.78, FU + 1.22, -33.45], yaw: 0, label: 'Take the controls' });
+    b.spot({ type: 'seat', x: 0.78, y: FU, z: -33.4, eye: [0.78, FU + 1.22, -33.45], yaw: 0, label: 'Sit in the co-pilot seat' });
+    // Ruheraum: Kojen, Bordküche, Tisch
+    for (const y of [FU + 0.35, FU + 1.35]) { b.box(1.6, 0.3, 2.1, 0x3d4a3a, -2.7, y, -29.0); b.box(1.55, 0.1, 2.0, 0x7c8a70, -2.7, y + 0.2, -29.0); }
+    b.box(0.08, 2.0, 2.1, FRAME, -1.88, FU + 1.0, -29.0);
+    b.box(0.9, 0.95, 2.2, 0x8a9096, 2.7, FU + 0.47, -29.2); b.box(0.92, 0.04, 2.22, 0x9aa1a6, 2.7, FU + 0.96, -29.2); b.box(0.25, 0.35, 0.25, 0x2b2b2b, 2.6, FU + 1.15, -28.6);
+    b.box(1.1, 0.05, 1.3, 0x6b5236, -1.7, FU + 0.75, -26.4); b.box(0.12, 0.75, 0.12, METAL, -1.7, FU + 0.37, -26.4);
+    for (const dz of [-0.95, 0.95]) b.box(1.1, 0.45, 0.4, 0x3d4a5a, -1.7, FU + 0.22, -26.4 + dz);
+    b.spot({ type: 'seat', x: -1.7, y: FU, z: -27.35, eye: [-1.7, FU + 1.15, -27.3], yaw: PI, label: 'Sit at the table' });
+    // Waffenstationen
+    for (const sx of [-1, 1]) {
+      b.box(0.9, 0.08, 4.0, 0x4a5055, sx * 2.75, FU + 0.75, -22.0); b.box(0.85, 0.7, 4.0, DARK, sx * 2.8, FU + 0.36, -22.0); b.box(0.5, 1.0, 4.0, DARK, sx * 3.05, FU + 1.4, -22.0);
+      for (const z of [-23.2, -20.8]) { b.box(0.03, 0.46, 0.7, sx > 0 ? AMB : GRN, sx * 2.78, FU + 1.25, z, 0, 0, sx * 0.2, { basic: true }); b.box(0.03, 0.2, 0.36, RED, sx * 2.78, FU + 1.62, z, 0, 0, sx * 0.2, { basic: true }); b.seat(sx * 1.9, FU, z, -sx * PI / 2, 0x3a3f44, 'Sit at the weapons station'); }
+    }
+    b.box(2.0, 1.1, 0.06, 0x16241c, 0, FU + 1.5, -24.4); b.box(1.8, 0.9, 0.02, 0x2f7a4c, 0, FU + 1.5, -24.36, 0, 0, 0, { basic: true, op: 0.55 });
+    // Truppenabteil
+    for (let i = 0; i < 8; i++) { const z = -18 + i * 1.1; for (const x of [-3.0, -2.45, -1.9, 1.9, 2.45, 3.0]) b.seat(x, FU, z, PI, SEAT, i % 2 ? 'Sit down' : null, { h: 0.43, noArm: Math.abs(x) > 2.5 }); }
+    for (let z = -33; z < -9; z += 2.5) b.box(0.6, 0.03, 0.6, LAMP, 0, top(z) - 0.06, z, 0, 0, 0, { basic: true });
+    // Fracht: Lastwagen, Paletten, Bomben, Marschflugkörper-Trommel
+    b.box(2.3, 0.5, 8.0, DARK, 0, FL + 1.0, -23.0); b.box(2.4, 1.9, 2.2, OLIVE, 0, FL + 2.15, -25.9); b.box(2.2, 0.5, 0.04, 0x16191c, 0, FL + 2.6, -27.01);
+    b.box(2.5, 1.7, 5.4, CANV, 0, FL + 2.35, -21.8); for (const z of [-26.0, -21.8, -20.1]) for (const sx of [-1, 1]) b.cylX(0.55, 0.4, 10, 0x18191b, sx * 1.12, FL + 0.55, z);
+    for (const z of [-15.6, -12.6, -9.8]) { b.box(2.3, 0.15, 2.2, 0x6b5236, 0, FL + 0.08, z); b.box(2.1, 1.55, 2.0, 0x6a6448, 0, FL + 0.95, z); for (let k = 0; k < 4; k++) { b.box(2.14, 0.03, 0.03, 0x2b2a24, 0, FL + 0.35 + k * 0.42, z - 1.01); b.box(0.03, 1.55, 0.03, 0x2b2a24, -0.7 + k * 0.47, FL + 0.95, z - 1.01); } }
+    for (const z of [-3.0, 2.2]) {
+      b.box(1.6, 0.5, 0.3, METAL, 0, FL + 0.25, z - 1.1); b.box(1.6, 0.5, 0.3, METAL, 0, FL + 0.25, z + 1.1);
+      b.cylZ(0.7, 3.0, 14, OLIVE, 0, FL + 1.25, z); b.sph(0.7, OLIVE, 0, FL + 1.25, z - 1.5, 1, 1, 1.5); b.cyl(0.7, 0.25, 1.0, 14, OLIVE, 0, FL + 1.25, z + 2.0, PI / 2, 0, 0);
+      b.box(0.05, 1.6, 0.8, OLIVE, 0, FL + 1.25, z + 2.3); b.box(1.6, 0.05, 0.8, OLIVE, 0, FL + 1.25, z + 2.3); b.cylZ(0.72, 0.15, 14, 0xc9a43a, 0, FL + 1.25, z - 0.8);
+    }
+    { const cy = FL + 1.75, z0 = 7.2, z1 = 15.2;
+      for (const z of [z0, z1]) { b.box(2.7, 2.7, 0.2, METAL, 0, cy, z); b.box(0.5, cy - FL, 0.5, DARK, 0, (cy + FL) / 2, z); }
+      b.cylZ(0.18, z1 - z0, 8, DARK, 0, cy, (z0 + z1) / 2); b.box(2.0, 0.3, z1 - z0 + 0.6, DARK, 0, FL + 0.15, (z0 + z1) / 2);
+      for (let k = 0; k < 4; k++) { const a = PI / 4 + k * PI / 2, x = Math.cos(a) * 0.9, y = cy + Math.sin(a) * 0.9;
+        b.cylZ(0.3, 6.4, 10, WHITE, x, y, 11.4); b.sph(0.3, 0x2a2e33, x, y, 8.2, 1, 1, 1.6); b.box(0.9, 0.04, 0.4, WHITE, x, y, 13.6); b.box(0.04, 0.8, 0.5, WHITE, x, y, 14.3); } }
+    b.box(0.4, 1.1, 1.8, DARK, 2.95, FL + 1.0, 11.0); for (const z of [10.5, 11.5]) b.box(0.02, 0.32, 0.42, RED, 2.74, FL + 1.25, z, 0, 0, 0, { basic: true });
+    b.box(0.4, 1.1, 1.6, DARK, -2.95, FL + 1.0, 16.4); b.box(0.02, 0.32, 0.42, GRN, -2.74, FL + 1.25, 16.4, 0, 0, 0, { basic: true });
+    for (let i = 0; i < 12; i++) { const z = -30 + i * 1.5; if (z > -20 && z < -18) continue; for (const sx of [-1, 1]) { b.box(0.48, 0.06, 0.42, RED, sx * 2.85, FL + 0.45, z); b.box(0.48, 0.6, 0.05, RED, sx * 3.05, FL + 0.8, z, 0, PI / 2, sx * 0.12); if (i % 3 === 0) b.spot({ type: 'seat', x: sx * 2.85, y: FL, z, eye: [sx * 2.8, FL + 1.12, z], yaw: sx * PI / 2, label: 'Sit down' }); } }
+    for (let z = -8; z < 20; z += 3) for (const sx of [-1, 1]) b.box(0.3, 0.05, 2.0, LAMP, sx * 1.4, top(z) - 0.1, z, 0, 0, 0, { basic: true });
+    for (let z = -31; z < -9.5; z += 3) b.box(0.3, 0.02, 1.6, LAMP, 0, FU - 0.25, z, 0, 0, 0, { basic: true });
+    // Zonen
+    b.zone(-0.35, 0.35, -34.2, -32.6, FU, FU, 2.0); b.zone(-2.1, 1.1, -32.6, -31.0, FU, FU, 2.0);
+    b.zone(-1.0, 1.0, -31.0, -9.0, FU, FU, 2.1); b.zone(-1.0, 2.5, -10.4, -9.0, FU, FU, 2.1);
+    b.zone(1.45, 2.45, -9.0, -5.0, FU, FL, 3.0);
+    b.zone(-3.0, 3.0, -32.0, -27.6, FL, FL, 4.8);
+    b.zone(-2.55, -1.45, -27.6, 18, FL, FL, 4.8); b.zone(1.45, 2.55, -27.6, 18, FL, FL, 4.8);
+    for (const [za, zb] of [[-18.6, -16.7], [-8.6, -6.6], [-0.4, 0.4], [5.4, 6.6], [16, 18]]) b.zone(-1.45, 1.45, za, zb, FL, FL, 4.8);
+    b.run(-2.0, 2.0, 18, 27.5, fy, (z) => top(z) - fy(z) - 0.1, 1.5);
+    const r = b.done();
+    return Object.assign(r, { pilot, hideWide: true, start: { x: 0, y: FU, z: -32.0, yaw: PI }, hide: (c) => inBox(c, -4.9, 4.9, -5.4, 5.6, -37.2, 37.0) ? 'hull' : null });
+  }
+
+  /* ================= Shroud S-2: kleiner Raum hinter den Sitzen ================= */
+  function b2() {
+    const b = Builder();
+    const HS = 26.21, LE = (x) => -10.25 + 18.17 * Math.min(x, HS) / HS;
+    const TEP = [[0, 10.26], [3.96, 7.05], [6.5, 9.0], [13.36, 4.44], [22.13, 11.02], [HS, 7.92]];
+    const TE = (x) => { for (let i = 0; i < TEP.length - 1; i++) if (x <= TEP[i + 1][0]) { const [x0, z0] = TEP[i], [x1, z1] = TEP[i + 1]; return z0 + (z1 - z0) * (x - x0) / (x1 - x0); } return TEP[TEP.length - 1][1]; };
+    const TH = (x) => 0.2 + 2.5 * Math.pow(Math.max(0, 1 - x / 7), 1.25) + 0.45 * Math.max(0, 1 - x / HS) + (x > 3 && x < 8 ? 0.55 * Math.sin((x - 3) / 5 * PI) : 0);
+    const prof = (c) => c < 0.28 ? Math.pow(c / 0.28, 0.55) : 1 - Math.pow((c - 0.28) / 0.72, 1.5);
+    const topY = (x, z) => { const a = Math.abs(x), le = LE(a), te = Math.max(le + 0.4, TE(a)), c = Math.min(1, Math.max(0, (z - le) / (te - le))); return TH(a) * 0.6 * prof(c); };
+    const FL = -0.45, XW = 1.85, Z0 = -8.75, Z1 = -2.95, ceil = (x, z) => topY(x, z) - 0.12;
+    const WALL = 0x4a5057, PANEL = 0x3a3f45, DARK = 0x1a1d20, FLOOR = 0x2c3034, OLIVE = 0x4f5636, LAMP = 0xffe6c0, GRN = 0x2f7a4c, AMB = 0x8a6a22, Y = 0xc9a43a;
+    const WIN = [[0.1, 1.12, -8.4, -7.18], [-1.12, -0.1, -8.4, -7.18], [1.28, 1.86, -7.98, -6.88], [-1.86, -1.28, -7.98, -6.88]];
+    const xs = brk(-XW, XW, 0.37, WIN.flatMap((w) => [w[0], w[1]])), zs = brk(Z0, Z1, 0.29, WIN.flatMap((w) => [w[2], w[3]]));
+    const v = [];
+    for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
+      const xm = (xs[i] + xs[i + 1]) / 2, zm = (zs[j] + zs[j + 1]) / 2;
+      if (WIN.some((w) => xm > w[0] && xm < w[1] && zm > w[2] && zm < w[3])) continue;
+      const P = (x, z) => [x, ceil(x, z), z], a = P(xs[i], zs[j]), bb = P(xs[i + 1], zs[j]), c = P(xs[i], zs[j + 1]), d = P(xs[i + 1], zs[j + 1]);
+      v.push(...a, ...c, ...bb, ...bb, ...c, ...d);
+    }
+    b.raw(v, WALL);
+    // Seitenwände und Rückwand folgen der Oberseite
+    const sv = [];
+    for (const sx of [-1, 1]) for (let j = 0; j < zs.length - 1; j++) { const za = zs[j], zb = zs[j + 1], x = sx * XW; sv.push(x, FL, za, x, ceil(x, za), za, x, FL, zb, x, FL, zb, x, ceil(x, za), za, x, ceil(x, zb), zb); }
+    for (let i = 0; i < xs.length - 1; i++) { const xa = xs[i], xb = xs[i + 1]; sv.push(xa, FL, Z1, xa, ceil(xa, Z1), Z1, xb, FL, Z1, xb, FL, Z1, xa, ceil(xa, Z1), Z1, xb, ceil(xb, Z1), Z1); }
+    b.raw(sv, PANEL);
+    b.box(2 * XW, 0.08, Z1 - Z0, FLOOR, 0, FL - 0.04, (Z0 + Z1) / 2);
+    b.box(0.9, 1.3, 0.05, DARK, 0, FL + 0.75, Z1 + 0.04); b.box(0.06, 0.06, 0.3, Y, 0.3, FL + 0.8, Z1 + 0.1);
+    // Instrumentenbrett unter dem Sichtschlitz, Mittelkonsole, Schleudersitze
+    b.box(2 * XW, 0.78, 0.4, DARK, 0, FL + 0.39, Z0 + 0.2);
+    for (const sx of [-1, 1]) for (let k = 0; k < 2; k++) b.box(0.3, 0.26, 0.02, k ? GRN : 0x1d4a6e, sx * (0.38 + k * 0.42), FL + 0.5, Z0 + 0.41, -0.3, 0, 0, { basic: true });
+    b.box(0.46, 0.55, 1.2, DARK, 0, FL + 0.27, -7.5); for (const x of [-0.08, 0.08]) b.box(0.04, 0.2, 0.04, 0x8a9298, x, FL + 0.62, -7.6);
+    for (const sx of [-1, 1]) {
+      b.seat(sx * 0.62, FL, -7.25, 0, 0x2e3236, null, { h: 0.45, frame: 0x1a1d20 });
+      b.box(0.5, 0.35, 0.2, 0x2e3236, sx * 0.62, FL + 1.55, -6.98); b.box(0.04, 0.04, 0.2, Y, sx * 0.62 + 0.2, FL + 0.55, -7.5); b.box(0.04, 0.04, 0.2, Y, sx * 0.62 - 0.2, FL + 0.55, -7.5);
+      b.box(0.35, 0.5, 1.0, DARK, sx * 1.55, FL + 0.25, -7.4);
+    }
+    const pilot = b.spot({ type: 'pilot', x: -0.62, y: FL, z: -7.25, eye: [-0.62, FL + 1.12, -7.35], yaw: 0, label: 'Take the controls' });
+    b.spot({ type: 'seat', x: 0.62, y: FL, z: -7.25, eye: [0.62, FL + 1.12, -7.35], yaw: 0, label: 'Sit in the commander seat' });
+    // Der Raum dahinter: Feldbett, Toilette, Spinde, Sauerstoff, Thermoskanne
+    b.box(0.8, 0.3, 1.9, 0x3a3f2c, -1.4, FL + 0.15, -4.6); b.box(0.76, 0.1, 1.86, OLIVE, -1.4, FL + 0.35, -4.6); b.box(0.5, 0.1, 0.3, 0xb9b2a0, -1.4, FL + 0.43, -5.35);
+    b.spot({ type: 'seat', x: -1.4, y: FL, z: -4.6, eye: [-1.4, FL + 0.75, -5.2], yaw: PI, label: 'Lie down on the cot' });
+    b.box(0.45, 0.4, 0.5, 0xd8d8d2, 1.45, FL + 0.2, -3.4); b.box(0.47, 0.05, 0.52, 0x9aa1a6, 1.45, FL + 0.42, -3.4);
+    b.box(0.55, Math.min(1.4, ceil(1.5, -4.5) - FL - 0.05), 1.0, PANEL, 1.5, FL + Math.min(1.4, ceil(1.5, -4.5) - FL - 0.05) / 2, -4.6);
+    b.box(0.02, 0.8, 0.02, DARK, 1.22, FL + 0.6, -4.6);
+    for (const z of [-5.95, -5.7]) b.cyl(0.11, 0.11, 0.7, 8, 0x3f6b3a, 1.55, FL + 0.35, z);
+    b.cyl(0.07, 0.07, 0.3, 8, 0x8a2a22, 1.45, FL + 0.6, -3.6); b.box(0.4, 0.28, 0.25, 0x5a4636, -0.6, FL + 0.14, -3.4);
+    for (const z of [-6.0, -4.3]) b.box(0.3, 0.02, 0.5, LAMP, 0, ceil(0, z) - 0.02, z, 0, 0, 0, { basic: true });
+    b.zone(-1.0, 1.0, -6.6, -3.25, FL, FL, ceil(0, -6.4) - FL);
+    b.zone(-0.28, 0.28, -7.9, -6.6, FL, FL, ceil(0, -7.6) - FL);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: FL, z: -6.3, yaw: PI }, hide: () => 'hull' });
+  }
+
+  /* ================= Leviathan LZ-9: Führergondel, Kiel, Gaszellen, Passagierdeck, Mannschaft, Geschützstände ================= */
+  function airship() {
+    const b = Builder();
+    const PR = [[0.5, -100], [6, -97], [11, -92], [15, -84], [18, -72], [19.8, -56], [20.4, -36], [20.4, 10], [19.5, 30], [17, 50], [13, 68], [8.5, 84], [4, 95], [1, 100]];
+    const rAt = (z) => { for (let i = 0; i < PR.length - 1; i++) if (z >= PR[i][1] && z <= PR[i + 1][1]) { const k = (z - PR[i][1]) / (PR[i + 1][1] - PR[i][1]); return PR[i][0] + (PR[i + 1][0] - PR[i][0]) * k; } return 1; };
+    const IR = 0.97, sec = (z) => { const r = rAt(z) * IR; return [r, r, r, 0]; }, yk = (z) => -rAt(z) * IR + 2.2;
+    const ENV = 0xa9a59a, FRAME = 0x7d8489, CELL = 0xbdb3a1, CAT = 0x6b5a44, DARK = 0x23272b, METAL = 0x7d8489, LAMP = 0xffd890, WOOD = 0x6b4d33, CREAM = 0xd9cdb0, RED = 0x7a2f2a, CAR = 0x5d6368, BRASS = 0xb08d4a, GRN = 0x2f7a4c;
+    const DK = -17.6;
+    // Hülle von innen mit Promenadenfenstern, Türen zu den Seitenständen, Leiterluken
+    const W = [...both(-23.2, -20.8, -1.13, -0.78), [-60.8, -59.2, -1.56, -1.46], [-32.9, -30.7, 1.46, 1.56]];
+    for (let k = 0; k < 17; k++) { const z0 = -40.6 + k * 2.1; W.push(...both(z0, z0 + 1.5, -1.13, -0.92)); }
+    b.tube(sec, brk(-96, 92, 4, edgesZ(W).concat([-80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80])), abrk(36, edgesA(W)), holes(W), ENV);
+    b.cyl(rAt(-96) * IR, rAt(-96) * IR, 0.1, 18, FRAME, 0, 0, -96, PI / 2, 0, 0);
+    b.geo(new THREE.RingGeometry(2.25, rAt(92) * IR + 1.5, 20), FRAME, {}, 0, -1.2, 92);
+    for (const z of [-80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80]) b.geo(new THREE.TorusGeometry(1, 0.012, 4, 36), FRAME, {}, 0, 0, z, 0, 0, 0, rAt(z) * 0.955, rAt(z) * 0.955, 1);
+    // Gaszellen zwischen den Spanten
+    const FR = [-96, -80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80, 92];
+    for (let i = 0; i < FR.length - 1; i++) {
+      const a = FR[i] + 0.8, c = FR[i + 1] - 0.8, cs = (z) => { const e = Math.sqrt(Math.max(0.06, Math.min(1, (z - a) / 3, (c - z) / 3))), r = Math.max(0.8, rAt(z) * 0.8 * e); return [r, r, r, 4]; };
+      b.tube(cs, brk(a, c, 2, []), abrk(14), null, i % 2 ? CELL : 0xb5ac9b, { em: 0.3 });
+      for (let z = a + 3; z < c - 2; z += 3.2) { const q = cs(z); b.geo(new THREE.TorusGeometry(1, 0.05, 3, 20), 0x7a7264, {}, 0, q[3], z, 0, 0, 0, q[0] * 1.01, q[0] * 1.01, 1); }
+      b.tube((z) => { const s = cs(z); return [s[0] * 1.002, s[1] * 1.002, s[2] * 1.002, s[3]]; }, brk(a, c, 2, []), brk(-0.05, 0.05, 0.1), null, 0x8a8273);
+    }
+    // Kiel-Laufgang mit Geländer und Lampen
+    for (let z = -88; z < 92; z += 4) {
+      if (z >= -44 && z < 32) continue;
+      b.slab(z, yk(z), z + 4, yk(z + 4), -0.7, 0.7, CAT);
+      for (const sx of [-1, 1]) { b.beam([sx * 0.82, yk(z) + 1.0, z], [sx * 0.82, yk(z + 4) + 1.0, z + 4], 0.05, METAL); b.beam([sx * 0.82, yk(z) + 0.05, z], [sx * 0.82, yk(z + 4) + 0.05, z + 4], 0.1, METAL); b.beam([sx * 0.82, yk(z), z], [sx * 0.82, yk(z) + 1.0, z], 0.04, METAL); }
+      if ((z / 4) % 2 === 0) b.box(0.18, 0.12, 0.32, LAMP, 0, yk(z) + 2.6, z + 2, 0, 0, 0, { basic: true });
+    }
+    for (let z = 32; z < 92; z += 8) b.beam([0, yk(z) - 0.1, z], [0, yk(z) + 2.4, z], 0.06, METAL);
+    b.run(-0.7, 0.7, -88, 92, yk, () => 3.0, 4);
+    // Führergondel
+    const G0 = -73.8, G1 = -60, GF = -23.4, GC = -19.95, WB = -22.35, WT = -20.55, GW = 2.05;
+    b.box(2 * GW, 0.1, G1 - G0, WOOD, 0, GF - 0.05, (G0 + G1) / 2);
+    b.box(2 * GW, 0.08, -61.3 - G0, 0x3a3f44, 0, GC + 0.04, (G0 - 61.3) / 2); b.box(0.6 + GW, 0.08, 1.3, 0x3a3f44, (-GW + 0.6) / 2, GC + 0.04, -60.65); b.box(GW - 1.6, 0.08, 1.3, 0x3a3f44, (GW + 1.6) / 2, GC + 0.04, -60.65);
+    for (const sx of [-1, 1]) {
+      b.box(0.08, WB - GF, G1 - G0, CAR, sx * GW, (WB + GF) / 2, (G0 + G1) / 2); b.box(0.08, GC - WT, G1 - G0, CAR, sx * GW, (GC + WT) / 2, (G0 + G1) / 2);
+      for (let z = G0; z <= G1 + 0.01; z += 1.38) b.box(0.1, WT - WB, 0.08, CAR, sx * GW, (WT + WB) / 2, z);
+    }
+    b.box(2 * GW, WB - GF, 0.08, CAR, 0, (WB + GF) / 2, G0); b.box(2 * GW, GC - WT, 0.08, CAR, 0, (GC + WT) / 2, G0);
+    for (let x = -GW; x <= GW + 0.01; x += 0.82) b.box(0.08, WT - WB, 0.1, CAR, x, (WT + WB) / 2, G0);
+    b.box(2 * GW, GC - GF, 0.08, CAR, 0, (GC + GF) / 2, G1);
+    b.box(2 * GW, 0.25, 0.25, WOOD, 0, WB - 0.12, G0 + 0.15);
+    // Steuerrad, Kompass, Höhenruderrad, Maschinentelegrafen, Kartentisch, Funk
+    b.geo(new THREE.TorusGeometry(0.42, 0.035, 4, 18), WOOD, {}, 0, -22.4, -72.95); for (let k = 0; k < 4; k++) b.box(0.03, 0.84, 0.03, WOOD, 0, -22.4, -72.95, 0, 0, k * PI / 4);
+    b.box(0.22, 0.95, 0.22, BRASS, 0, GF + 0.47, -73.15); b.cyl(0.16, 0.2, 0.9, 10, BRASS, 0.55, GF + 0.45, -72.6); b.cyl(0.18, 0.18, 0.05, 10, 0xe8e0c8, 0.55, GF + 0.92, -72.6, 0, 0, 0, { basic: true });
+    b.geo(new THREE.TorusGeometry(0.38, 0.03, 4, 16), WOOD, {}, -1.7, -22.2, -71.0, 0, PI / 2, 0); b.box(0.3, 1.0, 0.3, BRASS, -1.85, GF + 0.5, -71.0);
+    for (let k = 0; k < 4; k++) { b.box(0.22, 1.0, 0.22, BRASS, 1.75, GF + 0.5, -71.9 + k * 0.5); b.cyl(0.16, 0.16, 0.06, 10, k % 2 ? 0xe8e0c8 : 0xb83a2a, 1.75, GF + 1.03, -71.9 + k * 0.5, 0, 0, 0, { basic: true }); }
+    b.box(1.1, 0.05, 1.6, WOOD, -1.35, GF + 0.95, -66); b.box(1.0, 0.04, 1.4, 0xd8cfb0, -1.35, GF + 0.98, -66); for (const dz of [-0.7, 0.7]) b.box(0.08, 0.95, 0.08, WOOD, -1.35, GF + 0.47, -66 + dz);
+    b.box(0.6, 0.05, 1.4, WOOD, 1.65, GF + 0.8, -63.5); b.box(0.5, 0.6, 1.2, 0x3a4030, 1.7, GF + 1.15, -63.5); for (let k = 0; k < 4; k++) b.cyl(0.022, 0.022, 0.02, 8, k % 2 ? 0x6fd38a : 0xf0c060, 1.44, GF + 1.2, -63.9 + k * 0.25, 0, 0, PI / 2, { basic: true });
+    b.seat(0.8, GF, -63.5, -PI / 2, 0x5a4636, 'Sit at the radio', { h: 0.45, noHead: true });
+    b.seat(-1.35, GF, -64.9, PI, 0x5a4636, 'Sit at the chart table', { h: 0.45, noHead: true });
+    for (let z = -72; z < -61; z += 2.6) b.box(0.25, 0.06, 0.25, LAMP, 0, GC - 0.06, z, 0, 0, 0, { basic: true });
+    const pilot = b.spot({ type: 'pilot', x: 0, y: GF, z: -72.3, eye: [0, GF + 1.72, -72.1], yaw: 0, label: 'Take the helm', show: ['env'] });
+    b.spot({ type: 'seat', x: -1.4, y: GF, z: -71.0, eye: [-1.0, GF + 1.7, -71.0], yaw: PI / 2, label: 'Take the elevator wheel', show: ['env'] });
+    b.zone(-1.85, 1.85, -73.5, -60.25, GF, GF, 3.3, { show: ['env'] });
+    // Leiter Gondel → Kiel, Schacht
+    { const L0 = [1.1, GF, -61.2], L1 = [1.1, yk(-59.6), -59.6];
+      for (const dx of [-0.32, 0.32]) b.beam([L0[0] + dx, L0[1], L0[2]], [L1[0] + dx, L1[1] + 1.0, L1[2]], 0.06, METAL);
+      for (let y = GF + 0.3; y < L1[1]; y += 0.35) { const t = (y - GF) / (L1[1] - GF); b.box(0.64, 0.04, 0.04, METAL, 1.1, y, L0[2] + (L1[2] - L0[2]) * t); }
+      for (const [w, d, x, z] of [[0.04, 1.9, 0.55, -60.35], [0.04, 1.9, 1.65, -60.35], [1.1, 0.04, 1.1, -61.3], [1.1, 0.04, 1.1, -59.4]]) b.box(w, 1.4, d, CAR, x, -19.3, z);
+      b.zone(0.7, 1.5, -61.2, -59.6, GF, L1[1], 2.2); }
+    // Passagierdeck: Boden, Decke, Schotten, Kabinenblock, Salon, Speisesaal
+    const D0 = -42, D1 = -4, DC = -13.5;
+    b.box(18.1, 0.1, D1 - D0, WOOD, 0, DK - 0.05, (D0 + D1) / 2); b.box(27, 0.1, D1 - D0, CREAM, 0, DC + 0.05, (D0 + D1) / 2);
+    for (const z of [D0, D1]) for (let y = DK; y < DC - 0.01; y += 0.5) { const yy = y + 0.25, hwz = Math.sqrt(Math.max(0, (rAt(z) * IR) ** 2 - yy * yy)); if (yy < -15.4) { b.box(hwz - 0.75, 0.5, 0.08, CREAM, -(hwz + 0.75) / 2, yy, z); b.box(hwz - 0.75, 0.5, 0.08, CREAM, (hwz + 0.75) / 2, yy, z); } else b.box(2 * hwz, 0.5, 0.08, CREAM, 0, yy, z); }
+    for (const sx of [-1, 1]) {
+      b.box(2.85, DC - DK, 16, CREAM, sx * 2.175, (DK + DC) / 2, -22);
+      for (let z = -29.2; z < -14; z += 2.6) { b.box(0.04, 2.0, 0.8, 0x7a5a3a, sx * 0.74, DK + 1.0, z); b.box(0.04, 2.0, 0.8, 0x7a5a3a, sx * 3.61, DK + 1.0, z); }
+    }
+    for (let z = D0 + 2; z < D1; z += 3) for (const x of [-6.5, -2, 2, 6.5]) b.box(0.4, 0.04, 0.4, LAMP, x, DC - 0.02, z, 0, 0, 0, { basic: true });
+    for (const [x, z] of [[-4.6, -38.5], [4.6, -38.5], [-4.6, -33.6], [4.6, -33.6]]) {
+      b.cyl(0.55, 0.55, 0.05, 14, WOOD, x, DK + 0.72, z); b.cyl(0.06, 0.25, 0.7, 8, DARK, x, DK + 0.35, z);
+      for (const [dx, yaw] of [[-1.05, -PI / 2], [1.05, PI / 2]]) b.seat(x + dx, DK, z, yaw, RED, 'Sit down', { h: 0.4, noHead: true });
+    }
+    b.box(1.55, 1.0, 1.6, 0x2b1d14, 2.4, DK + 0.5, -40.2); b.box(1.5, 0.06, 0.4, 0xe8e0c8, 2.4, DK + 0.95, -39.5, 0, 0, 0, { basic: true });
+    b.seat(2.4, DK, -38.85, 0, 0x2b1d14, 'Sit at the piano', { h: 0.45, noHead: true, noArm: true });
+    for (const sx of [-1, 1]) { b.box(1.0, 0.05, 5.6, 0xe8e0c8, sx * 4.6, DK + 0.75, -9.0); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) b.seat(sx * 4.6 + s * 0.85, DK, -11.1 + k * 1.4, s * PI / 2, RED, k % 2 ? null : 'Sit at the table', { h: 0.42 }); }
+    b.zone(-9.0, -3.7, -41.6, -4.4, DK, DK, 4.0); b.zone(3.7, 9.0, -41.6, -4.4, DK, DK, 4.0);
+    b.zone(-9.0, 9.0, -41.6, -30.3, DK, DK, 4.0); b.zone(-9.0, 9.0, -13.7, -4.4, DK, DK, 4.0);
+    // Gänge zu den Seitenständen
+    for (const sx of [-1, 1]) {
+      b.box(2.9, 0.1, 1.8, WOOD, sx * 10.35, DK - 0.05, -22); b.box(2.5, 0.1, 5.6, 0x4a4f55, sx * 13.0, -17.22, -22);
+      b.zone(sx > 0 ? 8.9 : -11.8, sx > 0 ? 11.8 : -8.9, -22.8, -21.2, DK, DK, 3.0);
+      b.zone(sx > 0 ? 11.8 : -14.0, sx > 0 ? 14.0 : -11.8, -24.6, -19.4, -17.17, -17.17, 4.6);
+      b.spot({ type: 'gun', wpn: 'mg', mesh: b.gun('twin'), x: sx * 13.0, y: -17.17, z: -22, eye: [sx * 24.4, -13.3, -22], yaw: -sx * PI / 2, yawR: 1.2, p0: -0.8, p1: 0.6, show: ['env'], label: 'Man the ' + (sx < 0 ? 'left' : 'right') + ' gun station' });
+    }
+    // Mannschaftsräume im Kiel
+    const C0 = 12, C1 = 30, CH = 2.6;
+    b.slab(C0, yk(C0), C1, yk(C1), -4.75, 4.75, CAT); b.slab(C0, yk(C0) + CH, C1, yk(C1) + CH, -4.75, 4.75, 0x8e8a7e);
+    for (const z of [C0, C1]) { const y = yk(z); b.box(4.0, CH, 0.06, 0x8e8a7e, -2.75, y + CH / 2, z); b.box(4.0, CH, 0.06, 0x8e8a7e, 2.75, y + CH / 2, z); b.box(1.5, CH - 2.1, 0.06, 0x8e8a7e, 0, y + 2.1 + (CH - 2.1) / 2, z); }
+    const BL = [0x5a3f36, 0x3d4a5a, 0x4f5636, 0x6a5a3a];
+    for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const c0 = C0 + k * 3.5, c1 = c0 + 3.5, y0 = yk(c0), y = (yk(c0) + yk(c1)) / 2;
+      if (k) b.box(3.9, CH, 0.06, 0x8e8a7e, sx * 2.75, y0 + CH / 2, c0);
+      b.box(0.06, CH, 1.3, 0x8e8a7e, sx * 0.75, y + CH / 2, c0 + 0.65); b.box(0.06, CH, 1.3, 0x8e8a7e, sx * 0.75, y + CH / 2, c1 - 0.65); b.box(0.06, CH - 2.05, 0.9, 0x8e8a7e, sx * 0.75, y + 2.05 + (CH - 2.05) / 2, c0 + 1.75);
+      for (const yy of [0.35, 1.45]) { b.box(0.9, 0.12, 2.0, WOOD, sx * 4.15, y + yy, c0 + 1.75); b.box(0.86, 0.12, 1.96, BL[(k + (sx > 0 ? 1 : 0) + (yy > 1 ? 2 : 0)) % 4], sx * 4.15, y + yy + 0.1, c0 + 1.75); b.box(0.5, 0.08, 0.3, 0xd8d0c0, sx * 4.15, y + yy + 0.2, c0 + 0.95); }
+      for (const dz of [0.72, 2.78]) b.box(0.06, 1.9, 0.06, WOOD, sx * 3.68, y + 0.95, c0 + dz);
+      b.box(0.55, 1.9, 0.5, 0x5d6368, sx * 1.2, y + 0.95, c0 + 0.35); b.box(0.6, 0.05, 0.7, WOOD, sx * 2.3, y + 0.75, c1 - 0.45); b.box(0.12, 0.12, 0.12, LAMP, sx * 2.3, y + 0.9, c1 - 0.3, 0, 0, 0, { basic: true });
+      b.box(0.3, 0.03, 0.3, LAMP, sx * 2.5, y + CH - 0.03, c0 + 1.75, 0, 0, 0, { basic: true });
+      b.zone(sx > 0 ? 1.0 : -3.6, sx > 0 ? 3.6 : -1.0, c0 + 0.25, c1 - 0.25, yk(c0 + 0.25), yk(c1 - 0.25), CH - 0.05);
+      b.zone(sx > 0 ? 0.6 : -1.05, sx > 0 ? 1.05 : -0.6, c0 + 1.35, c0 + 2.15, yk(c0 + 1.35), yk(c0 + 2.15), 2.0);
+      b.spot({ type: 'seat', x: sx * 3.6, y: y, z: c0 + 1.75, eye: [sx * 4.2, y + 0.85, c0 + 0.95], yaw: PI, label: 'Lie down in the bunk' });
+    }
+    b.box(0.3, 0.02, 0.3, LAMP, 0, yk(20) + CH - 0.03, 20, 0, 0, 0, { basic: true });
+    { const z0 = 26, y = yk(28); for (const sx of [-1, 1]) { b.box(1.2, 0.05, 2.6, WOOD, sx * 2.6, y + 0.75, 28); for (const s of [-1, 1]) b.box(0.35, 0.45, 2.6, WOOD, sx * 2.6 + s * 0.85, y + 0.22, 28); b.spot({ type: 'seat', x: sx * 2.6 - 0.85, y, z: 28, eye: [sx * 2.6 - 0.85, y + 1.1, 28], yaw: -PI / 2, label: 'Sit in the mess' }); }
+      b.box(0.5, 0.03, 0.5, LAMP, 0, y + CH - 0.03, 28, 0, 0, 0, { basic: true }); b.zone(-4.3, 4.3, z0 + 0.25, C1 - 0.25, yk(z0 + 0.25), yk(C1 - 0.25), CH - 0.05); }
+    // Heckstand: Tunnel durch das Heck
+    b.slab(92, yk(92), 99.9, -1.6, -0.8, 0.8, CAT);
+    for (const sx of [-1, 1]) b.box(0.06, 3.6, 7.9, METAL, sx * 0.85, -1.2, 95.95); b.box(1.76, 0.06, 7.9, METAL, 0, 0.62, 95.95);
+    b.box(5.6, 0.1, 5.6, 0x4a4f55, 0, -1.65, 103);
+    b.zone(-0.75, 0.75, 92, 99.9, yk(92), -1.6, 2.1); b.zone(-2.4, 2.4, 99.9, 105.4, -1.6, -1.6, 4.0);
+    b.spot({ type: 'gun', wpn: 'mg', mesh: b.gun('twin'), x: 0, y: -1.6, z: 103.4, eye: [0, 1.4, 113.4], yaw: PI, yawR: 1.0, p0: -0.7, p1: 0.6, show: ['env'], label: 'Man the tail gun' });
+    // Rückenstand: Leiter durch die Gaszellen hinauf
+    { const LZ0 = -32.6, LZ1 = -31.0, TY = 22.25;
+      for (const dx of [-0.32, 0.32]) b.beam([1.1 + dx, yk(LZ0), LZ0], [1.1 + dx, TY + 1.0, LZ1], 0.06, METAL);
+      for (let y = yk(LZ0) + 0.3; y < TY; y += 0.4) { const t = (y - yk(LZ0)) / (TY - yk(LZ0)); b.box(0.64, 0.04, 0.04, METAL, 1.1, y, LZ0 + (LZ1 - LZ0) * t); }
+      b.zone(0.7, 1.5, LZ0, LZ1, yk(LZ0), TY, 2.2);
+      b.box(3.2, 0.1, 3.4, 0x4a4f55, 0, TY - 0.05, -29.8); for (const sx of [-1, 1]) b.beam([sx * 1.6, TY, -31.5], [sx * 1.6, TY + 1.0, -31.5], 0.05, METAL);
+      b.zone(-1.6, 1.6, LZ1, -28.4, TY, TY, 6, { show: ['env'] });
+      b.spot({ type: 'gun', wpn: 'mg', mesh: b.gun('twin'), x: 0, y: TY, z: -30.0, eye: [0, TY + 2.1, -31.4], yaw: 0, yawR: PI, p0: -0.35, p1: 1.35, show: ['env'], label: 'Man the dorsal gun' }); }
+    const r = b.done();
+    const hide = (c, o) => {
+      if (anc(o, 'fig')) return 'fig';
+      if (anc(o, 'keep')) return null;
+      if (inBox(c, -3, 3, -24.6, -18.4, -77, -58)) return 'car';
+      if (Math.abs(c.z) <= 101 && Math.hypot(c.x, c.y) <= rAt(Math.max(-100, Math.min(100, c.z))) + 1.2) return 'env';
+      return null;
+    };
+    return Object.assign(r, { pilot, start: { x: 0, y: GF, z: -71.2, yaw: PI }, hide });
+  }
+
+  const BUILDERS = { courier, bomber, gunship, galaxy, b2, airship };
+  const has = (key) => !!BUILDERS[key];
+  function build(key) { return BUILDERS[key] ? BUILDERS[key]() : null; }
+
+  /* ----- Instrumentenbrett für die Ego-Perspektive aller übrigen Maschinen ----- */
+  let dashTex = null;
+  function dashTexture() {
+    if (dashTex) return dashTex;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 80; const g = c.getContext('2d');
+    g.fillStyle = '#1c1f22'; g.fillRect(0, 0, 256, 80);
+    for (let i = 0; i < 6; i++) {
+      const x = 22 + i * 42, y = 40;
+      g.fillStyle = '#0c0d0e'; g.beginPath(); g.arc(x, y, 16, 0, 7); g.fill();
+      g.strokeStyle = '#d8d2b8'; g.lineWidth = 1; for (let k = 0; k < 10; k++) { const a = -2.4 + k * 0.53; g.beginPath(); g.moveTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12); g.lineTo(x + Math.cos(a) * 15, y + Math.sin(a) * 15); g.stroke(); }
+      const a = -2.2 + ((i * 37) % 10) * 0.42; g.strokeStyle = '#f0e6c0'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12); g.stroke();
+    }
+    g.fillStyle = '#c03a2a'; g.fillRect(6, 70, 8, 4); g.fillStyle = '#6fd38a'; g.fillRect(242, 70, 8, 4);
+    dashTex = new THREE.CanvasTexture(c); dashTex.magFilter = THREE.NearestFilter; return dashTex;
+  }
+  // Brett direkt vor dem Auge: Breite nach Maschinengröße, Hubschrauber mit Kinnfenster flacher
+  function dash(model, key) {
+    const e = model.eye, g = new THREE.Group(), heli = ['huey', 'tiger', 'blackhawk'].includes(key), w = heli ? 1.2 : key === 'biplane' ? 0.7 : 0.95;
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.31), new THREE.MeshBasicMaterial({ map: dashTexture(), color: 0xb8b8b8, fog: false }));
+    panel.position.set(e[0], e[1] - (heli ? 0.42 : 0.36), e[2] - 0.72); panel.rotation.x = -0.35; g.add(panel);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.05, 0.28), new THREE.MeshLambertMaterial({ color: 0x1a1d20, emissive: 0x0c0d0e, fog: false }));
+    hood.position.set(e[0], e[1] - (heli ? 0.42 : 0.36) + w * 0.16, e[2] - 0.82); g.add(hood);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.5, 0.35), new THREE.MeshLambertMaterial({ color: 0x24282c, emissive: 0x101214, fog: false }));
+    body.position.set(e[0], e[1] - (heli ? 0.42 : 0.36) - 0.3, e[2] - 0.86); g.add(body);
+    g.visible = false; return g;
+  }
+  const WPN = { mg: { cd: 0.075, dmg: 11, spread: 7 }, g25: { cd: 0.05, dmg: 10, spread: 9 }, g40: { cd: 0.55, dmg: 55, shell: true, rad: 12 }, g105: { cd: 2.2, dmg: 260, shell: true, rad: 32 } };
+  return { has, build, dash, WPN };
+})();

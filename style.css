@@ -186,3 +186,4 @@ body.cmLock #gThr{background:#7dff9a!important}
 .hvState .act{color:#f1d36a}.hvState .rw{color:#f1d36a}
 .hvState span:last-child{opacity:.55;letter-spacing:1px}
 #hvStats{text-align:left}
+#dot{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:rgba(241,211,106,.8);border-radius:50%;display:none}

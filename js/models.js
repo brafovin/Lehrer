@@ -69,7 +69,7 @@ const Models = (function () {
   function gearAdd(g, m) { m.userData.gear = true; g.add(m); return m; }
   // sitzender Schütze: Helm, Visier, Oberkörper, Arme zur Waffe
   function gunnerFig(x, y, z, ry, suit) {
-    const f = new THREE.Group(), cl = lam(suit || 0x3c4436), hel = lam(0x2a302a), vis = bas(0x1a1d20);
+    const f = new THREE.Group(), cl = lam(suit || 0x3c4436), hel = lam(0x2a302a), vis = bas(0x1a1d20); f.userData.fig = true;
     f.add(box(0.5, 0.62, 0.36, cl, 0, 0.3, 0)); f.add(box(0.44, 0.34, 0.5, cl, 0, -0.08, -0.1));
     const h = new THREE.Mesh(new THREE.SphereGeometry(0.21, 7, 5), hel); h.position.set(0, 0.78, 0); f.add(h);
     f.add(box(0.3, 0.1, 0.06, vis, 0, 0.76, -0.2));
@@ -1151,7 +1151,7 @@ const Models = (function () {
     g.add(box(0.8, 0.8, 0.8, bas(0xffffff, { fog: false }), 0, 0, 100.4));
     // vier Schützenstände: zwei seitlich am Passagierdeck, einer im Heck, einer oben auf dem Rücken
     const tur = (x, y, z, ry, up) => {
-      const t = new THREE.Group(); t.position.set(x, y, z); t.rotation.y = ry;
+      const t = new THREE.Group(); t.position.set(x, y, z); t.rotation.y = ry; t.userData.keep = true;
       if (up) t.add(mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.8, 10), car, 0, 0, 0));
       else t.add(box(3.4, 2.6, 3.2, car, 0, 0, 0));
       t.add(box(0.3, 0.3, 3.4, dark, -0.45, up ? 1.3 : 0.4, -2.6)); t.add(box(0.3, 0.3, 3.4, dark, 0.45, up ? 1.3 : 0.4, -2.6));

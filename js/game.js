@@ -186,7 +186,7 @@
   let paused = false, T = 0, started = false;
   let model = null, mission = null, lastDock = null, dockLock = false, cockpit = false, invertY = false, showMap = false;
   const camQuat = new THREE.Quaternion();
-  const keys = {};
+  const keys = {}, KEYS = keys;
 
   /* ----- Aufrüstung, Inventar, Gesundheit ----- */
   const BUILD = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber, cessna: Models.buildCessna, gunship: Models.buildGunship, courier: Models.buildTurboprop, galaxy: Models.buildGalaxy, b2: Models.buildB2, blackhawk: Models.buildBlackhawk, airship: Models.buildAirship };
@@ -255,6 +255,8 @@
     refill();
     P.maxHp = eff(key).maxHp; P.hp = Math.min(save.hp[key] === undefined ? P.maxHp : save.hp[key], P.maxHp);
     $('planeName').textContent = spec().name;
+    walk.on = false; fp = false;
+    if (Interiors.has(key)) { const m = model; setTimeout(() => { if (model === m) ensureInner(); }, 300); }
   }
   function refill() {
     P.ammo.cannon = spec().gun ? spec().gun.ammo : 0;
@@ -477,6 +479,9 @@
       if (e.code === 'Escape') devMenu(false);
       return;
     }
+    if (walk.on && ['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV'].includes(e.code)) return;
+    if (e.code === 'KeyT' && mode === 'flying') { if (walk.on) exitWalk(); else if (canDismount()) enterWalk(); else if (Interiors.has(P.key)) say('Slow down to leave the controls.', 'SYSTEM', 2); }
+    if (e.code === 'KeyE' && walk.on) interact();
     if (e.code === 'KeyC') cockpit = !cockpit;
     if (e.code === 'KeyY') { invertY = !invertY; say('Controls ' + (invertY ? 'inverted' : 'normal'), 'SYSTEM', 2); }
     if (e.code === 'KeyN' && started) say('Music ' + (Snd.toggleMusic() ? 'on' : 'off'), 'SYSTEM', 2);
@@ -490,7 +495,7 @@
     }
     if (e.code === 'KeyX' && mode === 'flying') toggleCloak();
     if ((e.code === 'KeyP' || e.code === 'Escape') && started && !(e.code === 'Escape' && document.pointerLockElement)) togglePause();
-    if (e.code === 'KeyV') { look.y = 0; look.p = 0; laser.act = false; }
+    if (e.code === 'KeyV') { look.y = 0; look.p = 0; laser.act = false; if (mode === 'flying') { fp = !fp; if (fp) cockpit = false; } }
     if (e.code === 'KeyH' && started) { $('title').classList.toggle('hidden'); $('btnStart').textContent = 'CONTINUE'; }
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
     const gk = { Digit1: 'radar', Digit2: 'horizon', Digit3: 'gpws' }[e.code];
@@ -500,6 +505,8 @@
     if (e.code === 'KeyB' && mode === 'flying') { if (gsCam()) fireGs(2); else dropBomb(); }
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
+  addEventListener('mousedown', (e) => { if (e.button === 0) keys.Mouse0 = true; });
+  addEventListener('mouseup', (e) => { if (e.button === 0) keys.Mouse0 = false; });
   // Maus: um das Flugzeug umsehen (Pointer-Lock), Mausrad: Gas / Bremse
   const look = { y: 0, p: 0 };
   let brakeT = 0, lookBlock = 0;
@@ -508,6 +515,12 @@
   addEventListener('mousemove', (e) => {
     if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
     if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
+    if (walk.on) {
+      const mx = (e.movementX || 0) * 0.0026, my = (e.movementY || 0) * 0.0026 * (invertY ? -1 : 1), s = walk.sit;
+      if (s && s.type === 'gun') { walk.gy = Math.max(-s.yawR, Math.min(s.yawR, walk.gy - mx)); walk.gp = Math.max(s.p0, Math.min(s.p1, walk.gp - my)); }
+      else { walk.yaw -= mx; if (s) walk.yaw = Math.max(-1.9, Math.min(1.9, walk.yaw)); walk.pitch = Math.max(-1.35, Math.min(1.35, walk.pitch - my)); }
+      return;
+    }
     if (laser.act) { laser.cy -= (e.movementX || 0) * 0.0015; laser.cp -= (e.movementY || 0) * 0.0015; if (e.movementX || e.movementY) laser.moved = true; }
     else if (spec().heli) { P.yaw -= (e.movementX || 0) * (spec().airship ? 0.0008 : 0.0032); if (spec().airship) auto.yaw = P.yaw; look.p -= (e.movementY || 0) * 0.0032; look.y *= 0.9; }
     else { look.y -= (e.movementX || 0) * 0.0032; look.p -= (e.movementY || 0) * 0.0032; }
@@ -1331,7 +1344,7 @@
   }
   function updateWeapons(dt) {
     cannonCd -= dt;
-    if (spec().gun && keys.Space && mode === 'flying' && !P.onGround && !acCam() && !cm.locked) fireCannon();
+    if (spec().gun && keys.Space && !walk.on && mode === 'flying' && !P.onGround && !acCam() && !cm.locked) fireCannon();
     updateBarrage(dt); updateCruise(dt); updateHoming(dt); updateGunners(dt); updateSpeer(dt);
     updateShells(dt);
     const p0 = new THREE.Vector3();
@@ -1345,7 +1358,7 @@
         let h = b.life <= 0 || b.m.position.y < World.surfaceAt(b.m.position.x, b.m.position.z) + 1;
         if (!h && mission) for (const t of mission.targets) if (t.alive && segHitsSphere(p0, b.m.position, t.pos, 16)) { h = true; break; }
         if (!h && cr.active && segHitsSphere(p0, b.m.position, cr.pos, 150)) h = true;
-        if (h) { explode(b.m.position.clone(), 32, true, b.dmg); scene.remove(b.m); bullets.splice(i, 1); }
+        if (h) { explode(b.m.position.clone(), b.rad || 32, (b.rad || 32) >= 30, b.dmg); scene.remove(b.m); bullets.splice(i, 1); }
         continue;
       }
       if (mission) for (const t of mission.targets) if (t.alive && segHitsSphere(p0, b.m.position, t.pos, 14)) { damageTarget(t, b.dmg); hit = true; break; }
@@ -1968,7 +1981,7 @@
   }
   const auto = { alt: -1, yaw: 0, manual: false, turning: false };
   function updateHeli(dt) {
-    const sp = spec();
+    const sp = spec(), keys = walk.on ? NOKEYS : KEYS;
     if (sp.airship) { updateAirship(dt); return; }
     const upIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     const strafe = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
@@ -2005,7 +2018,7 @@
         P.onGround = true;
       }
     } else { P.onGround = false; P.airTime += dt; }
-    if (P.onGround && inPad && !dockLock && P.speed < 2.2 && P.throttle < 0.05) dock(nearAp.ap);
+    if (P.onGround && inPad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05) dock(nearAp.ap);
     gpws = false;
     if (!P.onGround && !eat) checkMimic();
     if (P.flareCd > 0) P.flareCd -= dt;
@@ -2013,7 +2026,8 @@
 
   /* Luftschiff: Auftrieb statt Rotor; träge Gierbewegung, W schaltet Autopilot (Kurs + Höhe halten) */
   function updateAirship(dt) {
-    const sp = spec();
+    const sp = spec(), keys = walk.on ? NOKEYS : KEYS;
+    if (walk.on) autoShip();
     const upIn = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp || (keys.Space && !acCam() && !speerCam() && !cm.locked) ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)));
     const turnIn = (keys.KeyA || keys.ArrowLeft || keys.KeyQ ? 1 : 0) - (keys.KeyD || keys.ArrowRight || keys.KeyE ? 1 : 0);
     if (keys.ShiftLeft || keys.ShiftRight) P.throttle = Math.min(1, P.throttle + 0.3 * dt);
@@ -2055,7 +2069,7 @@
         P.onGround = true;
       }
     } else { P.onGround = false; P.airTime += dt; }
-    if (P.onGround && pi.pad && !dockLock && P.speed < 2.2 && P.throttle < 0.05) dock(pi.ap);
+    if (P.onGround && pi.pad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05) dock(pi.ap);
     gpws = false;
     if (!P.onGround && !eat) checkMimic();
     if (P.flareCd > 0) P.flareCd -= dt;
@@ -2074,7 +2088,7 @@
   function updateFlight(dt) {
     if (eat) { updateEat(dt); return; }
     if (spec().heli) { updateHeli(dt); return; }
-    const sp = spec();
+    const sp = spec(), keys = walk.on ? NOKEYS : KEYS;
     let rollIn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
     let pitchIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     if (invertY) pitchIn = -pitchIn;
@@ -2084,6 +2098,7 @@
     const braking = keys.ControlLeft || keys.ControlRight || brakeT > 0;
     if (keys.ControlLeft || keys.ControlRight) P.throttle = Math.max(0, P.throttle - 0.9 * dt);
     if (dockLock && P.throttle > 0.12) dockLock = false;
+    if (walk.on && !P.onGround) { const a = autoFw(sp); rollIn = a.r; pitchIn = a.p; }
 
     if (stormK > 0 && !P.onGround) {
       P.roll += (Math.random() - 0.5) * stormK * 40 * dt; P.pitch += (Math.random() - 0.5) * stormK * 18 * dt; P.yaw += (Math.random() - 0.4) * stormK * 6 * dt;
@@ -2136,7 +2151,7 @@
     } else P.onGround = false;
 
     // Andocken
-    if (P.onGround && inPad && !dockLock && P.speed < 2.2 && P.throttle < 0.05) dock(nearAp.ap);
+    if (P.onGround && inPad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05) dock(nearAp.ap);
 
     if (!P.onGround && !eat) checkMimic();
     // Bodenwarnung
@@ -2156,6 +2171,210 @@
     for (const p of model.props) p.rotation.z += spin * dt;
     if (model.afterburner) model.afterburner.visible = P.throttle > 0.85 && !P.onGround;
     if (P.flareCd > 0) P.flareCd -= dt;
+  }
+
+  /* ================= Ego-Perspektive, Aussteigen und Begehen ================= */
+  let fp = false;
+  const walk = { on: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, sit: null, back: null, ladder: null, lt: 0, cd: 0, bob: 0, gy: 0, gp: 0, zone: null, near: null, eyeH: 1.62 };
+  const NOKEYS = {};
+  const _ib = new THREE.Box3(), _im = new THREE.Matrix4(), _iv = new THREE.Vector3(), _ie = new THREE.Vector3(), _iq = new THREE.Quaternion(), _ieu = new THREE.Euler();
+  // Innenraum bzw. Instrumentenbrett einmal pro Modell anlegen; Außenteile, die innen stören, werden einsortiert
+  function ensureInner() {
+    if (!model) return null;
+    if (model.inner) return model.inner;
+    const inn = { data: null, groups: {}, dash: null, near: [], hidden: [], state: '' };
+    model.group.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(model.group.matrixWorld).invert(), list = [];
+    model.group.traverse((o) => { if ((o.isMesh || o.isSprite || o.isLine || o.isPoints) && o.geometry) list.push(o); });
+    const boxOf = (o) => { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); return _ib.copy(o.geometry.boundingBox).applyMatrix4(_im.multiplyMatrices(inv, o.matrixWorld)); };
+    if (Interiors.has(P.key)) {
+      const d = Interiors.build(P.key), allWing = P.key === 'b2' || d.hideWide;
+      inn.data = d;
+      for (const o of list) {
+        const b = boxOf(o), s = b.getSize(_ie);
+        if (!allWing && s.x > 6 && s.x > s.z * 1.2) continue;   // Flügel und Leitwerk bleiben sichtbar
+        const g = d.hide(b.getCenter(_iv), o); if (g) (inn.groups[g] || (inn.groups[g] = [])).push(o);
+      }
+      model.group.add(d.group);
+    } else {
+      const e = new THREE.Vector3().fromArray(model.eye);
+      for (const o of list) { const b = boxOf(o), s = b.getSize(_ie), dd = b.distanceToPoint(e); if (dd < 0.3 || (dd < 1.3 && Math.max(s.x, s.y, s.z) < 3)) inn.near.push(o); }
+      inn.dash = Interiors.dash(model, P.key); model.group.add(inn.dash);
+    }
+    return (model.inner = inn);
+  }
+  // st: '' außen, 'in' Innenraum, 'dash' Brett; show: Gruppen, die trotzdem sichtbar bleiben
+  function innerShow(st, show) {
+    const inn = model && model.inner; if (!inn) return;
+    const key = st + (show ? show.join(',') : '');
+    if (inn.state === key) return;
+    for (const o of inn.hidden) o.visible = o.userData.iv;
+    inn.hidden.length = 0;
+    if (gear.parts.length) poseGear();
+    const hideO = (o) => { o.userData.iv = o.visible; o.visible = false; inn.hidden.push(o); };
+    if (inn.data) inn.data.group.visible = st === 'in';
+    if (inn.dash) inn.dash.visible = st === 'dash';
+    if (st === 'in') for (const g in inn.groups) { if (!show || !show.includes(g)) for (const o of inn.groups[g]) hideO(o); }
+    if (st === 'dash') for (const o of inn.near) hideO(o);
+    inn.state = key;
+  }
+  const canDismount = () => mode === 'flying' && !eat && Interiors.has(P.key) && (!P.onGround || P.speed < 3);
+  function enterWalk() {
+    const inn = ensureInner(); if (!inn || !inn.data) return;
+    const s = inn.data.start;
+    cockpit = false; laser.act = false;
+    Object.assign(walk, { on: true, x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: -0.05, sit: null, back: null, ladder: null, cd: 0, bob: 0, gy: 0, gp: 0 });
+    walk.zone = zoneAt(s.x, s.z, s.y);
+    if (P.onGround) { P.throttle = 0; say('Engines idle. You leave the controls.', 'SYSTEM', 2.5); }
+    else { auto.alt = P.pos.y; auto.yaw = P.yaw; auto.manual = false; auto.turning = false; say('Autopilot engaged: holding ' + Math.round(P.pos.y) + ' m.', 'AUTOPILOT', 3); }
+  }
+  function exitWalk(quiet) {
+    if (walk.sit && walk.sit.mesh) walk.sit.mesh.visible = false;
+    walk.on = false; walk.sit = null; walk.ladder = null;
+    if (quiet) return;
+    fp = true; look.y = 0; look.p = 0;
+    if (P.onGround) dockLock = true;
+    say(P.onGround ? 'You take the controls.' : 'You take the controls. Autopilot off.', 'SYSTEM', 2);
+  }
+  // Bodenhöhe der Zone an (x, z); Leitern zählen hier nicht
+  const zoneY = (zn, z) => zn.y0 + (zn.y1 - zn.y0) * Math.max(0, Math.min(1, (z - zn.z0) / ((zn.z1 - zn.z0) || 1)));
+  const isLadder = (zn) => Math.abs(zn.y1 - zn.y0) > 3 * Math.abs(zn.z1 - zn.z0);
+  function zoneAt(x, z, y) {
+    const zs = model.inner.data.zones; let best = null, by = -1e9;
+    for (const zn of zs) {
+      if (x < zn.x0 || x > zn.x1 || z < zn.z0 || z > zn.z1 || isLadder(zn)) continue;
+      const fy = zoneY(zn, z); if (fy < y - 0.65 || fy > y + 0.55) continue;
+      if (fy > by) { by = fy; best = zn; }
+    }
+    return best;
+  }
+  function ladderAt(x, z, y, m) {
+    for (const zn of model.inner.data.zones) {
+      if (!isLadder(zn) || x < zn.x0 - m || x > zn.x1 + m || z < zn.z0 - m || z > zn.z1 + m) continue;
+      const lo = Math.min(zn.y0, zn.y1), hi = Math.max(zn.y0, zn.y1);
+      if (Math.abs(y - lo) < 0.7) return { zn, t: 0 };
+      if (Math.abs(y - hi) < 0.7) return { zn, t: 1 };
+    }
+    return null;
+  }
+  // Leiter: t = 0 unten, 1 oben; Punkt auf der Leiter
+  function ladderPos(zn, t) {
+    const up = zn.y1 > zn.y0, za = up ? zn.z0 : zn.z1, zb = up ? zn.z1 : zn.z0, ya = Math.min(zn.y0, zn.y1), yb = Math.max(zn.y0, zn.y1);
+    return [(zn.x0 + zn.x1) / 2, ya + (yb - ya) * t, za + (zb - za) * t, za, zb];
+  }
+  // nächster begehbarer Boden um einen Punkt (zum Absteigen von der Leiter)
+  function floorNear(x, z, y) {
+    let best = null, bd = 1e9;
+    for (const zn of model.inner.data.zones) {
+      if (isLadder(zn)) continue;
+      const cx = Math.max(zn.x0 + 0.05, Math.min(zn.x1 - 0.05, x)), cz = Math.max(zn.z0 + 0.05, Math.min(zn.z1 - 0.05, z)), fy = zoneY(zn, cz);
+      const d = Math.hypot(cx - x, cz - z) + Math.abs(fy - y) * 2; if (d < bd) { bd = d; best = [cx, fy, cz, zn]; }
+    }
+    return bd < 2.5 ? best : null;
+  }
+  function nearSpot() {
+    let best = null, bd = 1.15;
+    for (const s of model.inner.data.spots) {
+      if (Math.abs(s.y - walk.y) > 1.3) continue;
+      const d = Math.hypot(s.x - walk.x, s.z - walk.z); if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  }
+  function interact() {
+    if (!walk.on) return;
+    if (walk.sit) { // aufstehen
+      if (walk.sit.mesh) walk.sit.mesh.visible = false;
+      const b = walk.back; walk.x = b[0]; walk.y = b[1]; walk.z = b[2]; walk.zone = b[3]; walk.yaw = walk.sit.yaw + (walk.sit.type === 'gun' ? walk.gy : walk.yaw); walk.sit = null; return;
+    }
+    const s = walk.near; if (!s) return;
+    if (s.type === 'pilot') { exitWalk(); return; }
+    walk.back = [walk.x, walk.y, walk.z, walk.zone]; walk.sit = s; walk.yaw = s.look || 0; walk.gy = 0; walk.gp = s.type === 'gun' ? Math.max(s.p0, Math.min(s.p1, 0)) : 0;
+    if (s.type === 'gun' && s.mesh) s.mesh.visible = true;
+  }
+  const mannedDir = new THREE.Vector3();
+  function fireManned() {
+    const s = walk.sit, W = Interiors.WPN[s.wpn]; if (!W || walk.cd > 0) return;
+    const gsI = s.gs;
+    if (gsI !== undefined) { if (!P.ammo.gs[gsI]) { walk.cd = 0.4; return; } P.ammo.gs[gsI]--; }
+    walk.cd = W.cd;
+    const d = mannedDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    if (W.shell) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(W.rad > 20 ? 1.1 : 0.6, 6, 4), bulletMat); m.add(Models.glowSprite(0xffc070, W.rad > 20 ? 16 : 9));
+      m.position.copy(camera.position).addScaledVector(d, 5);
+      scene.add(m); bullets.push({ m, v: d.clone().multiplyScalar(W.rad > 20 ? 520 : 700).add(P.vel), life: 6, dmg: W.dmg, shell: true, rad: W.rad });
+      if (W.rad > 20) { Snd.tankGun(); gunKick = 1; } else { Snd.hit(); gunKick = 0.35; }
+      return;
+    }
+    const m = new THREE.Mesh(bulletGeo, bulletMat);
+    m.position.copy(camera.position).addScaledVector(d, 6);
+    m.quaternion.setFromUnitVectors(_ie.set(0, 0, -1), d);
+    const v = d.clone().multiplyScalar(780).add(P.vel); v.x += (Math.random() - 0.5) * W.spread; v.y += (Math.random() - 0.5) * W.spread; v.z += (Math.random() - 0.5) * W.spread;
+    scene.add(m); bullets.push({ m, v, life: 1.5, dmg: W.dmg });
+    Snd.cannon(); gunKick = Math.max(gunKick, 0.12);
+  }
+  function updateWalk(dt) {
+    if (!walk.on) return;
+    if (mode !== 'flying' || !model.inner) { exitWalk(true); return; }
+    walk.cd -= dt;
+    const s = walk.sit;
+    if (s) {
+      if (s.type === 'gun') {
+        if (s.mesh) { s.mesh.position.fromArray(s.eye); s.mesh.rotation.set(walk.gp, s.yaw + walk.gy, 0, 'YXZ'); }
+        if (keys.Space || keys.Mouse0) fireManned();
+      }
+      walk.near = null; return;
+    }
+    const run = keys.ShiftLeft || keys.ShiftRight, sp = run ? 5.2 : 2.8;
+    if (walk.ladder) {   // klettern
+      const L = walk.ladder, len = Math.abs(L.y1 - L.y0), mv = ((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)) * walk.ldir * 2.6 * dt / len;
+      walk.lt += mv;
+      if (walk.lt > 1 || walk.lt < 0) {
+        const top = walk.lt > 1, p = ladderPos(L, top ? 1 : 0), dirz = Math.sign(p[4] - p[3]) || 1;
+        const f = floorNear(p[0], p[2] + (top ? dirz : -dirz) * 0.5, p[1]) || floorNear(p[0], p[2], p[1]);
+        if (f) { walk.x = f[0]; walk.y = f[1]; walk.z = f[2]; walk.zone = f[3]; walk.ladder = null; }
+        else walk.lt = Math.max(0, Math.min(1, walk.lt));
+      }
+      if (walk.ladder) { const p = ladderPos(L, walk.lt); walk.x = p[0]; walk.y = p[1]; walk.z = p[2]; walk.bob += Math.abs(mv) * len * 3; }
+      walk.near = null; return;
+    }
+    const fIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), sIn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    if (fIn || sIn) {
+      const n = Math.hypot(fIn, sIn), c = Math.cos(walk.yaw), si = Math.sin(walk.yaw);
+      const dx = (-si * fIn + c * sIn) / n * sp * dt, dz = (-c * fIn - si * sIn) / n * sp * dt;
+      const tries = [[dx, dz], [dx, 0], [0, dz]];
+      let moved = false;
+      for (const [ax, az] of tries) {
+        if (!ax && !az) continue;
+        const nx = walk.x + ax, nz = walk.z + az, zn = zoneAt(nx, nz, walk.y);
+        const ld = ladderAt(nx, nz, walk.y, zn ? -0.05 : 0.35);
+        if (zn && !ld) { walk.x = nx; walk.z = nz; walk.y = zoneY(zn, nz); walk.zone = zn; moved = true; break; }
+        if (ld) { walk.ladder = ld.zn; walk.lt = ld.t; walk.ldir = ld.t > 0.5 ? -1 : 1; moved = true; break; }
+      }
+      if (moved) walk.bob += sp * dt * 3.2;
+    }
+    walk.near = nearSpot();
+  }
+  // Autopilot der Flächenflugzeuge: Flügel waagerecht, Höhe halten, vor Gelände steigen
+  const _af = new THREE.Vector3();
+  function autoFw(sp) {
+    const fw = forward(_af), h0 = Math.hypot(fw.x, fw.z) || 1;
+    let need = auto.alt, close = false;
+    for (let t = 1; t <= 10; t += 1.5) {
+      const x = P.pos.x + fw.x / h0 * P.speed * t, z = P.pos.z + fw.z / h0 * P.speed * t, g = World.surfaceAt(x, z);
+      need = Math.max(need, g + 160); if (t < 5 && P.pos.y - g < 90) close = true;
+    }
+    if (need > auto.alt) auto.alt = need;
+    const err = auto.alt - P.pos.y;
+    const tp = close ? 0.45 : Math.max(-0.18, Math.min(0.32, err * 0.004 - P.vel.y * 0.012));
+    P.throttle = Math.max(P.throttle, Math.min(1, sp.stall * 1.35 / sp.maxSpeed));
+    return { r: Math.max(-1, Math.min(1, -P.roll * 3)), p: Math.max(-1, Math.min(1, (tp - P.pitch) * 5)) };
+  }
+  function autoShip() {
+    if (P.onGround) return;
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    let need = 0;
+    for (let t = 0; t <= 12; t += 2) need = Math.max(need, World.surfaceAt(P.pos.x + fx * P.speed * t, P.pos.z + fz * P.speed * t) + 120);
+    if (auto.alt < need) auto.alt = need;
   }
 
   /* ================= Kamera ================= */
@@ -2180,9 +2399,18 @@
   function updateCamera(dt, shake) {
     const sp = model;
     const hc = !!spec().heliCam, ac = !!spec().camgun, tgt = cockpit && (spec().laser || spec().gunship || hc || ac || spec().speer) && mode === 'flying', side = !!spec().gunship;
-    const fov = tgt ? 34 : 68;
-    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    if (tgt) {
+    const fov = tgt && !walk.on ? 34 : 68, near = walk.on || (fp && !tgt) ? 0.15 : 1;
+    if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
+    if (walk.on && model.inner) {
+      laser.on = false; laser.act = false; model.group.visible = true;
+      const s = walk.sit; let yaw = walk.yaw, pit = walk.pitch;
+      if (s) { _iv.fromArray(s.eye); if (s.type === 'gun') { yaw = s.yaw + walk.gy; pit = walk.gp; } else yaw = s.yaw + walk.yaw; }
+      else _iv.set(walk.x, walk.y + Math.min(walk.eyeH, (walk.zone ? walk.zone.h : 2) - 0.14) + Math.sin(walk.bob) * 0.035, walk.z);
+      innerShow('in', s ? s.show : walk.zone && walk.zone.show);
+      camera.position.copy(_iv).applyQuaternion(P.quat).add(P.pos);
+      camera.quaternion.copy(P.quat).multiply(_iq.setFromEuler(_ieu.set(pit, yaw, 0, 'YXZ')));
+    } else if (tgt) {
+      if (model.inner) innerShow('');
       model.group.visible = false;
       camera.position.copy(P.pos).add((side ? new THREE.Vector3(-3.0, -0.6, -4) : hc ? new THREE.Vector3(0, -1.25, -4.3) : ac ? new THREE.Vector3(0, -24.5, -66) : new THREE.Vector3(0, -3.5, 0)).applyQuaternion(P.quat));
       if (!laser.act) { laser.act = true; laser.cy = P.yaw + (side ? Math.PI / 2 : 0); laser.cp = side ? -0.5 : hc ? -0.25 : -0.9; laser.on = false; }
@@ -2197,13 +2425,21 @@
       } else laser.cp = Math.max(-1.5707, Math.min(-0.1, laser.cp));
       camera.quaternion.setFromEuler(new THREE.Euler(laser.cp, laser.cy, 0, 'YXZ'));
       updateLaser();
+    } else if (fp && mode === 'flying') {
+      laser.on = false; laser.act = false; model.group.visible = true;
+      const inn = ensureInner(), pl = inn.data && inn.data.pilot;
+      if (pl) innerShow('in', pl.show); else innerShow('dash');
+      camera.position.copy(_iv.fromArray(pl ? pl.eye : sp.eye)).applyQuaternion(P.quat).add(P.pos);
+      camera.quaternion.copy(P.quat).multiply(_iq.setFromEuler(_ieu.set(look.p * 0.9, look.y, 0, 'YXZ')));
     } else if (cockpit) {
+      if (model.inner) innerShow('');
       laser.on = false; laser.act = false;
       model.group.visible = mode !== 'dead' && false;
       const off = new THREE.Vector3(sp.eye[0], sp.eye[1], sp.eye[2]).applyQuaternion(P.quat);
       camera.position.copy(P.pos).add(off);
       camera.quaternion.copy(P.quat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-look.p * 0.8, -look.y * 0.8, 0, 'YXZ')));
     } else {
+      if (model.inner) innerShow('');
       laser.on = false; laser.act = false;
       model.group.visible = mode !== 'dead';
       camQuat.slerp(P.quat, 1 - Math.exp(-7 * dt));
@@ -2406,7 +2642,14 @@
       else hint = 'Now W: nose up';
       if (near && dockLock === false && P.throttle > 0.05 && P.speed < 6) hint = 'Wheel down: brake / throttle to 0 to dock';
     }
+    if (walk.on) {
+      const s = walk.sit;
+      hint = s ? (s.type === 'gun' ? 'Mouse: aim · Space / click: fire' + (s.gs !== undefined ? ' · ' + GS[s.gs].name + ' ' + P.ammo.gs[s.gs] : '') + ' · E: leave the gun' : 'E: get up') + ' · T: take the controls'
+        : walk.ladder ? 'W / S: climb ' + (walk.ldir > 0 ? 'up / down' : 'down / up') : walk.near ? (walk.near.type === 'pilot' ? 'E / T: ' + walk.near.label.toLowerCase() : 'E: ' + walk.near.label + ' · T: take the controls') : 'WASD: walk · Shift: run · T: take the controls';
+      if (!P.onGround && !s) hint = 'AUTOPILOT ' + Math.round(auto.alt) + ' M · ' + hint;
+    } else if (mode === 'flying' && canDismount() && P.onGround && !hint) hint = 'T: leave the controls and walk around';
     $('hint').textContent = hint;
+    $('dot').style.display = walk.on && (!walk.sit || walk.sit.type === 'gun') ? 'block' : 'none';
   }
   /* ----- topografische Karte ----- */
   const topo = {};
@@ -2530,6 +2773,7 @@
     if (started) {
       let danger = 0;
       if (mapAim && (!showMap || mode !== 'flying')) { mapAim = false; $('bigmapWrap').classList.remove('aim'); }
+      updateWalk(dt);
       if (mode === 'flying') { updateFlight(dt); updateGear(dt); }
       else if (mode === 'docked') { P.pos.y = P.pos.y; for (const p of model.props) p.rotation.z += 2 * dt; }
       if (mode !== 'dead' || true) applyPlane();
@@ -2645,5 +2889,5 @@
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
   window.World = World; window.__flewby = { setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
-    T: { hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
+    T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
