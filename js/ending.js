@@ -873,26 +873,6 @@ const Ending = (function () {
     c.globalAlpha = 1;
     return { nose: (x1 - mx) * u, tail: (mx - x0) * u };
   }
-  // Szene 5: Zentralperspektive. Kamera 1.26 m über der Wolkendecke, Horizont y=108, Brennweite 182 px, die beiden sitzen 10 m entfernt.
-  // Große Maschinen werden etwas gestaucht, damit sie noch ins Bild passen; das Heck steht immer näher an der Kamera als die beiden.
-  function craftPersp(c, key, t, part) {
-    const M = craft(key), FOC = 182, HC = 1.26, HY = 108, yaw = key === 'airship' ? 1.25 : 0.62, cyw = Math.cos(yaw), syw = Math.sin(yaw);
-    const k = Math.max(M.m.len, M.m.span) / 11.2, cs = k > 1 ? Math.pow(k, -0.45) : 1;
-    let xmin = 1e9; for (const f of M.F) for (const p of f.pts) xmin = Math.min(xmin, p[0]);
-    const dT = key === 'airship' ? 16 : Math.min(9, 4.4 * Math.sqrt(Math.max(1, k * cs))), xT = (key === 'airship' ? 0.05 : 0.24) * dT, OX = xT - xmin * cs * syw, OD = dT - xmin * cs * cyw;
-    const pr = (p) => { const x = p[0] * cs, y = p[1] * cs, z = p[2] * cs, X = OX + y * cyw + x * syw, D = Math.max(0.4, OD + x * cyw - y * syw); return [160 + FOC * X / D, HY + FOC * (HC - z) / D, D]; };
-    const far = part === 'far';
-    if (far) {   // weicher Schatten auf der Wolke
-      const [sx1, sy1] = pr([xmin / 2, 0, 0]), [a] = pr([0, M.m.span / 2, 0]), [b] = pr([0, -M.m.span / 2, 0]), rx = Math.abs(a - b) * 0.45 + 6;
-      const g = c.createRadialGradient(sx1, sy1, 0, sx1, sy1, rx); g.addColorStop(0, 'rgba(50,60,100,.28)'); g.addColorStop(1, 'rgba(50,60,100,0)');
-      c.save(); c.fillStyle = g; c.translate(sx1, sy1); c.scale(1, 0.16); c.translate(-sx1, -sy1); c.fillRect(sx1 - rx, sy1 - rx, rx * 2, rx * 2); c.restore();
-    }
-    const fs = M.F.map((f) => { const q = f.pts.map(pr); return [f, q, q.reduce((m, p) => m + p[2], 0) / q.length]; }).filter((e) => far ? e[2] >= 10 : e[2] < 10).sort((a, b) => b[2] - a[2]);
-    if (!far) for (const [lx, ly, z0, z1b, w] of M.ln) { const [a1, b1, d] = pr([lx, ly, z0]), [a2, b2] = pr([lx, ly, z1b]); if (d < 10) { L(c, a1, b1, a2, b2, '#22273a', Math.max(0.7, FOC * w * cs / d)); if (z1b < 0.1) O(c, a2, b2, Math.max(0.9, FOC * 0.35 * cs / d), '#1c2030'); } }
-    for (const [f, q] of fs) { c.globalAlpha = f.a; P(c, q.flatMap((p) => [p[0], p[1]]), f.a < 1 ? f.col : shadeCol(f.col, faceLight(f.pts) * 0.78, '#2c3450', 0.35)); }
-    c.globalAlpha = 1;
-    if (!far) for (const [sg, cl] of [[-1, 'rgba(255,90,80,'], [1, 'rgba(110,255,150,']]) { const [px, py, d] = pr([0, sg * M.m.span / 2 * 0.98, key === 'airship' ? 14 : 1.5]); if (d < 10 && px < W) { c.fillStyle = cl + (0.5 + 0.5 * Math.sin(t * 3)) + ')'; c.fillRect(px - 0.8, py - 0.8, 1.6, 1.6); } }
-  }
   // Szene 5: beide sitzen auf dem Wolkenrand, von hinten, aus der Ferne
   function drawSitting(c, t, who) {
     if (who === 'angel') {
@@ -993,7 +973,7 @@ const Ending = (function () {
       wh = Math.max(wh, 1 - clamp01((t - S4) / 1.4));
       if (t > S5 - 0.8) wh = Math.max(wh, (t - (S5 - 0.8)) / 0.8);
     } else {                                                        // 5: nebeneinander, aus der Ferne, Blick zum Horizont
-      // die Kamera beginnt nah bei den beiden und zieht langsam auf – dann sieht man das Flugzeug hinter ihnen stehen
+      // die Kamera beginnt nah bei den beiden und zieht langsam auf
       const z = 1 + 1.5 * (1 - ease(clamp01((t - S5 - 1.5) / 5))), FX = 163, FY = 120;
       const cam = (k) => { k.translate(FX, FY); k.scale(z, z); k.translate(-FX, -FY); };
       const pair = (k) => { cam(k); k.translate(160, 126); k.scale(1.35, 1.35); k.translate(-160, -126); };
@@ -1002,16 +982,13 @@ const Ending = (function () {
       c.globalCompositeOperation = 'lighter'; c.fillStyle = hz; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
       c.restore();
       c.fillStyle = 'rgba(30,50,100,.3)'; c.fillRect(0, 0, W, H);
-      c.save(); cam(c); craftPersp(c, plane, t, 'far'); c.restore();                              // was vom Flugzeug weiter weg ist als die beiden
       f.save(); pair(f); drawSitting(f, t, 'angel'); f.restore();
       glowFig(c, t, 1, 0.1, '#5d8fd0', 0.5, true);
       c.save(); cam(c); whiteOut(c, 167, 113, 11, 0.07 * breathe, true); c.restore();
       c.save(); pair(c); drawSitting(c, t, 'pilot'); c.restore();
       f.clearRect(0, 0, W, H); f.save(); pair(f); drawSitting(f, t, 'wrap'); f.restore();   // ihr Flügel um seine Schultern
       glowFig(c, t, 0.85, 0.06, '#5d8fd0', 0.4, true);
-      c.save(); cam(c);
-      craftPersp(c, plane, t, 'near');                                                           // das Flugzeug steht hinter ihnen, nah an der Kamera, heil
-      cloudsOn(); c.restore();
+      c.save(); cam(c); cloudsOn(); c.restore();
       c.fillStyle = 'rgba(110,150,225,.13)'; c.fillRect(0, 0, W, H);
       wh = Math.max(wh, 1 - clamp01((t - S5) / 1.6));
     }
