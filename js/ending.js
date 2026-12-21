@@ -706,6 +706,31 @@ const Ending = (function () {
     P(c, up.concat(dn), gr);
   }
   // ein Flügel aus fünf langen Klingenfedern, aufgefächert je nach k (0 = angelegt, 1 = offen)
+  // zweiteiliger Flügel (wie Maleficent / Emily): oben ein Deckfederbogen mit Handgelenk-Knick, darunter lange, runde Schwungfedern
+  function wing2(c, L, t, ph, k) {
+    const fl = Math.sin(t * 0.7 + ph) * 0.03;
+    const q = (a, b, cc, u) => [(1 - u) * (1 - u) * a[0] + 2 * (1 - u) * u * cc[0] + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * (1 - u) * u * cc[1] + u * u * b[1]];
+    const R0 = [0, 0], WR = [0.4 * L, -0.34 * L], TP = [L, -0.1 * L];
+    const LE = (u) => u < 0.45 ? q(R0, WR, [0.12 * L, -0.3 * L], u / 0.45) : q(WR, TP, [0.74 * L, -0.36 * L], (u - 0.45) / 0.55);
+    const dep = (u) => L * (0.17 - 0.07 * u);
+    // Schwungfedern: am Arm nach unten, an der Hand nach außen gefächert
+    const NF = 11;
+    for (let i = NF - 1; i >= 0; i--) {
+      const u = 0.06 + i / (NF - 1) * 0.94, [bx, by] = LE(u), ang = 1.45 - 1.3 * Math.pow(u, 0.9) * (0.55 + 0.45 * k) + fl * (1 + i * 0.1);
+      const fl2 = L * (0.3 + 0.34 * u), fw = L * (0.07 + 0.012 * Math.sin(u * 3.1)), x0 = bx, y0 = by + dep(u) * 0.55;
+      c.save(); c.translate(x0, y0); c.rotate(ang);
+      const g = c.createLinearGradient(0, 0, fl2, 0); g.addColorStop(0, '#a9c8ee'); g.addColorStop(0.55, '#dce9f9'); g.addColorStop(1, '#ffffff');
+      c.fillStyle = g; c.beginPath(); c.ellipse(fl2 / 2, 0, fl2 / 2, fw, 0, 0, 6.283); c.fill();
+      c.strokeStyle = 'rgba(150,185,230,.55)'; c.lineWidth = Math.max(0.3, L * 0.006); c.beginPath(); c.moveTo(fl2 * 0.08, 0); c.lineTo(fl2 * 0.9, 0); c.stroke();
+      c.restore();
+    }
+    // Deckfederbogen: geschlossene Fläche unter der Vorderkante, sanft gewellter Unterrand
+    const N = 40, top = [], bot = [];
+    for (let i = 0; i <= N; i++) { const u = i / N, [x, y] = LE(u); top.push(x, y); const sc = Math.abs(Math.sin(u * 7 * Math.PI)) * L * 0.025; bot.unshift(x - L * 0.01, y + dep(u) * (1 - Math.pow(u, 3) * 0.7) + sc); }
+    const gc = c.createLinearGradient(0, -0.34 * L, 0, 0.1 * L); gc.addColorStop(0, '#ffffff'); gc.addColorStop(1, '#e3eefb');
+    c.fillStyle = gc; c.beginPath(); c.moveTo(top[0], top[1]); for (let i = 2; i < top.length; i += 2) c.lineTo(top[i], top[i + 1]); for (let i = 0; i < bot.length; i += 2) c.lineTo(bot[i], bot[i + 1]); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = Math.max(0.4, L * 0.012); c.beginPath(); c.moveTo(top[0], top[1]); for (let i = 2; i < top.length; i += 2) c.lineTo(top[i], top[i + 1]); c.stroke();
+  }
   function bladeWing(c, len, t, ph, k) {
     const sp = 0.3 + 0.7 * k;
     [[-0.26, 0.6], [-0.12, 0.86], [0, 1], [0.12, 0.8], [0.24, 0.58]].forEach(([a, l], i) => {
@@ -736,8 +761,8 @@ const Ending = (function () {
     c.fillStyle = pool; c.fillRect(-30, 34, 60, 60);                                                   // Lichtlache unter dem Saum
     if (wk > 0) {
       c.globalAlpha = Math.min(1, wk * 1.4);
-      for (const [ry, ang, len, ph] of [[2, 0.85, 42, 2], [-13, -1.05, 48, 4], [-6, -0.12, 76, 0]]) for (const sx of [-1, 1]) {
-        c.save(); c.translate(sx * 2, ry); c.scale(sx, 1); c.rotate(1.35 + (ang - 1.35) * wk); bladeWing(c, len * (0.35 + 0.65 * wk), t, ph + (sx > 0 ? 0.4 : 0), wk); c.restore();
+      for (const [ry, ang, len, ph] of [[2, 0.9, 36, 2], [-13, -1.0, 40, 4], [-6, -0.15, 58, 0]]) for (const sx of [-1, 1]) {
+        c.save(); c.translate(sx * 2, ry); c.scale(sx, 1); c.rotate(1.35 + (ang - 1.35) * wk); wing2(c, len * (0.35 + 0.65 * wk), t, ph + (sx > 0 ? 0.4 : 0), wk); c.restore();
       }
       c.globalAlpha = 1;
     }
@@ -882,6 +907,13 @@ const Ending = (function () {
   // Seitenansicht, Nase nach rechts: Szenen 1–3. Größe wächst nur mäßig mit der echten Länge.
   // in vierfacher Auflösung zeichnen und weich herunterrechnen: auch winzige Fahrzeuge bleiben saubere Silhouetten
   let ss4 = null, ss2 = null;
+  function ssInto(dst, fn) {   // fn zeichnet in vierfacher Auflösung, Ergebnis wird geglättet auf dst gelegt
+    if (!ss4) { ss4 = mk(W * 4, H * 4); ss2 = mk(W * 2, H * 2); }
+    const a4 = ss4.getContext('2d'), a2 = ss2.getContext('2d');
+    a4.setTransform(1, 0, 0, 1, 0, 0); a4.clearRect(0, 0, W * 4, H * 4); a4.setTransform(4, 0, 0, 4, 0, 0); a4.save(); fn(a4); a4.restore();
+    a2.clearRect(0, 0, W * 2, H * 2); a2.imageSmoothingEnabled = true; a2.imageSmoothingQuality = 'high'; a2.drawImage(ss4, 0, 0, W * 2, H * 2);
+    dst.save(); dst.setTransform(1, 0, 0, 1, 0, 0); dst.imageSmoothingEnabled = true; dst.imageSmoothingQuality = 'high'; dst.drawImage(ss2, 0, 0, W, H); dst.restore();
+  }
   function craftSide(c, key, x, y, s, mix, mixK, t, al) {
     if (!ss4) { ss4 = mk(W * 4, H * 4); ss2 = mk(W * 2, H * 2); }
     const a4 = ss4.getContext('2d'), a2 = ss2.getContext('2d');
@@ -966,7 +998,7 @@ const Ending = (function () {
     if (outline && soft) { const tc = tint.getContext('2d'); tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, W, H); tc.drawImage(fig, 0, 0); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = outline; tc.fillRect(0, 0, W, H);
       const sb = blT.getContext('2d'); sb.clearRect(0, 0, blT.width, blT.height); sb.imageSmoothingEnabled = true; sb.drawImage(tint, 0, 0, blT.width, blT.height);
       c2.imageSmoothingEnabled = true; c2.globalAlpha = oa * alpha; c2.drawImage(blT, 0, 0, W, H); c2.drawImage(blT, 0, 1, W, H); c2.imageSmoothingEnabled = false;
-      c2.globalAlpha = oa * 0.35 * alpha; for (const [ox, oy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) c2.drawImage(tint, ox, oy); }
+      c2.imageSmoothingEnabled = true; c2.globalAlpha = oa * 0.5 * alpha; c2.drawImage(tint, 0, 0); c2.imageSmoothingEnabled = false; }
     else if (outline) { const tc = tint.getContext('2d'); tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, W, H); tc.drawImage(fig, 0, 0); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = outline; tc.fillRect(0, 0, W, H);
       c2.globalAlpha = (oa || 0.18) * alpha; for (const [ox, oy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) c2.drawImage(tint, ox, oy); }
     c2.globalAlpha = alpha * (Math.random() < 0.03 ? 0.6 : 1); c2.drawImage(fig, 0, 0);
@@ -1029,8 +1061,8 @@ const Ending = (function () {
       c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 10; i++) { const x = 160 + (i - 4.5) * 34 + Math.sin(t * 0.3 + i) * 6; c.fillStyle = 'rgba(' + (i % 4 ? '190,215,250' : '235,230,200') + ',' + (0.08 + 0.04 * Math.sin(t * 0.8 + i)) + ')'; c.beginPath(); c.moveTo(x - 4, 0); c.lineTo(x + 4, 0); c.lineTo(x + 30, H); c.lineTo(x - 30, H); c.closePath(); c.fill(); }   // Lichtvorhänge
       c.globalCompositeOperation = 'source-over';
-      const wk = ease(clamp01((t - (S4 + 1.8)) / 4.5)), cx = 160, cy = 76 + Math.sin(t * 0.5) * 1.2;
-      drawSeraph(f, cx, cy, 1.05, t, wk);
+      const wk = ease(clamp01((t - (S4 + 1.8)) / 4.5)), cx = 160, cy = 82 + Math.sin(t * 0.5) * 1.2;
+      ssInto(f, (g) => drawSeraph(g, cx, cy, 1.05, t, wk));
       glowFig(c, t, 0.97, 0.1 + 0.06 * wk, '#4f86cc', 0.75, true);
       whiteOut(c, cx, cy - 30, 12, 0.12 * breathe, true);
       wh = Math.max(wh, 1 - clamp01((t - S4) / 1.4));
@@ -1046,11 +1078,11 @@ const Ending = (function () {
       c.restore();
       c.fillStyle = 'rgba(30,50,100,.3)'; c.fillRect(0, 0, W, H);
       c.save(); pair(c); drawBench(c, 'back'); c.restore();                                         // die Bank: Sitzfläche und Beine
-      f.save(); pair(f); drawSitting(f, t, 'angel'); f.restore();
+      ssInto(f, (g) => { pair(g); drawSitting(g, t, 'angel'); });
       glowFig(c, t, 1, 0.1, '#5d8fd0', 0.5, true);
       c.save(); cam(c); whiteOut(c, 167, 108, 11, 0.07 * breathe, true); c.restore();
       c.save(); pair(c); drawSitting(c, t, 'pilot'); c.restore();
-      f.clearRect(0, 0, W, H); f.save(); pair(f); drawSitting(f, t, 'wrap'); f.restore();   // ihr Flügel um seine Schultern
+      f.clearRect(0, 0, W, H); ssInto(f, (g) => { pair(g); drawSitting(g, t, 'wrap'); });   // ihr Flügel um seine Schultern
       glowFig(c, t, 0.85, 0.06, '#5d8fd0', 0.4, true);
       c.save(); pair(c); drawBench(c, 'front'); c.restore();                                        // Lehne, von hinten vor ihren Rücken
       c.save(); cam(c); cloudsOn(); c.restore();
