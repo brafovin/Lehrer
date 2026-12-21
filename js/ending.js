@@ -741,9 +741,9 @@ const Ending = (function () {
   // langes weißes Haar als Silhouette: Strähnen vom Scheitel, vom Wind nach rechts getragen (back=0: nur kurze Stirnsträhnen)
   function hair(c, hx, hy, sc, t, back) {   // langes Haar als weich fließende Bänder mit glattem Umriss, vom Wind nach rechts getragen
     if (!back) return;
-    for (const [ox, oy, len, drop, w0, ph, col] of [[0.3, 1.2, 21, 19, 4.4, 0, '#ffffff']]) {
+    for (const [ox, oy, len, drop, w0, ph, col] of [[0.3, 1.6, 24, 15, 3.4, 0.9, '#f6f9fe'], [0.3, 0.6, 30, 5, 3.4, 0, '#ffffff']]) {   // ein Ansatz, der sich zur Seite hin in zwei Strähnen teilt
       const N = 24, cl = [];
-      for (let i = 0; i <= N; i++) { const u = i / N, wav = Math.sin(t * 1.0 + ph - u * 2.4) * u * u * 1.5; cl.push([hx + (ox + u * len) * sc, hy + (oy + u * u * drop + wav) * sc]); }
+      for (let i = 0; i <= N; i++) { const u = i / N, wav = Math.sin(t * 1.0 + ph - u * 2.4) * u * u * 1.8; cl.push([hx + (ox + u * len) * sc, hy + (oy + u * u * drop + wav) * sc]); }
       const A = [], B = [];
       for (let i = 0; i <= N; i++) {
         const a = cl[Math.max(0, i - 1)], b = cl[Math.min(N, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, u = i / N;
