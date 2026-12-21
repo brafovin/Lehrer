@@ -2243,11 +2243,7 @@
     if (st === 'in') for (const g in inn.groups) { if (!show || !show.includes(g)) for (const o of inn.groups[g]) hideO(o); }
     if (st === 'dash') {
       for (const o of inn.near) hideO(o);
-      for (const o of inn.glass) {
-        inn.swapped.push([o, o.material]); o.material = GLASS_IN;
-        if (!o.userData.edge) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 38), FRAME_IN); o.add(l); o.userData.edge = l; inn.edges.push(l); }
-        o.userData.edge.visible = true;
-      }
+      for (const o of inn.glass) hideO(o);   // die eigene Kanzel ersetzt das Außenglas
       for (const o of inn.clip) {
         if (!o.userData.clipMat) { o.userData.clipMat = o.material.clone(); o.userData.clipMat.clippingPlanes = [inn.plane]; }
         inn.swapped.push([o, o.material]); o.material = o.userData.clipMat;

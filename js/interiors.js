@@ -20,11 +20,11 @@ const Interiors = (function () {
   function glassMat() {
     if (GLM) return GLM;
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-    g.fillStyle = 'rgba(160,188,204,0.13)'; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = 'rgba(170,196,210,0.045)'; g.fillRect(0, 0, 256, 256);
     let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    for (let k = 0; k < 3; k++) { const x = rnd() * 256, gr = g.createLinearGradient(x, 0, x + 90, 256); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.09)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
-    for (let k = 0; k < 140; k++) { const r = 1 + rnd() * 5, x = rnd() * 256, y = rnd() * 256, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(235,240,240,' + (0.06 + rnd() * 0.16) + ')'); gr.addColorStop(1, 'rgba(235,240,240,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
-    g.lineWidth = 1; for (let k = 0; k < 18; k++) { const x = rnd() * 256, y = rnd() * 256, a = rnd() * PI, l = 10 + rnd() * 50; g.strokeStyle = 'rgba(255,255,255,' + (0.1 + rnd() * 0.15) + ')'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    for (let k = 0; k < 3; k++) { const x = rnd() * 256, gr = g.createLinearGradient(x, 0, x + 90, 256); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.05)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+    for (let k = 0; k < 45; k++) { const r = 1 + rnd() * 4, x = rnd() * 256, y = rnd() * 256, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(235,240,240,' + (0.03 + rnd() * 0.07) + ')'); gr.addColorStop(1, 'rgba(235,240,240,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    g.lineWidth = 1; for (let k = 0; k < 10; k++) { const x = rnd() * 256, y = rnd() * 256, a = rnd() * PI, l = 10 + rnd() * 50; g.strokeStyle = 'rgba(255,255,255,' + (0.06 + rnd() * 0.08) + ')'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return (GLM = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   }
@@ -746,24 +746,78 @@ const Interiors = (function () {
     g.fillStyle = '#c03a2a'; g.fillRect(6, 70, 8, 4); g.fillStyle = '#6fd38a'; g.fillRect(242, 70, 8, 4);
     dashTex = new THREE.CanvasTexture(c); dashTex.magFilter = THREE.NearestFilter; return dashTex;
   }
-  // Brett direkt vor dem Auge: Breite nach Maschinengröße, Hubschrauber mit Kinnfenster flacher
+  // Cockpit für Maschinen ohne begehbares Interior: Wanne, Konsolen, Sitz, Knüppel, zwei Instrumentenreihen, gerahmte Kanzel
+  const PIT = {
+    prop: { cw: 0.44, S: -0.4, top: 0.3, kind: 'bubble', col: 0x3a3f34 },
+    biplane: { cw: 0.4, S: -0.28, top: 0, kind: 'open', col: 0x4a3a2a },
+    jet: { cw: 0.46, S: -0.36, top: 0.3, kind: 'bubble', col: 0x3c4246, hud: true },
+    stealth: { cw: 0.48, S: -0.34, top: 0.26, kind: 'frame', col: 0x26292c, hud: true },
+    sr71: { cw: 0.45, S: -0.3, top: 0.24, kind: 'frame', col: 0x26292c, roof: true },
+    tiger: { cw: 0.46, S: -0.5, top: 0.42, kind: 'bubble', col: 0x343a30, heli: true },
+    cessna: { cw: 0.58, S: -0.42, top: 0.34, kind: 'cabin', col: 0x5c5f62, yoke: true }
+  };
   function dash(model, key) {
-    const e = model.eye, g = new THREE.Group(), heli = ['huey', 'tiger', 'blackhawk'].includes(key), w = heli ? 1.2 : key === 'biplane' ? 0.7 : 0.95;
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.31), new THREE.MeshBasicMaterial({ map: dashTexture(), color: 0xb8b8b8, fog: false }));
-    panel.position.set(e[0], e[1] - (heli ? 0.42 : 0.36), e[2] - 0.72); panel.rotation.x = -0.35; g.add(panel);
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.05, 0.28), new THREE.MeshLambertMaterial({ color: 0x1a1d20, emissive: 0x0c0d0e, fog: false }));
-    hood.position.set(e[0], e[1] - (heli ? 0.42 : 0.36) + w * 0.16, e[2] - 0.82); g.add(hood);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.5, 0.35), new THREE.MeshLambertMaterial({ color: 0x24282c, emissive: 0x101214, fog: false }));
-    body.position.set(e[0], e[1] - (heli ? 0.42 : 0.36) - 0.3, e[2] - 0.86); g.add(body);
-    // Frontscheibe mit Rahmen (außer beim offenen Doppeldecker)
-    if (key !== 'biplane') {
-      const sw = w + (heli ? 0.7 : 0.35), sh = heli ? 0.95 : 0.58, tilt = heli ? 0.25 : 0.6, y0 = e[1] - (heli ? 0.42 : 0.36) + w * 0.16 + 0.02, z0 = e[2] - 0.95;
-      const ws = new THREE.Group(); ws.position.set(e[0], y0, z0); ws.rotation.x = tilt; g.add(ws);
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), glassMat()); pane.position.y = sh / 2; pane.renderOrder = 4; ws.add(pane);
-      const fm = new THREE.MeshLambertMaterial({ color: 0x1c1f22, emissive: 0x0c0d0e, fog: false });
-      for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.04, sh, 0.04), fm); p.position.set(sx * sw / 2, sh / 2, 0); ws.add(p); }
-      const bow = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.05, 0.05, 0.05), fm); bow.position.y = sh; ws.add(bow);
+    const e = model.eye, g = new THREE.Group(), C = PIT[key] || { cw: 0.5, S: -0.4, top: 0.32, kind: 'bubble', col: 0x3a3f44, heli: ['huey', 'blackhawk'].includes(key) };
+    g.position.set(e[0], e[1], e[2]);
+    const cw = C.cw, S = C.S, FL = -1.05, Z0 = -0.88, Z1 = 0.72;
+    const L = (c, k) => new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(k === undefined ? 0.35 : k), fog: false });
+    const B = (c) => new THREE.MeshBasicMaterial({ color: c, fog: false });
+    const wall = L(C.col), dark = L(0x1c1f22, 0.4), rail = L(new THREE.Color(C.col).multiplyScalar(1.35).getHex()), frameM = L(0x16181a, 0.3), seatM = L(0x2e2a26, 0.35);
+    const box = (w, h, d, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; };
+    const cyl = (r, h, m, x, y, z, rx, rz) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 8), m); o.position.set(x, y, z); o.rotation.set(rx || 0, 0, rz || 0); g.add(o); return o; };
+    // Wanne: Seitenwände, Süllrand, Boden
+    for (const sx of [-1, 1]) {
+      box(0.05, S - FL, Z1 - Z0, wall, sx * cw, (S + FL) / 2, (Z0 + Z1) / 2);
+      box(0.1, 0.05, Z1 - Z0, rail, sx * (cw - 0.02), S + 0.02, (Z0 + Z1) / 2);
+      // Seitenkonsolen mit Schaltern
+      box(0.16, 0.1, 0.75, dark, sx * (cw - 0.11), S - 0.16, 0.0);
+      for (let k = 0; k < 5; k++) box(0.025, 0.02, 0.025, B([0xd8d0b0, 0xc03a2a, 0x6fd38a, 0xd8d0b0, 0xf0c060][(k + (sx > 0 ? 2 : 0)) % 5]), sx * (cw - 0.11 + (k % 2 ? 0.04 : -0.04)), S - 0.1, -0.28 + k * 0.13);
     }
+    box(2 * cw, 0.04, Z1 - Z0, dark, 0, FL, (Z0 + Z1) / 2);
+    // Gashebel links, Knüppel oder Steuerhorn
+    box(0.03, 0.16, 0.03, L(0x55595c), -(cw - 0.11), S - 0.05, -0.05, 0.35); box(0.045, 0.035, 0.035, L(0x2a2c2e), -(cw - 0.11), S + 0.03, -0.08); box(0.012, 0.012, 0.012, B(0x9a3a2a), -(cw - 0.11), S + 0.052, -0.08);
+    if (C.yoke) { for (const sx of [-1, 1]) { cyl(0.025, 0.35, dark, sx * cw * 0.45, S - 0.12, -0.6, PI / 2); box(0.3, 0.035, 0.035, dark, sx * cw * 0.45, S - 0.12, -0.42); for (const s2 of [-1, 1]) box(0.035, 0.12, 0.035, dark, sx * cw * 0.45 + s2 * 0.14, S - 0.08, -0.42); } }
+    else { cyl(0.018, 0.5, dark, 0, FL + 0.25, -0.38, 0.2); box(0.045, 0.12, 0.05, L(0x2a2a2a), 0, FL + 0.55, -0.43, 0.2); box(0.015, 0.015, 0.02, B(0xc03a2a), 0, FL + 0.62, -0.45); }
+    // Sitz hinter dem Kopf
+    box(0.52, 0.06, 0.5, seatM, C.yoke ? 0 : 0, FL + 0.3, 0.15); box(0.52, 0.85, 0.08, seatM, 0, FL + 0.75, 0.42, -0.12); box(0.32, 0.2, 0.08, seatM, 0, FL + 1.3, 0.48, -0.12);
+    // Instrumentenbrett: zwei Reihen, Blendschutz darüber
+    const pw = 2 * cw - 0.08, ph = pw / 3.2, PT = S + 0.17, py = PT - ph / 2;
+    const pmat = new THREE.MeshBasicMaterial({ map: dashTexture(), color: 0xbdbdbd, fog: false });
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), pmat); p1.position.set(0, py, -0.7); p1.rotation.x = -0.3; g.add(p1);
+    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(pw * 0.8, ph * 0.8), pmat); p2.position.set(0, py - ph * 0.92, -0.67); p2.rotation.x = -0.1; g.add(p2);
+    box(pw + 0.04, PT - FL, 0.1, dark, 0, (PT + FL) / 2, -0.8);
+    box(2 * cw, 0.05, 0.3, dark, 0, PT + 0.04, -0.83); box(2 * cw, 0.04, 0.03, rail, 0, PT + 0.04, -0.68);
+    if (C.hud) { const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.17), new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, fog: false })); hud.position.set(0, PT + 0.15, -0.74); hud.rotation.x = 0.4; g.add(hud); for (const sx of [-1, 1]) box(0.015, 0.17, 0.015, frameM, sx * 0.11, PT + 0.14, -0.76, 0.4); }
+    // Kanzel
+    const glass = glassMat();
+    if (C.kind === 'open') {
+      const ws = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2), glass); ws.position.set(0, PT + 0.13, -0.95); ws.rotation.x = 0.35; ws.renderOrder = 4; g.add(ws);
+      box(0.45, 0.025, 0.025, frameM, 0, PT + 0.22, -0.92, 0.35);
+      for (const sx of [-1, 1]) box(0.08, 0.08, Z1 - Z0, L(0x3a2a1c), sx * cw, S + 0.05, (Z0 + Z1) / 2);   // gepolsterter Rand
+    } else if (C.kind === 'cabin') {
+      const R = C.top;
+      box(2 * cw + 0.08, 0.06, Z1 - Z0 + 0.1, wall, 0, R + 0.03, (Z0 + Z1) / 2 + 0.05);   // Dach
+      const ws = new THREE.Mesh(new THREE.PlaneGeometry(2 * cw, Math.hypot(R - S - 0.12, 0.3)), glass); ws.position.set(0, (R + S + 0.12) / 2, -0.88 + 0.15); ws.rotation.x = Math.atan2(0.3, R - S - 0.12); ws.renderOrder = 4; g.add(ws);
+      for (const sx of [-1, 1]) {
+        const side = new THREE.Mesh(new THREE.PlaneGeometry(0.95, R - S), glass); side.position.set(sx * cw, (R + S) / 2, -0.25); side.rotation.y = PI / 2; side.renderOrder = 4; g.add(side);
+        box(0.05, Math.hypot(R - S - 0.12, 0.3), 0.05, frameM, sx * cw, (R + S + 0.12) / 2, -0.73, Math.atan2(0.3, R - S - 0.12));   // A-Säule
+        box(0.06, R - S, 0.08, frameM, sx * cw, (R + S) / 2, 0.24);   // B-Säule
+        box(0.05, 0.05, 1.1, frameM, sx * cw, S + 0.02, -0.3);
+      }
+      box(0.04, R - S - 0.1, 0.04, frameM, 0, (R + S + 0.12) / 2, -0.73, Math.atan2(0.3, R - S - 0.12));   // Mittelsteg
+      box(2 * cw, R - S, 0.05, wall, 0, (R + S) / 2, Z1);
+    } else {
+      const ry = C.top - S, hold = new THREE.Group(); hold.position.set(0, S, 0); hold.scale.set(1, ry / cw, 1); g.add(hold);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(cw, cw, Z1 - Z0, 20, 1, true, PI / 2, PI), glass); tube.rotation.x = PI / 2; tube.position.z = (Z0 + Z1) / 2; tube.renderOrder = 4; hold.add(tube);
+      const cap = new THREE.Mesh(new THREE.CircleGeometry(cw, 20, 0, PI), glass); cap.position.z = Z0; cap.renderOrder = 4; hold.add(cap);
+      const back = new THREE.Mesh(new THREE.CircleGeometry(cw, 20, 0, PI), C.kind === 'frame' ? wall : glass); back.position.z = Z1; back.renderOrder = 4; hold.add(back);
+      const th = C.kind === 'frame' ? 0.035 : 0.022, arches = C.kind === 'frame' ? [Z0, -0.55, -0.15, 0.3, Z1] : [Z0, -0.5, Z1];
+      for (const z of arches) { const a = new THREE.Mesh(new THREE.TorusGeometry(cw, th, 4, 20, PI), frameM); a.position.z = z; hold.add(a); }
+      if (C.kind === 'frame') { box(0.05, 0.04, Z1 - Z0, frameM, 0, C.top, (Z0 + Z1) / 2); }
+      if (C.roof) { const r = new THREE.Mesh(new THREE.CylinderGeometry(cw * 1.005, cw * 1.005, Z1 + 0.45, 20, 1, true, PI * 0.75, PI * 0.5), wall); r.material = r.material.clone(); r.material.side = THREE.DoubleSide; r.rotation.x = PI / 2; r.position.z = (Z1 - 0.45) / 2; hold.add(r); }
+      if (C.heli) for (const sx of [-1, 1]) { const ch = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.3), glass); ch.position.set(sx * (cw - 0.22), FL + 0.02, -0.55); ch.rotation.x = -PI / 2; ch.renderOrder = 4; g.add(ch); }
+    }
+    g.traverse((o) => { o.frustumCulled = false; });
     g.visible = false; return g;
   }
   const WPN = { mg: { cd: 0.075, dmg: 11, spread: 7 }, g25: { cd: 0.05, dmg: 10, spread: 9 }, g40: { cd: 0.55, dmg: 55, shell: true, rad: 12 }, g105: { cd: 2.2, dmg: 260, shell: true, rad: 32 } };
