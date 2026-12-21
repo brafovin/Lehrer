@@ -1751,11 +1751,11 @@
 
   /* ================= Der Engel holt dich ein: kein Absturz – eine Begegnung ================= */
   const ANGEL = [
-    { sub: 'For a moment the fog was gone. There was only sky, and someone who had been waiting a very long time.', last: '"Stay," said the Angel. The pilot shook their head. "Not yet." For a long moment neither of them moved. Then the fog came back.' },
-    { sub: 'It was never hunting. It was trying to catch up.', last: '"You always turn back," said the Angel. "One day you will not." — "I know," said the pilot. "Not yet."' },
-    { sub: 'Above the fog, the sky goes on forever. Nobody had ever told the pilot that.', last: 'The Angel flew beside the aircraft, close enough to touch. "Not yet," said the pilot, and the Angel heard what was meant: soon.' },
-    { sub: 'Up close, it was not terrible at all. Only very bright, and very patient.', last: 'The Angel held out a hand. "Not yet," said the pilot. "But I will come." The hand stayed open a while longer, and then let go.' },
-    { sub: 'There was no impact. There was only warmth, and a voice the pilot had always known.', last: '"There is so much sky up here," said the Angel. "Enough for both of us." — "Keep it for me," said the pilot. "Not yet."' }
+    { sub: 'For a moment the fog was gone. There was only sky, and someone who had been waiting a very long time.', last: '"Stay," said the Angel. The pilot shook his head. "Not yet." For a long moment neither of them moved. Then the fog came back.' },
+    { sub: 'Up close, she was not terrible at all. Only very bright, and very patient.', last: '"Not yet," said the pilot. "But one day I will come back to you." He took her hand and stayed with her a little while. Then he said goodbye, and thanked her for coming.' },
+    { sub: 'There was no impact. There was only warmth, and a voice the pilot had always known.', last: '"There is so much sky up here," said the Angel. "Enough for both of us." — "Keep it nice and free for me," said the pilot. "But I can\'t be at your side just yet."' },
+    { sub: 'Close to her, the pilot remembered. Not everything. Enough.', last: '"You still don\'t know why you went down there," said the Angel. "I know it was my choice," said the pilot. "Hold on to the rest for me." She did. She always had.' },
+    { sub: 'For a few breaths, the pilot was someone else again. Someone older than the fog.', last: '"Your work below is not finished," said the Angel. "I forget it every time I land," said the pilot. "But I never forget you." — "Not yet, then." — "Not yet."' }
   ];
   function embrace() {
     if (mode === 'dead') return;
@@ -1763,6 +1763,7 @@
     Snd.trumpets(true);
     const f = $('flash'); f.style.transition = 'opacity 1.6s'; f.style.background = '#fff4dc'; f.style.opacity = 1;
     const st = pickOne(ANGEL);
+    save.coins += 50; persist(); updateCoins();                                   // eine Begegnung mit dem Engel bringt 50 Münzen
     setTimeout(() => {
       if (mode !== 'dead') return;
       model.group.visible = false; cr.active = false; cr.mesh.visible = false;
@@ -1774,7 +1775,7 @@
       f.style.transition = 'opacity 4s'; f.style.opacity = 0; setTimeout(() => { f.style.transition = ''; f.style.background = ''; }, 4200);
       Snd.angelPad(true);
       setTimeout(() => { const b = $('btnRespawn'); if (b) b.classList.add('ready'); }, 31500);
-      $('btnRespawn').onclick = () => { Ending.stop(); Snd.angelPad(false); D.classList.remove('angel'); respawn('You woke in the hangar. The aircraft was cold, as if it had stood there all night. The contract had gone to someone else. Your hands smelled faintly of snow and something warmer.'); };
+      $('btnRespawn').onclick = () => { Ending.stop(); Snd.angelPad(false); D.classList.remove('angel'); respawn('You woke in the hangar. The aircraft was cold, as if it had stood there all night. The contract had gone to someone else. Your hands smelled faintly of snow and something warmer. (+50 coins)'); };
     }, 1700);
   }
   function respawn(note) {
