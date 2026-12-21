@@ -621,7 +621,7 @@ const Ending = (function () {
   }
 
   /* ================= der Engel: die schönere Form, ganz nah ================= */
-  let aBg = null, clouds = null, motes = [], feathers = [], fig = null, fx = null, bl1 = null, bl2 = null;
+  let aBg = null, clouds = null, motes = [], feathers = [], fig = null, fx = null, bl1 = null, bl2 = null, tint = null;
   const SX = 222, SY = 46;                                                   // Sonne hinter dem Engel
   function angelBg() {
     aBg = mk(W, H); const c = aBg.getContext('2d');
@@ -641,84 +641,114 @@ const Ending = (function () {
       k.fillStyle = base; k.fillRect(0, y0 + 4, W * 2, 60);
     }
   }
-  function wing(c, s, t) {
-    // Schwingenbogen nach oben-außen, Federn hängen davon herab, außen die längsten
-    const rx = SX + s * 3, ry = 90, lift = 1 + 0.07 * Math.sin(t * 0.55), N = 16;
-    const E = (u) => [rx + s * (4 + 50 * u), ry - 40 * Math.sin(u * 1.85) * lift];
-    const fe = (u, k) => { const [x, y] = E(u), a = (0.12 + 0.75 * u) * s + Math.sin(t * 0.55 + u) * 0.04 * s, L = (12 + 44 * Math.pow(u, 1.25)) * k; return [x, y, Math.sin(a), Math.cos(a), L]; };
-    const fill = [];                                                         // Grundfläche ohne Lücken
+  // ein Flügel in eigenen Koordinaten: Wurzel bei (0,0), Bogen nach außen-oben, Federn hängen herab, außen die längsten
+  function wing(c, len, t, ph) {
+    const N = 14, lift = 1 + 0.08 * Math.sin(t * 0.55 + ph);
+    const E = (u) => [len * (0.08 + 0.92 * u), -len * 0.78 * Math.sin(u * 1.85) * lift];
+    const fe = (u, k) => { const [x, y] = E(u), a = 0.12 + 0.75 * u + Math.sin(t * 0.55 + u + ph) * 0.04, FL = len * (0.24 + 0.86 * Math.pow(u, 1.25)) * k; return [x, y, Math.sin(a), Math.cos(a), FL]; };
+    const fill = [];
     for (let i = 0; i <= N; i++) { const [x, y] = E(i / N); fill.push(x, y); }
-    for (let i = N; i >= 0; i--) { const [x, y, dx, dy, L] = fe(i / N, 0.92); fill.push(x + dx * L, y + dy * L); }
-    P(c, fill, '#e4d3b4');
-    for (const [k, col, edge, w] of [[1, '#efe4cf', '#cdb893', 3.4], [0.62, '#f8f1e4', '#dccbaa', 3], [0.3, '#ffffff', '#eadfca', 2.6]]) {
+    for (let i = N; i >= 0; i--) { const [x, y, dx, dy, FL] = fe(i / N, 0.92); fill.push(x + dx * FL, y + dy * FL); }
+    P(c, fill, '#e8dcc2');
+    const w0 = Math.max(1.2, len * 0.065);
+    for (const [k, col, edge, wm] of [[1, '#f1e8d6', '#d3c09c', 1], [0.62, '#f9f3e8', '#e0d1b3', 0.9], [0.3, '#ffffff', '#ece3d0', 0.8]]) {
       for (let i = N; i >= 0; i--) {
-        const [x, y, dx, dy, L] = fe(i / N, k), nx = -dy, ny = dx, tx = x + dx * L, ty = y + dy * L;
+        const [x, y, dx, dy, FL] = fe(i / N, k), nx = -dy, ny = dx, tx = x + dx * FL, ty = y + dy * FL, w = w0 * wm;
         P(c, [x - nx * w, y - ny * w, x + nx * w, y + ny * w, tx + nx * w * 0.5, ty + ny * w * 0.5, tx + dx * 1.5, ty + dy * 1.5, tx - nx * w * 0.7, ty - ny * w * 0.7], col);
-        L_(c, x, y, tx, ty, edge);
+        L(c, x, y, tx, ty, edge, 0.5);
       }
     }
-    for (let i = 0; i < N; i++) { const [x1, y1] = E(i / N), [x2, y2] = E((i + 1) / N); L_(c, x1, y1 - 1, x2, y2 - 1, '#fffaf0'); }   // Lichtkante oben
+    for (let i = 0; i < N; i++) { const [x1, y1] = E(i / N), [x2, y2] = E((i + 1) / N); L(c, x1, y1 - 0.8, x2, y2 - 0.8, '#fffaf0', 0.8); }
   }
-  const L_ = (c, x1, y1, x2, y2, col) => L(c, x1, y1, x2, y2, col, 0.6);
+  // der Engel: menschliche Gestalt mit sechs Flügeln (oben erhoben, Mitte weit, unten gesenkt). Ursprung = Brust, Blick nach links
+  function drawAngel(c, cx, cy, sc, t, reach, wk) {
+    c.save(); c.translate(cx, cy); c.scale(sc, sc);
+    for (const [len, rot, ry, ph] of [[32, 0.75, 2, 2], [34, -1.05, -10, 4], [42, -0.2, -6, 0]]) {   // unten, oben, Mitte (Mitte zuletzt, vorn)
+      for (const sx of [-1, 1]) { c.save(); c.translate(sx * 2, ry - 8); c.scale(sx, 1); c.rotate(rot); wing(c, len * (wk || 1), t, ph + (sx > 0 ? 0.3 : 0)); c.restore(); }
+    }
+    const sway = Math.sin(t * 0.8) * 1.5;
+    P(c, [-5, -14, 5, -14, 7, 4, 10 + sway, 26, 3 + sway * 1.4, 32, -3, 28, -8, 10], '#f3eee4');   // Gewand
+    P(c, [1, -12, 5, -14, 7, 4, 10 + sway, 26, 5 + sway, 24], '#d6ccba');
+    P(c, [-5, -4, 5, -4, 4, -2, -4, -2], '#e9d9a6');                                                  // Gürtel aus Licht
+    const hx = -6 - 15 * reach, hy = -10 + 19 * reach;
+    L(c, -4, -12, hx, hy, '#f3eee4', 2.6); O(c, hx - 0.8, hy + 0.2, 1.3, '#f3dcc4');                   // die Hand, zum Piloten
+    L(c, 4, -12, 6, -2, '#ebe4d8', 2.4);
+    P(c, [-3, -23.5, 3, -23.5, 5.5, -19, 7 + sway * 0.4, -10, 3.5, -12, 2.5, -17], '#ecd596');           // Haar, nach hinten im Wind
+    O(c, 0, -20, 3.6, '#f3dcc4');                                                                     // Kopf
+    P(c, [-3.2, -22.5, 3.4, -23.6, 3.8, -20, 1.5, -21.5, -1.5, -22], '#ecd596');                      // Scheitel
+    c.fillStyle = '#5a6a8a'; c.fillRect(-2.2, -20.6, 1, 0.8);                                          // ein Auge, zum Piloten gewandt
+    c.restore();
+    return [cx + (hx - 0.8) * sc, cy + hy * sc];
+  }
+  // der Pilot: klein, in Fliegerjacke, Blick nach rechts, die Hand ausgestreckt
+  function drawPilot(c, fx, fy, hand) {
+    const hx = hand[0], hy = hand[1], sy = fy - 19;   // Schulter
+    P(c, [fx - 3, fy, fx - 1, fy - 11, fx + 1, fy - 11, fx + 3, fy], '#2f3442');                   // Beine
+    P(c, [fx - 4, fy - 10, fx - 4, sy - 1, fx + 4, sy - 1, fx + 4, fy - 10], '#5b4634');            // Jacke
+    P(c, [fx - 4, sy - 1, fx + 4, sy - 1, fx + 3, sy + 1, fx - 3, sy + 1], '#7a6047');              // Fellkragen
+    L(c, fx + 3, sy, hx, hy, '#5b4634', 2.2); O(c, hx, hy, 1.1, '#e3c4a6');                       // Arm, Hand
+    L(c, fx - 3, sy, fx - 4, sy + 8, '#4e3b2c', 2.2);
+    P(c, [fx - 2, sy + 1, fx + 1, sy + 1, fx + 6, sy + 4, fx + 5, sy + 5], '#a65a3c');             // Schal im Wind
+    O(c, fx, sy - 4, 2.8, '#e3c4a6');                                                                 // Kopf
+    P(c, [fx - 3, sy - 5, fx - 2.5, sy - 7.6, fx + 2.6, sy - 7.6, fx + 3, sy - 5], '#4a3a2c');      // Fliegerkappe
+    P(c, [fx - 1, sy - 6.8, fx + 2.8, sy - 6.8, fx + 2.8, sy - 5.6, fx - 1, sy - 5.6], '#9fb3c4');   // Brille auf der Stirn
+  }
+  const ease = (k) => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
   function renderAngel(t, dt) {
-    const c = lc; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    const c = lc; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.imageSmoothingEnabled = false;
     c.drawImage(aBg, 0, 0);
-    // Strahlen, langsam drehend
     c.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + t * 0.02, a2 = a + 0.08; c.fillStyle = 'rgba(255,240,210,' + (0.05 + 0.03 * Math.sin(t * 0.4 + i * 1.7)) + ')'; c.beginPath(); c.moveTo(SX, SY); c.lineTo(SX + Math.cos(a) * 400, SY + Math.sin(a) * 400); c.lineTo(SX + Math.cos(a2) * 400, SY + Math.sin(a2) * 400); c.closePath(); c.fill(); }
     c.globalCompositeOperation = 'source-over';
-    // der Pilot: ein kleines Flugzeug, das neben dem Engel fliegt
-    const py = 104 + Math.sin(t * 0.7) * 2.5, px = 92 + Math.sin(t * 0.21) * 6;
-    P(c, [px - 9, py, px + 8, py - 1, px + 11, py, px + 8, py + 1, px - 9, py + 1], '#4a4f66');
-    P(c, [px - 1, py - 1, px + 3, py - 1, px - 2, py - 6, px - 4, py - 6], '#3e435a'); P(c, [px - 1, py + 1, px + 3, py + 1, px - 3, py + 4, px - 5, py + 4], '#555a72');
-    P(c, [px - 9, py, px - 7, py, px - 9, py - 4, px - 10, py - 4], '#3e435a');
-    // der Engel: menschlich, groß, still – erst auf eine eigene Ebene gemalt, dann in Licht gehüllt
-    if (!fig) { fig = mk(W, H); fx = fig.getContext('2d'); bl1 = mk(W / 4, H / 4); bl2 = mk(W / 10, H / 10); }
+    if (t >= 11.7) { const dg = c.createLinearGradient(0, 0, 0, H); dg.addColorStop(0, 'rgba(30,36,80,.45)'); dg.addColorStop(0.7, 'rgba(60,50,90,.25)'); dg.addColorStop(1, 'rgba(60,50,90,0)'); c.fillStyle = dg; c.fillRect(0, 0, W, H); }
+    // Ablauf: 0–6 s riesig · 6–11 s zieht sich zusammen · 11–12.4 s weißer Übergang · danach: gegenüber, Hand in Hand
+    const T1 = 6, T2 = 11, CUT = 11.7, last = t >= CUT;
+    const k = ease((t - T1) / (T2 - T1));
+    const sc = last ? 0.95 : 1.75 + (0.8 - 1.75) * k, ax = last ? 206 : 160 + (206 - 160) * k, ay = last ? 110 : 92 + (110 - 92) * k + Math.sin(t * 0.5) * 2;
+    if (!last) {   // das kleine Flugzeug, das auf das Licht zufliegt
+      const pk = Math.min(1, t / 11), px = 40 + pk * 70, py = 128 - pk * 14 + Math.sin(t * 0.7) * 1.5;
+      P(c, [px - 7, py, px + 6, py - 1, px + 8, py, px + 6, py + 1, px - 7, py + 1], '#4a4f66');
+      P(c, [px - 1, py - 1, px + 2, py - 1, px - 2, py - 5, px - 3, py - 5], '#3e435a'); P(c, [px - 1, py + 1, px + 2, py + 1, px - 2, py + 3, px - 4, py + 3], '#555a72');
+    }
+    // der Engel auf eigener Ebene, dann in Licht gehüllt
+    if (!fig) { fig = mk(W, H); fx = fig.getContext('2d'); bl1 = mk(W / 4, H / 4); bl2 = mk(W / 10, H / 10); tint = mk(W, H); }
     const f = fx; f.setTransform(1, 0, 0, 1, 0, 0); f.globalAlpha = 1; f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, W, H);
-    const by = Math.sin(t * 0.5) * 2; f.save(); f.translate(SX, 104 + by); f.scale(1.35, 1.35); f.translate(-SX, -104);
-    wing(f, -1, t); wing(f, 1, t);
-    const sway = Math.sin(t * 0.8) * 2;
-    P(f, [SX - 5, 88, SX + 5, 88, SX + 8, 108, SX + 12 + sway, 128, SX + 4 + sway * 1.5, 136, SX - 2, 128, SX - 9, 112], '#f1ebe0');   // Gewand
-    P(f, [SX + 1, 90, SX + 5, 88, SX + 8, 108, SX + 12 + sway, 128, SX + 6 + sway, 126], '#cfc4b0');
-    L(f, SX - 4, 90, SX - 16, 96, '#f4efe6', 2); O(f, SX - 17, 96.5, 1.2, '#f3dcc4');                     // die Hand, zum Flugzeug hin
-    L(f, SX + 4, 90, SX + 7, 101, '#ebe4d8', 2);
-    O(f, SX, 82, 3.6, '#f3dcc4');                                                                         // Kopf
-    P(f, [SX - 3.5, 80, SX + 3.5, 79, SX + 5, 86 + sway * 0.3, SX + 6, 92, SX + 3, 88, SX - 1, 79.5], '#ead08e');   // Haar, im Wind
-    f.restore();
-    // weich zeichnen: klein rechnen, groß wieder auflegen (funktioniert ohne canvas-filter, auch in Safari)
+    const hand = drawAngel(f, ax, ay, sc, t, last ? 1 : 0.4, last ? 0.72 : 1);
     const b1 = bl1.getContext('2d'), b2 = bl2.getContext('2d');
     b1.clearRect(0, 0, bl1.width, bl1.height); b1.imageSmoothingEnabled = true; b1.drawImage(fig, 0, 0, bl1.width, bl1.height);
     b2.clearRect(0, 0, bl2.width, bl2.height); b2.imageSmoothingEnabled = true; b2.drawImage(fig, 0, 0, bl2.width, bl2.height);
-    const breathe = 0.75 + 0.15 * Math.sin(t * 0.9) + 0.1 * Math.sin(t * 2.3 + 1), drop = Math.random() < 0.02 ? 0.55 : 1;
+    const breathe = 0.85 + 0.1 * Math.sin(t * 0.9) + 0.05 * Math.sin(t * 2.3 + 1), shrinkGlow = last ? 0 : Math.sin(Math.PI * k);
     c.imageSmoothingEnabled = true; c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = 0.32 * breathe; c.drawImage(bl2, 0, -2, W, H);           // weiter Lichtschein
-    c.globalAlpha = 0.22 * breathe; c.drawImage(bl1, 0, 0, W, H);                                          // naher Schein
+    const gl = last ? 0.2 : 0.12 + 0.3 * shrinkGlow;
+    c.globalAlpha = gl * breathe; c.drawImage(bl2, 0, 0, W, H);
+    c.globalAlpha = gl * 0.7 * breathe; c.drawImage(bl1, 0, 0, W, H);
     c.imageSmoothingEnabled = false; c.globalCompositeOperation = 'source-over';
-    c.globalAlpha = 0.58 * breathe * drop; c.drawImage(fig, 0, 0);                                         // die Gestalt selbst: halb durchsichtig
-    c.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < 2; k++) { c.globalAlpha = 0.07; c.drawImage(fig, Math.round(Math.sin(t * 3.1 + k * 2) * 2), Math.round(Math.cos(t * 2.3 + k) * 1.5) - k); }   // zitternde Nachbilder
+    const tc = tint.getContext('2d'); tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, W, H); tc.drawImage(fig, 0, 0); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = '#7a6650'; tc.fillRect(0, 0, W, H);
+    c.globalAlpha = 0.35; for (const [ox, oy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) c.drawImage(tint, ox, oy);   // weicher Umriss, damit die Form im Licht lesbar bleibt
+    c.globalAlpha = 0.92; c.drawImage(fig, 0, 0);
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.08; c.drawImage(fig, Math.round(Math.sin(t * 3.1) * 1.5), Math.round(Math.cos(t * 2.3)));
     c.globalAlpha = 1;
-    const cy = 92 + by;
-    const hg = c.createRadialGradient(SX, cy, 0, SX, cy, 80); hg.addColorStop(0, 'rgba(255,250,235,' + (0.3 * breathe) + ')'); hg.addColorStop(0.35, 'rgba(255,238,205,' + (0.12 * breathe) + ')'); hg.addColorStop(1, 'rgba(255,230,190,0)');
-    c.fillStyle = hg; c.fillRect(SX - 80, cy - 80, 160, 160);                                            // in Licht gehüllt
-    for (let k = 0; k < 9; k++) {                                                                         // Lichtfäden steigen an ihr auf
-      const x = SX + Math.sin(k * 2.4) * 18 + Math.sin(t * 0.7 + k) * 2, h = ((t * 14 + k * 23) % 70), a = 0.18 * Math.sin(Math.PI * h / 70);
-      c.fillStyle = 'rgba(255,246,220,' + a + ')'; c.fillRect(Math.round(x), Math.round(cy + 40 - h), 1, 6);
-    }
-    c.strokeStyle = 'rgba(255,236,170,' + (0.35 + 0.2 * Math.sin(t * 1.3)) + ')'; c.lineWidth = 1; c.beginPath(); c.ellipse(SX, 104 + by - (104 - 75) * 1.35, 6.5, 1.8, 0, 0, 6.283); c.stroke();   // Lichtkranz
+    const gr = 30 + 40 * sc, hg = c.createRadialGradient(ax, ay - 6 * sc, 0, ax, ay - 6 * sc, gr);
+    hg.addColorStop(0, 'rgba(255,250,235,' + (last ? 0.22 : 0.1 + 0.35 * shrinkGlow) + ')'); hg.addColorStop(1, 'rgba(255,230,190,0)');
+    c.fillStyle = hg; c.fillRect(ax - gr, ay - 6 * sc - gr, gr * 2, gr * 2);
+    c.strokeStyle = 'rgba(255,236,170,' + (0.45 + 0.2 * Math.sin(t * 1.3)) + ')'; c.lineWidth = Math.max(1, sc * 0.8); c.beginPath(); c.ellipse(ax, ay - 26 * sc, 5.5 * sc, 1.5 * sc, 0, 0, 6.283); c.stroke();   // Lichtkranz
     c.globalCompositeOperation = 'source-over';
+    if (last) drawPilot(c, hand[0] - 12, 141 + Math.sin(t * 0.5) * 0.5, hand);
     // Wolkenmeer, langsam ziehend
     const off = (t * 3) % (W * 2); c.drawImage(clouds, -off, H - 50); c.drawImage(clouds, W * 2 - off, H - 50);
     // Lichtfunken steigen auf, Federn sinken
     if (motes.length < 70) motes.push({ x: Math.random() * W, y: H + 2, v: 3 + Math.random() * 6, ph: Math.random() * 6.3 });
-    if (Math.random() < dt * 0.6) feathers.push({ x: SX + (Math.random() - 0.5) * 80, y: 70 + Math.random() * 30, v: 4 + Math.random() * 3, ph: Math.random() * 6.3 });
+    if (Math.random() < dt * 0.8) feathers.push({ x: ax + (Math.random() - 0.5) * 60 * sc, y: ay - 20 * sc + Math.random() * 20 * sc, v: 4 + Math.random() * 3, ph: Math.random() * 6.3 });
     c.globalCompositeOperation = 'lighter';
     for (const m of motes) { m.y -= m.v * dt; m.x += Math.sin(t + m.ph) * 3 * dt; const a = 0.35 + 0.35 * Math.sin(t * 2 + m.ph); c.fillStyle = 'rgba(255,226,160,' + a + ')'; c.fillRect(Math.round(m.x), Math.round(m.y), 1, 1); }
     c.globalCompositeOperation = 'source-over';
     motes = motes.filter((m) => m.y > -2);
-    for (const f of feathers) { f.y += f.v * dt; f.x += Math.sin(t * 1.4 + f.ph) * 8 * dt; c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(Math.round(f.x), Math.round(f.y), 2, 1); }
-    feathers = feathers.filter((f) => f.y < H - 30);
-    if (t < 4) { c.fillStyle = 'rgba(255,246,226,' + (1 - t / 4) + ')'; c.fillRect(0, 0, W, H); }
+    for (const fe of feathers) { fe.y += fe.v * dt; fe.x += Math.sin(t * 1.4 + fe.ph) * 8 * dt; c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(Math.round(fe.x), Math.round(fe.y), 2, 1); }
+    feathers = feathers.filter((fe) => fe.y < H - 30);
+    // Weiß: am Anfang und beim Schnitt
+    let wh = t < 3 ? 1 - t / 3 : 0;
+    if (t > T2 - 0.8 && t < CUT + 1.4) wh = Math.max(wh, t < CUT ? (t - (T2 - 0.8)) / (CUT - T2 + 0.8) : 1 - (t - CUT) / 1.4);
+    if (wh > 0) { c.fillStyle = 'rgba(255,248,232,' + Math.min(1, wh) + ')'; c.fillRect(0, 0, W, H); }
     present(t);
   }
   function present(t) {
