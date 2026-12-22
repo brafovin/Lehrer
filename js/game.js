@@ -2035,60 +2035,70 @@
 
   /* ================= Gesamtkarte (G) ================= */
   let fullT = 0;
+  // Auftrag auf der Karte: grüne Route vom Flugzeug über alle offenen Ziele bis zum Zielflughafen
+  const GREEN = '#5dff8a';
+  function missionRoute() {
+    if (!mission) return [];
+    const m = mission, pts = [];
+    const alive = m.targets.filter((t) => t.alive);
+    if (alive.length) { let x = 0, z = 0; for (const t of alive) { x += t.pos.x; z += t.pos.z; } pts.push({ x: x / alive.length, z: z / alive.length, k: 'target' }); }
+    if (m.prey && !m.prey.gone) pts.push({ x: m.prey.x, z: m.prey.z, k: 'target' });
+    if (m.wps) for (const w of m.wps) if (!w.done) pts.push({ x: w.x, z: w.z, k: 'wp' });
+    if (m.search && !m.search.found) pts.push({ x: m.search.cx, z: m.search.cz, k: 'area', r: m.search.r });
+    else if (m.search && ((m.pick && !m.pick.done) || (m.cat === 'small' && !m.kit))) pts.push({ x: m.search.x, z: m.search.z, k: 'site' });
+    if (m.drop && !m.drop.done) pts.push({ x: m.drop.x, z: m.drop.z, k: 'drop' });
+    pts.push({ x: m.dest.x, z: m.dest.z, k: 'dest' });
+    return pts;
+  }
+  function drawRoute(c, tf, scale, big) {
+    const pts = missionRoute(); if (!pts.length) return;
+    const [px, py] = tf(P.pos.x, P.pos.z);
+    c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+    c.strokeStyle = 'rgba(93,255,138,.25)'; c.lineWidth = big ? 9 : 6; c.beginPath(); c.moveTo(px, py); for (const q of pts) { const [x, y] = tf(q.x, q.z); c.lineTo(x, y); } c.stroke();
+    c.strokeStyle = GREEN; c.lineWidth = big ? 3 : 2; c.setLineDash(big ? [12, 8] : [6, 5]); c.lineDashOffset = -T * 20; c.beginPath(); c.moveTo(px, py); for (const q of pts) { const [x, y] = tf(q.x, q.z); c.lineTo(x, y); } c.stroke(); c.setLineDash([]);
+    pts.forEach((q, i) => {
+      const [x, y] = tf(q.x, q.z), pulse = 1 + Math.sin(T * 4) * 0.18, r = (q.k === 'dest' ? 9 : 7) * (big ? 1.3 : 1) * pulse;
+      if (q.k === 'area') { c.fillStyle = 'rgba(93,255,138,.12)'; c.strokeStyle = GREEN; c.lineWidth = 2; c.beginPath(); c.arc(x, y, Math.max(r, q.r * scale), 0, 6.3); c.fill(); c.stroke(); }
+      c.fillStyle = i === 0 ? GREEN : 'rgba(93,255,138,.35)'; c.strokeStyle = GREEN; c.lineWidth = 2;
+      c.beginPath(); if (q.k === 'dest') c.rect(x - r, y - r, 2 * r, 2 * r); else c.arc(x, y, r, 0, 6.3); c.fill(); c.stroke();
+      if (big && i === 0 && q.k !== 'dest') { c.font = 'bold 15px Courier New'; c.fillStyle = GREEN; const ob = objective(); c.fillText((ob ? ob.label : mission.dest.name.toUpperCase()), x + r + 6, y - r - 2); }
+    });
+    c.restore();
+  }
   function drawFull() {
     const cv = $('fullmap'), c = cv.getContext('2d'), W = cv.width, R = World.BORDER * 1.04, s = W / (2 * R);
     const t = ensureTopo('full', R, 440);
     c.imageSmoothingEnabled = false; c.fillStyle = '#0d1822'; c.fillRect(0, 0, W, W); c.drawImage(t.cv, 0, 0, W, W);
     const tf = (x, z) => [(x + R) * s, (z + R) * s];
-    c.strokeStyle = 'rgba(255,90,70,.9)'; c.lineWidth = 2; c.setLineDash([14, 8]); const [bx, by] = tf(-World.BORDER, -World.BORDER); c.strokeRect(bx, by, 2 * World.BORDER * s, 2 * World.BORDER * s); c.setLineDash([]);
-    c.font = '20px Courier New';
-    const NMS = { forest: 'DEEP FOREST', fog: 'FOG MIRE', spires: 'THE SPIRES', storm: 'STORM SEA' };
-    c.font = '16px Courier New';
-    for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm], [x, y] = tf(bz.x, bz.z); c.strokeStyle = 'rgba(235,242,250,.4)'; c.beginPath(); c.arc(x, y, bz.r * 0.8 * s, 0, 6.3); c.stroke(); c.fillStyle = 'rgba(235,242,250,.7)'; c.fillText(NMS[nm.replace(/\d+$/, '')] || 'FOG', x - 25, y + 4); }
+    c.strokeStyle = 'rgba(255,90,70,.6)'; c.lineWidth = 2; c.setLineDash([14, 8]); const [bx, by] = tf(-World.BORDER, -World.BORDER); c.strokeRect(bx, by, 2 * World.BORDER * s, 2 * World.BORDER * s); c.setLineDash([]);
+    // Linien dezent und ohne Beschriftung: Fluss, Bahn, Straßen
+    c.lineJoin = 'round'; c.strokeStyle = 'rgba(90,170,220,.7)'; c.lineWidth = 1.5; c.beginPath();
+    World.RIVER.pts.forEach((q, i) => { const [x, y] = tf(q.x, q.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke();
+    c.strokeStyle = 'rgba(150,110,80,.55)'; c.lineWidth = 1.5; c.setLineDash([5, 4]); c.beginPath();
+    World.TRACK.mapPts.forEach((q, i) => { const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
+    c.strokeStyle = 'rgba(215,200,170,.35)'; c.lineWidth = 1;
+    for (const r of World.ROADS) { c.beginPath(); r.pts.forEach((q, i) => { if (i % 6 && i !== r.pts.length - 1) return; const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); }
+    // Siedlungen nur als kleine Lichtpunkte
+    for (const S of World.SETTLE) { if (S.kind === 'buried' && !S.survivors) continue; const [x, y] = tf(S.x, S.z); c.fillStyle = 'rgba(255,207,138,.7)'; c.fillRect(x - 1.5, y - 1.5, 3, 3); }
+    // Entdecktes im Meer: kleine Zeichen ohne Text
+    for (const p of World.POI) { if (p.kind === 'buoy' || p.kind === 'berg' || p.kind === 'raft' || !save.disc[p.id]) continue; const [x, y] = tf(p.x, p.z); c.fillStyle = p.kind === 'ghost' ? '#9fe8d8' : p.kind === 'shelf' ? '#d8ecf8' : '#b08a70'; c.fillRect(x - 2, y - 2, 4, 4); }
+    // Flughäfen mit Namen
     for (const ap of World.AIRPORTS) {
       if (ap.gone) continue;
-      const [x, y] = tf(ap.x, ap.z), sz = { strip: 3, small: 4, medium: 5, large: 7 }[ap.size] || 5;
-      c.fillStyle = mission && mission.dest.id === ap.id ? '#f1d36a' : ap.size === 'strip' ? '#aebdca' : '#e4eef6';
+      const [x, y] = tf(ap.x, ap.z), sz = { strip: 3, small: 4, medium: 5, large: 7 }[ap.size] || 5, dest = mission && mission.dest.id === ap.id;
+      c.fillStyle = dest ? GREEN : ap.size === 'strip' ? '#aebdca' : '#e4eef6';
       c.save(); c.translate(x, y); c.rotate(-ap.ang); c.fillRect(-sz, -1.2, sz * 2, 2.4); c.restore(); c.fillRect(x - 2.5, y - 2.5, 5, 5);
-      c.font = ap.size === 'large' ? 'bold 16px Courier New' : '15px Courier New'; c.fillText(ap.name.toUpperCase(), x + 9, y + 5);
+      c.font = ap.size === 'large' ? 'bold 15px Courier New' : '14px Courier New'; c.fillText(ap.name, x + 8, y + 5);
     }
-    { const L = World.LIGHTHOUSE, [x, y] = tf(L.x, L.z); c.fillStyle = '#ffe9a8'; c.beginPath(); c.arc(x, y, 3, 0, 6.3); c.fill(); c.font = '15px Courier New'; c.fillText('LIGHTHOUSE', x + 6, y - 4); }
-    c.lineJoin = 'round'; c.strokeStyle = 'rgba(90,170,220,.95)'; c.lineWidth = 2; c.beginPath();
-    World.RIVER.pts.forEach((q, i) => { const [x, y] = tf(q.x, q.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke();
-    c.strokeStyle = 'rgba(120,70,40,.95)'; c.lineWidth = 2.4; c.setLineDash([6, 3]); c.beginPath();
-    World.TRACK.mapPts.forEach((q, i) => { const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
-    // Straßen, verschüttete Autobahnen, Siedlungen, Raffinerie, Entdeckungen
-    c.strokeStyle = 'rgba(215,200,170,.75)'; c.lineWidth = 1.2;
-    for (const r of World.ROADS) { c.beginPath(); r.pts.forEach((q, i) => { if (i % 4 && i !== r.pts.length - 1) return; const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); }
-    c.strokeStyle = 'rgba(225,235,245,.55)'; c.lineWidth = 3; c.setLineDash([2, 5]);
-    for (const h of World.HWYS) { c.beginPath(); h.mapPts.forEach((q, i) => { const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); }
-    c.setLineDash([]);
-    for (const h of World.HWYS) { const q = h.mapPts[Math.floor(h.mapPts.length * 0.55)], [x, y] = tf(q[0], q[1]); c.font = '13px Courier New'; c.fillStyle = 'rgba(225,235,245,.8)'; c.fillText(h.name + ' (BURIED)', x + 6, y - 6); }
-    for (const S of World.SETTLE) {
-      const [x, y] = tf(S.x, S.z), known = save.disc['S:' + S.name];
-      if (S.kind === 'buried') { c.strokeStyle = S.survivors ? '#ffcf8a' : '#8a96a2'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x - 3, y - 3); c.lineTo(x + 3, y + 3); c.moveTo(x + 3, y - 3); c.lineTo(x - 3, y + 3); c.stroke(); }
-      else { c.fillStyle = S.kind === 'camp' ? '#e8a060' : '#ffcf8a'; c.beginPath(); c.arc(x, y, S.kind === 'village' ? 3 : 2.2, 0, 6.3); c.fill(); }
-      if (known) { c.font = '12px Courier New'; c.fillStyle = S.kind === 'buried' ? 'rgba(200,210,220,.75)' : 'rgba(255,220,170,.85)'; c.fillText(S.name, x + 5, y + 4); }
-    }
-    { const RF = World.REFINERY, [x, y] = tf(RF.x, RF.z); c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(x, y, 5 + Math.sin(T * 3) * 1, 0, 6.3); c.fill(); c.font = 'bold 15px Courier New'; c.fillStyle = '#ffb060'; c.fillText('LASTWELL REFINERY', x - 150, y + 18); }
-    let nd = 0, nt = 0;
-    for (const p of World.POI) {
-      if (p.kind === 'buoy') continue; nt++;
-      if (!save.disc[p.kind === 'berg' ? 'berg:' + p.id : p.id]) continue; nd++;
-      const [x, y] = tf(p.x, p.z);
-      c.fillStyle = { berg: '#e8f4ff', shelf: '#d8ecf8', wreck: '#b07050', frozen: '#9ab0c0', ghost: '#9fe8d8', bell: '#d8c090', sub: '#6a7078', raft: '#ffc070' }[p.kind] || '#fff';
-      if (p.kind === 'berg' || p.kind === 'shelf') { c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x + 4, y + 3); c.lineTo(x - 4, y + 3); c.closePath(); c.fill(); }
-      else c.fillRect(x - 2.5, y - 2.5, 5, 5);
-      if (p.name && p.kind !== 'raft') { c.font = '12px Courier New'; c.fillText(p.name, x + 6, y + 4); }
-    }
-    { c.font = '14px Courier New'; c.fillStyle = 'rgba(200,225,240,.85)'; c.fillText('LOGBOOK: ' + Object.keys(save.disc).length + ' entries · sea ' + nd + '/' + nt, 14, 22); }
-    { const [x, y] = tf(World.Q.x, World.Q.z); c.fillStyle = '#c9c1b0'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '18px Courier New'; c.fillStyle = '#e8e0d0'; c.fillText('QUARRY', x + 8, y + 4); }
-    { const D = World.RIVER.dam, [x, y] = tf(D.x, D.z); c.fillStyle = '#9ad0ee'; c.fillRect(x - 6, y - 2, 12, 4); c.font = '18px Courier New'; c.fillText('DAM', x + 8, y - 4); }
-    { const q = World.TRACK.mapPts[Math.floor(World.TRACK.mapPts.length * 0.2)], [x, y] = tf(q[0], q[1]); c.fillStyle = 'rgba(210,175,135,.95)'; c.font = '16px Courier New'; c.fillText('DISUSED RAILWAY', x - 20, y - 6); }
-    for (const e of World.EXTRA) { const [x, y] = tf(e.x, e.z); c.fillStyle = '#ffb860'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '16px Courier New'; c.fillText(e.name, x + 6, y + 4); }
-    { const [x, y] = tf(World.PLATFORM.x, World.PLATFORM.z); c.fillStyle = '#ff9a3a'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '16px Courier New'; c.fillText('OIL PLATFORM', x + 6, y + 14); }
-    { const [x, y] = tf(World.MEGA.x, World.MEGA.z); c.fillStyle = '#ff5a3a'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '18px Courier New'; c.fillText('MEGASTRUCTURE', x - 40, y - 10); }
-    { const zz = 60000, [x, y] = tf(World.coastX(zz) - 30000, zz); c.fillStyle = 'rgba(160,200,230,.9)'; c.font = '21px Courier New'; c.fillText('OPEN SEA', x - 40, y); }
+    // Besondere Orte
+    const spot = (x, z, col, name, sz, left) => { const [px, py] = tf(x, z); c.fillStyle = col; c.beginPath(); c.arc(px, py, sz || 4, 0, 6.3); c.fill(); if (!name) return; c.font = 'bold 14px Courier New'; c.textAlign = left ? 'right' : 'left'; c.fillText(name, left ? px - 8 : px + 8, py + 5); c.textAlign = 'left'; };
+    spot(World.REFINERY.x, World.REFINERY.z, '#ff8a2a', '', 5);   // liegt bei Lastwell, der Flughafenname genügt
+    spot(World.PLATFORM.x, World.PLATFORM.z, '#ffb860', 'OIL PLATFORM', 4, true);
+    spot(World.RIVER.dam.x, World.RIVER.dam.z, '#9ad0ee', 'DAM');
+    spot(World.Q.x, World.Q.z, '#d8d0c0', 'QUARRY', 5);
+    spot(World.LIGHTHOUSE.x, World.LIGHTHOUSE.z, '#ffe9a8', 'LIGHTHOUSE', 3, true);
+    spot(World.MEGA.x, World.MEGA.z, '#ff5a3a', '???', 5);
+    drawRoute(c, tf, s, true);
     c.save(); { const [x, y] = tf(P.pos.x, P.pos.z); c.translate(x, y); c.rotate(-P.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); } c.restore();
   }
 
@@ -3076,28 +3086,21 @@
       const [x, y] = tf(S.x, S.z);
       if (S.kind === 'buried') { c.strokeStyle = S.survivors ? '#ffcf8a' : '#8a96a2'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 3, y - 3); c.lineTo(x + 3, y + 3); c.moveTo(x + 3, y - 3); c.lineTo(x - 3, y + 3); c.stroke(); }
       else { c.fillStyle = S.kind === 'camp' ? '#e8a060' : '#ffcf8a'; c.beginPath(); c.arc(x, y, circle ? 2 : 3, 0, 6.3); c.fill(); }
-      if (!circle) { c.font = '12px Courier New'; c.fillStyle = S.kind === 'buried' ? 'rgba(200,210,220,.7)' : 'rgba(255,220,170,.85)'; c.fillText(S.name, x + 6, y + 4); }
     }
-    { const RF = World.REFINERY, [x, y] = tf(RF.x, RF.z); c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(x, y, circle ? 3 : 5, 0, 6.3); c.fill(); if (!circle) { c.font = '13px Courier New'; c.fillText('REFINERY', x + 8, y + 14); } }
+    { const RF = World.REFINERY, [x, y] = tf(RF.x, RF.z); c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(x, y, circle ? 3 : 5, 0, 6.3); c.fill(); }
     for (const q of World.POI) {
       if (q.kind === 'buoy' || !save.disc[q.kind === 'berg' ? 'berg:' + q.id : q.id] || Math.abs(q.x - P.pos.x) > R2 || Math.abs(q.z - P.pos.z) > R2) continue;
       const [x, y] = tf(q.x, q.z); c.fillStyle = q.kind === 'berg' || q.kind === 'shelf' ? '#e8f4ff' : q.kind === 'ghost' ? '#9fe8d8' : '#c09070';
-      c.fillRect(x - 2, y - 2, 4, 4); if (!circle && q.name && q.kind !== 'raft') { c.font = '12px Courier New'; c.fillText(q.name, x + 6, y + 4); }
+      c.fillRect(x - 2, y - 2, 4, 4);
     }
     for (const ap of World.airportsNear(P.pos.x, P.pos.z, range * 1.5)) {
       if (ap.gone) continue;
       const [x, y] = tf(ap.x, ap.z);
-      c.fillStyle = mission && mission.dest.id === ap.id ? '#f1d36a' : '#cfe0ee';
+      c.fillStyle = mission && mission.dest.id === ap.id ? GREEN : '#cfe0ee';
       const sz = circle ? 4 : 6; c.fillRect(x - sz / 2, y - sz / 2, sz, sz);
       if (!circle) { c.font = '14px Courier New'; c.fillText(ap.name, x + 8, y + 4); }
     }
-    if (!circle) {
-      c.font = '15px Courier New'; c.fillStyle = 'rgba(235,242,250,.85)';
-      const NMS = { forest: 'DEEP FOREST', fog: 'FOG MIRE', spires: 'THE SPIRES', storm: 'STORM SEA' };
-      for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm]; const [x, y] = tf(bz.x, bz.z); c.fillText(NMS[nm] || 'FOG', x - 50, y); }
-      { const zz = P.pos.z; const [x, y] = tf(World.coastX(zz) - 2500, zz); c.fillStyle = 'rgba(150,185,215,.9)'; c.fillText('COAST / SEA', x - 50, y); }
-      { const [x, y] = tf(0, -World.BORDER); c.fillStyle = 'rgba(255,120,100,.9)'; c.fillText('STORM LIMIT', x - 50, y - 6); }
-    }
+
     {
       c.lineJoin = 'round';
       c.strokeStyle = 'rgba(90,170,220,.95)'; c.lineWidth = circle ? 1.5 : 2.5; c.beginPath();
@@ -3115,12 +3118,7 @@
     }
     if (mission) {
       for (const t of mission.targets) if (t.alive) { const [x, y] = tf(t.pos.x, t.pos.z); c.fillStyle = '#ff4a3a'; c.fillRect(x - 2, y - 2, 4, 4); }
-      const d = mission.dest; const [x, y] = tf(d.x, d.z);
-      c.strokeStyle = '#f1d36a'; c.beginPath(); c.arc(x, y, 7 + Math.sin(T * 4) * 2, 0, 6.3); c.stroke();
-      const ob = objective();
-      if (ob && ob.area) { const [ax, ay] = tf(ob.area.cx, ob.area.cz), [bx2] = tf(ob.area.cx + ob.area.r, ob.area.cz); c.setLineDash([4, 4]); c.strokeStyle = mission.mv.col; c.beginPath(); c.arc(ax, ay, Math.abs(bx2 - ax), 0, 6.3); c.stroke(); c.setLineDash([]); }
-      else if (ob && ob.hint !== 'land') { const [ox, oy] = tf(ob.pos.x, ob.pos.z); c.strokeStyle = mission.mv.col; c.lineWidth = 2; c.beginPath(); c.moveTo(ox - 6, oy - 6); c.lineTo(ox + 6, oy + 6); c.moveTo(ox + 6, oy - 6); c.lineTo(ox - 6, oy + 6); c.stroke(); c.lineWidth = 1; }
-      if (mission.wps) for (const w of mission.wps) { const [wx, wy] = tf(w.x, w.z); c.fillStyle = w.done ? '#7a6a4a' : '#ffb050'; c.beginPath(); c.arc(wx, wy, 3, 0, 6.3); c.fill(); }
+      drawRoute(c, tf, s, !circle);
     }
     if (cm.tgt) {
       const [x, y] = tf(cm.tgt.pos.x, cm.tgt.pos.z), r = circle ? 6 : 11;
