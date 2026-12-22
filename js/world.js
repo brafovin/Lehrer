@@ -234,7 +234,7 @@ const World = (function () {
   /* ---------- Fluss mit Staudamm, Steinbruch, stillgelegte Gleise ---------- */
   const RIVER = { pts: [], bed: [], w: [], wl: [], ready: false, dam: null, L: 0 };
   const RG = 1400, riverGrid = new Map();
-  const Q = { x: 0, z: 0, r: 2000, h: 0, depth: 650, bench: 46, ang: 0, ready: false };
+  const Q = { x: 0, z: 0, r: 4600, h: 0, depth: 950, bench: 72, ang: 0, ready: false };   // so groß wie ein Gebirge
   const TRACK = { tiles: [], mapPts: [], ready: false };
   function genRiver() {
     // Von der Quelle zur Mündung entlang der tiefsten Täler (A*), Pässe werden zu Schluchten
@@ -342,17 +342,17 @@ const World = (function () {
   function qe(x, z) { const [lx, lz] = qLocal(x, z); return Math.hypot(lx / (QAX * Q.r), lz / (QAZ * Q.r)); }
   function pickQuarry() {
     let best = null, bs = 1e12;
-    for (let gx = 12000; gx <= 46000; gx += 2000) for (let gz = -30000; gz <= 8000; gz += 2000) {
-      const dh = Math.hypot(gx - HOME.x, gz - HOME.z); if (dh < 13000 || dh > 42000) continue;
-      if (gx - coastX(gz) < 9000) continue;
+    for (let gx = 14000; gx <= 70000; gx += 2000) for (let gz = -60000; gz <= 30000; gz += 2000) {
+      const dh = Math.hypot(gx - HOME.x, gz - HOME.z); if (dh < 18000 || dh > 65000) continue;
+      if (gx - coastX(gz) < 14000) continue;
       let bad = false;
-      for (const k in B) { const r = B[k]; if (Math.hypot(gx - r.x, gz - r.z) < r.r + 4000) bad = true; }
+      for (const k in B) { const r = B[k]; if (Math.hypot(gx - r.x, gz - r.z) < r.r + 7500) bad = true; }
       if (bad) continue;
-      const h = rawHeight(gx, gz, true); if (h < 140 || h > 480) continue;
-      if (distToRiver(gx, gz) < 6500) continue;
-      if (AIRPORTS.some((a) => Math.hypot(a.x - gx, a.z - gz) < 7500)) continue;
-      let sd = 0; for (let k = 0; k < 12; k++) { const a = k * 0.5236; sd += Math.abs(rawHeight(gx + Math.cos(a) * 3800, gz + Math.sin(a) * 3800, true) - h); }
-      const sc = sd + Math.abs(dh - 22000) * 0.004;
+      const h = rawHeight(gx, gz, true); if (h < 120 || h > 520) continue;
+      if (distToRiver(gx, gz) < 10500) continue;
+      if (AIRPORTS.some((a) => Math.hypot(a.x - gx, a.z - gz) < 11500)) continue;
+      let sd = 0; for (let k = 0; k < 12; k++) { const a = k * 0.5236; sd += Math.abs(rawHeight(gx + Math.cos(a) * 8000, gz + Math.sin(a) * 8000, true) - h); }
+      const sc = sd + Math.abs(dh - 30000) * 0.004;
       if (sc < bs) { bs = sc; best = { x: gx, z: gz, h }; }
     }
     return best || { x: 30000, z: 14000, h: 480 };
@@ -746,10 +746,10 @@ const World = (function () {
   }
 
   // Nähe zum Steinbruch: 0 weit weg, 1 am Grubenrand (größere Sichtweite, damit die Grube wirkt)
-  function quarryK(x, z) { if (!Q.ready) return 0; const d = Math.hypot(x - Q.x, z - Q.z); return 1 - sstep(5200, 8000, d); }
+  function quarryK(x, z) { if (!Q.ready) return 0; const d = Math.hypot(x - Q.x, z - Q.z); return 1 - sstep(9000, 14000, d); }
   function update(px, pz, t, force) {
     const pcx = Math.floor(px / CHUNK), pcz = Math.floor(pz / CHUNK);
-    const need = [], R0 = quarryK(px, pz) > 0.3 ? 7 : RAD;
+    const need = [], R0 = quarryK(px, pz) > 0.3 ? 11 : RAD;
     for (let dz = -R0; dz <= R0; dz++) for (let dx = -R0; dx <= R0; dx++) {
       if (dx * dx + dz * dz > (R0 + 0.6) * (R0 + 0.6)) continue;
       const key = (pcx + dx) + ',' + (pcz + dz);
@@ -781,7 +781,7 @@ const World = (function () {
     if (dmd < 9000 && !damGroup) { damGroup = Models.buildDam(RIVER.dam); scene.add(damGroup); } else if (dmd >= 9000 && damGroup) { scene.remove(damGroup); damGroup = null; }
     if (damGroup) damGroup.userData.tick(t);
     const qd = Math.hypot(px - Q.x, pz - Q.z);
-    if (qd < 12000 && !quarryGroup) { quarryGroup = Models.buildQuarry(Q, heightAt); scene.add(quarryGroup); } else if (qd >= 12000 && quarryGroup) { scene.remove(quarryGroup); quarryGroup = null; }
+    if (qd < 24000 && !quarryGroup) { quarryGroup = Models.buildQuarry(Q, heightAt); scene.add(quarryGroup); } else if (qd >= 24000 && quarryGroup) { scene.remove(quarryGroup); quarryGroup = null; }
     if (quarryGroup) quarryGroup.userData.tick(t);
     const pd = Math.hypot(px - PLATFORM.x, pz - PLATFORM.z);
     if (pd < 5200 && !platform) { platform = Models.buildPlatform(); platform.position.set(PLATFORM.x, 0, PLATFORM.z); platform.scale.setScalar(PLAT_S); scene.add(platform); }
@@ -863,7 +863,7 @@ const World = (function () {
     const a = water.geometry.attributes.position.array, col = water.geometry.attributes.color.array;
     for (let i = 0; i < a.length; i += 3) {
       const wx = ox + wBase[i], wz = oz + wBase[i + 2], s = stormProfile(wx, wz), w = waveAt(wx, wz, t);
-      a[i + 1] = wNeed(Math.round(wx / S), Math.round(wz / S), S) ? WATER_Y + w : -600;
+      a[i + 1] = wNeed(Math.round(wx / S), Math.round(wz / S), S) ? WATER_Y + w : -2500;   // tiefer als die Grubensohle
       const f = Math.max(0, Math.min(1, (w - 3 - s * 4) / 7)) * s;
       col[i] = WC0[0] + (WC1[0] - WC0[0]) * s + (0.9 - WC1[0]) * f; col[i + 1] = WC0[1] + (WC1[1] - WC0[1]) * s + (0.95 - WC1[1]) * f; col[i + 2] = WC0[2] + (WC1[2] - WC0[2]) * s + (0.97 - WC1[2]) * f;
     }
@@ -1374,7 +1374,7 @@ const World = (function () {
     const s = slopeH(x, z, 70); if (s > 15) return null;
     if (RIVER.ready && distToRiver(x, z) < 260) return null;
     if (TRACK.ready) { const tq = trackQuery(x, z); if (tq && tq.d < 220) return null; }
-    if (Q.ready && Math.hypot(x - Q.x, z - Q.z) < 6800) return null;
+    if (Q.ready && Math.hypot(x - Q.x, z - Q.z) < 14000) return null;
     for (const ap of AIRPORTS) if (apDist(ap, x, z) < ap.fo + 350) return null;
     for (const o of SETTLE) if (Math.hypot(o.x - x, o.z - z) < minSep) return null;
     if (REFINERY.ready && Math.hypot(x - REFINERY.x, z - REFINERY.z) < 2600) return null;
@@ -1512,12 +1512,14 @@ const World = (function () {
     genRiver(); planAirports(); planFixed();
     const q = pickQuarry(); Q.x = q.x; Q.z = q.z; Q.h = q.h; Q.ang = hash2(Math.floor(q.x), Math.floor(q.z), 55) * 3.14; Q.ready = true;
     // Anordnung im Steinbruch (lokale Achsen: lx entlang der langen Grubenachse)
+    const QS = Q.r / 2000;
+    Q.QS = QS;
     Q.lay = {
-      exc: { lx: 160, lz: -60, ry: -Math.PI / 2, S: 2.4 },
-      spr: { lx: -1650, lz: 380, ry: Math.PI * 0.55, S: 1.35 },
-      crusher: { lx: -2950, lz: 700, S: 2.2 },
-      silos: { lx: -3080, lz: 330, S: 1.6 },
-      station: { lx: -3350, lz: -260 }
+      exc: { lx: 160 * QS, lz: -60 * QS, ry: -Math.PI / 2, S: 8.5 },      // ragt wie ein Berg aus der Grube
+      spr: { lx: -1650 * QS, lz: 380 * QS, ry: Math.PI * 0.55, S: 4.6 },
+      crusher: { lx: -2950 * QS, lz: 700 * QS, S: 4.4 },
+      silos: { lx: -3080 * QS, lz: 330 * QS, S: 3.4 },
+      station: { lx: -3350 * QS, lz: -260 * QS }
     };
     const W = (o) => { const c = Math.cos(Q.ang), sn = Math.sin(Q.ang); return [Q.x + o.lx * c + o.lz * sn, Q.z - o.lx * sn + o.lz * c]; };
     Q.W = W;
@@ -1557,12 +1559,12 @@ const World = (function () {
     return false;
   }
   function quarryHit(x, y, z) {
-    if (!Q.ready || !Q.lay.exc.x) return false; const dx = x - Q.x, dz = z - Q.z; if (dx * dx + dz * dz > 5200 * 5200) return false;
-    if (y > Q.h + 200) return false;
+    if (!Q.ready || !Q.lay.exc.x) return false; const dx = x - Q.x, dz = z - Q.z; if (dx * dx + dz * dz > 11000 * 11000) return false;
+    if (y > Q.h + 700) return false;
     if (excHit(Q.lay.exc, x, y, z) || excHit(Q.lay.spr, x, y, z)) return true;
-    const [lx, lz] = qLocal(x, z), L = Q.lay;
-    if (Math.abs(lx - L.crusher.lx) < 80 && Math.abs(lz - L.crusher.lz) < 60 && y < Q.h + 190) return true;
-    if (Math.abs(lx - (L.silos.lx + 40)) < 78 && Math.abs(lz - (L.silos.lz - 30)) < 158 && y < Q.h + 142) return true;
+    const [lx, lz] = qLocal(x, z), L = Q.lay, k = L.crusher.S / 2.2, ks = L.silos.S / 1.6;
+    if (Math.abs(lx - L.crusher.lx) < 80 * k && Math.abs(lz - L.crusher.lz) < 60 * k && y < Q.h + 190 * k) return true;
+    if (Math.abs(lx - (L.silos.lx + 40 * ks)) < 78 * ks && Math.abs(lz - (L.silos.lz - 30 * ks)) < 158 * ks && y < Q.h + 142 * ks) return true;
     return false;
   }
   function init(sc) {

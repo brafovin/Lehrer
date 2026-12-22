@@ -3210,7 +3210,8 @@
       updateClock(dc);
       scene.fog.far = Math.max(330 - dk * 120, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8) * (1 - dk * 0.9));
       scene.fog.far *= 1 + 0.035 * Math.sin(T * 0.31) + 0.015 * Math.sin(T * 0.83);
-      { const qk = World.quarryK(P.pos.x, P.pos.z); if (qk > 0) scene.fog.far += (Math.max(scene.fog.far, 5200 * (1 - dk * 0.55)) - scene.fog.far) * qk; }   // klare Luft über dem Steinbruch
+      { const qk = World.quarryK(P.pos.x, P.pos.z); if (qk > 0) scene.fog.far += (Math.max(scene.fog.far, 9500 * (1 - dk * 0.55)) - scene.fog.far) * qk; }
+      { const far = 9000 + 6000 * World.quarryK(P.pos.x, P.pos.z); if (Math.abs(camera.far - far) > 50) { camera.far = far; camera.updateProjectionMatrix(); } }   // Sichtweite für den riesigen Steinbruch   // klare Luft über dem Steinbruch
       scene.fog.near = (150 - Math.max(fogK * 0.9, stormK * 0.6) * 135) * (1 - dk * 0.92);
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
       Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });

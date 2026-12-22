@@ -277,18 +277,18 @@ const Snd = (function () {
       return;
     }
     const sp = s.flying ? Math.min(1.3, s.speed / s.maxSpeed) : 0;
-    windG.gain.setTargetAtTime(0.02 + sp * 0.055 + s.danger * 0.03 + (s.storm || 0) * 0.25 + (s.rain || 0) * 0.08, t, 0.4);
+    windG.gain.setTargetAtTime(0.02 + Math.min(sp, 1) * 0.018 + s.danger * 0.03 + (s.storm || 0) * 0.25 + (s.rain || 0) * 0.08, t, 0.4);
     const th = s.throttle, on = s.active;
     let f, g, rg, rf, ff;
     eng1.type = 'sine'; eng2.type = s.type === 'prop' || s.type === 'wren' ? 'sine' : 'triangle';
     if (s.type === 'jet') {            // ruhiges Rauschen
-      f = 38 + th * 14; g = on ? 0.0016 + th * 0.0016 : 0; ff = 150; rg = on ? 0.007 + th * 0.01 : 0; rf = 320 + th * 260;
+      f = 38 + th * 6; g = on ? 0.0014 + th * 0.0004 : 0; ff = 140; rg = on ? 0.0042 + th * 0.0012 : 0; rf = 280 + th * 60;   // immer leise im Hintergrund, auch mit Vollschub
       eng2.frequency.setTargetAtTime(f * 2.003, t, 0.4);
     } else if (s.type === 'heli') {    // leise, gedämpft
       f = 32 + th * 10; g = on ? 0.016 + th * 0.014 : 0; ff = 170; rg = on ? 0.01 + th * 0.012 : 0; rf = 240;
       eng2.frequency.setTargetAtTime(f * 1.5, t, 0.4);
     } else if (s.type === 'bomber') {  // tiefes, einschläferndes Summen
-      f = 40 + th * 20; g = on ? 0.018 + th * 0.018 : 0; ff = 190 + th * 120; rg = on ? 0.007 + th * 0.01 : 0; rf = 260;
+      f = 40 + th * 20; g = on ? 0.018 + th * 0.018 : 0; ff = 190 + th * 120; rg = on ? 0.005 + th * 0.003 : 0; rf = 260;
       eng2.frequency.setTargetAtTime(f * 1.012, t, 0.4);
     } else if (s.type === 'wren') {    // Wren: kaum mehr als ein fernes, weiches Summen – keine Schwebung, kein Pulsieren
       f = 41 + th * 7; g = on ? 0.0026 + th * 0.0012 : 0; ff = 115 + th * 20; rg = on ? 0.0022 + th * 0.0012 + sp * 0.001 : 0; rf = 210 + th * 30;

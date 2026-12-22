@@ -1605,49 +1605,49 @@ const Models = (function () {
   }
   function flood(h) { const g = new THREE.Group(); g.add(box(1.6, h, 1.6, lam(0x3a4047), 0, h / 2, 0)); g.add(box(7, 3, 2, bas(0xfff0c0, { fog: false }), 0, h + 1, 0)); const s = glowSprite(0xffe0a0, 90); s.position.y = h + 2; g.add(s); return g; }
   function buildQuarry(Q, gf) {
-    const g = new THREE.Group(); const th = Q.ang, c = Math.cos(th), s = Math.sin(th), L = Q.lay;
+    const g = new THREE.Group(); const th = Q.ang, c = Math.cos(th), s = Math.sin(th), L = Q.lay, QS = Q.QS || 1, ES = L.exc.S / 2.4;
     const W = (lx, lz) => [Q.x + lx * c + lz * s, Q.z - lx * s + lz * c];
     const put = (obj, lx, lz, dy, ry) => { const [wx, wz] = W(lx, lz); obj.position.set(wx, gf(wx, wz) + (dy || 0), wz); obj.rotation.y = th + (ry || 0); g.add(obj); return obj; };
     const exc = put(buildExcavator(), L.exc.lx, L.exc.lz, -2, L.exc.ry); exc.scale.setScalar(L.exc.S);
     const spr = put(buildExcavator(), L.spr.lx, L.spr.lz, -2, L.spr.ry); spr.scale.setScalar(L.spr.S);
-    const silos = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const sl = put(buildSilo(), L.silos.lx + j * 80, L.silos.lz - 150 + i * 80, -1); sl.scale.setScalar(L.silos.S); silos.push(sl); }
+    const KS = L.silos.S / 1.6, silos = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const sl = put(buildSilo(), L.silos.lx + j * 80 * KS, L.silos.lz + (-150 + i * 80) * KS, -1); sl.scale.setScalar(L.silos.S); silos.push(sl); }
     const cr = put(buildCrusher(), L.crusher.lx, L.crusher.lz, -1, 0); cr.scale.setScalar(L.crusher.S);
     const dark = lam(0x23272b), steel = lam(0x666e76), belt = lam(0x111214);
     // Förderband: von der Grubensohle in Etappen die Bänke hinauf bis zum Brecher
-    const way = [[L.exc.lx - 260, L.exc.lz - 170], [-700, -140], [-1350, 60], [-2150, 300], [L.crusher.lx + 40, L.crusher.lz - 60]];
-    const ptsV = way.map(([lx, lz], i) => { const [x, z] = W(lx, lz); return new THREE.Vector3(x, i === way.length - 1 ? Q.h + 150 : gf(x, z) + 22, z); });
+    const way = [[L.exc.lx - 260 * ES, L.exc.lz - 170 * ES], [-700 * QS, -140 * QS], [-1350 * QS, 60 * QS], [-2150 * QS, 300 * QS], [L.crusher.lx + 40 * QS, L.crusher.lz - 60 * QS]];
+    const ptsV = way.map(([lx, lz], i) => { const [x, z] = W(lx, lz); return new THREE.Vector3(x, i === way.length - 1 ? Q.h + 150 * L.crusher.S / 2.2 : gf(x, z) + 40, z); });
     const segs = []; let total = 0;
     for (let i = 0; i < ptsV.length - 1; i++) {
       const A = ptsV[i], Bv = ptsV[i + 1];
-      g.add(strut(A, Bv, 9, steel)); g.add(strut(A.clone().add(new THREE.Vector3(0, 6, 0)), Bv.clone().add(new THREE.Vector3(0, 6, 0)), 5, belt));
+      g.add(strut(A, Bv, 18, steel)); g.add(strut(A.clone().add(new THREE.Vector3(0, 12, 0)), Bv.clone().add(new THREE.Vector3(0, 12, 0)), 10, belt));
       const len = A.distanceTo(Bv), dir = Bv.clone().sub(A).normalize();
-      for (let d = 30; d < len; d += 55) { const p = A.clone().addScaledVector(dir, d), gg = gf(p.x, p.z); if (p.y - gg > 4) g.add(strut(new THREE.Vector3(p.x, p.y - 3, p.z), new THREE.Vector3(p.x, gg, p.z), 3, steel)); }
-      for (let d = 80; d < len; d += 160) { const p = A.clone().addScaledVector(dir, d); const l = glowSprite(0xffd890, 40); l.position.set(p.x, p.y + 12, p.z); g.add(l); }
-      g.add(box(26, 22, 26, lam(0x8f9296), A.x, A.y - 4, A.z));       // Übergabestation
+      for (let d = 60; d < len; d += 110) { const p = A.clone().addScaledVector(dir, d), gg = gf(p.x, p.z); if (p.y - gg > 4) g.add(strut(new THREE.Vector3(p.x, p.y - 6, p.z), new THREE.Vector3(p.x, gg, p.z), 6, steel)); }
+      for (let d = 160; d < len; d += 320) { const p = A.clone().addScaledVector(dir, d); const l = glowSprite(0xffd890, 60); l.position.set(p.x, p.y + 22, p.z); g.add(l); }
+      g.add(box(52, 44, 52, lam(0x8f9296), A.x, A.y - 8, A.z));       // Übergabestation
       segs.push({ A, dir, len, s0: total }); total += len;
     }
-    const NR = 120, rocks = new THREE.InstancedMesh(new THREE.BoxGeometry(6, 5, 6), lam(0x7e7b75), NR); rocks.frustumCulled = false; g.add(rocks);
+    const NR = 160, rocks = new THREE.InstancedMesh(new THREE.BoxGeometry(12, 10, 12), lam(0x7e7b75), NR); rocks.frustumCulled = false; g.add(rocks);
     // Oberes Verteilband über den Silos
-    const [sx, sz] = W(L.silos.lx + 40, L.silos.lz - 190), [ex, ez] = W(L.silos.lx + 40, L.silos.lz + 130), tp = Q.h + 150;
-    g.add(strut(new THREE.Vector3(sx, tp, sz), new THREE.Vector3(ex, tp, ez), 7, steel));
+    const [sx, sz] = W(L.silos.lx + 40 * KS, L.silos.lz - 190 * KS), [ex, ez] = W(L.silos.lx + 40 * KS, L.silos.lz + 130 * KS), tp = Q.h + 150 * KS;
+    g.add(strut(new THREE.Vector3(sx, tp, sz), new THREE.Vector3(ex, tp, ez), 7 * KS, steel));
     // Halden, Muldenkipper auf den Bänken, Flutlicht am Rand
-    for (const [lx, lz, r] of [[-2650, 1250, 90], [-2450, 1430, 70], [-2900, 1480, 60]]) { const pile = new THREE.Mesh(new THREE.ConeGeometry(r, r * 0.8, 9), lam(0x77746e)); put(pile, lx, lz, r * 0.4); }
+    for (const [lx, lz, r0] of [[-2650, 1250, 90], [-2450, 1430, 70], [-2900, 1480, 60]]) { const r = r0 * QS * 1.4, pile = new THREE.Mesh(new THREE.ConeGeometry(r, r * 0.8, 9), lam(0x77746e)); put(pile, lx * QS, lz * QS, r * 0.4); }
     const trucks = [];
     // Maßstab: Muldenkipper und Pick-ups direkt neben dem Bagger wirken winzig
     { const e = L.exc, c2 = Math.cos(th + e.ry), s2 = Math.sin(th + e.ry);
-      for (const [ex, ez, ry, k] of [[95, 40, 0.4, 1], [130, -10, 1.9, 1], [-110, 60, 2.6, 1], [70, 120, 0.2, 0.35], [-60, 150, 1.2, 0.35]]) {
+      for (const [ex0, ez0, ry, k] of [[95, 40, 0.4, 1], [130, -10, 1.9, 1], [-110, 60, 2.6, 1], [70, 120, 0.2, 0.35], [-60, 150, 1.2, 0.35]]) { const ex = ex0 * ES, ez = ez0 * ES;
         const tr = k < 1 ? box(2.2, 2, 5, lam(0xd8d0b0), 0, 1.4, 0) : buildHaulTruck(); const wx = e.x + ex * c2 + ez * s2, wz = e.z - ex * s2 + ez * c2;
         tr.position.set(wx, gf(wx, wz), wz); tr.rotation.y = th + ry; g.add(tr);
       } }
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.4, e = 0.34 + (i % 3) * 0.17; trucks.push(put(buildHaulTruck(), Math.cos(a) * e * 1.3 * Q.r, Math.sin(a) * e * 0.8 * Q.r, 0, -a)); }
-    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; put(flood(46), Math.cos(a) * 1.06 * 1.3 * Q.r, Math.sin(a) * 1.06 * 0.8 * Q.r, 0); }
+    for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; put(flood(70), Math.cos(a) * 1.06 * 1.3 * Q.r, Math.sin(a) * 1.06 * 0.8 * Q.r, 0); }
     for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.3; put(flood(30), Math.cos(a) * 0.3 * 1.3 * Q.r, Math.sin(a) * 0.3 * 0.8 * Q.r, 0); }
-    for (let i = 0; i < 6; i++) put(box(14, 8, 6, lam(i % 2 ? 0x3d6a8a : 0x9a4a3a), 0, 0, 0), L.crusher.lx - 200 + i * 16, L.crusher.lz + 260, 4);
+    for (let i = 0; i < 6; i++) put(box(14, 8, 6, lam(i % 2 ? 0x3d6a8a : 0x9a4a3a), 0, 0, 0), L.crusher.lx - 200 * QS + i * 16, L.crusher.lz + 260 * QS, 4);
     // Werkstatthalle und Verwaltungsbau mit Fenstern
-    const hall = new THREE.Group(); hall.add(box(160, 40, 70, lam(0x6a6e72), 0, 20, 0)); hall.add(box(166, 3, 76, lam(0xcfd8e0), 0, 41.5, 0)); for (let i = 0; i < 12; i++) hall.add(box(6, 4, 0.4, bas(0xffc878, { fog: false }), -66 + i * 12, 30, 35.3)); put(hall, L.crusher.lx + 320, L.crusher.lz + 120, -1, 0.1);
-    const glow = glowSprite(0xffd890, 1400); put(glow, L.crusher.lx, L.crusher.lz, 160);
-    const pitGlow = glowSprite(0xffe0a0, 1600); put(pitGlow, L.exc.lx, L.exc.lz, -Q.depth + 220);
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(3, 6, 5), bas(0xff2a1a, { fog: false })); put(beacon, L.silos.lx, L.silos.lz, 160);
+    const hall = new THREE.Group(); hall.add(box(160, 40, 70, lam(0x6a6e72), 0, 20, 0)); hall.add(box(166, 3, 76, lam(0xcfd8e0), 0, 41.5, 0)); for (let i = 0; i < 12; i++) hall.add(box(6, 4, 0.4, bas(0xffc878, { fog: false }), -66 + i * 12, 30, 35.3)); put(hall, L.crusher.lx + 320 * QS, L.crusher.lz + 120 * QS, -1, 0.1); hall.scale.setScalar(1.6);
+    const glow = glowSprite(0xffd890, 2600); put(glow, L.crusher.lx, L.crusher.lz, 300);
+    const pitGlow = glowSprite(0xffe0a0, 3600); put(pitGlow, L.exc.lx, L.exc.lz, 200);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(6, 6, 5), bas(0xff2a1a, { fog: false })); put(beacon, L.silos.lx, L.silos.lz, 160 * KS);
     const bg = glowSprite(0xff3322, 120); bg.position.copy(beacon.position); g.add(bg);
     const m4 = new THREE.Object3D();
     g.userData.tick = function (t) {
@@ -1656,7 +1656,7 @@ const Models = (function () {
       for (let i = 0; i < NR; i++) {
         const f = ((i / NR) + t * 0.006) % 1, sd = f * total; let sg = segs[0];
         for (const q of segs) if (sd >= q.s0) sg = q;
-        m4.position.copy(sg.A).addScaledVector(sg.dir, Math.min(sg.len, sd - sg.s0)); m4.position.y += 11; m4.updateMatrix(); rocks.setMatrixAt(i, m4.matrix);
+        m4.position.copy(sg.A).addScaledVector(sg.dir, Math.min(sg.len, sd - sg.s0)); m4.position.y += 22; m4.updateMatrix(); rocks.setMatrixAt(i, m4.matrix);
       }
       rocks.instanceMatrix.needsUpdate = true;
       beacon.visible = bg.visible = (t % 1.7) < 0.35;
