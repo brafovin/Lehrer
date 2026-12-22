@@ -2023,5 +2023,65 @@ const Models = (function () {
     return g;
   }
 
-  return { buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  /* ---------- Raffinerie: die letzte Bastion (lokal: +x zum Meer, zur Plattform) ---------- */
+  const REF_TANKS = [], REF_COLS = [[-10, -30, 5.5, 64], [14, -30, 4.2, 48], [-10, 26, 4.6, 52]], REF_FLARE = [210, -150], REF_BOX = [[150, 165, 36, 22, 14], [120, -190, 50, 30, 12], [40, 0, 70, 30, 16]];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) REF_TANKS.push([-260 + i * 62, -130 + j * 62, 23, 19]);
+  function refineryHit(lx, y, lz) {
+    if (y < -5) return false;
+    for (const t of REF_TANKS) if (Math.hypot(lx - t[0], lz - t[1]) < t[2] + 1 && y < t[3] + 1) return true;
+    for (const c of REF_COLS) if (Math.hypot(lx - c[0], lz - c[1]) < c[2] + 2 && y < c[3] + 2) return true;
+    if (Math.hypot(lx - REF_FLARE[0], lz - REF_FLARE[1]) < 4 && y < 92) return true;
+    for (const b of REF_BOX) if (Math.abs(lx - b[0]) < b[2] / 2 && Math.abs(lz - b[1]) < b[3] / 2 && y < b[4]) return true;
+    return false;
+  }
+  function buildRefinery() {
+    const g = new THREE.Group(), M = {
+      tank: lam(0xbfc3c4), tank2: lam(0x9aa0a4), snow: lam(0xf2f5f8), steel: lam(0x6d6f72), dark: lam(0x2a2b2e), rust: lam(0x7a4a32), wall: lam(0x5a5a58),
+      pipe: lam(0x8a7a5a), yel: lam(0xc8a43a), win: new THREE.MeshBasicMaterial({ color: 0xffc87a })
+    };
+    const B = (w, h, d, m, x, y, z, ry) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); if (ry) o.rotation.y = ry; g.add(o); return o; };
+    const Cy = (r, h, m, x, y, z, seg) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg || 14), m); o.position.set(x, y, z); g.add(o); return o; };
+    // Betonplatte
+    B(700, 1, 500, lam(0xd6dade), 0, 0, 0); for (const [x, z, w, d] of [[40, 0, 120, 70], [150, 165, 50, 34], [120, -190, 64, 44]]) B(w, 0.4, d, lam(0x77797d), x, 0.6, z);
+    // Tanklager mit Auffangwall
+    for (const t of REF_TANKS) {
+      Cy(t[2], t[3], t[0] < -200 ? M.tank2 : M.tank, t[0], t[3] / 2, t[1], 18);
+      Cy(t[2] + 0.3, 1.4, M.snow, t[0], t[3] + 0.5, t[1], 18);
+      const st = B(1.2, t[3], 1.2, M.dark, t[0] + t[2] * 0.7, t[3] / 2, t[1] + t[2] * 0.7, 0.785);
+      st.rotation.z = 0.25;
+    }
+    for (const [x, z, w, d] of [[-198, -192, 190, 3], [-198, 64, 190, 3], [-296, -64, 3, 256], [-100, -64, 3, 256]]) B(w, 3, d, M.wall, x, 1.5, z);
+    // Kolonnen mit Bühnen und Lichtern
+    const lights = [];
+    for (const c of REF_COLS) {
+      Cy(c[2], c[3], M.steel, c[0], c[3] / 2, c[1], 12);
+      Cy(c[2] * 0.5, 6, M.steel, c[0], c[3] + 3, c[1], 8);
+      for (let y = 10; y < c[3]; y += 12) { Cy(c[2] + 1.6, 0.5, M.yel, c[0], y, c[1], 12); lights.push([c[0] + c[2] + 1.8, y + 1.2, c[1]]); }
+    }
+    B(26, 22, 18, M.rust, 40, 11, -32); B(26.5, 1, 18.5, M.snow, 40, 22.4, -32);              // Ofen
+    B(70, 16, 30, M.wall, 40, 8, 0).position.z = 0;                                           // Prozesshalle
+    for (let k = 0; k < 6; k++) { const w = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 0.3), M.win); w.position.set(10 + k * 12, 10, 15.1); g.add(w); }
+    // Rohrbrücke vom Tanklager zum Prozessbereich und weiter zum Meer
+    for (let x = -90; x <= 330; x += 30) { B(0.8, 9, 0.8, M.steel, x, 4.5, 60); B(0.8, 9, 0.8, M.steel, x, 4.5, 68); B(1, 0.6, 9, M.steel, x, 9, 64); }
+    for (const [dz, r, m] of [[61, 1.1, M.pipe], [64, 0.8, M.yel], [67, 1.3, M.steel]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 420, 8), m); p.rotation.z = Math.PI / 2; p.position.set(120, 10, dz); g.add(p); }
+    for (let x = 340; x < 1500; x += 40) { B(0.8, 5, 0.8, M.steel, x, 2.5, 64); }
+    { const p = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 1160, 8), M.steel); p.rotation.z = Math.PI / 2; p.position.set(920, 5.5, 64); g.add(p); }
+    // Fackel: brennt immer. Wenn sie ausgeht, geht alles aus.
+    Cy(1.6, 90, M.steel, REF_FLARE[0], 45, REF_FLARE[1], 8);
+    for (const k of [-1, 1]) { const s = B(0.25, 92, 0.25, M.dark, REF_FLARE[0] + k * 14, 44, REF_FLARE[1]); s.rotation.z = -k * 0.15; }
+    const flame = glowSprite(0xff8a2a, 70); flame.position.set(REF_FLARE[0], 98, REF_FLARE[1]); g.add(flame);
+    const core = glowSprite(0xffe0a0, 22); core.position.set(REF_FLARE[0], 94, REF_FLARE[1]); g.add(core);
+    const halo = glowSprite(0xff7a2a, 900); halo.position.set(REF_FLARE[0], 110, REF_FLARE[1]); halo.material.opacity = 0.35; g.add(halo);
+    // Gebäude: Leitstand, Werkstatt
+    for (const b of REF_BOX.slice(0, 2)) { B(b[2], b[4], b[3], M.wall, b[0], b[4] / 2, b[1]); B(b[2] + 0.6, 1, b[3] + 0.6, M.snow, b[0], b[4] + 0.5, b[1]); for (let k = 0; k < 4; k++) { const w = new THREE.Mesh(new THREE.BoxGeometry(3, 1.8, 0.3), M.win); w.position.set(b[0] - b[2] / 2 + 5 + k * (b[2] - 10) / 3, b[4] * 0.6, b[1] + b[3] / 2 + 0.1); g.add(w); } }
+    // Natriumdampf-Masten
+    for (const [x, z] of [[-320, -220], [-320, 220], [0, -220], [0, 220], [320, -220], [320, 220], [-100, 100], [160, 80]]) { B(0.7, 24, 0.7, M.steel, x, 12, z); lights.push([x, 24.5, z]); }
+    for (const L of lights) { const s = glowSprite(0xffa04a, 16); s.position.set(L[0], L[1], L[2]); g.add(s); }
+    // Zaun
+    for (const [x, z, w, d] of [[0, -245, 700, 0.3], [0, 245, 700, 0.3], [-348, 0, 0.3, 490], [348, 0, 0.3, 490]]) B(w, 2.6, d, M.dark, x, 1.3, z);
+    const big = glowSprite(0xffa050, 520); big.position.set(0, 40, 0); big.material.opacity = 0.5; g.add(big);
+    g.userData.tick = (t) => { const f = 1 + Math.sin(t * 7.1) * 0.12 + Math.sin(t * 13.3) * 0.08; flame.scale.set(70 * f, 90 * f, 1); core.scale.setScalar(22 * f); };
+    return g;
+  }
+  return { buildRefinery, refineryHit, buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

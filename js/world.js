@@ -155,6 +155,7 @@ const World = (function () {
     ['Hollow End', 88000, 98000, 'strip', null, 'edge'],
     ['Saint Kell', -2000, -101000, 'strip', null, 'edge'],
     ['North Cairn', 30000, 104000, 'strip', null, 'edge'],
+    ['Lastwell', -7600, 1800, 'small', null, 'core'],
     ['Gull Harbour', 0, 0, 'small', null, 'island']
   ];
   const AIRPORTS = [];
@@ -358,8 +359,9 @@ const World = (function () {
   }
   // Bahn: A* über ein grobes Raster (meidet Höhen, Seen, Flughäfen), dann geglättet und mit Steigungsgrenze
   const TSTEP = 26, TG = 220, trackGrid = new Map();
-  function routeAStar(a, b, river) {
-    const C = river ? 300 : 250, pad = river ? 12000 : 9000;
+  function routeAStar(a, b, mode) {
+    const river = mode === true || mode === 'river', road = mode === 'road', hwy = mode === 'hwy';
+    const C = river ? 300 : road ? 110 : hwy ? 300 : 250, pad = river ? 12000 : road ? 1600 : hwy ? 5000 : 9000;
     const x0 = Math.min(a[0], b[0]) - pad, z0 = Math.min(a[1], b[1]) - pad;
     const W = Math.ceil((Math.abs(a[0] - b[0]) + 2 * pad) / C) + 1, Hn = Math.ceil((Math.abs(a[1] - b[1]) + 2 * pad) / C) + 1, N = W * Hn;
     const hh = new Float32Array(N).fill(NaN), pen = new Float32Array(N).fill(NaN);
@@ -372,8 +374,10 @@ const World = (function () {
       if ((x - coastX(z) < 300 && !(river && Math.hypot(x - b[0], z - b[1]) < 1500)) || Math.abs(x) > BORDER - 600 || Math.abs(z) > BORDER - 600) p += 1e6;
       if (river) { hh[k] = h; pen[k] = p + Math.max(0, h) * 0.012 + (h < LAKE + 4 ? 5 : 0); return; }
       if (h < LAKE + 1) p += 9;                                         // Seen nur ungern queren
-      if (RIVER.ready && distToRiver(x, z) < 60) p += 4;
-      for (const ap of AIRPORTS) if (apDist(ap, x, z) < ap.fo + 250) p += 1e6;
+      if (RIVER.ready && distToRiver(x, z) < 60) p += road ? 6 : hwy ? 3 : 4;
+      if (road) { for (const ap of AIRPORTS) if (apDist(ap, x, z) < (ap.wid || 40) * 0.5 + 45) p += 1e6; }
+      else for (const ap of AIRPORTS) if (apDist(ap, x, z) < (hwy ? ap.fi + 100 : ap.fo + 250)) p += 1e6;
+      if ((road || hwy) && REFINERY.ready) { const [lx, lz] = refLocal(x, z); if (Math.abs(lx) < 380 && Math.abs(lz) < 280) p += 1e6; }
       if (Q.ready && Math.abs(x - Q.x) < Q.r * 2.2 && Math.abs(z - Q.z) < Q.r * 2.2 && qe(x, z) < 1.12) p += 1e6;
       hh[k] = h; pen[k] = p;
     }
@@ -392,7 +396,9 @@ const World = (function () {
         const nx = kx + ox, nz = kz + oz; if (nx < 0 || nz < 0 || nx >= W || nz >= Hn) continue;
         const n = nx + nz * W; if (closed[n]) continue; info(n);
         const L = Math.hypot(ox, oz) * C, dh = Math.abs(hh[n] - hh[k]);
-        const c = river ? L * (1 + pen[n]) : L * (1 + Math.max(0, hh[n] - 100) * 0.007 + pen[n]) + dh * 18 + Math.max(0, dh / L - 0.03) * L * 50;
+        const c = river ? L * (1 + pen[n]) : road ? L * (1 + pen[n]) + dh * 9 + Math.max(0, dh / L - 0.08) * L * 40
+          : hwy ? L * (1 + Math.max(0, hh[n] - 120) * 0.006 + pen[n]) + dh * 14 + Math.max(0, dh / L - 0.05) * L * 50
+          : L * (1 + Math.max(0, hh[n] - 100) * 0.007 + pen[n]) + dh * 18 + Math.max(0, dh / L - 0.03) * L * 50;
         const g2 = gs[k] + c; if (g2 < gs[n]) { gs[n] = g2; from[n] = k; push(n, g2 + Math.hypot(nx - tx, nz - tz) * C); }
       }
     }
@@ -504,6 +510,7 @@ const World = (function () {
       }
     }
     if (TRACK.ready) h = trackShape(h, x, z);
+    if (REFINERY.ready && Math.abs(x - REFINERY.x) < 700 && Math.abs(z - REFINERY.z) < 700) h = refShape(h, x, z);
     for (let k = 0; k < aps.length; k++) {
       const ap = aps[k];
       if (ap.mimic === 'illusion' || ap.sea) continue;
@@ -547,12 +554,12 @@ const World = (function () {
     if (avgH <= LAKE + 0.6 && ny > 0.97) {
       r = 0.6; g = 0.66; b = 0.72;                                                      // Eis
     }
-    else if (ny < 0.6) { r = 0.31; g = 0.29; b = 0.3; if (sk > 0.3) { r = 0.21; g = 0.19; b = 0.21; } }
-    else if (ny < 0.72) { r = 0.58; g = 0.56; b = 0.57; if (sk > 0.3) { r = 0.38; g = 0.36; b = 0.38; } }
+    else if (ny < 0.6) { if (rnd > 0.55 && ny > 0.4) { r = 0.86; g = 0.87; b = 0.9; } else { r = 0.31; g = 0.29; b = 0.3; if (sk > 0.3) { r = 0.21; g = 0.19; b = 0.21; } } }   // Schnee klebt auch in den Wänden
+    else if (ny < 0.72) { if (rnd > 0.35) { r = 0.88; g = 0.89; b = 0.92; } else { r = 0.58; g = 0.56; b = 0.57; if (sk > 0.3) { r = 0.38; g = 0.36; b = 0.38; } } }
     else if (cu < 650 && avgH < 60) { r = 0.82; g = 0.76; b = 0.62; }                     // Sandstrand (dunkel gegen Schnee)
     else if (sk > 0.35) { r = 0.48; g = 0.46; b = 0.48; }                               // Zackengrat
-    else if (fk > 0.25) { r = 0.42 + (1 - fk) * 0.24; g = 0.5 + (1 - fk) * 0.17; b = 0.46 + (1 - fk) * 0.18; } // dichter Wald
-    else if (avgH < 520 && forestMask(x, z) > 0.52) { r = 0.74; g = 0.74; b = 0.74; }
+    else if (fk > 0.25) { r = 0.62 + (1 - fk) * 0.24; g = 0.66 + (1 - fk) * 0.2; b = 0.66 + (1 - fk) * 0.22; } // dichter Wald (verschneiter Boden)
+    else if (avgH < 520 && forestMask(x, z) > 0.52) { r = 0.84; g = 0.85; b = 0.87; }
     else { r = 0.93; g = 0.91; b = 0.9; }
     out[0] = r * v; out[1] = g * v; out[2] = b * v;
   }
@@ -657,6 +664,9 @@ const World = (function () {
       if (h < LAKE + 2 || h > 540) continue;
       if (RIVER.ready && riverQuery(x, z) && distToRiver(x, z) < 60) continue;
       if (TRACK.ready) { const tq = trackQuery(x, z); if (tq && tq.d < 26) continue; }
+      { const sq = segQuery(x, z); if (sq && sq.d < sq.w + 9) continue; }
+      if (REFINERY.ready && Math.abs(x - REFINERY.x) < 800 && Math.abs(z - REFINERY.z) < 800) { const [lx, lz] = refLocal(x, z); if (Math.abs(lx) < 420 && Math.abs(lz) < 320) continue; }
+      if (nearSettle(x, z) < 230) continue;
       if (Q.ready && Math.abs(x - Q.x) < Q.r * 2.2 && Math.abs(z - Q.z) < Q.r * 2.2 && qe(x, z) < 1.25) continue;
       let ok = true;
       for (const ap of aps) if (ap.mimic !== 'illusion' && apDist(ap, x, z) < ap.fi + 120) { ok = false; break; }
@@ -675,7 +685,7 @@ const World = (function () {
     }
 
     // Hütte mit warmem Licht
-    if (hash2(cx, cz, 31) < 0.13) {
+    if (hash2(cx, cz, 31) < 0.06) {
       const x = x0 + (0.2 + hash2(cx, cz, 32) * 0.6) * CHUNK, z = z0 + (0.2 + hash2(cx, cz, 33) * 0.6) * CHUNK;
       const h = heightWith(x, z, aps);
       let ok = h > LAKE + 2 && h < 420;
@@ -719,36 +729,8 @@ const World = (function () {
         scene.add(w); chunk.extras.push(w);
       }
     }
-    // Kleine Ortschaft
-    if (hash2(cx, cz, 51) < 0.045) {
-      const vx = x0 + (0.3 + hash2(cx, cz, 52) * 0.4) * CHUNK, vz = z0 + (0.3 + hash2(cx, cz, 53) * 0.4) * CHUNK;
-      const vh = heightWith(vx, vz, aps);
-      let ok = vh > LAKE + 2 && vh < 380 && !(TRACK.ready && trackQuery(vx, vz) && trackQuery(vx, vz).d < 200) && distToRiver(vx, vz) > 200;
-      for (const ap of aps) if (ap.mimic !== 'illusion' && apDist(ap, vx, vz) < ap.fi + 300) ok = false;
-      if (ok) {
-        const vg = new THREE.Group(), n = 5 + Math.floor(hash2(cx, cz, 54) * 5);
-        for (let i = 0; i < n; i++) {
-          const a = i / n * 6.28 + hash2(cx, cz, 55 + i) * 0.6, r = 45 + hash2(cx, cz, 70 + i) * 90;
-          const x = vx + Math.cos(a) * r, z = vz + Math.sin(a) * r, h = heightWith(x, z, aps);
-          if (h < LAKE + 1) continue;
-          const hg = new THREE.Group(); hg.add(new THREE.Mesh(cabinGeo, cabinMat));
-          const w = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 0.4), glowMat); w.position.set(3, 4, 5.1); hg.add(w);
-          const w2 = w.clone(); w2.position.set(-3, 4, 5.1); hg.add(w2);
-          hg.scale.setScalar(0.8 + hash2(cx, cz, 90 + i) * 0.8); hg.position.set(x, h - 0.5, z); hg.rotation.y = -a + 1.57 + (hash2(cx, cz, 100 + i) - 0.5) * 0.5;
-          vg.add(hg);
-          const wg = Models.glowSprite(0xffb46a, 34); wg.position.set(x, h + 4, z); vg.add(wg);     // warmes Fensterlicht
-        }
-        const ch = new THREE.Group();
-        ch.add(new THREE.Mesh(new THREE.BoxGeometry(16, 12, 24), new THREE.MeshLambertMaterial({ color: 0x57504a, flatShading: true })));
-        const tw = new THREE.Mesh(new THREE.BoxGeometry(8, 28, 8), new THREE.MeshLambertMaterial({ color: 0x57504a, flatShading: true })); tw.position.set(0, 14, -10); ch.add(tw);
-        const sp = new THREE.Mesh(new THREE.ConeGeometry(7, 14, 4), new THREE.MeshLambertMaterial({ color: 0xe6edf3, flatShading: true })); sp.position.set(0, 35, -10); sp.rotation.y = Math.PI / 4; ch.add(sp);
-        const rf = new THREE.Mesh(new THREE.ConeGeometry(13, 7, 4), new THREE.MeshLambertMaterial({ color: 0xe6edf3, flatShading: true })); rf.position.set(0, 15.5, 2); rf.rotation.y = Math.PI / 4; ch.add(rf);
-        const cw = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 0.4), glowMat); cw.position.set(0, 6, 12.2); ch.add(cw);
-        ch.position.set(vx, vh - 0.5, vz); ch.rotation.y = hash2(cx, cz, 56) * 6.28; vg.add(ch);
-        const gl = Models.glowSprite(0xffb870, 230); gl.position.set(vx, vh + 18, vz); vg.add(gl);
-        scene.add(vg); chunk.extras.push(vg);
-      }
-    }
+    // Verschüttete Autobahn
+    { const hw = highwayChunk(cx, cz, aps); if (hw) { scene.add(hw); chunk.extras.push(hw); } }
     return chunk;
   }
   function disposeChunk(key) {
@@ -892,7 +874,7 @@ const World = (function () {
     const key = i + ',' + j; if (seaCache.has(key)) return seaCache.get(key);
     let c = null;
     const r = hash2(i, j, 301), x = (i + 0.15 + 0.7 * hash2(i, j, 302)) * SEA_S, z = (j + 0.15 + 0.7 * hash2(i, j, 303)) * SEA_S;
-    if (x - coastX(z) < -1100 && islandH(x, z) < -6.5 && Math.hypot(x - ISL[0].x, z - ISL[0].z) > ISL[0].r + 700 && Math.hypot(x - ISL[1].x, z - ISL[1].z) > 900 && Math.abs(x) < BORDER - 1500 && Math.abs(z) < BORDER - 1500 && Math.hypot(x - MEGA.x, z - MEGA.z) > 9500 && Math.hypot(x - PLATFORM.x, z - PLATFORM.z) > 800) {
+    if (x - coastX(z) < -1100 && islandH(x, z) < -6.5 && Math.hypot(x - ISL[0].x, z - ISL[0].z) > ISL[0].r + 700 && Math.hypot(x - ISL[1].x, z - ISL[1].z) > 900 && Math.abs(x) < BORDER - 1500 && Math.abs(z) < BORDER - 1500 && Math.hypot(x - MEGA.x, z - MEGA.z) > 9500 && Math.hypot(x - PLATFORM.x, z - PLATFORM.z) > 800 && POI.every((p) => Math.abs(p.x - x) > p.r + 400 || Math.abs(p.z - z) > p.r + 400)) {
       const ang = hash2(i, j, 304) * 6.283;
       if (r < 0.3) c = { kind: 'fish', x, z, ang, id: key };
       else if (r < 0.335) c = { kind: 'tanker', x, z, ang, id: key };
@@ -932,8 +914,17 @@ const World = (function () {
     const d = Math.hypot(x - PLATFORM.x, z - PLATFORM.z);
     return Math.max(1 - sstep(1500, 4800, d), 0.6 * regionK(B.storm, x, z), stormProfile(x, z));
   }
+  function waterKind(x, z) { if (x - coastX(z) < 0) return 'sea'; if (RIVER.ready) { const rq = riverQuery(x, z); if (rq && rq.d < rq.w + 8) return 'river'; } return 'lake'; }
+  function settleNear(x, z, r) { let b = null, bd = r; for (const S of SETTLE) { const d = Math.hypot(S.x - x, S.z - z); if (d < bd) { bd = d; b = S; } } return b; }
+  // Was wurde getroffen? Liefert den Grund für den Absturz oder null
+  function hitWhat(x, y, z) {
+    if (damHit(x, y, z)) return 'dam';
+    if (quarryHit(x, y, z)) return 'excavator';
+    if (refineryHit(x, y, z)) return 'refinery';
+    if (x - coastX(z) < -1000) { const p = poiHit(x, y, z); if (p) return p; }
+    return platformHit(x, y, z) ? 'platform' : null;
+  }
   function platformHit(x, y, z) {
-    if (damHit(x, y, z) || quarryHit(x, y, z)) return true;
     const lx = (x - PLATFORM.x) / PLAT_S, lz = (z - PLATFORM.z) / PLAT_S, ly = y / PLAT_S;
     if (Math.abs(lx) < 34 && Math.abs(lz) < 34 && ly < 62 && ly > -3) return true;
     if (Math.abs(lx) < 8 && lz > -2 && lz < 14 && ly < 125 && ly > -3) return true;
@@ -1003,14 +994,301 @@ const World = (function () {
     const gl = Models.glowSprite(0xffb870, 320); gl.position.set(T.x, heightWith(T.x, T.z, aps) + 30, T.z); g.add(gl);
     return g;
   }
+  /* ---------- Grafik: Siedlungen, Straßen, Autobahn, Fundorte ---------- */
+  let SM = null;
+  function sMats() {
+    if (SM) return SM;
+    const L = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    SM = {
+      walls: [0x5e4a3c, 0x6e5a4a, 0x4f5258, 0x7a5c48, 0x55483f, 0x6b6258].map(L), roof: L(0xe8eef3), snow: L(0xf2f5f8), wood: L(0x4a3a2e), dark: L(0x24262b),
+      metal: L(0x6a6e74), rust: L(0x6a4030), orange: L(0xd8692a), red: L(0x9a2a22), road: new THREE.MeshLambertMaterial({ color: 0x8d9096, flatShading: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      rut: new THREE.MeshLambertMaterial({ color: 0x6b6e75, flatShading: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+      tent: L(0x8a6a3a), tent2: L(0x6a7a5a), ice: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), bone: L(0xd8d2c4),
+      ghost: new THREE.MeshBasicMaterial({ color: 0x9fe8d8, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      smoke: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(200,200,205,0.9)'); g.addColorStop(1, 'rgba(200,200,205,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: 0x8e8e94, transparent: true, opacity: 0.4, depthWrite: false }); })()
+    };
+    return SM;
+  }
+  const bx = (w, h, d, m, x, y, z, ry) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x || 0, y || 0, z || 0); if (ry) o.rotation.y = ry; return o; };
+  function smokeColumn(g, x, y, z, n) {
+    const m = sMats(), puffs = [];
+    for (let i = 0; i < (n || 6); i++) { const sp = new THREE.Sprite(m.smoke.clone()); sp.position.set(x, y, z); sp.userData.p = i / (n || 6); g.add(sp); puffs.push(sp); }
+    const tick0 = g.userData.tick;
+    g.userData.smoke = (g.userData.smoke || []).concat([{ puffs, x, y, z }]);
+    if (!g.userData.smokeTick) {
+      g.userData.smokeTick = true;
+      g.userData.tick = (t) => {
+        if (tick0) tick0(t);
+        for (const s of g.userData.smoke) for (const p of s.puffs) { const k = (p.userData.p + t * 0.06) % 1; p.position.set(s.x + k * 9 + Math.sin(t + p.userData.p * 9) * 1.5, s.y + k * 34, s.z + k * 4); p.scale.setScalar(4 + k * 16); p.material.opacity = 0.38 * (1 - k) * Math.min(1, k * 6); }
+      };
+    }
+  }
+  function house(m, w, hh, d, wall, lit, rnd) {
+    const hg = new THREE.Group();
+    hg.add(bx(w, hh, d, wall, 0, hh / 2, 0));
+    const rf = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.76, 5.5, 4), m.roof); rf.rotation.y = Math.PI / 4; rf.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d)); rf.position.y = hh + 2.7; hg.add(rf);
+    hg.add(bx(w + 1.5, 1.6, 2.4, m.snow, 0, 0.8, d / 2 + 1.2));                       // Schneewehe vor der Tür
+    hg.add(bx(1.8, 2.8, 0.3, m.dark, -w * 0.25, 1.4, d / 2 + 0.05));                 // Tür
+    if (lit) { const win = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.6, 0.3), glowMat); win.position.set(w * 0.2, hh * 0.55, d / 2 + 0.08); hg.add(win); if (rnd > 0.4) { const w2 = win.clone(); w2.position.set(-w * 0.5 + 1.6, hh * 0.55, -d / 2 - 0.08); hg.add(w2); } }
+    else { const win = bx(1.7, 1.6, 0.3, m.dark, w * 0.2, hh * 0.55, d / 2 + 0.06); hg.add(win); }
+    const ch = bx(1.3, 4, 1.3, m.walls[2], w * 0.28, hh + 3.2, -d * 0.1); hg.add(ch); hg.userData.chim = [w * 0.28, hh + 5.4, -d * 0.1];
+    if (rnd > 0.55) hg.add(bx(3.2, 1.8, 1.4, m.wood, w / 2 + 1, 0.9, 0));                // Holzstapel
+    return hg;
+  }
+  function buildSettlement(S) {
+    const m = sMats(), g = new THREE.Group(), rnd = (k) => hash2(S.seed, k, 515), aps = airportsNear(S.x, S.z, FO_MAX + 600);
+    const H = (x, z) => heightWith(x, z, aps), ang = rnd(1) * 6.283, c = Math.cos(ang), sn = Math.sin(ang);
+    const W2 = (u, v) => [S.x + u * c + v * sn, S.z - u * sn + v * c];
+    const lights = [];
+    if (S.kind === 'buried') {
+      // Nur Dachfirste, Schornsteine und eine Kirchturmspitze schauen aus dem Schnee
+      const n = 5 + Math.floor(rnd(2) * 6);
+      for (let i = 0; i < n; i++) {
+        const u = (rnd(10 + i) - 0.5) * 220, v = (rnd(20 + i) - 0.5) * 160, [x, z] = W2(u, v), h = H(x, z);
+        const mound = new THREE.Mesh(new THREE.SphereGeometry(1, 7, 4, 0, 6.283, 0, Math.PI / 2), m.snow); mound.scale.set(11 + rnd(30 + i) * 6, 3.5 + rnd(40 + i) * 2, 9 + rnd(50 + i) * 4); mound.position.set(x, h - 0.4, z); mound.rotation.y = ang + rnd(60 + i); g.add(mound);
+        const ridge = new THREE.Mesh(new THREE.ConeGeometry(5.5, 2.4, 4), m.walls[(i + 2) % 6]); ridge.rotation.y = Math.PI / 4 + ang; ridge.scale.set(1.6, 1, 0.5); ridge.position.set(x, h + 3.6, z); g.add(ridge);
+        g.add(bx(1.2, 2.6 + rnd(70 + i) * 1.5, 1.2, m.walls[2], x + 2.5, h + 4.5, z));
+        if (S.survivors && i === 0) { lights.push([x + 2.5, h + 6.2, z]); smokeColumn(g, x + 2.5, h + 6, z, 6); const hole = bx(3.5, 0.5, 9, m.dark, x, h + 0.3, z + 6, ang); g.add(hole); }
+      }
+      const [x, z] = W2(60, -40), h = H(x, z);
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(4.5, 13, 4), m.roof); sp.rotation.y = Math.PI / 4; sp.position.set(x, h + 8, z); g.add(sp);
+      g.add(bx(6, 4, 6, m.walls[1], x, h + 1, z));
+      for (let k = 0; k < 6; k++) { const [px, pz] = W2(-200 + k * 60, 95), ph = H(px, pz); const p = bx(0.5, 3.5, 0.5, m.wood, px, ph + 1.5, pz); p.rotation.z = (rnd(80 + k) - 0.5) * 0.5; g.add(p); }   // Strommasten, fast versunken
+    } else if (S.kind === 'camp') {
+      for (let i = 0; i < 4; i++) {
+        const a = i * 1.6 + rnd(3), [x, z] = [S.x + Math.cos(a) * 18, S.z + Math.sin(a) * 18], h = H(x, z);
+        const t = new THREE.Mesh(new THREE.ConeGeometry(4.2, 5, 4), i % 2 ? m.tent : m.tent2); t.position.set(x, h + 2.4, z); t.rotation.y = a; t.scale.set(1, 1, 1.6); g.add(t);
+      }
+      const h0 = H(S.x, S.z); g.add(bx(2.2, 0.6, 2.2, m.dark, S.x, h0 + 0.3, S.z)); lights.push([S.x, h0 + 2, S.z]); smokeColumn(g, S.x, h0 + 2, S.z, 5);
+      const [vx, vz] = W2(30, 12), vh = H(vx, vz); const cat = new THREE.Group(); cat.add(bx(4, 2.2, 7, m.orange, 0, 2.4, 0), bx(3.4, 1.8, 3, m.dark, 0, 4.4, -1), bx(1.2, 1.4, 8, m.dark, -2, 0.7, 0), bx(1.2, 1.4, 8, m.dark, 2, 0.7, 0)); cat.position.set(vx, vh, vz); cat.rotation.y = ang; g.add(cat);
+      const [ax, az] = W2(-24, 4), ah = H(ax, az); g.add(bx(0.3, 12, 0.3, m.metal, ax, ah + 6, az)); const bl = Models.glowSprite(0xff3a2a, 10); bl.position.set(ax, ah + 12.4, az); g.add(bl); g.userData.blink = bl;
+    } else {
+      const n = S.kind === 'village' ? 8 + Math.floor(rnd(2) * 6) : 3 + Math.floor(rnd(2) * 3);
+      let smokes = 0;
+      for (let i = 0; i < n; i++) {
+        const side = i % 2 ? 1 : -1, u = -n * 13 + i * 26 + (rnd(10 + i) - 0.5) * 12, v = side * (20 + rnd(30 + i) * 22);
+        const [x, z] = W2(u, v), h = H(x, z); if (h < LAKE + 1) continue;
+        const lit = rnd(40 + i) < 0.75, hg = house(m, 9 + rnd(50 + i) * 6, 5.5 + rnd(60 + i) * 4, 8 + rnd(70 + i) * 4, m.walls[i % 6], lit, rnd(80 + i));
+        hg.position.set(x, h - 0.4, z); hg.rotation.y = ang + (side > 0 ? Math.PI : 0) + (rnd(90 + i) - 0.5) * 0.25; g.add(hg);
+        if (lit && smokes < 4 && rnd(100 + i) < 0.6) { const ch = new THREE.Vector3(...hg.userData.chim).applyEuler(hg.rotation).add(hg.position); smokeColumn(g, ch.x, ch.y, ch.z, 5); smokes++; }
+        if (lit && i % 3 === 0) lights.push([x, h + 5, z]);
+      }
+      // Gasse (geräumt) und Laternen
+      for (let u = -n * 13 - 10; u <= n * 13 + 10; u += 14) { const [x, z] = W2(u, 0), h = meshHeight(x, z); const r = bx(15, 0.25, 6, m.road, x, h + 0.15, z, ang + Math.PI / 2); g.add(r); }
+      for (let u = -n * 13; u <= n * 13; u += 48) { const [x, z] = W2(u, 6), h = H(x, z); g.add(bx(0.4, 6, 0.4, m.metal, x, h + 3, z)); const l = Models.glowSprite(0xffd090, 14); l.position.set(x, h + 6.3, z); g.add(l); }
+      if (S.kind === 'village') {
+        const [x, z] = W2(-n * 13 - 40, 0), h = H(x, z), hall = new THREE.Group();
+        hall.add(bx(14, 9, 22, m.walls[1], 0, 4.5, 0));
+        const rf = new THREE.Mesh(new THREE.ConeGeometry(12, 6, 4), m.roof); rf.rotation.y = Math.PI / 4; rf.scale.set(0.75, 1, 1.25); rf.position.y = 12; hall.add(rf);
+        hall.add(bx(6, 22, 6, m.walls[1], 0, 11, -9)); const sp = new THREE.Mesh(new THREE.ConeGeometry(5, 12, 4), m.roof); sp.rotation.y = Math.PI / 4; sp.position.set(0, 28, -9); hall.add(sp);
+        const cw = new THREE.Mesh(new THREE.BoxGeometry(2.6, 4.2, 0.3), glowMat); cw.position.set(0, 4.5, 11.1); hall.add(cw);
+        hall.position.set(x, h - 0.4, z); hall.rotation.y = ang + Math.PI / 2; g.add(hall);
+        // Funkmast mit rotem Blinklicht: das einzige, was noch nach draußen spricht
+        const [mx, mz] = W2(n * 13 + 30, -30), mh = H(mx, mz); g.add(bx(0.6, 26, 0.6, m.metal, mx, mh + 13, mz)); for (const k of [-1, 1]) { const st = bx(0.12, 28, 0.12, m.dark, mx + k * 5, mh + 12, mz); st.rotation.z = -k * 0.19; g.add(st); }
+        const bl = Models.glowSprite(0xff3a2a, 12); bl.position.set(mx, mh + 26.5, mz); g.add(bl); g.userData.blink = bl;
+      }
+    }
+    // Abwurfzone: oranges Kreuz und Feuertonnen
+    if (S.kind !== 'buried' || S.survivors) {
+      const d = S.dz, h = meshHeight(d.x, d.z);
+      g.add(bx(26, 0.3, 4, m.orange, d.x, h + 0.25, d.z, ang), bx(4, 0.3, 26, m.orange, d.x, h + 0.25, d.z, ang));
+      for (const [u, v] of [[-22, -22], [22, -22], [-22, 22], [22, 22]]) { const x = d.x + u * c + v * sn, z = d.z - u * sn + v * c, hh = meshHeight(x, z); g.add(bx(1.2, 1.8, 1.2, m.rust, x, hh + 0.9, z)); const f = Models.glowSprite(0xff8a3a, 9); f.position.set(x, hh + 2.6, z); f.userData.fire = true; g.add(f); }
+    }
+    for (const L of lights) { const gl = Models.glowSprite(0xffb46a, S.kind === 'village' ? 60 : 36); gl.position.set(L[0], L[1], L[2]); g.add(gl); }
+    if (S.kind !== 'buried' || S.survivors) { const big = Models.glowSprite(0xffb870, S.kind === 'village' ? 260 : S.kind === 'buried' ? 70 : 150); big.position.set(S.x, H(S.x, S.z) + 22, S.z); g.add(big); }
+    const t0 = g.userData.tick;
+    g.userData.tick = (t) => { if (t0) t0(t); if (g.userData.blink) g.userData.blink.visible = (t % 2.4) < 0.25; };
+    return g;
+  }
+  function buildRoad(R) {
+    const m = sMats(), g = new THREE.Group(), P = R.pts, pos = [], idx = [], W = 3.4;
+    for (let i = 0; i < P.length; i++) {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      const nx = -tz, nz = tx;
+      for (const sd of [1, -1]) { const x = P[i][0] + nx * W * sd, z = P[i][1] + nz * W * sd; pos.push(x, meshHeight(x, z) + 0.35, z); }
+      if (i % 3 === 0) for (const sd of [1, -1]) { const x = P[i][0] + nx * (W + 2.2) * sd, z = P[i][1] + nz * (W + 2.2) * sd, h = meshHeight(x, z); const p = bx(0.18, 1.6, 0.18, m.dark, x, h + 0.8, z); g.add(p); const t = bx(0.2, 0.35, 0.2, m.orange, x, h + 1.7, z); g.add(t); }
+    }
+    for (let i = 0; i < P.length - 1; i++) { const a = 2 * i, b = 2 * i + 1, c2 = 2 * i + 2, d = 2 * i + 3; idx.push(a, c2, b, b, c2, d); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, m.road); mesh.frustumCulled = false; g.add(mesh);
+    return g;
+  }
+  // Verschüttete Autobahn: Leitpfosten, Laternen, eingeschneite Autos, Schilderbrücken – je Kachel zusammengeführt
+  function highwayChunk(cx, cz, aps) {
+    const parts = [], key = cx + ',' + cz, M4 = THREE.Matrix4;
+    const put = (geo, x, y, z, ry, rz, col) => { const mt = new M4().makeRotationY(ry || 0); if (rz) mt.multiply(new M4().makeRotationZ(rz)); mt.setPosition(x, y, z); parts.push({ geo, matrix: mt, color: col }); };
+    const lights = [];
+    for (const Hw of HWYS) {
+      const l = Hw.buckets.get(key); if (!l) continue;
+      for (const i of l) {
+        const p = Hw.pts[i], c = Math.cos(p.yaw), sn = Math.sin(p.yaw), rx = c, rz = -sn;   // rechts quer zur Fahrbahn
+        const at = (s) => { const x = p.x + rx * s, z = p.z + rz * s; return [x, heightWith(x, z, aps), z]; };
+        for (const s of [-10, 10]) { const [x, y, z] = at(s); put(new THREE.BoxGeometry(0.16, 1.0, 0.16), x, y + 0.4, z, p.yaw, 0, [0.12, 0.12, 0.13]); put(new THREE.BoxGeometry(0.18, 0.2, 0.18), x, y + 1.0, z, p.yaw, 0, [0.85, 0.42, 0.16]); }
+        if (i % 2 === 0) { const [x, y, z] = at(0.5); put(new THREE.BoxGeometry(0.2, 0.45, 40), x, y + 0.15, z, p.yaw, 0, [0.45, 0.47, 0.5]); }   // Mittelleitplanke, fast begraben
+        if (i % 4 === 0) {
+          const [x, y, z] = at(12.5), tilt = (hash2(i, 5, 81) - 0.5) * (hash2(i, 6, 81) < 0.35 ? 0.9 : 0.12);
+          put(new THREE.BoxGeometry(0.35, 11, 0.35), x, y + 5, z, p.yaw, tilt, [0.33, 0.34, 0.36]);
+          put(new THREE.BoxGeometry(3.2, 0.3, 0.4), x - rx * 1.5, y + 10.4, z - rz * 1.5, p.yaw, 0, [0.33, 0.34, 0.36]);
+        }
+        const hc = hash2(i, Hw.name.length, 83);
+        if (hc < 0.2) {   // Auto unter dem Schnee
+          const s = (hash2(i, 7, 83) - 0.5) * 14, [x, y, z] = at(s), ry = p.yaw + (hash2(i, 8, 83) - 0.5) * 0.6, big = hc < 0.04;
+          const cols = [[0.42, 0.16, 0.14], [0.2, 0.26, 0.36], [0.5, 0.48, 0.42], [0.22, 0.3, 0.24], [0.15, 0.15, 0.16]];
+          const col = cols[Math.floor(hash2(i, 9, 83) * cols.length)];
+          if (big) { put(new THREE.BoxGeometry(3, 3.2, 14), x, y + 0.9, z, ry, 0.08, [0.55, 0.55, 0.57]); put(new THREE.BoxGeometry(3.4, 1.2, 15), x, y + 0.1, z, ry, 0, [0.94, 0.95, 0.97]); put(new THREE.BoxGeometry(2.8, 2.6, 3), x + Math.sin(ry) * -8.6, y + 0.6, z + Math.cos(ry) * -8.6, ry, 0, col); }
+          else { put(new THREE.BoxGeometry(1.8, 0.7, 3.8), x, y + 0.45, z, ry, 0, col); put(new THREE.BoxGeometry(1.6, 0.45, 2), x, y + 0.95, z, ry, 0, [0.08, 0.09, 0.1]); put(new THREE.BoxGeometry(1.7, 0.25, 2.1), x, y + 1.2, z, ry, 0, [0.94, 0.95, 0.97]); put(new THREE.BoxGeometry(2.8, 0.9, 5), x, y + 0.1, z, ry, 0, [0.93, 0.94, 0.96]); }
+          if (hash2(i, 10, 83) < 0.12) lights.push([x + Math.sin(ry) * 2, y + 0.7, z + Math.cos(ry) * 2]);   // ein Rücklicht brennt noch
+        }
+        if (i % 110 === 55) {   // Schilderbrücke
+          const [x1, y1, z1] = at(-13), [x2, y2, z2] = at(13), top = Math.max(y1, y2) + 8;
+          put(new THREE.BoxGeometry(0.6, top - y1, 0.6), x1, (top + y1) / 2, z1, p.yaw, 0, [0.35, 0.36, 0.38]);
+          put(new THREE.BoxGeometry(0.6, top - y2, 0.6), x2, (top + y2) / 2, z2, p.yaw, 0, [0.35, 0.36, 0.38]);
+          put(new THREE.BoxGeometry(27, 0.6, 0.6), (x1 + x2) / 2, top, (z1 + z2) / 2, p.yaw + Math.PI / 2 - Math.PI / 2, 0, [0.35, 0.36, 0.38]);
+          put(new THREE.BoxGeometry(9, 3.6, 0.25), (x1 + x2) / 2 + rx * 4, top - 1.6, (z1 + z2) / 2 + rz * 4, p.yaw, 0, [0.14, 0.33, 0.22]);
+          put(new THREE.BoxGeometry(9.2, 0.5, 0.6), (x1 + x2) / 2 + rx * 4, top + 0.55, (z1 + z2) / 2 + rz * 4, p.yaw, 0, [0.95, 0.96, 0.98]);
+        }
+      }
+    }
+    if (!parts.length) return null;
+    const g = new THREE.Group(), mesh = new THREE.Mesh(mergeColored(parts), cabinMat); g.add(mesh);
+    for (const L of lights) { const s = Models.glowSprite(0xff2a1a, 6); s.position.set(L[0], L[1], L[2]); g.add(s); }
+    return g;
+  }
+  /* ---------- Fundorte im Meer ---------- */
+  function icebergGeo(p) {
+    const r = p.r, ht = p.ht, seg = p.kind === 'shelf' ? 14 : 9;
+    let geo;
+    if (p.kind === 'shelf' || !p.pin) { geo = new THREE.CylinderGeometry(r * 0.94, r, ht * 1.6, seg, 2); geo.translate(0, ht * 0.2, 0); }
+    else { geo = new THREE.IcosahedronGeometry(1, 1); geo.scale(r, ht * 1.25, r * 0.8); geo.translate(0, ht * 0.25, 0); }
+    geo = geo.toNonIndexed();
+    const a = geo.attributes.position.array, cl = [];
+    const jit = (x, z, k) => hash2(Math.round(x * 3) + p.seed, Math.round(z * 3), k) - 0.5;
+    for (let i = 0; i < a.length; i += 3) {
+      const x = a[i], y = a[i + 1], z = a[i + 2], rr = Math.hypot(x, z);
+      if (rr > 1) { const f = 1 + jit(x, z, 1) * 0.28; a[i] = x * f; a[i + 2] = z * f; }
+      if (y > ht * 0.5) a[i + 1] = y + jit(x, z, 2) * ht * (p.kind === 'shelf' ? 0.05 : 0.35);
+      if (p.pin && p.kind === 'berg' && y > ht * 0.6 && jit(x, z, 5) > 0.15) a[i + 1] += ht * 0.7;   // Zacken
+    }
+    geo.computeVertexNormals();
+    const n = geo.attributes.normal.array;
+    for (let i = 0; i < a.length; i += 9) {
+      const ny = (n[i + 1] + n[i + 4] + n[i + 7]) / 3, my = (a[i + 1] + a[i + 4] + a[i + 7]) / 3;
+      let col = ny > 0.55 ? [1, 1, 1] : my < 2 ? [0.4, 0.72, 0.84] : [0.8 + ny * 0.15, 0.9 + ny * 0.08, 0.98];
+      for (let k = 0; k < 3; k++) cl.push(col[0], col[1], col[2]);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
+    return geo;
+  }
+  function shipHull(L, Wd, Hh, m) {
+    const g = new THREE.Group();
+    g.add(bx(Wd, Hh, L * 0.8, m, 0, Hh / 2, 0));
+    const bow = new THREE.Mesh(new THREE.CylinderGeometry(0.01, Wd * 0.5, L * 0.2, 4, 1), m); bow.rotation.x = -Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, Hh / Wd * 1.4); bow.position.set(0, Hh / 2, -L * 0.5); g.add(bow);
+    return g;
+  }
+  function buildPOI(p) {
+    const m = sMats(), g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = p.ang;
+    const W = WATER_Y;
+    if (p.kind === 'berg' || p.kind === 'shelf') {
+      g.add(new THREE.Mesh(icebergGeo(p), m.ice));
+      if (p.kind === 'shelf') {
+        const top = W + p.ht * 1.0;
+        if (p.top === 'station') {
+          for (let i = 0; i < 4; i++) { const hut = bx(14, 6, 9, i % 2 ? m.red : m.orange, -60 + i * 26, top + 3, (i % 2) * 18); g.add(hut); g.add(bx(14.5, 0.8, 9.5, m.snow, -60 + i * 26, top + 6.3, (i % 2) * 18)); }
+          g.add(bx(0.5, 30, 0.5, m.metal, 50, top + 15, -10)); const dish = new THREE.Mesh(new THREE.SphereGeometry(5, 8, 4, 0, 6.28, 0, 1.1), m.metal); dish.rotation.x = 1.9; dish.position.set(70, top + 5, 10); g.add(dish);
+          const w = new THREE.Mesh(new THREE.BoxGeometry(2, 1.6, 0.3), glowMat); w.position.set(-34, top + 3.5, 4.6); g.add(w); const gl = Models.glowSprite(0xffb46a, 40); gl.position.set(-34, top + 5, 8); g.add(gl);
+          const bl = Models.glowSprite(0xff3a2a, 10); bl.position.set(50, top + 30.5, -10); g.add(bl); g.userData.blink = bl;
+        } else if (p.top === 'whale') {
+          for (let i = 0; i < 16; i++) { const rib = new THREE.Mesh(new THREE.TorusGeometry(7 - Math.abs(i - 6) * 0.35, 0.5, 4, 10, Math.PI), m.bone); rib.position.set(0, top, -40 + i * 4.5); rib.rotation.y = Math.PI / 2; rib.rotation.z = 0; g.add(rib); }
+          g.add(bx(1.2, 1.2, 80, m.bone, 0, top + 0.8, -6)); const sk = bx(9, 5, 14, m.bone, 0, top + 2.5, -52); g.add(sk);
+        } else { const w = Models.buildWreck(p.seed); w.position.set(30, top, 20); w.scale.setScalar(1.3); g.add(w); }
+      }
+    } else if (p.kind === 'wreck' || p.kind === 'frozen' || p.kind === 'sub') {
+      const sub = p.kind === 'sub', L = sub ? 90 : 110, hull = sub ? new THREE.Group() : shipHull(L, 18, 14, p.kind === 'frozen' ? m.walls[2] : m.rust);
+      if (sub) { const c = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, L, 10), m.dark); c.rotation.x = Math.PI / 2; c.position.y = 1; hull.add(c); hull.add(bx(4, 9, 12, m.dark, 0, 7, -6), bx(0.4, 6, 0.4, m.metal, 0, 14, -8), bx(4.2, 0.4, 12.2, m.snow, 0, 11.7, -6)); }
+      else {
+        hull.add(bx(14, 10, 22, m.walls[3], 0, 19, 30), bx(14.2, 0.6, 22.2, m.snow, 0, 24.3, 30));
+        for (let k = 0; k < 4; k++) hull.add(bx(0.3, 1.4, 2.2, m.dark, 7.1, 20, 22 + k * 5));
+        const mast = bx(0.8, 24, 0.8, m.metal, 0, 26, -20); mast.rotation.z = p.kind === 'wreck' ? 0.5 : 0; hull.add(mast);
+        hull.add(bx(17, 0.5, L * 0.78, m.snow, 0, 14.2, 0));
+      }
+      if (p.kind === 'wreck') { hull.rotation.set(0.12, 0, 0.3); hull.position.y = W - 9; }
+      else if (sub) { hull.rotation.set(-0.05, 0, 0.06); hull.position.y = W - 3; }
+      else { hull.position.y = W - 6; hull.rotation.z = 0.05; }
+      g.add(hull);
+      if (p.kind === 'frozen') for (let k = 0; k < 26; k++) { const a = hash2(k, p.seed, 3) * 6.283, r = 40 + hash2(k, p.seed, 4) * (p.r - 60), fl = new THREE.Mesh(new THREE.CylinderGeometry(14 + hash2(k, 1, p.seed) * 30, 16 + hash2(k, 2, p.seed) * 30, 2.4, 5 + (k % 3)), m.snow); fl.position.set(Math.cos(a) * r, W + 0.6, Math.sin(a) * r); fl.rotation.y = a; g.add(fl); }
+    } else if (p.kind === 'ghost') {
+      const s = new THREE.Group(); s.add(shipHull(70, 14, 9, m.ghost));
+      for (const z of [-18, 4, 24]) { s.add(bx(0.6, 34, 0.6, m.ghost, 0, 26, z)); for (const y of [20, 32]) { const sail = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), m.ghost); sail.position.set(0, y, z + 0.5); s.add(sail); } }
+      const lan = Models.glowSprite(0x9fe8d8, 30); lan.position.set(0, 14, 32); s.add(lan);
+      s.position.y = W - 2; g.add(s); g.userData.ghost = s;
+    } else if (p.kind === 'bell') {
+      g.add(bx(9, 40, 9, m.walls[1], 0, W + 4, 0)); const sp = new THREE.Mesh(new THREE.ConeGeometry(7, 18, 4), m.roof); sp.rotation.y = Math.PI / 4; sp.position.set(0, W + 33, 0); g.add(sp);
+      for (const [x, z] of [[4.6, 0], [-4.6, 0], [0, 4.6], [0, -4.6]]) g.add(bx(x ? 0.3 : 3, 5, x ? 3 : 0.3, m.dark, x, W + 20, z));
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.8, 2.4, 8), new THREE.MeshLambertMaterial({ color: 0x9a7a3a, flatShading: true })); bell.position.set(0, W + 19.5, 0); g.add(bell); g.userData.bell = bell;
+      for (let k = 0; k < 5; k++) { const r = bx(8 + k * 2, 1.5, 3, m.walls[(k + 2) % 6], (hash2(k, 1, 7) - 0.5) * 80, W - 0.4, (hash2(k, 2, 7) - 0.5) * 80, hash2(k, 3, 7) * 3); g.add(r); }   // Dachkanten unter der Oberfläche
+    } else if (p.kind === 'raft') {
+      g.add(bx(6, 0.8, 4, m.wood, 0, W + 0.2, 0));
+      for (const [x, z] of [[-2.4, -1.5], [2.4, -1.5], [-2.4, 1.5], [2.4, 1.5]]) { g.add(bx(0.2, 1.4, 0.2, m.wood, x, W + 1.2, z)); const l = Models.glowSprite(0xffc070, 7); l.position.set(x, W + 2.1, z); g.add(l); }
+      g.userData.bob = true;
+    } else if (p.kind === 'buoy') {
+      const b = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4.5, 6), m.red); b.position.y = W + 1.6; g.add(b); g.add(bx(0.2, 2.5, 0.2, m.metal, 0, W + 5, 0));
+      const l = Models.glowSprite(0x7ae0ff, 9); l.position.y = W + 6.6; g.add(l); g.userData.blink = l; g.userData.bob = true;
+    }
+    g.userData.tick = (t, px, pz) => {
+      if (g.userData.blink) g.userData.blink.visible = ((t + p.seed % 5) % 3) < 0.3;
+      if (g.userData.bob) { g.position.y = Math.sin(t * 0.9 + p.seed) * 0.5; g.rotation.z = Math.sin(t * 0.7 + p.seed) * 0.05; }
+      if (g.userData.ghost) {   // zieht langsam einen Kreis, verblasst, wenn man ihm zu nahe kommt
+        const s = g.userData.ghost, a = t * 0.012 + p.seed; s.position.x = Math.cos(a) * 300; s.position.z = Math.sin(a) * 300; s.rotation.y = -a;
+        const wx = g.position.x + s.position.x, wz = g.position.z + s.position.z, d = Math.hypot(px - wx, pz - wz);
+        m.ghost.opacity = 0.32 * Math.min(1, Math.max(0, (d - 450) / 900)) * (0.75 + 0.25 * Math.sin(t * 1.7));
+        s.visible = m.ghost.opacity > 0.01;
+      }
+    };
+    return g;
+  }
+  // Was wurde getroffen? (für Kollision und Todesursache)
+  function poiHit(x, y, z) {
+    for (const p of POI) {
+      if (Math.abs(x - p.x) > p.r + 160 || Math.abs(z - p.z) > p.r + 160) continue;
+      const dx = x - p.x, dz = z - p.z, c = Math.cos(p.ang), sn = Math.sin(p.ang), lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+      if (p.kind === 'berg' || p.kind === 'shelf') {
+        const top = WATER_Y + (p.kind === 'shelf' || !p.pin ? p.ht * 1.0 : p.ht * 1.4), d = Math.hypot(dx, dz);
+        if (y > top + 2) continue;
+        const rr = p.kind === 'shelf' || !p.pin ? p.r * 1.05 : p.r * (1 - Math.max(0, y - WATER_Y) / (p.ht * 1.5)) * 1.1;
+        if (d < rr) return 'iceberg';
+        if (p.kind === 'shelf' && p.top === 'station' && Math.abs(lx + 20) < 60 && Math.abs(lz - 9) < 18 && y < top + 7) return 'iceberg';
+      } else if (p.kind === 'wreck' || p.kind === 'frozen') {
+        if (Math.abs(lx) < 11 && Math.abs(lz) < 62 && y < WATER_Y + (p.kind === 'wreck' ? 22 : 30)) return 'wreck';
+      } else if (p.kind === 'sub') { if (Math.abs(lx) < 6 && Math.abs(lz) < 46 && y < WATER_Y + 14) return 'wreck'; }
+      else if (p.kind === 'bell') { if (Math.abs(lx) < 6 && Math.abs(lz) < 6 && y < WATER_Y + 42) return 'bell'; }
+    }
+    return null;
+  }
+  function refineryHit(x, y, z) {
+    if (!REFINERY.ready || Math.abs(x - REFINERY.x) > 900 || Math.abs(z - REFINERY.z) > 900 || y > REFINERY.h + 130) return false;
+    const [lx, lz] = refLocal(x, z), yy = y - REFINERY.h;
+    return Models.refineryHit ? Models.refineryHit(lx, yy, lz) : false;
+  }
+  let FIXED = null;
+  function fixedList() {
+    if (FIXED) return FIXED;
+    FIXED = [];
+    SETTLE.forEach((S, i) => FIXED.push({ id: 'set' + i, x: S.x, z: S.z, r: S.kind === 'buried' && !S.survivors ? 4500 : 7500, mk: () => buildSettlement(S) }));
+    ROADS.forEach((Rd, i) => FIXED.push({ id: 'road' + i, x: Rd.x, z: Rd.z, r: 3200 + Rd.len / 2, mk: () => buildRoad(Rd) }));
+    if (REFINERY.ready) FIXED.push({ id: 'refinery', x: REFINERY.x, z: REFINERY.z, r: 14000, mk: () => { const g = Models.buildRefinery(); g.position.set(REFINERY.x, REFINERY.h, REFINERY.z); g.rotation.y = REFINERY.ang; return g; } });
+    POI.forEach((P, i) => FIXED.push({ id: 'poi' + i, x: P.x, z: P.z, r: P.kind === 'berg' || P.kind === 'shelf' ? 6500 + P.r * 4 : P.kind === 'buoy' || P.kind === 'raft' ? 4000 : 6000, mk: () => buildPOI(P) }));
+    return FIXED;
+  }
   function updateFixed(px, pz, t) {
     const items = [{ id: 'lh', x: LIGHTHOUSE.x, z: LIGHTHOUSE.z, r: 9000, mk: () => { const g = Models.buildLighthouse(); g.position.set(LIGHTHOUSE.x, LIGHTHOUSE.h - 1, LIGHTHOUSE.z); return g; } }]
-      .concat(TOWNS.map((T, i) => ({ id: 'town' + i, x: T.x, z: T.z, r: 6000, mk: () => buildTown(T) })));
+      .concat(TOWNS.map((T, i) => ({ id: 'town' + i, x: T.x, z: T.z, r: 6000, mk: () => buildTown(T) })))
+      .concat(fixedList());
+    let n = 0;
     for (const it of items) {
       const d = Math.hypot(px - it.x, pz - it.z), g = fixedG.get(it.id);
-      if (d < it.r && !g) { const ng = it.mk(); scene.add(ng); fixedG.set(it.id, ng); }
+      if (d < it.r && !g) { if (n++ > 1 && fixedG.size) continue; const ng = it.mk(); scene.add(ng); fixedG.set(it.id, ng); }   // höchstens zwei neue pro Bild
       else if (d >= it.r + 400 && g) { scene.remove(g); fixedG.delete(it.id); }
-      else if (g && g.userData.tick) g.userData.tick(t);
+      else if (g && g.userData.tick) g.userData.tick(t, px, pz);
     }
   }
   function buildRiverMesh() {
@@ -1025,6 +1303,179 @@ const World = (function () {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color: 0x3b84a4, specular: 0xb8dcf0, shininess: 80, flatShading: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     mesh.frustumCulled = false; scene.add(mesh);
+  }
+  /* ---------- Siedlungen, Straßen, verschüttete Autobahnen, Raffinerie, Fundorte im Meer ---------- */
+  const SETTLE = [], ROADS = [], HWYS = [], REFINERY = { x: 0, z: 0, h: 0, ang: 0, ready: false }, POI = [];
+  const NAMES = ['Birchholm', 'Kettle Hollow', 'Lowmarsh', 'Saltmere', 'Tallowby', 'Wickham Rise', 'Quietwater', 'Fenwick', 'Ashby Cross', 'Hearthmoor', 'Elderwick', 'Lantern Row', 'Mossgate', 'Stonebridge', 'Little Harrow', 'Coldbrook', 'Windle', 'Thornby', 'Brindle', 'Candlewood', 'Oakshot', 'Greywater', 'Rookhill', 'Sallowfield', 'Kestrel End', 'Pennick', 'Hollin', 'Dunmere', 'Marrow Lane', 'Pike Hollow', 'Bellwether', 'Snowbury', 'Haverlow', 'Tamsin Green', 'Ivyford', 'Cobble End', 'Wrenfield', 'Old Kiln', 'Hatchet Bay', 'Merrow', 'Ember Hill', 'Ludd', 'Fallowmere', 'Copperbeck', 'Nettlecombe', 'Whistle Down', 'Hobb\'s Rest', 'Underlee', 'Gannet Row', 'Starling Hill', 'Moth Lane', 'Ottery', 'Sorrow\'s Ford', 'Brackenridge', 'Holloway', 'Kindle', 'Mead End', 'Bramblecot', 'Ferrow', 'Lark Rise', 'Tinder Hollow', 'Pallet Green', 'Gorse End', 'Holm', 'Weyford', 'Quill', 'Blackthorn', 'Selby Cross', 'Ruth\'s Landing', 'Mallow', 'Corrie', 'Long Ash', 'Hearne', 'Fennick Bay', 'Dove Cottages', 'Patience', 'Little Ease', 'Wending', 'Sparrowgate', 'Lockley'];
+  // Liniensegmente in einem Raster, für Abstandsabfragen (Straßen, Autobahnen)
+  const SEG_C = 200, segGrid = new Map();
+  function segAdd(ax, az, bx, bz, type, w) {
+    const x0 = Math.floor((Math.min(ax, bx) - 40) / SEG_C), x1 = Math.floor((Math.max(ax, bx) + 40) / SEG_C), z0 = Math.floor((Math.min(az, bz) - 40) / SEG_C), z1 = Math.floor((Math.max(az, bz) + 40) / SEG_C);
+    const s = [ax, az, bx, bz, type, w];
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = i * 100003 + j; let l = segGrid.get(k); if (!l) { l = []; segGrid.set(k, l); } l.push(s); }
+  }
+  const setGrid = new Map();
+  function nearSettle(x, z) {
+    if (!setGrid.size) SETTLE.forEach((S) => { const k = Math.floor(S.x / 2000) * 100003 + Math.floor(S.z / 2000); let l = setGrid.get(k); if (!l) { l = []; setGrid.set(k, l); } l.push(S); });
+    let bd = 1e9; const ci = Math.floor(x / 2000), cj = Math.floor(z / 2000);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = setGrid.get((ci + i) * 100003 + cj + j); if (l) for (const S of l) bd = Math.min(bd, Math.hypot(S.x - x, S.z - z), Math.hypot(S.dz.x - x, S.dz.z - z) + 100); }
+    return bd;
+  }
+  function segQuery(x, z) {
+    const l = segGrid.get(Math.floor(x / SEG_C) * 100003 + Math.floor(z / SEG_C)); if (!l) return null;
+    let bd = 1e9, bs = null;
+    for (const s of l) { const dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1; let t = ((x - s[0]) * dx + (z - s[1]) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = s[0] + dx * t - x, ez = s[1] + dz * t - z, d = ex * ex + ez * ez; if (d < bd) { bd = d; bs = s; } }
+    return bs ? { d: Math.sqrt(bd), type: bs[4], w: bs[5] } : null;
+  }
+  const chaikin = (P, n) => { for (let it = 0; it < n; it++) { const o = [P[0]]; for (let i = 0; i < P.length - 1; i++) { const p0 = P[i], p1 = P[i + 1]; o.push([p0[0] * 0.75 + p1[0] * 0.25, p0[1] * 0.75 + p1[1] * 0.25], [p0[0] * 0.25 + p1[0] * 0.75, p0[1] * 0.25 + p1[1] * 0.75]); } o.push(P[P.length - 1]); P = o; } return P; };
+  function resample(P, step) {
+    const pts = [P[0]]; let carry = 0;
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue;
+      let d = step - carry; while (d <= L) { pts.push([a[0] + (b[0] - a[0]) * d / L, a[1] + (b[1] - a[1]) * d / L]); d += step; }
+      carry = L - (d - step);
+    }
+    pts.push(P[P.length - 1]); return pts;
+  }
+  function slopeH(x, z, r) { const h = heightAt(x, z); return Math.max(Math.abs(heightAt(x + r, z) - h), Math.abs(heightAt(x - r, z) - h), Math.abs(heightAt(x, z + r) - h), Math.abs(heightAt(x, z - r) - h)); }
+  function siteOK(x, z, minSep) {
+    if (x - coastX(z) < 450 || Math.abs(x) > BORDER - 1500 || Math.abs(z) > BORDER - 1500) return null;
+    const h = heightAt(x, z); if (h < LAKE + 3 || h > 470) return null;
+    const s = slopeH(x, z, 70); if (s > 15) return null;
+    if (RIVER.ready && distToRiver(x, z) < 260) return null;
+    if (TRACK.ready) { const tq = trackQuery(x, z); if (tq && tq.d < 220) return null; }
+    if (Q.ready && Math.hypot(x - Q.x, z - Q.z) < 6800) return null;
+    for (const ap of AIRPORTS) if (apDist(ap, x, z) < ap.fo + 350) return null;
+    for (const o of SETTLE) if (Math.hypot(o.x - x, o.z - z) < minSep) return null;
+    if (REFINERY.ready && Math.hypot(x - REFINERY.x, z - REFINERY.z) < 2600) return null;
+    return { h, s };
+  }
+  function planRefinery() {
+    PLATFORM.x = coastX(PLATFORM.z) - 3300;
+    const LW = AIRPORTS.find((a) => a.name === 'Lastwell');
+    let best = null;
+    for (let t = 0; t < 160; t++) {
+      const z = LW.z - 4000 + hash2(t, 1, 3131) * 8000, x = coastX(z) + 600 + hash2(t, 2, 3131) * Math.max(600, LW.x - coastX(z) - 600);
+      let ok = true; for (const ap of AIRPORTS) if (apDist(ap, x, z) < ap.fo + 500) ok = false; if (!ok) continue;
+      if (TRACK.ready) { const tq = trackQuery(x, z); if (tq && tq.d < 450) continue; }
+      if (RIVER.ready && distToRiver(x, z) < 500) continue;
+      const h = heightAt(x, z); if (h < LAKE + 4 || h > 160) continue;
+      const s = slopeH(x, z, 250) + Math.hypot(x - LW.x, z - LW.z) * 0.006 + Math.abs(z - PLATFORM.z) * 0.0008;
+      if (!best || s < best.s) best = { x, z, h, s };
+    }
+    if (!best) best = { x: coastX(LW.z) + 900, z: LW.z, h: 20 };
+    REFINERY.x = best.x; REFINERY.z = best.z; REFINERY.h = Math.max(LAKE + 4, best.h);
+    REFINERY.ang = Math.atan2(-(PLATFORM.z - best.z), PLATFORM.x - best.x);   // lange Achse zum Meer hin
+    REFINERY.ready = true;
+  }
+  // Raffinerie: lokale Koordinaten (lx zur Plattform hin)
+  function refLocal(x, z) { const dx = x - REFINERY.x, dz = z - REFINERY.z, c = Math.cos(REFINERY.ang), sn = Math.sin(REFINERY.ang); return [dx * c - dz * sn, dx * sn + dz * c]; }
+  function refShape(h, x, z) {
+    const [lx, lz] = refLocal(x, z), e = Math.max(Math.abs(lx) / 360, Math.abs(lz) / 260);
+    if (e >= 1.6) return h; return REFINERY.h + (h - REFINERY.h) * sstep(1, 1.6, e);
+  }
+  function planSettlements() {
+    let ni = 0; const rnd = (a, b) => hash2(a, b, 4242);
+    const COUNT = { large: 4, medium: 3, small: 2, strip: 1 };
+    AIRPORTS.forEach((ap, ai) => {
+      if (ap.island) return;
+      const n = ap.id === '0,0' ? 4 : COUNT[ap.size] || 2;
+      for (let k = 0; k < n; k++) {
+        let best = null;
+        for (let t = 0; t < 46; t++) {
+          const a = rnd(ai * 31 + k, t) * 6.283, r = 2300 + rnd(ai, k * 50 + t) * (ap.ring === 'edge' ? 2600 : 4400);
+          const x = ap.x + Math.cos(a) * r, z = ap.z + Math.sin(a) * r, o = siteOK(x, z, 1900);
+          if (o && (!best || o.s < best.s)) best = { x, z, h: o.h, s: o.s };
+        }
+        if (!best) continue;
+        const buried = ap.id !== '0,0' && ap.ring !== 'core' && k > 0 && rnd(ai, k + 900) < 0.2;
+        const kind = buried ? 'buried' : k === 0 && ap.size !== 'strip' ? 'village' : rnd(ai, k + 77) < 0.5 ? 'village' : 'hamlet';
+        SETTLE.push({ name: NAMES[ni++ % NAMES.length], x: best.x, z: best.z, h: best.h, ap, kind, seed: ni * 13 + 5, survivors: !buried || rnd(ai, k + 31) < 0.55 });
+      }
+    });
+    // Abgelegene Orte ohne Flugplatz: nur aus der Luft zu erreichen
+    for (let t = 0, made = 0; t < 700 && made < 16; t++) {
+      const x = -6000 + rnd(t, 7) * (BORDER + 4000), z = (rnd(t, 9) - 0.5) * 2 * (BORDER - 4000);
+      if (Math.hypot(x - HOME.x, z - HOME.z) < 20000) continue;
+      const o = siteOK(x, z, 8000); if (!o) continue;
+      let near = 1e9; for (const ap of AIRPORTS) near = Math.min(near, Math.hypot(ap.x - x, ap.z - z)); if (near < 8500) continue;
+      const kind = made % 3 === 2 ? 'buried' : made % 3 === 1 ? 'camp' : 'hamlet';
+      SETTLE.push({ name: NAMES[ni++ % NAMES.length], x, z, h: o.h, ap: null, kind, seed: ni * 13 + 5, survivors: kind !== 'buried' || made % 2 === 0, remote: true });
+      made++;
+    }
+    // Abwurfzone neben jedem Ort: ebene Fläche, mit Feuertonnen markiert
+    for (const s of SETTLE) {
+      let best = null;
+      for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283 + s.seed, r = s.kind === 'camp' ? 70 : 190, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r, sl = slopeH(x, z, 30); if (!best || sl < best.sl) best = { x, z, sl }; }
+      s.dz = { x: best.x, z: best.z, h: heightAt(best.x, best.z) };
+    }
+  }
+  function apEdge(ap, tx, tz) {   // Punkt am Rand des Flugfelds, zur Seite des Ziels, neben der Piste
+    const dx = tx - ap.x, dz = tz - ap.z, l = Math.hypot(dx, dz) || 1;
+    for (let r = (ap.wid || 40) * 0.5 + 60; r < ap.fi + 400; r += 30) { const x = ap.x + dx / l * r, z = ap.z + dz / l * r; if (apDist(ap, x, z) > (ap.wid || 40) * 0.5 + 70) return [x, z]; }
+    return [ap.x + dx / l * ap.fi, ap.z + dz / l * ap.fi];
+  }
+  function addRoad(a, b, kind) {
+    const P = resample(chaikin(routeAStar(a, b, 'road'), 3), 14);
+    if (P.length < 2) return;
+    const r = { pts: P, kind, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, len: P.length * 14 };
+    ROADS.push(r);
+    for (let i = 0; i < P.length - 1; i++) segAdd(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], 'road', 5);
+  }
+  function planRoads() {
+    for (const s of SETTLE) {
+      if (!s.ap || s.kind === 'buried') continue;
+      if (Math.hypot(s.x - s.ap.x, s.z - s.ap.z) < 7200) { addRoad([s.x, s.z], apEdge(s.ap, s.x, s.z), 'ap'); s.road = true; }
+    }
+    for (let i = 0; i < SETTLE.length; i++) for (let j = i + 1; j < SETTLE.length; j++) {
+      const a = SETTLE[i], b = SETTLE[j]; if (a.kind === 'buried' || b.kind === 'buried' || a.remote || b.remote) continue;
+      if (Math.hypot(a.x - b.x, a.z - b.z) < 4300) { addRoad([a.x, a.z], [b.x, b.z], 'link'); a.road = b.road = true; }
+    }
+    if (REFINERY.ready) { const [x, z] = (() => { const c = Math.cos(REFINERY.ang), sn = Math.sin(REFINERY.ang); return [REFINERY.x - 420 * c, REFINERY.z + 420 * sn]; })(); addRoad([x, z], apEdge(AIRPORTS.find((a) => a.name === 'Lastwell'), x, z), 'ref'); }
+  }
+  function planHighways() {
+    const A = (n) => AIRPORTS.find((a) => a.name === n);
+    const GM = A('Greymoor International'), ER = A('Emptyridge'), RM = A('Ravenmere'), SM = A('Snowmere');
+    const routes = [
+      { name: 'ROUTE 9', wp: [[coastX(HOME.z - 11000) + 900, HOME.z - 11000], [GM.x + 3800, GM.z + 3200], [ER.x - 4000, ER.z + 5200], [BORDER - 2500, ER.z + 9000]] },
+      { name: 'ROUTE 4', wp: [[HOME.x + 5200, HOME.z + 1500], [RM.x + 4200, RM.z - 2500], [SM.x + 5200, SM.z - 4800], [SM.x + 9000, BORDER - 2500]] }
+    ];
+    for (const r of routes) {
+      let raw = [];
+      for (let i = 0; i < r.wp.length - 1; i++) { const seg = routeAStar(r.wp[i], r.wp[i + 1], 'hwy'); if (i) seg.shift(); raw = raw.concat(seg); }
+      const P = resample(chaikin(raw, 4), 40), pts = [];
+      for (let i = 0; i < P.length; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)]; pts.push({ x: P[i][0], z: P[i][1], yaw: Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])) }); }
+      const H = { name: r.name, pts, buckets: new Map() };
+      pts.forEach((p, i) => { const k = Math.floor(p.x / CHUNK) + ',' + Math.floor(p.z / CHUNK); let l = H.buckets.get(k); if (!l) { l = []; H.buckets.set(k, l); } l.push(i); });
+      for (let i = 0; i < pts.length - 1; i++) segAdd(pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z, 'hwy', 9);
+      H.mapPts = pts.filter((_, i) => i % 12 === 0).map((p) => [p.x, p.z]);
+      HWYS.push(H);
+    }
+  }
+  // Fundorte im Meer: Eisberge, Wracks, Geisterschiffe, ein versunkener Kirchturm …
+  function planPOI() {
+    const rnd = (a, b) => hash2(a, b, 9191);
+    const seaOK = (x, z, r) => x - coastX(z) < -1600 - r && Math.abs(x) < BORDER - 2500 && Math.abs(z) < BORDER - 2500 && islandH(x, z) < -8 &&
+      Math.hypot(x - ISL[0].x, z - ISL[0].z) > ISL[0].r + 1500 + r && Math.hypot(x - ISL[1].x, z - ISL[1].z) > 1500 + r && Math.hypot(x - MEGA.x, z - MEGA.z) > 11500 + r &&
+      Math.hypot(x - PLATFORM.x, z - PLATFORM.z) > 3000 + r && POI.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + r + 2200);
+    const add = (kind, n, rMin, rMax, names, extra) => {
+      for (let t = 0, k = 0; t < 900 && k < n; t++) {
+        const sd = kind.charCodeAt(0) * 17 + kind.length;
+        const x = -BORDER + 2500 + rnd(t, sd) * (BORDER * 1.1), z = (rnd(t, sd + 1) - 0.5) * 2 * (BORDER - 2500), r = rMin + rnd(t, sd + 2) * (rMax - rMin);
+        if (!seaOK(x, z, r)) continue;
+        const p = { kind, x, z, r, ang: rnd(t, sd + 3) * 6.283, seed: t * 7 + sd, name: names ? names[k % names.length] : null, id: kind + k };
+        if (extra) extra(p, k); POI.push(p); k++;
+      }
+    };
+    add('shelf', 3, 420, 640, ['Halden Shelf', 'The Long Table', 'Cradle Ice'], (p, k) => { p.ht = 26 + k * 4; p.top = ['station', 'whale', 'plane'][k]; });
+    add('bell', 1, 30, 30, ['Old Ennis']);
+    add('ghost', 2, 60, 60, ['The Pale Procession', 'A ship with no name']);
+    add('frozen', 2, 380, 420, ['Vessel 41', 'Agnetha'], (p) => { p.ht = 4; });
+    add('sub', 1, 70, 70, ['Boat without a flag']);
+    add('wreck', 7, 70, 120, ['MS Margarethe', 'Northern Pride', 'Kittiwake', 'Saint Brendan', 'Halvard Moe', 'Oriel', 'Cold Harbour IX']);
+    add('berg', 38, 60, 320, null, (p, k) => { p.ht = 22 + rnd(k, 77) * 80 * Math.min(1, p.r / 160); p.pin = rnd(k, 78) < 0.45; });
+    add('raft', 3, 12, 12, ['Lantern raft']);
+    add('buoy', 10, 6, 6, null);
   }
   // Planung ohne Grafik (läuft sofort beim Laden): Fluss, Flughäfen, Steinbruch, Bahn
   function plan() {
@@ -1042,6 +1493,7 @@ const World = (function () {
     Q.W = W;
     genTrack(); finishTrack();
     for (const k of ['exc', 'spr']) { const o = Q.lay[k], [x, z] = W(o); o.y = heightAt(x, z); o.x = x; o.z = z; }
+    planRefinery(); planSettlements(); planRoads(); planHighways(); planPOI();
   }
   function initFeatures() {
     buildRiverMesh();
@@ -1089,5 +1541,5 @@ const World = (function () {
   }
 
   plan();
-  return { quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
+  return { waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
 })();

@@ -6,13 +6,52 @@
 const Interiors = (function () {
   const PI = Math.PI, A0 = -PI / 2, A1 = PI * 1.5;
   const MC = {};
+  /* Abgenutzte Oberflächen: grobe Pixeltexturen (Lack mit Kratzern, Nieten und Schmutz; Sitzstoff; Riffelblech).
+     Werden mit der Grundfarbe multipliziert und auch aufs Eigenleuchten gelegt, damit die Abnutzung im Dunkeln bleibt. */
+  const TX = {};
+  function wornTex(kind) {
+    if (TX[kind]) return TX[kind];
+    const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
+    let sd = kind === 'fab' ? 31 : kind === 'floor' ? 57 : 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const V = new Float32Array(N * N);
+    for (let i = 0; i < N * N; i++) V[i] = (kind === 'fab' ? 222 : 226) + (rnd() - 0.5) * (kind === 'fab' ? 26 : 16);
+    const at = (x, y) => ((y + N) % N) * N + ((x + N) % N), add = (x, y, v) => { V[at(x, y)] += v; };
+    if (kind === 'fab') {
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) add(x, y, ((x + y) & 1 ? 8 : -8) + (x % 4 === 0 ? -10 : 0));
+      for (let k = 0; k < 5; k++) { const cx = rnd() * N, cy = rnd() * N, r = 4 + rnd() * 9; for (let y = -r; y < r; y++) for (let x = -r; x < r; x++) if (x * x + y * y < r * r) add(Math.floor(cx + x), Math.floor(cy + y), 14 * (1 - (x * x + y * y) / (r * r))); }   // durchgesessene, blanke Stellen
+      for (let k = 0; k < 3; k++) { const cx = rnd() * N, cy = rnd() * N; for (let i = 0; i < 9; i++) add(Math.floor(cx + i), Math.floor(cy + (i % 3)), -38); }   // Naht, Flicken
+    } else {
+      for (let i = 0; i < N; i++) { add(i, 0, -46); add(i, 1, 16); add(0, i, -46); add(1, i, 16); }   // Plattenstoß
+      if (kind === 'floor') { for (let y = 3; y < N; y += 6) for (let x = 3 + (y % 12 ? 3 : 0); x < N; x += 6) { add(x, y, 34); add(x + 1, y, 18); add(x, y + 1, -20); } }   // Riffelblech
+      else for (let i = 4; i < N; i += 6) for (const [x, y] of [[i, 4], [4, i]]) { add(x, y, 34); add(x + 1, y + 1, -26); }   // Nietenreihen
+      for (let k = 0; k < 16; k++) { let x = rnd() * N, y = rnd() * N; const a = rnd() * 6.28, l = 3 + rnd() * 12; for (let i = 0; i < l; i++) { add(Math.floor(x), Math.floor(y), 30); x += Math.cos(a); y += Math.sin(a); } }   // Kratzer
+      for (let k = 0; k < 7; k++) { const cx = rnd() * N, cy = rnd() * N, r = 0.8 + rnd() * 1.6; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (x * x + y * y <= r * r) add(Math.floor(cx + x), Math.floor(cy + y), -38); }   // abgeplatzter Lack
+      for (let k = 0; k < 3; k++) { const cx = rnd() * N, cy = rnd() * N, r = 6 + rnd() * 10; for (let y = -r; y < r; y++) for (let x = -r; x < r; x++) { const q = (x * x + y * y) / (r * r); if (q < 1) add(Math.floor(cx + x), Math.floor(cy + y + q * 4), -15 * (1 - q)); } }   // Schmutz, Ölfleck
+      for (let x = 0; x < N; x++) { const len = Math.floor(rnd() * rnd() * 14); for (let y = 0; y < len; y++) add(x, N - 1 - y, -18 * (1 - y / 14)); }   // Laufspuren
+    }
+    for (let i = 0; i < N * N; i++) { const v = Math.max(60, Math.min(255, V[i])); d[i * 4] = v; d[i * 4 + 1] = v * 0.985; d[i * 4 + 2] = v * 0.96; d[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace;
+    return (TX[kind] = t);
+  }
+  // Würfelprojektion: jede Fläche bekommt UVs aus den zwei Achsen quer zu ihrer Normalen (eine Kachel ≈ 1,1 m)
+  function projUV(geo, k) {
+    k = k || 0.9; const p = geo.attributes.position.array, n = p.length / 3, uv = new Float32Array(n * 2), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+    for (let t = 0; t + 2 < n; t += 3) {
+      A.fromArray(p, t * 3); B.fromArray(p, t * 3 + 3); C.fromArray(p, t * 3 + 6); B.sub(A); C.sub(A); B.cross(C);
+      const ax = Math.abs(B.x), ay = Math.abs(B.y), az = Math.abs(B.z);
+      for (let j = 0; j < 3; j++) { const i = (t + j) * 3, x = p[i], y = p[i + 1], z = p[i + 2]; let u, v; if (ax >= ay && ax >= az) { u = z; v = y; } else if (ay >= az) { u = x; v = z; } else { u = x; v = y; } uv[(t + j) * 2] = u * k; uv[(t + j) * 2 + 1] = v * k; }
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return geo;
+  }
   function mat(c, o) {
     o = o || {};
-    const k = c + '|' + (o.basic ? 'b' : 'l') + '|' + (o.op || 1) + '|' + (o.em === undefined ? '' : o.em);
+    const tk = o.basic || o.op ? '' : o.tex || 'metal';
+    const k = c + '|' + (o.basic ? 'b' : 'l') + '|' + (o.op || 1) + '|' + (o.em === undefined ? '' : o.em) + '|' + tk;
     if (MC[k]) return MC[k];
     const m = o.basic
       ? new THREE.MeshBasicMaterial({ color: c, fog: false, side: THREE.DoubleSide, transparent: !!o.op, opacity: o.op || 1, depthWrite: !o.op })
-      : new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(o.em === undefined ? 0.42 : o.em), flatShading: true, fog: false, side: THREE.DoubleSide });
+      : new THREE.MeshLambertMaterial({ color: new THREE.Color(c).multiplyScalar(1.12), emissive: new THREE.Color(c).multiplyScalar((o.em === undefined ? 0.42 : o.em) * 1.12), flatShading: true, fog: false, side: THREE.DoubleSide, map: tk ? wornTex(tk) : null, emissiveMap: tk ? wornTex(tk) : null });
     return (MC[k] = m);
   }
   // Glas: leichte Tönung mit Schlieren, Flecken und Kratzern, damit man die Scheibe als Scheibe erkennt
@@ -71,7 +110,7 @@ const Interiors = (function () {
       _e.set(rx || 0, ry || 0, rz || 0); _q.setFromEuler(_e); _p.set(x || 0, y || 0, z || 0); _s.set(sx || 1, sy || 1, sz || 1);
       geo.applyMatrix4(_m.compose(_p, _q, _s)); push(geo, mat(c, o)); return R;
     };
-    R.box = (w, h, d, c, x, y, z, rx, ry, rz, o) => R.geo(new THREE.BoxGeometry(w, h, d), c, o, x, y, z, rx, ry, rz);
+    R.box = (w, h, d, c, x, y, z, rx, ry, rz, o) => R.geo(new THREE.BoxGeometry(w, h, d), c, o || (h <= 0.1 && w > 0.8 && d > 1.4 && y < 0.2 && !rx && !rz ? { tex: 'floor' } : undefined), x, y, z, rx, ry, rz);   // große, flache Platten unten: Riffelblech
     R.cyl = (rt, rb, h, seg, c, x, y, z, rx, ry, rz, o) => R.geo(new THREE.CylinderGeometry(rt, rb, h, seg), c, o, x, y, z, rx, ry, rz);
     R.cylZ = (r, len, seg, c, x, y, z, o) => R.cyl(r, r, len, seg, c, x, y, z, PI / 2, 0, 0, o);
     R.cylX = (r, len, seg, c, x, y, z, o) => R.cyl(r, r, len, seg, c, x, y, z, 0, 0, PI / 2, o);
@@ -124,9 +163,10 @@ const Interiors = (function () {
     R.seat = (x, fy, z, yaw, col, label, opt) => {
       opt = opt || {};
       const h = opt.h || 0.45, frame = opt.frame || 0x2a2e33, p = (dx, dz) => R.at(x, z, yaw, dx, dz);
-      let q = p(0, 0); R.box(0.48, 0.12, 0.48, col, q[0], fy + h, q[1], 0, yaw, 0);
-      q = p(0, 0.25); R.box(0.48, 0.72, 0.1, col, q[0], fy + h + 0.4, q[1], -0.12, yaw, 0);
-      if (!opt.noHead) { q = p(0, 0.3); R.box(0.3, 0.17, 0.09, col, q[0], fy + h + 0.85, q[1], -0.12, yaw, 0); }
+      const F = { tex: 'fab' };
+      let q = p(0, 0); R.box(0.48, 0.12, 0.48, col, q[0], fy + h, q[1], 0, yaw, 0, F);
+      q = p(0, 0.25); R.box(0.48, 0.72, 0.1, col, q[0], fy + h + 0.4, q[1], -0.12, yaw, 0, F);
+      if (!opt.noHead) { q = p(0, 0.3); R.box(0.3, 0.17, 0.09, col, q[0], fy + h + 0.85, q[1], -0.12, yaw, 0, F); }
       q = p(0, 0); R.box(0.36, h - 0.06, 0.36, frame, q[0], fy + (h - 0.06) / 2, q[1], 0, yaw, 0);
       if (!opt.noArm) for (const s of [-0.26, 0.26]) { q = p(s, 0.02); R.box(0.05, 0.06, 0.42, frame, q[0], fy + h + 0.2, q[1], 0, yaw, 0); }
       if (label) { const e = p(0, -0.02); return R.spot({ type: 'seat', x, y: fy, z, eye: [e[0], fy + h + 0.72, e[1]], yaw, label, show: opt.show, look: opt.look }); }
@@ -153,7 +193,7 @@ const Interiors = (function () {
       for (const [m, arrs] of parts) {
         let n = 0; for (const a of arrs) n += a.length;
         const all = new Float32Array(n); let o = 0; for (const a of arrs) { all.set(a, o); o += a.length; }
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(all, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(all, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); if (m.map) projUV(g);
         const me = new THREE.Mesh(g, m); if (m.transparent) me.renderOrder = 3; grp.add(me);
       }
       if (gpos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(gpos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(guv, 2)); g.computeBoundingSphere(); const me = new THREE.Mesh(g, glassMat()); me.renderOrder = 4; grp.add(me); }
@@ -228,7 +268,7 @@ const Interiors = (function () {
     const W = [[-10.35, -8.35, -0.5, PI + 0.5], [-7.7, -6.1, 0.55, PI - 0.55], ...both(-6.9, -5.75, 0.12, 0.55), [-5.35, -3.85, 1.1, PI - 1.1],
       ...both(-1.6, -1.0, 0.05, 0.35), [-0.45, 0.6, 1.2, PI - 1.2], ...both(3.55, 4.85, -0.12, 0.62), [11.95, 12.95, -0.4, PI + 0.4]];
     b.tube(sec, brk(-10.3, 12.9, 0.45, edgesZ(W)), abrk(26, edgesA(W)), holes(W), SKIN);
-    b.glass(sec, brk(-10.3, 12.9, 0.45, edgesZ(W)), abrk(26, edgesA(W)), holes(W.filter((w) => !(w[0] > -5.5 && w[1] < -3.8) && !(w[0] > 3.5 && w[1] < 4.9))));   // Turmluke und Rumpfschützen bleiben offen
+    b.glass(sec, brk(-10.3, 12.9, 0.45, edgesZ(W)), abrk(26, edgesA(W)), holes(W));   // alles verglast: keine offenen Luken mehr
     for (let z = -5.8; z < 11.5; z += 0.85) b.ring(sec, z, 0.03, FRAME);
     // Böden
     const fl = (za, zb, k) => b.slab(za, fy(za), zb, fy(zb), -(Math.min(hw(za, fy(za)), hw(zb, fy(zb))) * (k || 1)), Math.min(hw(za, fy(za)), hw(zb, fy(zb))) * (k || 1), WOOD);
@@ -300,7 +340,7 @@ const Interiors = (function () {
     const W = [[-16.25, -14.0, 0.3, PI - 0.3], ...both(-14.0, -12.85, 0.08, 0.6), [-9.95, -8.85, PI - 0.25, PI + 0.38], [2.25, 3.45, PI - 0.22, PI + 0.3], [5.55, 6.95, PI - 0.22, PI + 0.38]];
     for (const z of [-7.5, -3.5, 0.5, 4.5]) W.push([z - 0.22, z + 0.22, 0.1, 0.32]);
     b.tube(sec, brk(-16.2, 13.2, 0.6, edgesZ(W)), abrk(28, edgesA(W)), holes(W), SKIN);
-    b.glass(sec, brk(-16.2, 13.2, 0.6, edgesZ(W)), abrk(28, edgesA(W)), holes(W.filter((w) => w[3] < 2)));   // Geschützpforten links bleiben offen
+    b.glass(sec, brk(-16.2, 13.2, 0.6, edgesZ(W)), abrk(28, edgesA(W)), holes(W));   // auch die Geschützpforten sind verglast
     b.disc(sec, 13.2, FRAME);
     { const fs = (z) => { const s = sec(z); return [s[0] * 0.982, s[1] * 0.982, s[2] * 0.982, s[3]]; };   // Scheibenrahmen
       for (const a of [0.3, PI - 0.3]) b.tube(fs, brk(-15.6, -14.0, 0.25, []), [a - 0.025, a + 0.025], null, DARK);   // Scheibenrand
@@ -684,10 +724,11 @@ const Interiors = (function () {
     const side = (z0, z1, y0, y1) => both(z0, z1, aY(y0), aY(y1));
     const GL = [[-3.78, -2.7, 0.3, PI - 0.3], [-3.72, -3.05, PI + 0.55, A1], [-3.72, -3.05, A0, -0.55], [-2.7, -1.75, 1.15, PI - 1.15],
       ...side(-2.55, -1.3, 0.05, 0.92), ...side(-2.35, -1.6, -0.75, -0.1), ...side(1.6, 2.1, 0.15, 0.75)];
-    const DOOR = side(-0.85, 1.45, -1.0, 0.98), W = GL.concat(DOOR);
+    const DWIN = side(0.0, 1.3, 0.1, 0.8), PORT = side(-0.8, -0.12, 0.0, 0.75), GLD = GL.concat(DWIN), W = GLD.concat(PORT);   // Schiebetür zu: Fenster plus kleine Schießluke
     const zs = brk(-3.75, 2.35, 0.3, edgesZ(W)), as = abrk(28, edgesA(W));
-    b.tube(sec, zs, as, holes(W), SKIN); b.glass(sec, zs, as, holes(GL));
-    b.disc(sec, 2.35, 0x4a5240, 0.99);
+    b.tube(sec, zs, as, holes(W), SKIN); b.glass(sec, zs, as, holes(GLD));
+    b.disc(sec, 2.35, 0x4a5240, 0.99); b.disc(sec, -3.75, DARK, 1.0);
+    for (const sx of [-1, 1]) { b.box(0.05, 1.9, 0.05, DARK, sx * (hw(-0.85, 0) - 0.02), 0, -0.85); b.box(0.05, 1.9, 0.05, DARK, sx * (hw(1.42, 0) - 0.02), 0, 1.42); b.box(0.04, 0.04, 2.25, METAL, sx * (hw(0.3, 0.95) - 0.03), 0.92, 0.3); }   // Türrahmen, Laufschiene
     b.box(2 * hw(-1, FL) - 0.05, 0.06, 6.0, FLOOR, 0, FL - 0.03, -0.7);
     for (let x = -0.9; x <= 0.91; x += 0.45) b.box(0.04, 0.012, 3.0, DARK, x, FL + 0.006, 0.5);
     // Cockpit
@@ -767,6 +808,14 @@ const Interiors = (function () {
       const a = -2.2 + ((i * 37) % 10) * 0.42; g.strokeStyle = '#f0e6c0'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12); g.stroke();
     }
     g.fillStyle = '#c03a2a'; g.fillRect(6, 70, 8, 4); g.fillStyle = '#6fd38a'; g.fillRect(242, 70, 8, 4);
+    // Abnutzung: Kratzer, abgegriffene Kanten, Klebeband mit Bleistiftnotiz, Schrauben, Staub
+    let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (const [x, y] of [[3, 3], [252, 3], [3, 76], [252, 76], [128, 3], [128, 76]]) { g.fillStyle = '#5a5e60'; g.fillRect(x - 1, y - 1, 3, 3); g.fillStyle = '#0c0d0e'; g.fillRect(x, y - 1, 1, 3); }
+    g.globalAlpha = 0.25; g.strokeStyle = '#c8c0a8'; for (let k = 0; k < 26; k++) { const x = rnd() * 256, y = rnd() * 80, a = rnd() * 6.3, l = 3 + rnd() * 14; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    g.globalAlpha = 0.18; g.fillStyle = '#8a8070'; for (let k = 0; k < 300; k++) g.fillRect(Math.floor(rnd() * 256), Math.floor(rnd() * 80), 1, 1);
+    g.globalAlpha = 1; g.fillStyle = '#c9bb8a'; g.save(); g.translate(176, 8); g.rotate(-0.06); g.fillRect(0, 0, 44, 9); g.fillStyle = '#3a3226'; g.font = '7px monospace'; g.fillText('FUEL L.WELL', 2, 7); g.restore();
+    g.fillStyle = '#b8b0a0'; g.font = '6px monospace'; ['ALT', 'SPD', 'HDG', 'VSI', 'FUEL', 'OIL'].forEach((t, i) => g.fillText(t, 14 + i * 42, 66));
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 0, 256, 2); g.fillRect(0, 78, 256, 2);
     dashTex = new THREE.CanvasTexture(c); dashTex.magFilter = THREE.NearestFilter; return dashTex;
   }
   // Cockpit für Maschinen ohne begehbares Interior: Wanne, Konsolen, Sitz, Knüppel, zwei Instrumentenreihen, gerahmte Kanzel
@@ -783,11 +832,12 @@ const Interiors = (function () {
     const e = model.eye, g = new THREE.Group(), C = PIT[key] || { cw: 0.5, S: -0.4, top: 0.32, kind: 'bubble', col: 0x3a3f44, heli: ['huey', 'blackhawk'].includes(key) };
     g.position.set(e[0], e[1], e[2]);
     const cw = C.cw, S = C.S, FL = -1.05, Z0 = -0.88, Z1 = 0.72;
-    const L = (c, k) => { const m = new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(k === undefined ? 0.35 : k), fog: false }); DM.push(m); return m; };
+    const L = (c, k, tx) => { const t = tx === 0 ? null : wornTex(tx || 'metal'), m = new THREE.MeshLambertMaterial({ color: new THREE.Color(c).multiplyScalar(t ? 1.12 : 1), emissive: new THREE.Color(c).multiplyScalar((k === undefined ? 0.35 : k) * (t ? 1.12 : 1)), fog: false, map: t, emissiveMap: t }); DM.push(m); return m; };
     const B = (c) => { const m = new THREE.MeshBasicMaterial({ color: c, fog: false }); DM.push(m); return m; };
-    const wall = L(C.col), dark = L(0x1c1f22, 0.4), rail = L(new THREE.Color(C.col).multiplyScalar(1.35).getHex()), frameM = L(0x16181a, 0.3), seatM = L(0x2e2a26, 0.35);
-    const box = (w, h, d, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; };
-    const cyl = (r, h, m, x, y, z, rx, rz) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 8), m); o.position.set(x, y, z); o.rotation.set(rx || 0, 0, rz || 0); g.add(o); return o; };
+    const wall = L(C.col), dark = L(0x1c1f22, 0.4), rail = L(new THREE.Color(C.col).multiplyScalar(1.35).getHex()), frameM = L(0x16181a, 0.3), seatM = L(C.seat || 0x4a3a2e, 0.35, 'fab'), floorM = L(0x2a2d2f, 0.4, 'floor');
+    const nonIdx = (geo) => projUV(geo.toNonIndexed(), 2.2);
+    const box = (w, h, d, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(nonIdx(new THREE.BoxGeometry(w, h, d)), m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; };
+    const cyl = (r, h, m, x, y, z, rx, rz) => { const o = new THREE.Mesh(nonIdx(new THREE.CylinderGeometry(r, r, h, 8)), m); o.position.set(x, y, z); o.rotation.set(rx || 0, 0, rz || 0); g.add(o); return o; };
     // Wanne: Seitenwände, Süllrand, Boden
     for (const sx of [-1, 1]) {
       box(0.05, S - FL, Z1 - Z0, wall, sx * cw, (S + FL) / 2, (Z0 + Z1) / 2);
@@ -796,13 +846,20 @@ const Interiors = (function () {
       box(0.16, 0.1, 0.75, dark, sx * (cw - 0.11), S - 0.16, 0.0);
       for (let k = 0; k < 5; k++) box(0.025, 0.02, 0.025, B([0xd8d0b0, 0xc03a2a, 0x6fd38a, 0xd8d0b0, 0xf0c060][(k + (sx > 0 ? 2 : 0)) % 5]), sx * (cw - 0.11 + (k % 2 ? 0.04 : -0.04)), S - 0.1, -0.28 + k * 0.13);
     }
-    box(2 * cw, 0.04, Z1 - Z0, dark, 0, FL, (Z0 + Z1) / 2);
+    box(2 * cw, 0.04, Z1 - Z0, floorM, 0, FL, (Z0 + Z1) / 2);
+    box(2 * cw + 0.1, S - FL + 0.06, 0.05, wall, 0, (S + FL) / 2 + 0.03, Z1 + 0.02);   // Rückwand unter der Kanzel: keine Lücke nach hinten
+    box(2 * cw + 0.1, 0.05, 0.3, wall, 0, FL - 0.02, Z0 + 0.1);   // Fußraum vorn zu
+    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) box(0.035, S - FL - 0.04, 0.04, rail, sx * (cw - 0.035), (S + FL) / 2, Z0 + 0.25 + k * (Z1 - Z0 - 0.4) / 2);   // Spanten
+    { const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.05), B(0xb8a77a)); pl.position.set(cw * 0.55, S - 0.02, -0.795); g.add(pl); }   // Typenschild
+    { const pkt = box(0.3, 0.22, 0.03, L(0x3a3228, 0.35, 'fab'), -cw + 0.04, (S + FL) / 2, 0.2, 0, PI / 2); pkt.position.x = -cw + 0.035; }   // Kartentasche
+    { const th = box(0.06, 0.2, 0.06, L(0x6a5a3a), cw - 0.06, FL + 0.12, 0.35); th.rotation.z = 0.1; }   // Thermoskanne
     // Gashebel links, Knüppel oder Steuerhorn
     box(0.03, 0.16, 0.03, L(0x55595c), -(cw - 0.11), S - 0.05, -0.05, 0.35); box(0.045, 0.035, 0.035, L(0x2a2c2e), -(cw - 0.11), S + 0.03, -0.08); box(0.012, 0.012, 0.012, B(0x9a3a2a), -(cw - 0.11), S + 0.052, -0.08);
     if (C.yoke) { for (const sx of [-1, 1]) { cyl(0.025, 0.35, dark, sx * cw * 0.45, S - 0.12, -0.6, PI / 2); box(0.3, 0.035, 0.035, dark, sx * cw * 0.45, S - 0.12, -0.42); for (const s2 of [-1, 1]) box(0.035, 0.12, 0.035, dark, sx * cw * 0.45 + s2 * 0.14, S - 0.08, -0.42); } }
     else { cyl(0.018, 0.5, dark, 0, FL + 0.25, -0.38, 0.2); box(0.045, 0.12, 0.05, L(0x2a2a2a), 0, FL + 0.55, -0.43, 0.2); box(0.015, 0.015, 0.02, B(0xc03a2a), 0, FL + 0.62, -0.45); }
     // Sitz hinter dem Kopf
     box(0.52, 0.06, 0.5, seatM, C.yoke ? 0 : 0, FL + 0.3, 0.15); box(0.52, 0.85, 0.08, seatM, 0, FL + 0.75, 0.42, -0.12); box(0.32, 0.2, 0.08, seatM, 0, FL + 1.3, 0.48, -0.12);
+    for (const sx of [-1, 1]) box(0.05, 0.62, 0.02, L(0x5a4a2a, 0.35, 'fab'), sx * 0.14, FL + 0.95, 0.375, -0.12);   // Gurte
     // Instrumentenbrett: zwei Reihen, Blendschutz darüber
     const pw = 2 * cw - 0.08, ph = pw / 3.2, PT = S + 0.17, py = PT - ph / 2;
     const pmat = new THREE.MeshBasicMaterial({ map: dashTexture(), color: 0xbdbdbd, fog: false }); DM.push(pmat);

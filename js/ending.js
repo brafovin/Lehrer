@@ -431,8 +431,48 @@ const Ending = (function () {
         for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) { if (rnd() < 0.15) continue; c.fillStyle = CC[Math.floor(rnd() * CC.length)]; c.fillRect(164 + i * 11, 109 - j * 7, 10, 6); }
       }
     }
+    drawExtra(c);
   }
-  let platformBg = false;
+  let platformBg = false, bgKind = '';
+  // Zusätzliche Kulissen je nach Unglücksort
+  function drawExtra(c) {
+    const k = bgKind;
+    if (k === 'dam') {
+      P(c, [176, 132, 186, 70, 320, 64, 320, 132], '#59606a');                    // Staumauer, schräg im Bild
+      for (let x = 190; x < 320; x += 9) L(c, x, 70 - (x - 186) * 0.045, x - 2, 132, 'rgba(40,46,54,.35)');
+      P(c, [184, 70, 320, 63, 320, 66, 185, 73], '#7a828c');
+      for (let x = 196; x < 320; x += 22) O(c, x, 69 - (x - 186) * 0.045, 1, '#ffcf8a');
+      P(c, [250, 132, 252, 74, 262, 74, 264, 132], 'rgba(150,170,185,.35)');      // Überlauf
+    } else if (k === 'lake') {
+      for (let i = 0; i < 16; i++) { const x = rnd() * W, y = WL + 1 + rnd() * 30, w = 6 + rnd() * 26; c.fillStyle = 'rgba(214,224,232,.85)'; c.fillRect(Math.round(x), Math.round(y), Math.round(w), 1 + Math.round(rnd() * 2)); }
+      trees(c, 14, WL - 22, WL - 4, 'rgba(30,36,42,.9)');
+    } else if (k === 'iceberg') {
+      P(c, [196, WL, 214, 74, 228, 86, 246, 54, 262, 80, 284, 70, 300, WL], '#c9d6de'); P(c, [246, 54, 262, 80, 254, WL, 236, WL], '#a9bccb');
+      P(c, [196, WL, 300, WL, 292, WL + 6, 204, WL + 6], 'rgba(120,160,180,.5)');
+    } else if (k === 'refinery') {
+      for (const [x, r] of [[196, 12], [224, 12], [252, 10]]) { c.fillStyle = '#3a4048'; c.fillRect(x - r, 112, r * 2, 20); c.fillStyle = '#c9d0d6'; c.fillRect(x - r, 111, r * 2, 2); }
+      c.fillStyle = '#2c3238'; c.fillRect(276, 60, 3, 72); c.fillRect(290, 80, 5, 52); c.fillRect(300, 88, 4, 44);
+      O(c, 277, 56, 4, '#ff9a3a'); O(c, 277, 54, 2, '#ffe2a0');
+      for (const x of [286, 298, 306]) O(c, x, 92, 1, '#ffb05a');
+    } else if (k === 'quarry' || k === 'excavator') {
+      for (let i = 0; i < 6; i++) { const y = 70 + i * 10; c.fillStyle = i % 2 ? '#5a5652' : '#66615c'; c.fillRect(0, y, W, 10); c.fillStyle = 'rgba(220,226,232,.7)'; c.fillRect(0, y, W, 1); }
+      if (k === 'excavator') {
+        c.strokeStyle = '#a88a3a'; c.lineWidth = 2; c.beginPath(); c.arc(214, 88, 18, 0, 6.283); c.stroke();
+        for (let a = 0; a < 6.28; a += 0.52) L(c, 214, 88, 214 + Math.cos(a) * 18, 88 + Math.sin(a) * 18, '#8a7234');
+        L(c, 214, 88, 268, 104, '#b8963a', 3); P(c, [256, 132, 256, 100, 298, 100, 298, 132], '#a8863a'); L(c, 278, 100, 282, 52, '#5a5a5a', 2); L(c, 282, 52, 214, 88, '#3a3a3a'); L(c, 282, 52, 312, 106, '#3a3a3a');
+        O(c, 282, 52, 1.5, '#ff4030');
+      }
+    } else if (k === 'village') {
+      for (const [x, w, h] of [[196, 18, 12], [222, 14, 10], [244, 20, 14], [272, 16, 11], [296, 18, 13]]) {
+        P(c, [x, 130, x, 130 - h, x + w / 2, 122 - h, x + w, 130 - h, x + w, 130], '#3c3a3a'); P(c, [x - 1, 130 - h, x + w / 2, 121 - h, x + w + 1, 130 - h], '#dfe5ea');
+        c.fillStyle = '#ffc57a'; c.fillRect(x + 4, 124 - h * 0.4, 2, 2);
+      }
+    } else if (k === 'bell') {
+      c.fillStyle = '#4a4440'; c.fillRect(246, 70, 14, WL - 70); P(c, [244, 70, 253, 44, 262, 70], '#c9d0d6'); c.fillStyle = '#1e2226'; c.fillRect(250, 80, 6, 8); O(c, 253, 86, 2, '#9a7a3a');
+    } else if (k === 'wreck') {
+      P(c, [190, WL, 200, 108, 296, 98, 304, WL], '#5a3a2c'); P(c, [240, 104, 240, 86, 262, 84, 262, 102], '#4a4a4a'); L(c, 280, 100, 300, 70, '#3a3a3a', 2);
+    }
+  }
 
   function drawWreck() {
     wreck = mk(W, H); frost = mk(W, H); topY = new Float32Array(W).fill(-1);
@@ -1135,7 +1175,7 @@ const Ending = (function () {
   function start(host, opts) {
     stop();
     opts = opts || {};
-    plane = WRECKS[opts.plane] ? opts.plane : 'prop'; scene = opts.scene || 'wild'; creature = !!opts.creature; platformBg = !!opts.platform;
+    plane = WRECKS[opts.plane] ? opts.plane : 'prop'; scene = opts.scene || 'wild'; creature = !!opts.creature; platformBg = !!opts.platform; bgKind = opts.bg || '';
     seed = 1 + Math.floor(Math.random() * 100000); lightsOut = []; skip = opts.skip || 0;
     low = mk(W, H); lc = low.getContext('2d');
     if (scene === 'angel') { angelBg(); motes = []; feathers = []; } else { drawBg(); drawWreck(); }

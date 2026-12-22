@@ -106,7 +106,6 @@
     shoot: { name: 'Strike', desc: 'Destroy 4 positions with cannon, machine gun or missiles, then return to the airfield.', targets: 4 },
     bomb: { name: 'Bombing Run', desc: 'Erase 6 positions from the air, then return to the airfield.', targets: 6 }
   };
-  const MREWARD = { passenger: 10, small: 10, large: 15, shoot: 20, bomb: 20 };
   const GB = 46; // Bombenfall
 
   /* ================= Speicher ================= */
@@ -114,6 +113,7 @@
   try { const s = JSON.parse(localStorage.getItem('flewby.save')); if (s && s.owned) save = s; } catch (e) { }
   save.owned.cessna = true; save.gear = save.gear || {}; save.gearOff = save.gearOff || {}; save.upg = save.upg || {}; save.inv = save.inv || {}; save.hp = save.hp || {};
   const gearOn = (id) => !!save.gear[id] && !save.gearOff[id];
+  save.disc = save.disc || {};
   save.inv = {};   // alte Verbrauchsgüter (Fackeln/Reparaturkits) gibt es nicht mehr
   function persist() { try { localStorage.setItem('flewby.save', JSON.stringify(save)); } catch (e) { } }
 
@@ -242,7 +242,7 @@
   function invOf(key) { return save.inv[key] || (save.inv[key] = {}); }
   function usedSlots(key) { let n = 0; const inv = invOf(key); for (const id in inv) if (ITEMS[id]) n += Math.ceil(inv[id] / ITEMS[id].stack); return n; }
   const CARGO_NEED = { passenger: 1, small: 1, large: 4, shoot: 0, bomb: 0 };
-  function freeSlots(key) { return eff(key).slots - usedSlots(key) - (mission ? CARGO_NEED[mission.type] : 0); }
+  function freeSlots(key) { return eff(key).slots - usedSlots(key) - (mission ? CARGO_NEED[mission.cat] : 0); }
   function invCount(id) { return invOf(P.key)[id] || 0; }
   function invTake(id) { const inv = invOf(P.key); if (!inv[id]) return false; inv[id]--; if (!inv[id]) delete inv[id]; persist(); return true; }
   function spec() { return eff(P.key); }
@@ -339,21 +339,22 @@
   }
   const LINES = {
     radio: [
-      '…tower to all stations: stay above the cloud. Do not land in the fog…',
-      '…does anyone read? It is behind me. It is still behind me…',
-      '…beacon at kilometre nine is out. Repeat: out…',
-      '…snow showers. Visibility nil. Whoever is down now stays down…',
-      '…did anyone else see the figures on the ground? They turn around…',
-      '…never fly a steady line. It learns the pattern…',
-      '…count the runway lights. If one is missing, it is not an airfield. Fire until it is gone…',
-      '…it is larger than the sky. I cannot look at it any more…',
-      '…is it smiling? Tell me it is not smiling…',
-      '…whoever you are: do not turn west. There is nothing there. There never was…',
-      '…radio discipline. I repeat: radio discipline. It is listening…',
+      '…tower to all stations: the light came again at noon today. Eleven minutes. Nobody knows why. Log it anyway…',
+      '…Lastwell refinery to all: flare is burning, tanks are full, fuel for whoever needs it. Come home safe…',
+      '…Birchholm calling: we have soup and a spare bed for any crew that needs it…',
+      '…long-range radar still dead. Navigate by the beacons. Repeat: by the beacons…',
+      '…count the runway lights. If one is missing, it is not an airfield. Do not land…',
+      '…anyone near the coast: a ship with green lanterns has been seen again. Do not follow it…',
+      '…the dam reports full reservoir and both turbines turning. Lights stay on in the valley tonight…',
+      '…whoever flew over Coldbrook yesterday: thank you for the crates. The children have named a goat after you…',
+      '…gun flashes on the old front line again. No one is firing them. Keep clear…',
       '…they call it the Angel. Nobody who says that is joking…',
-      '…it was right beside me. It did not touch me. It only looked. As if it knew me…',
-      '…trumpets again. Above the cloud. Everybody hold your course and do not look up…',
-      '…it took him out of the sky gently. Like lifting a bird off a wire…'
+      '…did anyone else see the figures on the ground? They turn around…',
+      '…snow showers along Route 9. Not that anyone drives it any more…',
+      '…radio discipline, please. It listens. It learns the call signs…',
+      '…it took him out of the sky gently. Like lifting a bird off a wire…',
+      '…platform to shore: pumps are turning, flare is up, all is well. All is well…',
+      '…the night shift at Stillhaven has the kettle on. That is all. Just wanted to say it…'
     ],
     echo: [
       'Raider to tower… Raider to tower… landing now. Landing now. Already landed.',
@@ -364,39 +365,41 @@
       '…too early. Everyone is too early…'
     ],
     dock: [
-      'Tower: back already. That was quick. Too quick.',
-      'Tower: this landing was logged before. Yesterday. And the day before.',
-      'Tower: the coffee is cold. It was cold when it was made.',
-      'Tower: nobody stands at the window for long here. It looks in.',
-      'Tower: someone outside counted the aircraft. There were two.',
-      'Tower: the bell was heard again. There is no bell here.',
-      'Tower: good to have someone here. Truly. Please stay.'
+      'Tower: welcome back. The kettle is on.',
+      'Tower: we kept the lights on for you. We always do.',
+      'Tower: the mechanic wants to know if you heard the knocking too. Do not answer him, he will not sleep.',
+      'Tower: someone outside counted the aircraft. There were two. Then there was one. Probably the snow.',
+      'Tower: good to have someone here. Truly. Stay a while.',
+      'Tower: the light came at noon again. Nineteen minutes this time. The children ran outside.',
+      'Tower: fuel came in from Lastwell this morning. We are good for another week.',
+      'Tower: nobody stands at the window for long here. Something looks in. Come in, sit by the stove.'
     ],
     glitch: ['TURN BACK', 'DO NOT LAND', 'IT IS AHEAD', 'TOO LONG HERE', 'YOU WERE HERE BEFORE', 'DO NOT LOOK', 'ALTITUDE: UNKNOWN', 'SMILE'],
   };
   const TALK = {
     passenger: [
       [
-        'I do not like flying at night. But it is never really light here.',
-        'Those lights below us. Nobody lives down there.',
-        'My mother said one should never wave into the fog.',
+        'My grandmother remembers the sun. She says it was not so bright as people pretend.',
+        'Is it true the radars stopped working the same week the sun went out? Nobody ever explains that part.',
+        'I brought bread for whoever lands us. It is still warm, I think. Feel.',
         'Quiet up here. Is it always this quiet?',
-        'It feels as if we are flying in a circle. Only a larger one.'
+        'Those lights down there, that is Hollin, I think. My cousin keeps bees in a greenhouse there. Bees, can you imagine.',
+        'When the light comes in the day, my little brother says it is the sun peeking. It is not the sun. But I let him say it.'
       ],
       [
-        'I think we have company.',
-        'My father disappeared somewhere around here. In the fog. He was still waving.',
-        'Not lower, please. Someone is standing down there, watching us go.',
-        'That breathing. It is not mine.',
-        'The pilot does not flinch. As if this has happened many times before.',
-        'My ticket has changed. It has the pilot\'s name on it now.'
+        'Did you see that? Down on the ice. Lights in a row, like a runway. There is no runway there.',
+        'My father flew this route before. He used to say: never trust an airfield that is too happy to see you.',
+        'Do not fly lower, please. Someone is standing down there in the snow, looking up. Nobody lives down there.',
+        'The radio crackled just now. It sounded like an old march. Do you hear it too?',
+        'They say the old wars are coming back. Not people. The wars themselves.',
+        'I counted the beacons on the hills. One more than last time. Somebody new is still alive out there.'
       ],
       [
-        'Nobody asked my name. That was wise.',
-        'I do not need to arrive. It is enough that someone is flying.',
         'Thank you for taking me. I was out there alone for so long.',
-        'Do not turn around. It is sitting next to me now.',
-        'I will get off soon. Certainly. Just not where anyone expects.'
+        'There, the lights of the town. You can see the church window from here.',
+        'I will write to my mother tonight. She will not believe I flew.',
+        'Whatever is out there, it has not won yet. People are still lighting fires.',
+        'When we land, I owe you a cup of something hot. I will not forget.'
       ]
     ],
     small: [
@@ -462,10 +465,10 @@
     const d = Math.hypot(mission.dest.x - P.pos.x, mission.dest.z - P.pos.z);
     const frac = Math.max(0, Math.min(1, 1 - d / Math.max(1, mission.dist)));
     const stage = frac < 0.33 ? 0 : frac < 0.7 ? 1 : 2;
-    const arr = TALK[mission.type][stage];
-    const who = mission.type === 'passenger' ? 'PASSENGER' : (mission.type === 'small' || mission.type === 'large') ? 'HOLD' : 'RADIO';
-    say(bagPick(mission.type + stage, arr), who, 6.5);
-    if ((mission.type === 'small' || mission.type === 'large') && Math.random() < 0.55) setTimeout(() => Snd.knock(), 900 + Math.random() * 1500);
+    const c = mission.cat === 'passenger' && mission.pick && !mission.pick.done ? 'small' : mission.cat, arr = TALK[c][stage];
+    const who = c === 'passenger' ? 'PASSENGER' : (c === 'small' || c === 'large') ? 'HOLD' : 'RADIO';
+    say(bagPick(c + stage, arr), who, 6.5);
+    if ((c === 'small' || c === 'large') && Math.random() < 0.25) setTimeout(() => Snd.knock(), 900 + Math.random() * 1500);
   }
 
   /* ================= Eingabe ================= */
@@ -505,7 +508,7 @@
     if (gk && started && save.gear[gk]) { save.gearOff[gk] = !save.gearOff[gk]; persist(); say(GEAR[gk].name + (save.gearOff[gk] ? ' off' : ' on'), 'SYSTEM', 1.8); }
     if (e.code === 'KeyR' && mode === 'flying') { if (gsCam()) fireGs(1); else if (!fireHoming()) fireMissile(); }
     if (e.code === 'Space' && mode === 'flying') { fireCruise(); fireSpeer(); }
-    if (e.code === 'KeyB' && mode === 'flying') { if (gsCam()) fireGs(2); else dropBomb(); }
+    if (e.code === 'KeyB' && mode === 'flying') { if (gsCam()) fireGs(2); else if (!dropCrate()) dropBomb(); }
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   addEventListener('mousedown', (e) => { if (e.button === 0) keys.Mouse0 = true; });
@@ -566,55 +569,308 @@
       return (h >>> 0) / 4294967296;
     };
   }
+  /* ================= Aufträge: Versorgung, Rettung, Patrouille ================= */
+  // Varianten je Fähigkeit des Flugzeugs (cat). Die Menschen helfen einander; die Gefahr kommt von woanders.
+  const MV = {
+    ferry: { cat: 'passenger', tag: 'PASSENGERS', col: '#7fc4e8', name: 'Passengers', kind: 'deliver', base: 10 },
+    doctor: { cat: 'passenger', tag: 'HOUSE CALL', col: '#9be3b0', name: 'The Travelling Doctor', kind: 'deliver', base: 12 },
+    evac: { cat: 'passenger', tag: 'EVACUATION', col: '#f1b36a', name: 'Evacuation', kind: 'deliver', base: 14 },
+    crew: { cat: 'passenger', tag: 'SHIFT CHANGE', col: '#ffa04a', name: 'Shift Change', kind: 'deliver', base: 13 },
+    rescue: { cat: 'passenger', tag: 'RESCUE', col: '#ff6a5a', name: 'Rescue on the Ice', kind: 'rescue', base: 24 },
+    mail: { cat: 'small', tag: 'MAIL', col: '#e8d27f', name: 'Mail Sacks', kind: 'deliver', base: 9 },
+    medicine: { cat: 'small', tag: 'MEDICINE', col: '#ff8a9a', name: 'Medicine', kind: 'deliver', base: 12 },
+    drop: { cat: 'small', tag: 'SUPPLY DROP', col: '#ffb070', name: 'Supply Drop', kind: 'drop', base: 16 },
+    search: { cat: 'small', tag: 'SEARCH', col: '#ff7a5a', name: 'Search Flight', kind: 'search', base: 20 },
+    beacons: { cat: 'small', tag: 'BEACON ROUND', col: '#ffd27a', name: 'Beacon Round', kind: 'patrol', base: 15 },
+    fuel: { cat: 'large', tag: 'FUEL', col: '#ff9a3a', name: 'Fuel Run', kind: 'deliver', base: 17 },
+    drums: { cat: 'large', tag: 'EMPTY DRUMS', col: '#c9a070', name: 'Drums for Lastwell', kind: 'deliver', base: 12 },
+    damparts: { cat: 'large', tag: 'DAM', col: '#8ac8e8', name: 'Turbine Parts', kind: 'drop', base: 18 },
+    stores: { cat: 'large', tag: 'WINTER STORES', col: '#f0c080', name: 'Winter Stores', kind: 'drop', base: 20 },
+    platform: { cat: 'large', tag: 'PLATFORM', col: '#ffb060', name: 'Platform Supply', kind: 'deliver', base: 20 },
+    echo: { cat: 'shoot', tag: 'WAR ECHO', col: '#e07070', name: 'Silence the Echo', kind: 'strike', base: 20, targets: 4 },
+    hunt: { cat: 'shoot', tag: 'MIMIC HUNT', col: '#c38ae8', name: 'Mimic Hunt', kind: 'hunt', base: 26 },
+    bury: { cat: 'bomb', tag: 'WAR ECHO', col: '#e07070', name: 'Bury the Trenches', kind: 'strike', base: 22, targets: 6 }
+  };
+  const ROLES = ['the schoolteacher', 'the harbour master', 'the radio operator', 'the night nurse', 'the mayor', 'the baker', 'the dam foreman', 'the refinery foreman', 'the old ferryman', 'the lamplighter', 'the postmistress', 'the priest', 'the mechanic', 'the children'];
+  const FOLK = ['Ingrid', 'Tomas', 'Halla', 'Ove', 'Marit', 'Eskil', 'Agnes', 'Bram', 'Solveig', 'Ruben', 'Elin', 'Josef', 'Liv', 'Anton', 'Greta', 'Nils'];
+  function pickR(rnd, arr) { return arr[Math.floor(rnd() * arr.length)]; }
+  function canLand(a, sp) { if (!a || a.mimic || a.gone) return false; if (a.heliOnly && !sp.heli) return false; if (sp.heli) return true; return (a.len || 1000) >= (sp.stall > 50 ? 1000 : sp.stall > 30 ? 700 : 0); }
+  function closestAp(x, z, sp, excl) {
+    let b = null, bd = 1e12;
+    for (const a of World.airportsNear(x, z, 60000)) { if (a === excl || !canLand(a, sp) || a.sea) continue; const d = Math.hypot(a.x - x, a.z - z); if (d < bd) { bd = d; b = a; } }
+    return b;
+  }
+  function flatSpot(cx, cz, rnd, lakeOK) {   // ebener Fleck für Lager, Leuchtfeuer oder Vermisste
+    let best = null;
+    for (let k = 0; k < 24; k++) {
+      const x = cx + (rnd() - 0.5) * 3000, z = cz + (rnd() - 0.5) * 3000;
+      if (World.waterAt(x, z) && !lakeOK) continue; if (x - World.coastX(z) < 300) continue;
+      const h = World.heightAt(x, z), sl = Math.abs(World.heightAt(x + 40, z) - h) + Math.abs(World.heightAt(x, z + 40) - h);
+      if (World.nearestAirport(x, z, 1500)) continue;
+      const sc = sl + (lakeOK && h < World.LAKE + 1 ? -6 : 0);
+      if (!best || sc < best.sc) best = { x, z, h, sc };
+    }
+    return best;
+  }
   function makeOffers(ap, key) {
     const sp = eff(key), rnd = rngFrom(ap.id + '|' + key + '|' + save.counter);
-    const okTypes = sp.missions.filter((t) => (t !== 'shoot' || sp.gun || sp.missiles || sp.bombs || sp.gunship) && (t !== 'bomb' || sp.bombs > 0));
+    const cats = sp.missions.filter((t) => (t !== 'shoot' || sp.gun || sp.missiles || sp.bombs || sp.gunship) && (t !== 'bomb' || sp.bombs > 0));
     const target = Math.min(sp.cruise * 420, 70000);      // etwa sieben Minuten Reiseflug
-    const need = sp.heli ? 0 : sp.stall > 50 ? 1000 : sp.stall > 30 ? 700 : 0;   // Mindestlänge der Zielpiste
-    const all = World.airportsNear(ap.x, ap.z, Math.max(target * 2.2, 60000)).filter((a) => a.id !== ap.id && !a.mimic && (!a.heliOnly || sp.heli) && (a.sea || (a.len || 1000) >= need))
+    const aps = World.airportsNear(ap.x, ap.z, Math.max(target * 2.2, 60000)).filter((a) => a.id !== ap.id && canLand(a, sp) && a.id !== 'platform' && !a.sea)
       .map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) }));
-    let c = all.filter((o) => o.d > target * 0.55 && o.d < target * 1.5);
-    if (c.length < 3) c = all.slice().sort((p, q) => Math.abs(p.d - target) - Math.abs(q.d - target)).slice(0, 6);
-    const offers = [], start = Math.floor(rnd() * Math.max(1, okTypes.length));
-    for (let i = 0; i < 4 && okTypes.length; i++) {
-      const type = okTypes[(i + start) % okTypes.length];
-      const o = c[Math.floor(rnd() * c.length)];
-      if (!o) continue;
-      offers.push({ type, dest: o.a, dist: o.d, minutes: o.d / sp.cruise / 60 });
+    let near = aps.filter((o) => o.d > target * 0.55 && o.d < target * 1.5);
+    if (near.length < 3) near = aps.slice().sort((p, q) => Math.abs(p.d - target) - Math.abs(q.d - target)).slice(0, 6);
+    const setl = World.SETTLE.map((S) => ({ S, d: Math.hypot(S.x - ap.x, S.z - ap.z) })).filter((o) => o.d > 3000 && o.d < target * 1.3);
+    const LW = World.AIRPORTS.find((a) => a.name === 'Lastwell'), PF = World.EXTRA.find((a) => a.id === 'platform');
+    const pool = [];
+    const mk = (v, dest, extra) => { const o = Object.assign({ v, cat: MV[v].cat, dest, origin: ap }, extra || {}); const pts = [ap].concat(o.wps || (o.via ? [o.via] : []), [dest]); let legs = 0; for (let i = 1; i < pts.length; i++) legs += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); o.dist = legs; o.minutes = legs / sp.cruise / 60; o.reward = Math.round(MV[v].base + legs / 1000 * 0.3); o.who = pickR(rnd, ROLES); pool.push(o); };
+    const anyNear = () => near.length ? pickR(rnd, near).a : null;
+    for (const c of cats) {
+      if (c === 'passenger') {
+        let d = anyNear(); if (d) mk('ferry', d, { n: 1 + Math.floor(rnd() * 4) });
+        d = anyNear(); if (d) mk('doctor', d, { doc: pickR(rnd, FOLK) });
+        d = anyNear(); if (d) { const S = World.settleNear(ap.x, ap.z, 9000); mk('evac', d, { from: S ? S.name : ap.name }); }
+        if (sp.heli && PF && Math.hypot(PF.x - ap.x, PF.z - ap.z) < target * 2) mk('crew', PF, { platform: true });
+        else if (LW && LW !== ap && Math.hypot(LW.x - ap.x, LW.z - ap.z) < target * 2.2) mk('crew', LW, {});
+        if (sp.heli) { const s = setl.length ? pickR(rnd, setl).S : null; if (s) { const f = flatSpot(s.x + (rnd() - 0.5) * 6000, s.z + (rnd() - 0.5) * 6000, rnd, true); const dst = closestAp(f ? f.x : s.x, f ? f.z : s.z, sp); if (f && dst) mk('rescue', dst, { site: f, from: s.name, via: f }); } }
+      } else if (c === 'small') {
+        let d = anyNear(); if (d) mk('mail', d, { n: 2 + Math.floor(rnd() * 5) });
+        d = anyNear(); if (d) mk('medicine', d, {});
+        const cand = setl.filter((o) => !o.S.road || o.S.remote || o.S.kind === 'buried');
+        const s1 = (cand.length ? pickR(rnd, cand) : setl.length ? pickR(rnd, setl) : null);
+        if (s1 && (s1.S.kind !== 'buried' || s1.S.survivors)) { const dst = closestAp(s1.S.x, s1.S.z, sp) || ap; mk('drop', dst, { S: s1.S, via: s1.S.dz }); }
+        const s2 = setl.length ? pickR(rnd, setl).S : null;
+        if (s2) { const f = flatSpot(s2.x + (rnd() - 0.5) * 7000, s2.z + (rnd() - 0.5) * 7000, rnd, true); const dst = f && closestAp(f.x, f.z, sp); if (f && dst) mk('search', dst, { site: f, from: s2.name, via: f }); }
+        if (setl.length >= 3) {
+          const wps = []; const sh = setl.filter((o) => o.d < target * 0.8).sort(() => rnd() - 0.5);
+          for (const o of sh) { if (wps.length >= 3) break; if (wps.every((w) => Math.hypot(w.S.x - o.S.x, w.S.z - o.S.z) > 5000)) wps.push(o); }
+          wps.sort((p, q) => Math.atan2(p.S.z - ap.z, p.S.x - ap.x) - Math.atan2(q.S.z - ap.z, q.S.x - ap.x));
+          let rl = 0; for (let i = 0; i < wps.length; i++) rl += Math.hypot(wps[i].S.x - (i ? wps[i - 1].S.x : ap.x), wps[i].S.z - (i ? wps[i - 1].S.z : ap.z));
+          if (wps.length === 3 && rl < target * 2.2) { const last = wps[2].S, dst = closestAp(last.x, last.z, sp) || ap; mk('beacons', dst, { wps: wps.map((o) => ({ x: o.S.x + 600, z: o.S.z - 400, name: o.S.name })), via: last }); }
+        }
+      } else if (c === 'large') {
+        if (LW && ap.id === LW.id) { const d = anyNear(); if (d) mk('fuel', d, { drums: 8 + Math.floor(rnd() * 20) }); }
+        else if (LW && Math.hypot(LW.x - ap.x, LW.z - ap.z) < target * 2.5) mk('drums', LW, {});
+        const D = World.RIVER.dam;
+        if (D && Math.hypot(D.x - ap.x, D.z - ap.z) < target * 1.6) { const dst = closestAp(D.x, D.z, sp) || ap; const dx = D.x + 260, dz = D.z + 140; mk('damparts', dst, { via: { x: dx, z: dz }, damDz: { x: dx, z: dz, h: World.heightAt(dx, dz), name: 'the dam crest' } }); }
+        const s1 = setl.length ? pickR(rnd, setl).S : null;
+        if (s1 && (s1.kind !== 'buried' || s1.survivors)) { const dst = closestAp(s1.x, s1.z, sp) || ap; mk('stores', dst, { S: s1, via: s1.dz }); }
+        if (sp.heli && PF && Math.hypot(PF.x - ap.x, PF.z - ap.z) < target * 2) mk('platform', PF, { platform: true });
+        const d = anyNear(); if (d && !pool.some((o) => o.cat === 'large' && MV[o.v].kind === 'deliver')) mk('fuel', d, { drums: 6 + Math.floor(rnd() * 10) });
+      } else if (c === 'shoot' || c === 'bomb') {
+        const s1 = setl.length ? pickR(rnd, setl).S : null, d = anyNear() || ap;
+        if (s1) mk(c === 'bomb' ? 'bury' : 'echo', d, { S: s1 });
+        if (c === 'shoot') { const m = World.AIRPORTS.filter((a) => a.mimic && !a.gone && Math.hypot(a.x - ap.x, a.z - ap.z) < target * 2.2); if (m.length) { const t = pickR(rnd, m), dst = closestAp(t.x, t.z, sp, t) || ap; mk('hunt', dst, { prey: t, via: t }); } }
+      }
     }
-    return offers;
+    // Abwechslung: höchstens sechs, jede Variante einmal, gemischt
+    const seen = {}, out = [];
+    for (const o of pool.sort(() => rnd() - 0.5)) { if (seen[o.v] || out.length >= 6) continue; seen[o.v] = 1; out.push(o); }
+    return out.sort((a, b) => a.dist - b.dist);
+  }
+  // Beschreibung eines Angebots: warm, knapp, im Ton der Welt
+  function offerText(o) {
+    const d = o.dest.name, S = o.S;
+    switch (o.v) {
+      case 'ferry': return [o.n + ' passenger' + (o.n > 1 ? 's' : '') + ' for ' + d + '.', ['A grandmother visiting a grandson she has never met.', 'Two brothers going home to bury their father.', 'A couple who met on the radio and have never seen each other.', 'A boy with a violin case he will not let go of.', 'A family whose house finally gave in to the snow.'][(o.n * 7) % 5]];
+      case 'doctor': return ['Dr. ' + o.doc + ' makes the rounds.', d + ' has a fever ward and no doctor. Bring the doctor and the black bag.'];
+      case 'evac': return ['The generator at ' + o.from + ' has failed.', 'Families with small children. ' + d + ' has room by the stove.'];
+      case 'crew': return o.platform ? ['Shift change for the oil platform.', 'Twelve tired people out, twelve rested ones in. Land on the helideck.'] : ['Night shift for the Lastwell refinery.', 'They keep the flare burning. Without them nobody flies, and nobody stays warm.'];
+      case 'rescue': return ['A sled team from ' + o.from + ' did not come back.', 'Their last sign was a red flare. Search the area low and slow, land beside them, bring them to ' + d + '.'];
+      case 'mail': return [o.n + ' sacks of letters for ' + d + '.', 'Some are addressed to people who stopped answering. They are delivered anyway.'];
+      case 'medicine': return ['Medicine for ' + d + '.', 'Insulin, bandages and a box of children\'s cough syrup. They have waited a week.'];
+      case 'drop': return [S.name + ' has no runway.', 'Drop the crates over the orange cross by the fire barrels (B). Then land at ' + d + '.'];
+      case 'search': return ['Hunters from ' + o.from + ' are two days overdue.', 'Search the marked area. When they fire a flare, drop the survival kit (B). Then land at ' + d + '.'];
+      case 'beacons': return ['Beacon round: ' + o.wps.map((w) => w.name).join(', ') + '.', 'The long-range radars died with the sun. The fires on the hills are all that guide us now. Fly past each one, then land at ' + d + '.'];
+      case 'fuel': return [o.drums + ' drums of Lastwell fuel for ' + d + '.', 'Three days of heating left there. Every drum is a week of light.'];
+      case 'drums': return ['Empty fuel drums back to Lastwell.', 'Nothing is thrown away any more. The refinery fills them again.'];
+      case 'damparts': return ['A turbine bearing for the dam.', 'The crew have lit fire barrels on the crest. Drop it beside them (B), then land at ' + d + '.'];
+      case 'stores': return ['Winter stores for ' + S.name + '.', 'Flour, lamp oil, seed potatoes. Drop over the orange cross (B), then land at ' + d + '.'];
+      case 'platform': return ['Pump parts for the oil platform.', 'If the pumps stop, the flare goes out. Land on the helideck.'];
+      case 'echo': return ['Old gun positions near ' + S.name + ' have woken up.', 'Nobody built them. Nobody remembers the war that did. Silence all four, then land at ' + d + '.'];
+      case 'hunt': return [o.prey.name + ' is not an airfield.', 'Its lights count wrong. Destroy it before someone tries to land there, then land at ' + d + '.'];
+      case 'bury': return ['A trench line has surfaced near ' + S.name + '.', 'From a war nobody won. Bomb it back into the ground, then land at ' + d + '.'];
+    }
+    return [MV[o.v].name, ''];
+  }
+  const mGroup = new THREE.Group(); scene.add(mGroup);
+  function siteModel(x, z, kind) {
+    const g = new THREE.Group(), h = World.heightAt(x, z), L = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    if (kind === 'beacon') {
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 10, 1), L(0x3a2e26))); g.children[0].position.y = 5;
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 1.6, 2, 6), L(0x5a4a3a)); b.position.y = 10.5; g.add(b);
+      const f = Models.glowSprite(0xff9a3a, 46); f.position.y = 13; g.add(f); g.userData.fire = f;
+      const big = Models.glowSprite(0xffa050, 220); big.position.y = 16; big.material.opacity = 0.6; g.add(big);
+    } else {
+      const tent = new THREE.Mesh(new THREE.ConeGeometry(3, 3.4, 4), L(0xb84a2a)); tent.position.y = 1.6; tent.scale.set(1, 1, 1.6); g.add(tent);
+      const sled = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.6, 4), L(0x5a3a2a)); sled.position.set(5, 0.3, 2); g.add(sled);
+      for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.8, 0.5), L(0x2a3340)); p.position.set(-3 + i * 1.6, 0.9, 4); g.add(p); }
+      const f = Models.glowSprite(0xffa050, 14); f.position.set(-1, 1, 6); g.add(f);
+    }
+    g.position.set(x, h - 0.3, z); mGroup.add(g); return g;
   }
   function startMission(o, origin) {
     clearMission();
-    mission = { type: o.type, dest: o.dest, origin, dist: o.dist, targets: [], total: 0 };
-    const mt = MTYPES[o.type];
-    if (mt.targets) {
-      const rnd = rngFrom(origin.id + o.dest.id + save.counter + 't');
-      const dx = o.dest.x - origin.x, dz = o.dest.z - origin.z, L = Math.hypot(dx, dz);
-      const ux = dx / L, uz = dz / L, px = -uz, pz = ux;
-      let cx = origin.x + ux * L * 0.55 + px * (rnd() - 0.5) * L * 0.25, cz = origin.z + uz * L * 0.55 + pz * (rnd() - 0.5) * L * 0.25;
-      const near = World.nearestAirport(cx, cz, 1300);
-      if (near) { cx += px * 1800; cz += pz * 1800; }
-      for (let i = 0; i < mt.targets; i++) {
-        const a = rnd() * 6.28, r = 30 + rnd() * 130;
-        const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-        const g = Models.buildTarget();
-        g.position.set(x, World.heightAt(x, z) - 1.5, z);
-        g.rotation.y = rnd() * 6;
-        scene.add(g);
+    const mv = MV[o.v];
+    mission = { type: o.v, cat: o.cat, mv, dest: o.dest, origin, dist: o.dist, reward: o.reward, targets: [], total: 0, o };
+    if (mv.kind === 'drop') { const dz = o.damDz || o.S.dz; mission.drop = { x: dz.x, z: dz.z, h: dz.h, name: o.damDz ? 'the dam crest' : o.S.name, crates: 3, done: false }; if (o.damDz) { const g = siteModel(dz.x, dz.z, 'beacon'); g.scale.setScalar(0.6); } }
+    if (mv.kind === 'search' || mv.kind === 'rescue') {
+      const f = o.site, a = Math.random() * 6.28, r = 400 + Math.random() * 700;
+      mission.search = { x: f.x, z: f.z, cx: f.x + Math.cos(a) * r, cz: f.z + Math.sin(a) * r, r: 1500, found: false };
+      mission.site = siteModel(f.x, f.z, 'camp');
+      if (mv.kind === 'rescue') mission.pick = { x: f.x, z: f.z, done: false };
+    }
+    if (mv.kind === 'patrol') mission.wps = o.wps.map((w) => ({ x: w.x, z: w.z, name: w.name, done: false, g: siteModel(w.x, w.z, 'beacon') }));
+    if (mv.kind === 'hunt') mission.prey = o.prey;
+    if (mv.kind === 'strike') {
+      const rnd = rngFrom(origin.id + o.S.name + save.counter + 't');
+      let cx = o.S.x + (rnd() - 0.5) * 5000, cz = o.S.z + (rnd() - 0.5) * 5000;
+      for (let k = 0; k < 10 && (World.nearestAirport(cx, cz, 1600) || World.waterAt(cx, cz)); k++) { cx += 900; cz -= 600; }
+      for (let i = 0; i < mv.targets; i++) {
+        const a = rnd() * 6.28, r = 30 + rnd() * 130, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+        const g = Models.buildTarget(); g.position.set(x, World.heightAt(x, z) - 1.5, z); g.rotation.y = rnd() * 6; scene.add(g);
         mission.targets.push({ mesh: g, hp: 100, alive: true, pos: new THREE.Vector3(x, g.position.y + 4, z) });
       }
-      mission.total = mt.targets;
-      mission.center = new THREE.Vector3(cx, 0, cz);
+      mission.total = mv.targets; mission.center = new THREE.Vector3(cx, 0, cz);
     }
-    talkT = 9 + Math.random() * 6;
+    talkT = 14 + Math.random() * 10;
   }
   function clearMission() {
     if (mission) for (const t of mission.targets) scene.remove(t.mesh);
+    while (mGroup.children.length) mGroup.remove(mGroup.children[0]);
+    for (const c of crates) scene.remove(c.g); crates.length = 0;
     mission = null;
   }
   const targetsLeft = () => mission ? mission.targets.filter((t) => t.alive).length : 0;
+  // Nächstes Ziel des Auftrags: Position, Beschriftung, Hinweis
+  function objective() {
+    if (!mission) return null;
+    const m = mission, P2 = (x, z, h) => new THREE.Vector3(x, h === undefined ? World.heightAt(x, z) + 20 : h, z);
+    if (targetsLeft() > 0) { let b = null, bd = 1e9; for (const t of m.targets) if (t.alive) { const d = t.pos.distanceTo(P.pos); if (d < bd) { bd = d; b = t; } } return { pos: b.pos, label: 'TARGET', hint: 'destroy the positions' }; }
+    if (m.prey && !m.prey.gone) return { pos: P2(m.prey.x, m.prey.z, m.prey.h + 20), label: m.prey.name.toUpperCase(), hint: 'destroy the false airfield' };
+    if (m.wps) { const w = m.wps.find((q) => !q.done); if (w) return { pos: P2(w.x, w.z), label: 'BEACON ' + w.name.toUpperCase(), hint: 'fly past the beacon (' + m.wps.filter((q) => q.done).length + '/3)' }; }
+    if (m.search && !m.search.found) return { pos: P2(m.search.cx, m.search.cz), label: 'SEARCH AREA', hint: 'search low and slow', area: m.search };
+    if (m.pick && !m.pick.done) return { pos: P2(m.pick.x, m.pick.z), label: 'SURVIVORS', hint: 'land beside them' };
+    if (m.search && m.search.found && m.cat === 'small' && !m.kit) return { pos: P2(m.search.x, m.search.z), label: 'SURVIVORS', hint: 'drop the survival kit (B)', drop: true };
+    if (m.drop && !m.drop.done) return { pos: P2(m.drop.x, m.drop.z), label: 'DROP ZONE', hint: 'drop over the cross (B) · crates ' + m.drop.crates, drop: true };
+    return { pos: P2(m.dest.x, m.dest.z, (m.dest.h || 0) + 20), label: m.dest.name.toUpperCase(), hint: 'land' };
+  }
+  function objectivesDone() { const o = objective(); return !!o && o.hint === 'land'; }
+  // Kisten am Fallschirm
+  const crates = [];
+  function dropCrate() {
+    const o = objective(); if (!o || !o.drop) return false;
+    if (mission.drop && !mission.drop.done && mission.drop.crates <= 0) { say('The hold is empty.', 'SYSTEM', 2); return true; }
+    const g = new THREE.Group(), L = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 1.6), L(0x7a5a3a)));
+    const ch = new THREE.Mesh(new THREE.SphereGeometry(4, 8, 4, 0, 6.28, 0, 1.4), L(0xe8e2d8)); ch.position.y = 7; ch.visible = false; g.add(ch);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 6.5, 0.05), L(0x333333)); l.position.set(sx * 1.6, 3.8, sz * 1.6); l.rotation.set(sz * 0.3, 0, -sx * 0.3); l.visible = false; ch.userData.lines = (ch.userData.lines || []).concat(l); g.add(l); }
+    g.position.copy(P.pos).y -= 3; scene.add(g);
+    crates.push({ g, ch, vel: P.vel.clone().multiplyScalar(0.85), t: 0, kit: !(mission.drop && !mission.drop.done) });
+    if (mission.drop && !mission.drop.done) mission.drop.crates--;
+    Snd.click(); say('Crate away.', 'HOLD', 1.6);
+    return true;
+  }
+  let flareFx = null;
+  function updateMission(dt) {
+    for (let i = crates.length - 1; i >= 0; i--) {
+      const c = crates[i]; c.t += dt;
+      const open = c.t > 1.4; c.ch.visible = open; for (const l of c.ch.userData.lines) l.visible = open;
+      c.vel.y -= 9.8 * dt; if (open) { c.vel.y = Math.max(c.vel.y, -6.5); c.vel.x *= 1 - Math.min(1, 1.2 * dt); c.vel.z *= 1 - Math.min(1, 1.2 * dt); }
+      c.g.position.addScaledVector(c.vel, dt); c.g.rotation.y += dt * 0.3;
+      const gh = World.surfaceAt(c.g.position.x, c.g.position.z);
+      if (c.g.position.y < gh + 0.6) {
+        c.g.position.y = gh + 0.6; c.ch.visible = false; for (const l of c.ch.userData.lines) l.visible = false;
+        crates.splice(i, 1); mGroup.add(c.g);
+        if (!mission) continue;
+        if (c.kit && mission.search) { const d = Math.hypot(c.g.position.x - mission.search.x, c.g.position.z - mission.search.z); if (d < 260) { mission.kit = true; say('They have the kit. One of them is waving both arms. ' + (d < 80 ? 'It landed right beside the tent.' : 'They are walking over to it.') + ' Land at ' + mission.dest.name + '.', 'RADIO', 7); Snd.coin(); } else say('The kit landed ' + Math.round(d) + ' m away. Too far to walk in this. Come round again.', 'RADIO', 5); continue; }
+        if (mission.drop && !mission.drop.done) {
+          const d = Math.hypot(c.g.position.x - mission.drop.x, c.g.position.z - mission.drop.z);
+          if (d < 190) { mission.drop.done = true; say(['Crates down at ' + mission.drop.name + '. They are already pulling them in on sleds.', 'Right on the cross. Someone down there is ringing a bell for you.', 'Down safe. The children are out on the snow, waving their scarves.'][Math.floor(Math.random() * 3)] + ' Land at ' + mission.dest.name + '.', 'RADIO', 7); Snd.coin(); }
+          else if (mission.drop.crates > 0) say('Crate down ' + Math.round(d) + ' m off the cross. They will dig for it. Try again, ' + mission.drop.crates + ' left.', 'RADIO', 5);
+          else { mission.drop.done = true; say('Last crate down, far from the cross. They will find it. They always do. Land at ' + mission.dest.name + '.', 'RADIO', 6); }
+        }
+      }
+    }
+    if (flareFx) { flareFx.t += dt; flareFx.s.position.y += dt * 40 * Math.max(0, 1 - flareFx.t / 4); flareFx.s.material.opacity = Math.max(0, 1 - Math.max(0, flareFx.t - 5) / 4); if (flareFx.t > 9) { mGroup.remove(flareFx.s); flareFx = null; } }
+    if (!mission || mode !== 'flying') return;
+    const m = mission, px = P.pos.x, pz = P.pos.z, agl = P.pos.y - World.surfaceAt(px, pz);
+    if (m.wps) for (const w of m.wps) if (!w.done && Math.hypot(w.x - px, w.z - pz) < 700) {
+      w.done = true; const n = m.wps.filter((q) => q.done).length;
+      say(n < 3 ? 'Beacon at ' + w.name + ': ' + ['burning steady.', 'burning. Someone has stacked fresh wood beside it.', 'low, but alive. They will feed it tonight.'][n % 3] : 'All three beacons burning. That is three more nights of finding the way home. Land at ' + m.dest.name + '.', 'RADIO', 6);
+    }
+    if (m.search && !m.search.found && Math.hypot(m.search.x - px, m.search.z - pz) < 420 && agl < 380) {
+      m.search.found = true; Snd.coin();
+      const s = Models.glowSprite(0xff3a2a, 60); s.position.set(m.search.x, World.heightAt(m.search.x, m.search.z) + 4, m.search.z); mGroup.add(s); flareFx = { s, t: 0 };
+      say(m.pick ? 'A red flare! There they are, beside the tent. Set down next to them.' : 'A red flare! Three of them, beside a tent. Drop the survival kit (B).', 'RADIO', 6);
+    }
+    if (m.pick && !m.pick.done && P.onGround && P.speed < 3 && Math.hypot(m.pick.x - px, m.pick.z - pz) < 160) {
+      m.pick.done = true; if (m.site) m.site.visible = false;
+      say('They climb in, stiff with cold. One of them grips your shoulder and does not say anything. Take them to ' + m.dest.name + '.', 'PASSENGER', 7);
+    }
+    if (m.prey && m.prey.gone && !m.preyDone) { m.preyDone = true; say('The false lights are gone. Land at ' + m.dest.name + '.', 'RADIO', 5); }
+  }
 
+  /* ================= Logbuch: Entdeckungen ================= */
+  const DISC_SEA = {
+    shelf: { station: 'Halden Shelf. A research hut on the ice, one window still lit. The logbook inside stops on the day the sun went out, in the middle of a sentence.', whale: 'The Long Table. Something enormous died here once. The ice keeps its bones the way a museum keeps a secret.', plane: 'Cradle Ice. A seaplane rests on the shelf, door open, nothing broken. Whoever flew it walked away. There are no footprints.' },
+    wreck: ['A freighter, half sunk, rusting into the colour of the sky. Its last manifest lists a single item: lamps.', 'A trawler on its side. Its nets are still out, frozen stiff, as if it meant to finish the catch.', 'A ferry. The lifeboats are all gone. That is a good sign. Probably.', 'A coaster with its bow torn open. Inside, crates of tinned peaches, perfectly preserved. The gulls have not figured out tins.', 'A cargo ship painted the colour of a war. Nobody remembers which one.', 'A small tanker, listing. Someone painted HELP on the hull, and later, in another hand, THANK YOU.', 'A tug, still roped to nothing.'],
+    ghost: 'A ship under green lanterns. It is on no chart and in no registry, and when you come close, it is not there at all.',
+    frozen: 'Frozen into the pack ice with its anchor down and its lights out. It is waiting for a spring that is very late.',
+    sub: 'A submarine, conning tower rusted open. No flag, no number. From a war that should have ended a long time ago.',
+    bell: 'Old Ennis. A whole village went under the sea here, long before the dark. Only the bell tower still stands. On calm nights, people swear it rings.',
+    raft: 'A raft of lanterns, drifting. On the coast, people set one out for everyone they have lost. There are a lot of lanterns.',
+    berg: 'Icebergs. Older than every village on this coast. They do not care that the sun has gone out.'
+  };
+  let discT = 2;
+  function discover(id, title, text) {
+    if (save.disc[id]) return; save.disc[id] = 1; save.coins += 3; persist(); updateCoins(); Snd.coin();
+    say('<b>LOGBOOK · ' + title.toUpperCase() + '</b><br>' + text + ' <span style="color:#f1d36a">+3</span>', 'LOGBOOK', 9);
+  }
+  function updateDiscover(dt) {
+    discT -= dt; if (discT > 0 || mode !== 'flying') return; discT = 1.2;
+    const x = P.pos.x, z = P.pos.z, d = (a) => Math.hypot(a.x - x, a.z - z);
+    for (const p of World.POI) {
+      if (p.kind === 'buoy' || d(p) > p.r + 650) continue;
+      if (p.kind === 'berg') { const k = 'berg:' + p.id; if (!save.disc[k]) { if (!Object.keys(save.disc).some((q) => q.indexOf('berg:') === 0)) discover(k, 'Icebergs', DISC_SEA.berg); else { save.disc[k] = 1; persist(); } } continue; }
+      const txt = p.kind === 'shelf' ? DISC_SEA.shelf[p.top] : p.kind === 'wreck' ? DISC_SEA.wreck[World.POI.filter((q) => q.kind === 'wreck').indexOf(p) % 7] : DISC_SEA[p.kind];
+      discover(p.id, p.name || p.kind, txt);
+    }
+    for (const S of World.SETTLE) {
+      if (d(S) > 1300) continue;
+      const lf = S.ap ? 'Its lifeline is the airfield at ' + S.ap.name + '.' : 'No runway, no road. Only the sky reaches it.';
+      const t = S.kind === 'village' ? 'Smoke from the chimneys, a lamp in every second window. ' + lf : S.kind === 'hamlet' ? 'A handful of houses, holding on. ' + lf : S.kind === 'camp' ? 'Tents, a snowcat and a fire. People who would not leave their land. ' + lf
+        : S.survivors ? 'Buried to the roof ridges. One chimney still smokes. Someone is down there, keeping warm.' : 'Buried. No smoke, no light. The snow came in a single night.';
+      discover('S:' + S.name, S.name, t);
+    }
+    const RF = World.REFINERY; if (d(RF) < 2500) discover('refinery', 'Lastwell Refinery', 'The last bastion. Its flare is the brightest light on the coast. Without Lastwell the aircraft fall silent, and the towns go cold.');
+    if (d(World.PLATFORM) < 2500) discover('platform', 'The Oil Platform', 'Crude from under the sea, pumped by a crew who have not seen land in months. The reason anything still flies.');
+    const D = World.RIVER.dam; if (D && d(D) < 1800) discover('dam', 'The Dam', 'Forty metres of concrete and two turbines. Six villages have light because a handful of people refuse to leave this wall.');
+    if (d(World.Q) < 4500) discover('quarry', 'The Quarry', 'A hole big enough to lose a mountain in. The machines never stopped digging, even after the sun went out. Nobody remembers telling them to.');
+    if (d(World.LIGHTHOUSE) < 2500) discover('lighthouse', 'The Lighthouse', 'Still turning. The keeper says there is nothing out there to warn any more. He keeps it turning anyway.');
+    if (!save.disc.hwy) { const q = World.segQuery(x, z); if (q && q.type === 'hwy' && q.d < 80 && P.pos.y - World.surfaceAt(x, z) < 400) discover('hwy', 'The Old Highways', 'Routes 4 and 9 lie under metres of snow. The cars are still down there, nose to tail, as if everyone had left at once. Nobody has dug them out. Nobody needs to go that far any more.'); }
+  }
+  const THANKS = {
+    ferry: ['The passengers hug the ground crew as if they had known them for years.', 'Someone presses a jar of cloudberry jam into your hands. It is not a request.'],
+    doctor: ['The doctor is halfway to the fever ward before the propeller has stopped.', 'The doctor tips her hat. "Same time next week, if the sky allows."'],
+    evac: ['The children are asleep before they reach the stove.', 'A mother counts her children twice, then a third time, and then she laughs.'],
+    crew: ['The tired shift boards in silence, every one of them nodding to you on the way past.', 'The old crew leaves a thermos of coffee on your seat. It is still hot.'],
+    rescue: ['They will lose two toes between them. They will keep everything else. That is a very good night.', 'One of them comes back an hour later with a carved wooden bird. For the dashboard, he says.'],
+    mail: ['The postmistress sorts the letters into a hundred small piles. Some of the piles are very small.', 'Somebody reads a letter right there on the apron, and sits down in the snow, and smiles.'],
+    medicine: ['The nurse signs for the box with frozen fingers and a very steady hand.', 'Tonight, somebody\'s fever will break.'],
+    drop: ['Over the radio, a child says thank you, very formally, and then giggles.', 'They send word that the bread oven is lit again.'],
+    search: ['All three hunters are alive. Their dogs, too.', 'The search parties come home. Lamps are put out one by one along the ridge.'],
+    beacons: ['The beacon keepers sleep a little easier knowing someone checked.', 'Three fires on three hills. Tonight nobody will fly blind.'],
+    fuel: ['The drums are rolled away to the boiler house. The windows of the town grow warm again.', 'Tonight the hospital runs its heaters on full.'],
+    drums: ['The refinery foreman raps each drum with his knuckles and grins. "Good. Good. Good."', 'The flare stack burns a little brighter tonight. Probably just the wind.'],
+    damparts: ['By evening the turbine hums again. Six villages get their lights back.', 'The dam crew sends a crate of smoked fish to the hangar. Nobody knows where they keep finding fish.'],
+    stores: ['Flour, lamp oil, seed potatoes. In spring, if spring comes, there will be planting.', 'The village elder salutes your aircraft from the edge of the drop zone.'],
+    platform: ['The pumps start with a groan. Somewhere behind you, the flare climbs higher.', 'The platform crew writes your call sign on the helideck in yellow paint.'],
+    echo: ['The old guns are quiet again. For now. They are always quiet only for now.', 'Nobody in ' + 'the valley' + ' knows whose war it was. Nobody wants to know.'],
+    hunt: ['The false airfield is ash. Somewhere, a real runway seems to sigh with relief.', 'The ground crew paints a small mark on your fuselage. It is not a kill mark. It is a warning mark.'],
+    bury: ['The trenches are under the snow again. The snow is good at that.', 'Something in the ground stopped singing.']
+  };
+  function thanks(m) { return pickOne(THANKS[m.type] || ['Thank you.']); }
   /* ================= Menü ================= */
   let menuTab = 'jobs', menuAp = null, menuNote = '';
   function openMenu(ap, note) { menuAp = ap; menuNote = note || ''; $('menu').classList.remove('hidden'); renderMenu(); }
@@ -830,17 +1086,16 @@
     h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button></div><div class="tabs">' + tb('jobs', 'CONTRACTS') + tb('hangar', 'HANGAR') + tb('shop', 'SHOP') + tb('inv', 'INVENTORY') + '<button data-a="go">TAKE OFF ▶</button></div>';
     if (menuTab === 'jobs') {
       if (mission) {
-        const mt = MTYPES[mission.type];
-        h += '<div class="card sel"><div><h3>Active contract: ' + mt.name + ' → ' + mission.dest.name + '</h3><small>' + mt.desc + ' · ' + (mission.dist / 1000).toFixed(1) + ' km' +
-          (mission.total ? ' · targets left: ' + targetsLeft() + '/' + mission.total : '') + '</small></div><button data-a="abort">ABANDON</button></div>';
+        const mv = mission.mv, tx = offerText(mission.o), ob = objective();
+        h += '<div class="card sel mcard" style="--mc:' + mv.col + '"><div><em class="mtag">' + mv.tag + '</em><h3>' + mv.name + ' → ' + mission.dest.name + '</h3><small>' + tx[0] + ' ' + tx[1] + '<br>Next: ' + ob.hint + (mission.total ? ' · targets left: ' + targetsLeft() + '/' + mission.total : '') + '</small></div><button data-a="abort">ABANDON</button></div>';
       } else {
         const offers = makeOffers(ap, P.key);
         if (!offers.length) h += '<div class="card"><div>No contracts for this aircraft. Weapons can be fitted in the shop.</div></div>';
         const free = freeSlots(P.key);
         offers.forEach((o, i) => {
-          const mt = MTYPES[o.type], need = CARGO_NEED[o.type], bad = free < need;
-          h += '<div class="card"><div><h3>' + mt.name + ' → ' + o.dest.name + '</h3><small>' + mt.desc + '<br>' + (o.dist / 1000).toFixed(1) + ' km · approx. ' + o.minutes.toFixed(1) + ' min · no time limit' + (need ? ' · needs ' + need + ' slot' + (need > 1 ? 's' : '') : '') + '</small></div>' +
-            '<div class="row"><span class="rw">● ' + MREWARD[o.type] + '</span><button data-a="take" data-v="' + i + '"' + (bad ? ' disabled title="Inventory full"' : '') + '>' + (bad ? 'TOO FULL' : 'ACCEPT') + '</button></div></div>';
+          const mv = MV[o.v], need = CARGO_NEED[o.cat], bad = free < need, tx = offerText(o);
+          h += '<div class="card mcard" style="--mc:' + mv.col + '"><div><em class="mtag">' + mv.tag + '</em><h3>' + mv.name + ' → ' + o.dest.name + '</h3><small><b>' + tx[0] + '</b> ' + tx[1] + '<br><i>Asked by ' + o.who + '.</i><br>' + (o.dist / 1000).toFixed(1) + ' km · approx. ' + o.minutes.toFixed(1) + ' min · no time limit' + (need ? ' · needs ' + need + ' slot' + (need > 1 ? 's' : '') : '') + '</small></div>' +
+            '<div class="row"><span class="rw">● ' + o.reward + '</span><button data-a="take" data-v="' + i + '"' + (bad ? ' disabled title="Inventory full"' : '') + '>' + (bad ? 'TOO FULL' : 'ACCEPT') + '</button></div></div>';
         });
       }
     } else if (menuTab === 'hangar') {
@@ -864,7 +1119,7 @@
           (full ? '<span>MAX</span>' : '<span class="rw">● ' + c + '</span><button data-a="upg" data-v="' + u.id + '"' + (save.coins < c ? ' disabled' : '') + '>FIT</button>') + '</div></div>';
       }
     } else {
-      const e = spec(), inv = invOf(P.key), used = usedSlots(P.key), cargo = mission ? CARGO_NEED[mission.type] : 0;
+      const e = spec(), inv = invOf(P.key), used = usedSlots(P.key), cargo = mission ? CARGO_NEED[mission.cat] : 0;
       h += '<h4>INVENTORY – ' + e.name + ' (' + (used + cargo) + '/' + e.slots + ' slots)</h4><div class="slots">';
       let n = 0;
       for (const id in inv) { const st = Math.ceil(inv[id] / ITEMS[id].stack); for (let i = 0; i < st; i++) { const c = Math.min(ITEMS[id].stack, inv[id] - i * ITEMS[id].stack); h += '<div class="slot full"><b>' + ITEMS[id].name.split(' ')[0] + '</b><span>' + c + '</span></div>'; n++; } }
@@ -892,7 +1147,7 @@
     else if (a === 'go') { closeMenu(); undock(); }
     else if (a === 'dev') { save.coins += 500; persist(); Snd.coin(); updateCoins(); renderMenu(); }
     else if (a === 'abort') { clearMission(); menuNote = 'Contract abandoned.'; renderMenu(); }
-    else if (a === 'take') { if (freeSlots(P.key) < CARGO_NEED[makeOffers(menuAp, P.key)[+v].type]) { menuNote = 'Not enough free inventory slots.'; renderMenu(); return; } const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
+    else if (a === 'take') { if (freeSlots(P.key) < CARGO_NEED[makeOffers(menuAp, P.key)[+v].cat]) { menuNote = 'Not enough free inventory slots.'; renderMenu(); return; } const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
     else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); hvKey = v; menuNote = p.name + ' purchased. Use SELECT to fly it.'; updateCoins(); renderMenu(); } }
     else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); hvKey = v; P.vel.set(0, 0, 0); P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
     else if (a === 'gtoggle') { save.gearOff[v] = !save.gearOff[v]; persist(); menuNote = GEAR[v].name + (save.gearOff[v] ? ' switched off.' : ' switched on.'); renderMenu(); }
@@ -907,13 +1162,13 @@
   function dock(ap) {
     setCloak(false); if (mode === 'flying') gunnerSay('land', 0.5);
     mode = 'docked'; unlockPtr(); P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); lastDock = ap; refill(); clearFlak(); P.hp = P.maxHp; save.hp[P.key] = P.hp; persist();
-    cr.active = false; cr.cool = 110 + Math.random() * 90; cr.mesh.visible = false; clearEvents();
+    cr.active = false; cr.cool = 320 + Math.random() * 200; cr.mesh.visible = false; clearEvents();
     let note = '';
     if (mission && mission.dest.id === ap.id) {
-      if (targetsLeft() > 0) note = 'The destination is reached, but ' + targetsLeft() + ' positions remain.';
+      if (!objectivesDone()) note = 'You are at ' + ap.name + ', but the contract is not finished: ' + objective().hint + '.';
       else {
-        const rew = MREWARD[mission.type]; save.coins += rew; save.counter++; persist(); Snd.coin(); updateCoins();
-        note = 'CONTRACT COMPLETE: ' + MTYPES[mission.type].name + ' · +' + rew + ' coins';
+        const rew = mission.reward; save.coins += rew; save.counter++; persist(); Snd.coin(); updateCoins();
+        note = 'CONTRACT COMPLETE: ' + mission.mv.name + ' · +' + rew + ' coins<br><i style="opacity:.8">' + thanks(mission) + '</i>';
         clearMission();
       }
     } else if (mission) note = 'The contract leads to ' + mission.dest.name + '.';
@@ -1436,8 +1691,8 @@
   for (const gl of cr.mesh.userData.glows) gl.scale.multiplyScalar(0.3);   // Lichthof nicht mitwachsen lassen, sonst wird das Bild weiß
   function trySpawn(force) {   // force: 'hunt' | 'pass' (Testmenü)
     if (!force) {
-      if (P.speed > 100) { cr.cool = 20; return; }
-      if (P.cloak && Math.random() < 0.8) { cr.cool = 25; return; }
+      if (P.speed > 100) { cr.cool = 60; return; }
+      if (P.cloak && Math.random() < 0.8) { cr.cool = 70; return; }
       const near = World.nearestAirport(P.pos.x, P.pos.z, 2300);
       if (near) return;
     }
@@ -1468,7 +1723,7 @@
   function updateCreature(dt) {
     if (!cr.active) {
       cr.dist = 9999;
-      if (mode === 'flying' && !P.onGround) { cr.cool -= dt; if (cr.cool <= 0 && P.airTime > 70) trySpawn(); }
+      if (mode === 'flying' && !P.onGround) { cr.cool -= dt; if (cr.cool <= 0 && P.airTime > 200) trySpawn(); }
       return 0;
     }
     cr.age += dt; cr.hit -= dt;
@@ -1476,7 +1731,7 @@
     if (cr.mode === 'pass') {
       cr.pos.addScaledVector(cr.dir, 52 * dt);
       const dd = cr.pos.distanceTo(P.pos); cr.dist = dd;
-      if ((cr.age > 14 && dd > 4400) || cr.age > 160) { cr.active = false; cr.mesh.visible = false; cr.cool = 130 + Math.random() * 120; return 0; }
+      if ((cr.age > 14 && dd > 4400) || cr.age > 160) { cr.active = false; cr.mesh.visible = false; cr.cool = 360 + Math.random() * 240; return 0; }
       const m = cr.mesh; m.position.copy(cr.pos); m.lookAt(_t.copy(cr.pos).add(cr.dir)); m.scale.setScalar(Math.max(ANGEL_SCALE, Math.min(95, cr.dist * 0.024)));   // wächst mit der Entfernung: füllt immer fast den Himmel
       const u = m.userData;
       u.rings.forEach((r, i) => { r.rotation.z += dt * (0.3 + 0.22 * i) * (i % 2 ? -1 : 1); });
@@ -1508,8 +1763,8 @@
       say(bagPick('cloak', ['It slows. It sniffs the air where the aircraft was.', 'It turns its head. Past you. Through you.', 'It has lost the trail.']), '', 4);
       return 0;
     }
-    if (cr.mode === 'retreat' && (dist > 3600 || (cr.hp <= 0 && dist > 2400))) { cr.active = false; cr.mesh.visible = false; cr.cool = 170 + Math.random() * 150; cr.maxHp = Math.min(500, cr.maxHp + 60); return 0; }
-    if (cr.mode === 'hunt' && dist > 4600) { cr.active = false; cr.mesh.visible = false; cr.cool = 120 + Math.random() * 90; say('It falls behind. For now.', '', 4); return 0; }
+    if (cr.mode === 'retreat' && (dist > 3600 || (cr.hp <= 0 && dist > 2400))) { cr.active = false; cr.mesh.visible = false; cr.cool = 420 + Math.random() * 280; cr.maxHp = Math.min(500, cr.maxHp + 60); return 0; }
+    if (cr.mode === 'hunt' && dist > 4600) { cr.active = false; cr.mesh.visible = false; cr.cool = 360 + Math.random() * 180; say('It falls behind. For now.', '', 4); return 0; }
     if (cr.mode === 'hunt' && dist < 700 && !cr.close) { cr.close = true; say(bagPick('angelNear', ['It is close enough to see its face. You do not look.', 'It is not angry. That is the worst part.', 'It reaches out. Not for the aircraft. For you.', 'Something in you wants to slow down. Do not.']), '', 4); }
     cr.hold = cr.mode === 'hunt' && dist < 420 ? (cr.hold || 0) + dt : Math.max(0, (cr.hold || 0) - dt * 0.5);
     if (cr.mode === 'hunt' && (dist < 240 || cr.hold > 2.5) && grace <= 0) { cr.hold = 0; embrace(); return 0; }   // der Engel hat dich eingeholt
@@ -1525,7 +1780,7 @@
   }
 
   /* ================= Illusionen & Mimic ================= */
-  let eat = null, lastGhost = -999, hudGlitch = 0, evT = 55, lastEv = '';
+  let eat = null, lastGhost = -999, hudGlitch = 0, evT = 200, lastEv = '';
   const Y = new THREE.Vector3(0, 1, 0);
   function fwdFlat() { const f = forward(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 0.01) f.set(0, 0, -1); return f.normalize(); }
 
@@ -1802,6 +2057,31 @@
     World.RIVER.pts.forEach((q, i) => { const [x, y] = tf(q.x, q.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke();
     c.strokeStyle = 'rgba(120,70,40,.95)'; c.lineWidth = 2.4; c.setLineDash([6, 3]); c.beginPath();
     World.TRACK.mapPts.forEach((q, i) => { const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
+    // Straßen, verschüttete Autobahnen, Siedlungen, Raffinerie, Entdeckungen
+    c.strokeStyle = 'rgba(215,200,170,.75)'; c.lineWidth = 1.2;
+    for (const r of World.ROADS) { c.beginPath(); r.pts.forEach((q, i) => { if (i % 4 && i !== r.pts.length - 1) return; const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); }
+    c.strokeStyle = 'rgba(225,235,245,.55)'; c.lineWidth = 3; c.setLineDash([2, 5]);
+    for (const h of World.HWYS) { c.beginPath(); h.mapPts.forEach((q, i) => { const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); }
+    c.setLineDash([]);
+    for (const h of World.HWYS) { const q = h.mapPts[Math.floor(h.mapPts.length * 0.55)], [x, y] = tf(q[0], q[1]); c.font = '13px Courier New'; c.fillStyle = 'rgba(225,235,245,.8)'; c.fillText(h.name + ' (BURIED)', x + 6, y - 6); }
+    for (const S of World.SETTLE) {
+      const [x, y] = tf(S.x, S.z), known = save.disc['S:' + S.name];
+      if (S.kind === 'buried') { c.strokeStyle = S.survivors ? '#ffcf8a' : '#8a96a2'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x - 3, y - 3); c.lineTo(x + 3, y + 3); c.moveTo(x + 3, y - 3); c.lineTo(x - 3, y + 3); c.stroke(); }
+      else { c.fillStyle = S.kind === 'camp' ? '#e8a060' : '#ffcf8a'; c.beginPath(); c.arc(x, y, S.kind === 'village' ? 3 : 2.2, 0, 6.3); c.fill(); }
+      if (known) { c.font = '12px Courier New'; c.fillStyle = S.kind === 'buried' ? 'rgba(200,210,220,.75)' : 'rgba(255,220,170,.85)'; c.fillText(S.name, x + 5, y + 4); }
+    }
+    { const RF = World.REFINERY, [x, y] = tf(RF.x, RF.z); c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(x, y, 5 + Math.sin(T * 3) * 1, 0, 6.3); c.fill(); c.font = 'bold 15px Courier New'; c.fillStyle = '#ffb060'; c.fillText('LASTWELL REFINERY', x - 150, y + 18); }
+    let nd = 0, nt = 0;
+    for (const p of World.POI) {
+      if (p.kind === 'buoy') continue; nt++;
+      if (!save.disc[p.kind === 'berg' ? 'berg:' + p.id : p.id]) continue; nd++;
+      const [x, y] = tf(p.x, p.z);
+      c.fillStyle = { berg: '#e8f4ff', shelf: '#d8ecf8', wreck: '#b07050', frozen: '#9ab0c0', ghost: '#9fe8d8', bell: '#d8c090', sub: '#6a7078', raft: '#ffc070' }[p.kind] || '#fff';
+      if (p.kind === 'berg' || p.kind === 'shelf') { c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x + 4, y + 3); c.lineTo(x - 4, y + 3); c.closePath(); c.fill(); }
+      else c.fillRect(x - 2.5, y - 2.5, 5, 5);
+      if (p.name && p.kind !== 'raft') { c.font = '12px Courier New'; c.fillText(p.name, x + 6, y + 4); }
+    }
+    { c.font = '14px Courier New'; c.fillStyle = 'rgba(200,225,240,.85)'; c.fillText('LOGBOOK: ' + Object.keys(save.disc).length + ' entries · sea ' + nd + '/' + nt, 14, 22); }
     { const [x, y] = tf(World.Q.x, World.Q.z); c.fillStyle = '#c9c1b0'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '18px Courier New'; c.fillStyle = '#e8e0d0'; c.fillText('QUARRY', x + 8, y + 4); }
     { const D = World.RIVER.dam, [x, y] = tf(D.x, D.z); c.fillStyle = '#9ad0ee'; c.fillRect(x - 6, y - 2, 12, 4); c.font = '18px Courier New'; c.fillText('DAM', x + 8, y - 4); }
     { const q = World.TRACK.mapPts[Math.floor(World.TRACK.mapPts.length * 0.2)], [x, y] = tf(q[0], q[1]); c.fillStyle = 'rgba(210,175,135,.95)'; c.font = '16px Courier New'; c.fillText('DISUSED RAILWAY', x - 20, y - 6); }
@@ -1880,33 +2160,60 @@
     const dist = (a) => a ? Math.hypot(a.x - x, a.z - z) : 1e9;
     const atDest = mission && dist(mission.dest) < 800;
     const atHome = !atDest && lastDock && dist(lastDock) < 800;
-    let scene = sea ? 'water' : near && !near.sea ? 'runway' : 'wild';
+    let scene = sea ? 'water' : near && !near.sea ? 'runway' : 'wild', bg = '';
+    // Ort genauer bestimmen
+    if (reason === 'water') { const wk = World.waterKind(x, z); if (wk === 'lake') reason = 'lake'; else if (wk === 'river') reason = 'river'; }
+    if (reason === 'terrain' && scene === 'wild') {
+      const Q = World.Q, R = World.REFINERY, D = World.RIVER.dam, S = World.settleNear(x, z, 450), sq = World.segQuery(x, z);
+      if (Math.hypot(x - Q.x, z - Q.z) < Q.r * 1.3) reason = 'quarry';
+      else if (D && Math.hypot(x - D.x, z - D.z) < 350) reason = 'dam';
+      else if (R.ready && Math.hypot(x - R.x, z - R.z) < 700) reason = 'refinery';
+      else if (S) { reason = 'village'; deathStory.S = S; }
+      else if (sq && sq.type === 'hwy' && sq.d < 40) reason = 'hwy';
+      else if (P.pos.y > 520) reason = 'mountain';
+    }
     if (reason === 'mimic') scene = 'mimic';
     if (reason === 'shipmimic') scene = 'shipmimic';
-    if (reason === 'platform') scene = 'water';
-    if (reason === 'water') scene = 'water';
+    if (reason === 'platform' || reason === 'water' || reason === 'lake' || reason === 'river' || reason === 'iceberg' || reason === 'wreck' || reason === 'bell') scene = 'water';
     if (reason === 'speer') scene = 'crater';
+    if (reason === 'refinery') scene = 'runway';
+    if (reason === 'dam' || reason === 'quarry' || reason === 'excavator' || reason === 'village' || reason === 'hwy' || reason === 'mountain') scene = 'wild';
+    bg = { dam: 'dam', lake: 'lake', river: 'lake', iceberg: 'iceberg', wreck: 'wreck', bell: 'bell', refinery: 'refinery', quarry: 'quarry', excavator: 'excavator', village: 'village' }[reason] || '';
+    const vn = deathStory.S ? deathStory.S.name : 'the village';
     const S = {
       mimic: { title: 'THE RUNWAY TOOK IT', sub: 'One light was missing. Nobody counted.', last: ['There was no wreckage. There was no airfield. By morning the snow lay smooth and unbroken.', 'The approach lights went out one by one, as if something were finishing a meal.', 'The aircraft is still listed as missing. The airfield was never on any chart.'] },
       shipmimic: { title: 'THE SHIP TOOK IT', sub: 'The containers were never cargo.', last: ['The ship was sighted again the following week. Further north. Riding lower in the water.', 'No wreckage was recovered. The vessel answered no calls, and its name matched no registry.'] },
       illusion: { title: 'THERE WAS NEVER AN AIRFIELD', sub: 'The snow had known from the start.', last: ['The approach lights went dark the moment the wheels touched. There had never been a runway.', 'Later, nobody could find the airfield on any chart. Only the wreck, in an empty valley.'] },
-      platform: { title: 'STRUCK THE PLATFORM', sub: 'The steel skeleton had always been there.', last: ['The platform crew heard the impact. Nobody went down to look. The sea did the rest.', 'The legs of the platform still carry a dark streak, just above the waterline.'] },
+      platform: { title: 'STRUCK THE PLATFORM', sub: 'The steel skeleton had always been there.', last: ['The platform crew lowered a boat into the black water and searched until their lamps gave out.', 'The legs of the platform still carry a dark streak, just above the waterline. The crew will not paint over it.'] },
       storm: { title: 'TORN APART', sub: 'Beyond the edge of the map, the sky simply ends.', last: ['Pieces were found on three different shores. None of them fit together.', 'The storm did not take notice. It never does.'] },
       speer: { title: 'THE SKY ANSWERED', sub: 'You marked the ground. The ground was everything within three kilometres. That included you.', last: ['There was no wreck to cover. The snow fell on glass for a week before it would settle.', 'A refund was never requested.', 'The crater appears on the new charts. It is named after the aircraft. Nobody remembers who chose that.', 'Somewhere very high up, something logged the strike as a success.', 'The flight recorder was found forty kilometres away. The last thing on it is a pilot saying: oh.'] },
-      flak: { title: 'SHOT DOWN', sub: 'The positions had been waiting.', last: ['Whoever fired never reported it. There was nobody to report it to.', 'The guns fell silent once it was over. As if that had been the only reason they were there.'] },
-      water: { title: 'LOST AT SEA', sub: 'The sea closed over it within minutes.', last: ['No one ever found the wreckage. Only an oil slick, and by morning even that was gone.', 'A fishing boat passed the spot two hours later. The crew saw nothing but grey water.', 'The tide brought a single seat cushion ashore in spring. Nobody claimed it.'] }
+      flak: { title: 'SHOT DOWN', sub: 'The old war still had ammunition.', last: ['The guns had been rusting since before anyone now alive was born. Tonight they remembered how.', 'The guns fell silent once it was over. As if that had been the only reason they were there.', 'Somewhere a field telephone rang in an empty trench. Nobody living picked it up.'] },
+      water: { title: 'LOST AT SEA', sub: 'The sea closed over it within minutes.', last: ['A fishing boat went out at first light and circled the spot until noon. They found a glove. They brought it back anyway.', 'No one ever found the wreckage. Only an oil slick, and by morning even that was gone.', 'The tide brought a single seat cushion ashore in spring. Someone in Gull Harbour keeps it on a chair by the window.'] },
+      lake: { title: 'THROUGH THE ICE', sub: 'The lake had frozen thin this year. Everything has been thin this year.', last: ['By morning the hole had closed over. Children from the nearest village laid pine branches in a ring on the ice.', 'The ice sang for a long while afterwards, the way lake ice does. People said it sounded almost like an engine.', 'Fishermen cut a hole there every winter now. They never catch anything in it. They keep the hole open all the same.'] },
+      river: { title: 'THE RIVER TOOK IT', sub: 'Black water under white ice, moving towards the sea in no hurry at all.', last: ['The dam crew lowered the gates for a day so the searchers could walk the riverbed. They found the propeller.', 'Downstream, a ferryman fished a logbook out of the current. Every page was dry except the last one.'] },
+      dam: { title: 'THE DAM HELD', sub: 'Forty metres of concrete, poured by people who meant it to outlast them. It did.', last: ['The night shift heard it through the wall. They went down with lamps and stayed until morning, though there was nothing left to do.', 'The dam workers painted a small mark on the crest where it happened. They paint it again every spring.', 'The reservoir did not even ripple. The turbines kept turning. Somewhere, a village kept its lights on.'] },
+      quarry: { title: 'THE PIT', sub: 'Six hundred metres of terraces going down into the dark. It took a long time to reach the bottom.', last: ['The quarry has swallowed whole mountains. It did not notice one more aircraft.', 'The night crew found the wreck on bench nineteen and hung a lamp beside it. The lamp is still there.', 'From the rim the fire looked like a single match at the bottom of a well.'] },
+      excavator: { title: 'THE GIANT DID NOT NOTICE', sub: 'The bucket wheel turned once more, and the aircraft was simply part of the slope.', last: ['The operator felt a shudder through the boom and stopped the wheel for the first time in eleven years.', 'They found the tail fin in bucket fourteen. They left it there. It seemed rude to move it.'] },
+      refinery: { title: 'THE LAST LIGHT FLICKERED', sub: 'For a moment the flare stack went dark. Everyone on the coast held their breath.', last: ['It came back. It always has to come back. The refinery crew worked through the night and nobody said a word about the pilot. They brought coffee to the wreck anyway.', 'Every pump on the coast was checked twice that night. The fuel still flows. Someone made sure of that, even then.', 'The refinery foreman wrote the pilot\'s call sign on the flare stack in white paint. It is the highest name on the coast.'] },
+      iceberg: { title: 'THE ICE WAS OLDER', sub: 'It had drifted a thousand years to be exactly there.', last: ['The iceberg rolled over in the spring and took the wreck down with it. The sea was very quiet about it.', 'Seen from far away, the berg now carries a dark mark like a closed eye.'] },
+      wreck: { title: 'THE SEA KEEPS ITS SHIPS TOGETHER', sub: 'One rusted hull, and now a second one beside it.', last: ['The fishermen call the place the Graveyard now. They steer around it and lower their caps.', 'Gulls settled on both wrecks the next morning, as if nothing had changed. Nothing had, for them.'] },
+      bell: { title: 'THE BELL RANG ONCE', sub: 'Old Ennis drowned long ago. Its tower still stands watch over nothing.', last: ['People on the coast swear they heard the bell that night, across forty kilometres of water.', 'The sea had already taken the village. It made room for one more.'] },
+      village: { title: 'SO NEAR THE LIGHTS', sub: 'The aircraft came down at the edge of ' + vn + '.', last: ['The whole village came out with shovels and lanterns. They dug until dawn, and then they dug a little longer.', 'Someone in ' + vn + ' keeps a candle in the window now. For the pilot who almost made it.', 'The children of ' + vn + ' built a snowman beside the wreck, facing the sky, so that whoever comes next will know where to look.'] },
+      hwy: { title: 'ON THE OLD ROAD', sub: 'The highway lies under four metres of snow. The cars down there had waited years for company.', last: ['Nobody has driven the old road since the light went out. Tonight something came to rest on it after all.', 'One tail light on the buried road still blinks red. Now there are two.'] },
+      mountain: { title: 'THE MOUNTAIN STOOD STILL', sub: 'It was there before the sun went out, and it will be there long after.', last: ['A rescue team climbed for three days. They left a flag at the top and came down in silence.', 'The cloud closed around the summit as if pulling a blanket up over it.'] }
     };
+    deathStory.S = null;
     let st = S[reason];
     if (!st) {
       if (scene === 'water') st = S.water;
-      else if (scene === 'runway' && atDest) st = { title: 'SO CLOSE', sub: 'The aircraft crashed within sight of the tower.', last: ['From the tower, someone saw a fireball. Nobody went out to look for survivors. It was not worth the risk.', 'No one retrieved the bodies. Their fate was unimportant.', 'The wreck was left where it lay. Nobody asked who had been inside.', 'A line was drawn through the flight in the logbook. That was the end of it.', 'The crew was never named. There was no one left who would have asked.', 'In the morning a plough cleared the runway around it. Nobody looked inside.'] };
-      else if (scene === 'runway' && atHome) st = { title: 'IT DID NOT GET FAR', sub: 'The aircraft crashed not far from the hangars it had left.', last: ['The ground crew watched it burn from the hangar door. Nobody stepped outside.', 'No one retrieved the bodies. Their fate was unimportant.', 'The wreck was left where it lay. Nobody asked who had been inside.', 'A line was drawn through the flight in the logbook. That was the end of it.', 'The crew was never named. There was no one left who would have asked.', 'In the morning a plough cleared the runway around it. Nobody looked inside.'] };
-      else if (scene === 'runway') st = { title: 'WITHIN SIGHT', sub: 'The aircraft crashed not far from the lights of ' + near.name + '.', last: ['Somebody in the tower reached for the radio. Then thought better of it.', 'No one retrieved the bodies. Their fate was unimportant.', 'The wreck was left where it lay. Nobody asked who had been inside.', 'A line was drawn through the flight in the logbook. That was the end of it.', 'The crew was never named. There was no one left who would have asked.', 'In the morning a plough cleared the runway around it. Nobody looked inside.'] };
-      else st = { title: 'NO ONE CAME', sub: 'No one ever found the wreckage.', last: ['The search was called off after two days. Some say it never started.', 'By spring there was nothing left to see.', 'The wind did not let up for a week. Then it was as if nothing had ever been there.', 'Somewhere out there, a light is still burning.'] };
+      else if (scene === 'runway' && atDest) st = { title: 'SO CLOSE', sub: 'The aircraft crashed within sight of the tower.', last: ['From the tower they saw the fireball. Everyone ran. It was much too late, but they ran.', 'The ground crew stood around the wreck until the fire went out, so that nobody would be alone out there.', 'The cargo was still warm when they found it. They delivered it on foot, the way the pilot would have wanted.', 'A line was drawn through the flight in the logbook. Beside it, somebody wrote: thank you for trying.'] };
+      else if (scene === 'runway' && atHome) st = { title: 'IT DID NOT GET FAR', sub: 'The aircraft crashed not far from the hangars it had left.', last: ['The ground crew had waved it off ten minutes earlier. They walked out together to bring it home.', 'The mechanic who fuelled it sat by the wreck all night and would not say why.', 'In the morning a plough cleared the runway around it, very carefully.'] };
+      else if (scene === 'runway') st = { title: 'WITHIN SIGHT', sub: 'The aircraft crashed not far from the lights of ' + near.name + '.', last: ['Somebody in the tower kept the runway lights on until morning. Just in case.', 'The crew of ' + near.name + ' carried the logbook back inside and put it on the shelf with the others. It is a long shelf now.', 'A plough cleared the runway around the wreck the next day, very carefully.'] };
+      else st = { title: 'THE SNOW CAME FIRST', sub: 'They searched for nine days. The snow was faster.', last: ['A beacon fire was kept burning on the ridge for a month, in case.', 'The radio operator called the call sign every evening for a year. Out of habit, she said. It was not habit.', 'By spring there was nothing left to see.', 'Somewhere out there, a light is still burning.'] };
     }
     if (reason === 'storm' && !sea) scene = 'wild';
     if (reason === 'flak' && scene === 'runway') scene = 'wild';
-    return { title: st.title, sub: st.sub, last: pickOne(st.last), scene };
+    return { title: st.title, sub: st.sub, last: pickOne(st.last), scene, bg };
   }
 
   /* ================= Der Engel holt dich ein: kein Absturz – eine Begegnung ================= */
@@ -1964,7 +2271,7 @@
       const D = $('dead');
       D.classList.add('ending');
       D.innerHTML = '<div class="endText"><h1 class="e1">' + end.title + '</h1><p class="sub e2">' + end.sub + '</p><p class="e3">' + end.last + '</p><button class="big e4" id="btnRespawn">RETURN TO THE AIRFIELD</button></div>';
-      Ending.start(D, { plane: P.key, scene: end.scene, creature: reason === 'creature', platform: reason === 'platform' });
+      Ending.start(D, { plane: P.key, scene: end.scene, bg: end.bg, creature: reason === 'creature', platform: reason === 'platform' });
       D.classList.remove('hidden');
       $('fade').style.transition = 'opacity 5s'; $('fade').style.opacity = 0;
       Snd.deathWind(true);
@@ -2560,14 +2867,8 @@
     return !off;
   }
   function waypoint() {
-    if (!mission) return null;
-    if (mission.targets.length && targetsLeft() > 0) {
-      let b = null, bd = 1e9;
-      for (const t of mission.targets) if (t.alive) { const d = t.pos.distanceTo(P.pos); if (d < bd) { bd = d; b = t; } }
-      return { pos: b.pos, d: bd, label: 'TARGET' };
-    }
-    const a = mission.dest;
-    return { pos: _t.set(a.x, a.h + 20, a.z).clone(), d: Math.hypot(a.x - P.pos.x, a.z - P.pos.z), label: a.name };
+    const o = objective(); if (!o) return null;
+    return { pos: o.pos, d: Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z), label: o.label, hint: o.hint };
   }
   let hudT = 0;
   function updateHUD(dt, danger) {
@@ -2664,10 +2965,10 @@
     // Auftrag
     let mb = '<b>NO CONTRACT</b><br>Land to open the menu.';
     if (mission) {
-      const mt = MTYPES[mission.type];
-      mb = '<b>' + mt.name.toUpperCase() + '</b> → ' + mission.dest.name + '<br>';
+      const mv = mission.mv;
+      mb = '<b style="color:' + mv.col + '">' + mv.name.toUpperCase() + '</b> → ' + mission.dest.name + '<br>';
       if (mission.total) mb += 'Positions: ' + (mission.total - targetsLeft()) + '/' + mission.total + '<br>';
-      if (wp) mb += (wp.d / 1000).toFixed(1) + ' km · ' + (targetsLeft() ? 'find target' : 'land');
+      if (wp) mb += (wp.d / 1000).toFixed(1) + ' km · ' + wp.hint;
     }
     if (hudGlitch > 0) mb = '<b>' + bagPick('gl', LINES.glitch) + '</b>';
     $('missionBox').innerHTML = mb;
@@ -2763,6 +3064,26 @@
     };
     c.strokeStyle = 'rgba(159,182,201,.18)'; c.lineWidth = 1;
     for (let r = 1; r <= 3; r++) { c.beginPath(); c.arc(cx, cx, cx * r / 3, 0, 6.3); c.stroke(); }
+    // Straßen, Siedlungen, Raffinerie und Entdecktes
+    const R2 = range * 1.5;
+    c.strokeStyle = 'rgba(215,200,170,.6)'; c.lineWidth = circle ? 1 : 1.5;
+    for (const r of World.ROADS) {
+      const a0 = r.pts[0], a1 = r.pts[r.pts.length - 1]; if (Math.min(Math.hypot(a0[0] - P.pos.x, a0[1] - P.pos.z), Math.hypot(a1[0] - P.pos.x, a1[1] - P.pos.z)) > R2 + 7000) continue;
+      c.beginPath(); r.pts.forEach((q, i) => { if (i % 3 && i !== r.pts.length - 1) return; const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke();
+    }
+    for (const S of World.SETTLE) {
+      if (Math.abs(S.x - P.pos.x) > R2 || Math.abs(S.z - P.pos.z) > R2) continue;
+      const [x, y] = tf(S.x, S.z);
+      if (S.kind === 'buried') { c.strokeStyle = S.survivors ? '#ffcf8a' : '#8a96a2'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 3, y - 3); c.lineTo(x + 3, y + 3); c.moveTo(x + 3, y - 3); c.lineTo(x - 3, y + 3); c.stroke(); }
+      else { c.fillStyle = S.kind === 'camp' ? '#e8a060' : '#ffcf8a'; c.beginPath(); c.arc(x, y, circle ? 2 : 3, 0, 6.3); c.fill(); }
+      if (!circle) { c.font = '12px Courier New'; c.fillStyle = S.kind === 'buried' ? 'rgba(200,210,220,.7)' : 'rgba(255,220,170,.85)'; c.fillText(S.name, x + 6, y + 4); }
+    }
+    { const RF = World.REFINERY, [x, y] = tf(RF.x, RF.z); c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(x, y, circle ? 3 : 5, 0, 6.3); c.fill(); if (!circle) { c.font = '13px Courier New'; c.fillText('REFINERY', x + 8, y + 14); } }
+    for (const q of World.POI) {
+      if (q.kind === 'buoy' || !save.disc[q.kind === 'berg' ? 'berg:' + q.id : q.id] || Math.abs(q.x - P.pos.x) > R2 || Math.abs(q.z - P.pos.z) > R2) continue;
+      const [x, y] = tf(q.x, q.z); c.fillStyle = q.kind === 'berg' || q.kind === 'shelf' ? '#e8f4ff' : q.kind === 'ghost' ? '#9fe8d8' : '#c09070';
+      c.fillRect(x - 2, y - 2, 4, 4); if (!circle && q.name && q.kind !== 'raft') { c.font = '12px Courier New'; c.fillText(q.name, x + 6, y + 4); }
+    }
     for (const ap of World.airportsNear(P.pos.x, P.pos.z, range * 1.5)) {
       if (ap.gone) continue;
       const [x, y] = tf(ap.x, ap.z);
@@ -2796,6 +3117,10 @@
       for (const t of mission.targets) if (t.alive) { const [x, y] = tf(t.pos.x, t.pos.z); c.fillStyle = '#ff4a3a'; c.fillRect(x - 2, y - 2, 4, 4); }
       const d = mission.dest; const [x, y] = tf(d.x, d.z);
       c.strokeStyle = '#f1d36a'; c.beginPath(); c.arc(x, y, 7 + Math.sin(T * 4) * 2, 0, 6.3); c.stroke();
+      const ob = objective();
+      if (ob && ob.area) { const [ax, ay] = tf(ob.area.cx, ob.area.cz), [bx2] = tf(ob.area.cx + ob.area.r, ob.area.cz); c.setLineDash([4, 4]); c.strokeStyle = mission.mv.col; c.beginPath(); c.arc(ax, ay, Math.abs(bx2 - ax), 0, 6.3); c.stroke(); c.setLineDash([]); }
+      else if (ob && ob.hint !== 'land') { const [ox, oy] = tf(ob.pos.x, ob.pos.z); c.strokeStyle = mission.mv.col; c.lineWidth = 2; c.beginPath(); c.moveTo(ox - 6, oy - 6); c.lineTo(ox + 6, oy + 6); c.moveTo(ox + 6, oy - 6); c.lineTo(ox - 6, oy + 6); c.stroke(); c.lineWidth = 1; }
+      if (mission.wps) for (const w of mission.wps) { const [wx, wy] = tf(w.x, w.z); c.fillStyle = w.done ? '#7a6a4a' : '#ffb050'; c.beginPath(); c.arc(wx, wy, 3, 0, 6.3); c.fill(); }
     }
     if (cm.tgt) {
       const [x, y] = tf(cm.tgt.pos.x, cm.tgt.pos.z), r = circle ? 6 : 11;
@@ -2827,17 +3152,18 @@
       if (mode !== 'dead' || true) applyPlane();
       if (model.rotors) { const rf = mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }
       if (model.turret && mode === 'flying') aimDir(new THREE.Vector3());
-      if (mode === 'flying' && World.platformHit(P.pos.x, P.pos.y, P.pos.z)) crash('platform');
+      if (mode === 'flying') { const hw = World.hitWhat(P.pos.x, P.pos.y, P.pos.z); if (hw) crash(hw); }
       updateWeapons(dt); updateFlak(dt);
       if (mode === 'flying') danger = updateCreature(dt);
       if (eat) danger = Math.max(danger, 0.9);
       dangerSm += (danger - dangerSm) * Math.min(1, 3 * dt);
+      updateMission(dt); updateDiscover(dt);   // auch am Boden: Gerettete einsteigen lassen, Kisten fallen weiter
       // Ambiente
       if (mode === 'flying' && !P.onGround) {
         ambTimer -= dt;
-        if (ambTimer <= 0) { ambTimer = 50 + Math.random() * 50; say(bagPick('radio', LINES.radio), 'RADIO', 5); }
-        if (mission) { talkT -= dt; if (talkT <= 0) { talkT = 26 + Math.random() * 30; missionTalk(); } }
-        if (danger < 0.25 && !eat) { evT -= dt; if (evT <= 0) { evT = 30 + Math.random() * 45; directEvent(); } }
+        if (ambTimer <= 0) { ambTimer = 110 + Math.random() * 120; say(bagPick('radio', LINES.radio), 'RADIO', 5); }
+        if (mission) { talkT -= dt; if (talkT <= 0) { talkT = 60 + Math.random() * 60; missionTalk(); } }
+        if (danger < 0.25 && !eat) { evT -= dt; if (evT <= 0) { evT = 170 + Math.random() * 160; if (Math.random() < 0.75) directEvent(); } }
       }
       hudGlitch = Math.max(0, hudGlitch - dt); if (hand.t > 0) hand.t -= dt;
       updateSmile(dt); updateLights(dt); updatePhantom(dt); updateDev(dt);
@@ -2887,7 +3213,7 @@
       { const qk = World.quarryK(P.pos.x, P.pos.z); if (qk > 0) scene.fog.far += (Math.max(scene.fog.far, 5200 * (1 - dk * 0.55)) - scene.fog.far) * qk; }   // klare Luft über dem Steinbruch
       scene.fog.near = (150 - Math.max(fogK * 0.9, stormK * 0.6) * 135) * (1 - dk * 0.92);
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
-      Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : ['prop', 'biplane', 'cessna', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
+      Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
       $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
       if (gearOn('radar')) { updateRadar(dt); drawRadar(); }
@@ -2937,6 +3263,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

@@ -280,7 +280,7 @@ const Snd = (function () {
     windG.gain.setTargetAtTime(0.02 + sp * 0.055 + s.danger * 0.03 + (s.storm || 0) * 0.25 + (s.rain || 0) * 0.08, t, 0.4);
     const th = s.throttle, on = s.active;
     let f, g, rg, rf, ff;
-    eng1.type = 'sine'; eng2.type = s.type === 'prop' ? 'sine' : 'triangle';
+    eng1.type = 'sine'; eng2.type = s.type === 'prop' || s.type === 'wren' ? 'sine' : 'triangle';
     if (s.type === 'jet') {            // ruhiges Rauschen
       f = 38 + th * 14; g = on ? 0.0016 + th * 0.0016 : 0; ff = 150; rg = on ? 0.007 + th * 0.01 : 0; rf = 320 + th * 260;
       eng2.frequency.setTargetAtTime(f * 2.003, t, 0.4);
@@ -290,13 +290,16 @@ const Snd = (function () {
     } else if (s.type === 'bomber') {  // tiefes, einschläferndes Summen
       f = 40 + th * 20; g = on ? 0.018 + th * 0.018 : 0; ff = 190 + th * 120; rg = on ? 0.007 + th * 0.01 : 0; rf = 260;
       eng2.frequency.setTargetAtTime(f * 1.012, t, 0.4);
+    } else if (s.type === 'wren') {    // Wren: kaum mehr als ein fernes, weiches Summen – keine Schwebung, kein Pulsieren
+      f = 41 + th * 7; g = on ? 0.0026 + th * 0.0012 : 0; ff = 115 + th * 20; rg = on ? 0.0022 + th * 0.0012 + sp * 0.001 : 0; rf = 210 + th * 30;
+      eng2.frequency.setTargetAtTime(f * 2, t, 2.5);
     } else {                           // Propeller: ruhiges, warmes Brummen in reiner Quinte, Rauschen atmet langsam
       f = 44 + th * 12; g = on ? 0.006 + th * 0.003 : 0; ff = 150 + th * 40; rg = on ? 0.0045 + th * 0.0025 + sp * 0.0015 : 0; rf = 300 + th * 60;
       eng2.frequency.setTargetAtTime(f * 1.5 + 0.18, t, 1.5);   // Quinte, ganz leicht verstimmt: sanfte, langsame Schwebung
     }
-    const prop = s.type === 'prop', tc = prop ? 1.5 : 0.4;   // Propeller gleitet träge zwischen Drehzahlen
-    eng2G.gain.setTargetAtTime(prop ? 0.55 : 1, t, 0.3);
-    calmD.gain.setTargetAtTime(prop ? 0.14 : 0.03, t, 1);
+    const wren = s.type === 'wren', prop = s.type === 'prop' || wren, tc = wren ? 2.5 : prop ? 1.5 : 0.4;   // Propeller gleitet träge zwischen Drehzahlen
+    eng2G.gain.setTargetAtTime(wren ? 0.2 : prop ? 0.55 : 1, t, 0.3);
+    calmD.gain.setTargetAtTime(wren ? 0.05 : prop ? 0.14 : 0.03, t, 1);
     eng1.frequency.setTargetAtTime(f, t, tc);
     engF.frequency.setTargetAtTime(ff, t, tc);
     rumbleG.gain.setTargetAtTime(rg, t, prop ? 1.2 : 0.4); rumF.frequency.setTargetAtTime(rf, t, tc);
