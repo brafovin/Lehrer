@@ -3263,6 +3263,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { renderer, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

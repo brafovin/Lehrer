@@ -1010,9 +1010,32 @@ const World = (function () {
     return SM;
   }
   const bx = (w, h, d, m, x, y, z, ry) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x || 0, y || 0, z || 0); if (ry) o.rotation.y = ry; return o; };
+  // Statische, undurchsichtige Teile einer Gruppe pro Material zu einem Mesh verschmelzen: aus Hunderten Draw-Calls werden wenige
+  function bakeStatic(g, skip) {
+    g.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), mt = new THREE.Matrix4(), by = new Map(), kill = [];
+    g.traverse((o) => {
+      if (!o.isMesh || Array.isArray(o.material) || o.material.transparent || o.material.vertexColors || o.userData.keep) return;
+      for (let q = o; q && q !== g; q = q.parent) if (skip && skip.includes(q)) return;
+      const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, pos = geo.attributes.position.clone();
+      pos.applyMatrix4(mt.multiplyMatrices(inv, o.matrixWorld));
+      if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(pos.array); kill.push(o);
+    });
+    for (const o of kill) o.parent.remove(o);
+    for (const [m, arrs] of by) {
+      let n = 0; for (const a of arrs) n += a.length;
+      const all = new Float32Array(n); let k = 0; for (const a of arrs) { all.set(a, k); k += a.length; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(all, 3)); geo.computeVertexNormals(); geo.computeBoundingSphere();
+      g.add(new THREE.Mesh(geo, m));
+    }
+    // leere Hilfsgruppen entfernen
+    const empty = []; g.traverse((o) => { if (o !== g && o.isGroup && !o.children.length) empty.push(o); }); for (const o of empty) o.parent && o.parent.remove(o);
+    return g;
+  }
   function smokeColumn(g, x, y, z, n) {
     const m = sMats(), puffs = [];
-    for (let i = 0; i < (n || 6); i++) { const sp = new THREE.Sprite(m.smoke.clone()); sp.position.set(x, y, z); sp.userData.p = i / (n || 6); g.add(sp); puffs.push(sp); }
+    n = Math.min(n || 4, 4);
+    for (let i = 0; i < n; i++) { const sp = new THREE.Sprite(m.smoke.clone()); sp.position.set(x, y, z); sp.userData.p = i / n; sp.userData.detail = true; g.add(sp); puffs.push(sp); }
     const tick0 = g.userData.tick;
     g.userData.smoke = (g.userData.smoke || []).concat([{ puffs, x, y, z }]);
     if (!g.userData.smokeTick) {
@@ -1070,12 +1093,12 @@ const World = (function () {
         const [x, z] = W2(u, v), h = H(x, z); if (h < LAKE + 1) continue;
         const lit = rnd(40 + i) < 0.75, hg = house(m, 9 + rnd(50 + i) * 6, 5.5 + rnd(60 + i) * 4, 8 + rnd(70 + i) * 4, m.walls[i % 6], lit, rnd(80 + i));
         hg.position.set(x, h - 0.4, z); hg.rotation.y = ang + (side > 0 ? Math.PI : 0) + (rnd(90 + i) - 0.5) * 0.25; g.add(hg);
-        if (lit && smokes < 4 && rnd(100 + i) < 0.6) { const ch = new THREE.Vector3(...hg.userData.chim).applyEuler(hg.rotation).add(hg.position); smokeColumn(g, ch.x, ch.y, ch.z, 5); smokes++; }
+        if (lit && smokes < 3 && rnd(100 + i) < 0.6) { const ch = new THREE.Vector3(...hg.userData.chim).applyEuler(hg.rotation).add(hg.position); smokeColumn(g, ch.x, ch.y, ch.z, 5); smokes++; }
         if (lit && i % 3 === 0) lights.push([x, h + 5, z]);
       }
       // Gasse (geräumt) und Laternen
       for (let u = -n * 13 - 10; u <= n * 13 + 10; u += 14) { const [x, z] = W2(u, 0), h = meshHeight(x, z); const r = bx(15, 0.25, 6, m.road, x, h + 0.15, z, ang + Math.PI / 2); g.add(r); }
-      for (let u = -n * 13; u <= n * 13; u += 48) { const [x, z] = W2(u, 6), h = H(x, z); g.add(bx(0.4, 6, 0.4, m.metal, x, h + 3, z)); const l = Models.glowSprite(0xffd090, 14); l.position.set(x, h + 6.3, z); g.add(l); }
+      for (let u = -n * 13; u <= n * 13; u += 48) { const [x, z] = W2(u, 6), h = H(x, z); g.add(bx(0.4, 6, 0.4, m.metal, x, h + 3, z)); const l = Models.glowSprite(0xffd090, 14); l.position.set(x, h + 6.3, z); l.userData.detail = true; g.add(l); }
       if (S.kind === 'village') {
         const [x, z] = W2(-n * 13 - 40, 0), h = H(x, z), hall = new THREE.Group();
         hall.add(bx(14, 9, 22, m.walls[1], 0, 4.5, 0));
@@ -1092,13 +1115,19 @@ const World = (function () {
     if (S.kind !== 'buried' || S.survivors) {
       const d = S.dz, h = meshHeight(d.x, d.z);
       g.add(bx(26, 0.3, 4, m.orange, d.x, h + 0.25, d.z, ang), bx(4, 0.3, 26, m.orange, d.x, h + 0.25, d.z, ang));
-      for (const [u, v] of [[-22, -22], [22, -22], [-22, 22], [22, 22]]) { const x = d.x + u * c + v * sn, z = d.z - u * sn + v * c, hh = meshHeight(x, z); g.add(bx(1.2, 1.8, 1.2, m.rust, x, hh + 0.9, z)); const f = Models.glowSprite(0xff8a3a, 9); f.position.set(x, hh + 2.6, z); f.userData.fire = true; g.add(f); }
+      for (const [u, v] of [[-22, -22], [22, -22], [-22, 22], [22, 22]]) { const x = d.x + u * c + v * sn, z = d.z - u * sn + v * c, hh = meshHeight(x, z); g.add(bx(1.2, 1.8, 1.2, m.rust, x, hh + 0.9, z)); const f = Models.glowSprite(0xff8a3a, 9); f.position.set(x, hh + 2.6, z); f.userData.fire = true; f.userData.detail = true; g.add(f); }
     }
     for (const L of lights) { const gl = Models.glowSprite(0xffb46a, S.kind === 'village' ? 60 : 36); gl.position.set(L[0], L[1], L[2]); g.add(gl); }
     if (S.kind !== 'buried' || S.survivors) { const big = Models.glowSprite(0xffb870, S.kind === 'village' ? 260 : S.kind === 'buried' ? 70 : 150); big.position.set(S.x, H(S.x, S.z) + 22, S.z); g.add(big); }
-    const t0 = g.userData.tick;
-    g.userData.tick = (t) => { if (t0) t0(t); if (g.userData.blink) g.userData.blink.visible = (t % 2.4) < 0.25; };
-    return g;
+    const t0 = g.userData.tick, det = []; g.traverse((o) => { if (o.userData.detail) det.push(o); });
+    let near = true;
+    g.userData.tick = (t, px, pz) => {
+      const nr = px === undefined || Math.hypot(px - S.x, pz - S.z) < 2600;   // Rauch, Laternen und Feuertonnen nur aus der Nähe
+      if (nr !== near) { near = nr; for (const o of det) o.visible = nr; }
+      if (nr && t0) t0(t);
+      if (g.userData.blink) g.userData.blink.visible = (t % 2.4) < 0.25;
+    };
+    return bakeStatic(g);
   }
   function buildRoad(R) {
     const m = sMats(), g = new THREE.Group(), P = R.pts, pos = [], idx = [], W = 3.4;
@@ -1106,12 +1135,12 @@ const World = (function () {
       const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
       const nx = -tz, nz = tx;
       for (const sd of [1, -1]) { const x = P[i][0] + nx * W * sd, z = P[i][1] + nz * W * sd; pos.push(x, meshHeight(x, z) + 0.35, z); }
-      if (i % 3 === 0) for (const sd of [1, -1]) { const x = P[i][0] + nx * (W + 2.2) * sd, z = P[i][1] + nz * (W + 2.2) * sd, h = meshHeight(x, z); const p = bx(0.18, 1.6, 0.18, m.dark, x, h + 0.8, z); g.add(p); const t = bx(0.2, 0.35, 0.2, m.orange, x, h + 1.7, z); g.add(t); }
+      if (i % 4 === 0) for (const sd of [1, -1]) { const x = P[i][0] + nx * (W + 2.2) * sd, z = P[i][1] + nz * (W + 2.2) * sd, h = meshHeight(x, z); const p = bx(0.18, 1.6, 0.18, m.dark, x, h + 0.8, z); g.add(p); const t = bx(0.2, 0.35, 0.2, m.orange, x, h + 1.7, z); g.add(t); }
     }
     for (let i = 0; i < P.length - 1; i++) { const a = 2 * i, b = 2 * i + 1, c2 = 2 * i + 2, d = 2 * i + 3; idx.push(a, c2, b, b, c2, d); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, m.road); mesh.frustumCulled = false; g.add(mesh);
-    return g;
+    const mesh = new THREE.Mesh(geo, m.road); mesh.frustumCulled = false; mesh.userData.keep = true; g.add(mesh);
+    return bakeStatic(g);
   }
   // Verschüttete Autobahn: Leitpfosten, Laternen, eingeschneite Autos, Schilderbrücken – je Kachel zusammengeführt
   function highwayChunk(cx, cz, aps) {
@@ -1244,7 +1273,7 @@ const World = (function () {
         s.visible = m.ghost.opacity > 0.01;
       }
     };
-    return g;
+    return bakeStatic(g, [g.userData.ghost, g.userData.bell].filter(Boolean));
   }
   // Was wurde getroffen? (für Kollision und Todesursache)
   function poiHit(x, y, z) {
@@ -1274,8 +1303,9 @@ const World = (function () {
     if (FIXED) return FIXED;
     FIXED = [];
     SETTLE.forEach((S, i) => FIXED.push({ id: 'set' + i, x: S.x, z: S.z, r: S.kind === 'buried' && !S.survivors ? 4500 : 7500, mk: () => buildSettlement(S) }));
-    ROADS.forEach((Rd, i) => FIXED.push({ id: 'road' + i, x: Rd.x, z: Rd.z, r: 3200 + Rd.len / 2, mk: () => buildRoad(Rd) }));
-    if (REFINERY.ready) FIXED.push({ id: 'refinery', x: REFINERY.x, z: REFINERY.z, r: 14000, mk: () => { const g = Models.buildRefinery(); g.position.set(REFINERY.x, REFINERY.h, REFINERY.z); g.rotation.y = REFINERY.ang; return g; } });
+    // Straßen in kurzen Stücken: jedes baut in wenigen Millisekunden, so ruckelt das Nachladen nicht
+    ROADS.forEach((Rd, i) => { for (let a = 0, k = 0; a < Rd.pts.length - 1; a += 90, k++) { const pts = Rd.pts.slice(a, Math.min(Rd.pts.length, a + 91)), mid = pts[pts.length >> 1], len = pts.length * 14; FIXED.push({ id: 'road' + i + '_' + k, x: mid[0], z: mid[1], r: 3200 + len / 2, mk: () => buildRoad({ pts }) }); } });
+    if (REFINERY.ready) FIXED.push({ id: 'refinery', x: REFINERY.x, z: REFINERY.z, r: 14000, mk: () => { const g = bakeStatic(Models.buildRefinery()); g.position.set(REFINERY.x, REFINERY.h, REFINERY.z); g.rotation.y = REFINERY.ang; return g; } });
     POI.forEach((P, i) => FIXED.push({ id: 'poi' + i, x: P.x, z: P.z, r: P.kind === 'berg' || P.kind === 'shelf' ? 6500 + P.r * 4 : P.kind === 'buoy' || P.kind === 'raft' ? 4000 : 6000, mk: () => buildPOI(P) }));
     return FIXED;
   }
@@ -1286,7 +1316,7 @@ const World = (function () {
     let n = 0;
     for (const it of items) {
       const d = Math.hypot(px - it.x, pz - it.z), g = fixedG.get(it.id);
-      if (d < it.r && !g) { if (n++ > 1 && fixedG.size) continue; const ng = it.mk(); scene.add(ng); fixedG.set(it.id, ng); }   // höchstens zwei neue pro Bild
+      if (d < it.r && !g) { if (n++ > 0 && fixedG.size > 3) continue; const ng = it.mk(); scene.add(ng); fixedG.set(it.id, ng); }   // unterwegs höchstens eines pro Bild
       else if (d >= it.r + 400 && g) { scene.remove(g); fixedG.delete(it.id); }
       else if (g && g.userData.tick) g.userData.tick(t, px, pz);
     }
