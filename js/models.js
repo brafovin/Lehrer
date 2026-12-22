@@ -1194,14 +1194,35 @@ const Models = (function () {
     return runwayTex;
   }
   const RUNWAY_LEN = 1000, RUNWAY_W = 56;
+  // einfaches geparktes Flugzeug zur Kulisse (Rumpf entlang x)
+  function parkedPlane(len, col) {
+    const g = new THREE.Group(), m = lam(col || 0xb9c0c7), dk = lam(0x2a2f36), win = bas(0xffd9a0, { fog: false });
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(len * 0.055, len * 0.05, len, 8).rotateZ(Math.PI / 2), m); f.position.y = len * 0.09; g.add(f);
+    g.add(mesh(new THREE.ConeGeometry(len * 0.055, len * 0.12, 8).rotateZ(-Math.PI / 2), m, len * 0.56, len * 0.09, 0));
+    g.add(box(len * 0.2, len * 0.012, len * 0.95, m, -len * 0.02, len * 0.07, 0));
+    g.add(box(len * 0.1, len * 0.16, len * 0.01, m, -len * 0.45, len * 0.19, 0));
+    g.add(box(len * 0.08, len * 0.01, len * 0.32, m, -len * 0.45, len * 0.12, 0));
+    for (const sd of [-1, 1]) g.add(mesh(new THREE.CylinderGeometry(len * 0.022, len * 0.022, len * 0.09, 8).rotateZ(Math.PI / 2), dk, len * 0.02, len * 0.045, sd * len * 0.2));
+    for (let i = 0; i < 9; i++) for (const sd of [-1, 1]) g.add(box(len * 0.025, len * 0.012, 0.2, win, len * 0.36 - i * len * 0.075, len * 0.11, sd * len * 0.053));
+    return g;
+  }
   function buildAirport(ap) {
     const g = new THREE.Group();
     g.position.set(ap.x, ap.h, ap.z);
     const inner = new THREE.Group(); inner.rotation.y = ap.ang; g.add(inner);
-    const maw = ap.mimic === 'maw';
+    const maw = ap.mimic === 'maw', size = maw ? 'medium' : (ap.size || 'medium');
+    const L = maw ? RUNWAY_LEN : (ap.len || RUNWAY_LEN), Wd = maw ? RUNWAY_W : (ap.wid || RUNWAY_W);
+    const big = size === 'large', strip = size === 'strip', small = size === 'small';
+    const extraTick = [];
     let rwL = null, rwR = null, mawG = null;
-    if (!maw) {
-      const rw = new THREE.Mesh(new THREE.PlaneGeometry(RUNWAY_LEN, RUNWAY_W), new THREE.MeshLambertMaterial({ map: runwayTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const asph = lam(0x2e3239, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const flat = (w, d, mat, x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.set(-Math.PI / 2, 0, ry || 0); m.position.set(x, 0.18, z); inner.add(m); return m; };
+    if (strip) {
+      // festgefahrene Schneepiste, nur mit Markierungen am Rand
+      flat(L, Wd, lam(0xb7b6b1, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 0);
+      flat(L * 0.96, Wd * 0.45, lam(0x9d9b96, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0, 0);
+    } else if (!maw) {
+      const rw = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd), new THREE.MeshLambertMaterial({ map: runwayTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       rw.rotation.x = -Math.PI / 2; rw.position.y = 0.25; inner.add(rw);
     } else {
       const mk = (off) => {
@@ -1218,63 +1239,139 @@ const Models = (function () {
         const h = 6 + (i % 3) * 3;
         const tg = new THREE.ConeGeometry(2.2, h, 4);
         const t = new THREE.Mesh(tg, toothM); t.position.set(-RUNWAY_LEN / 2 + 30 + i * 41 + (s > 0 ? 18 : 0), h / 2, s * (RUNWAY_W / 2 - 2));
-        t.rotation.z = (s > 0 ? 1 : -1) * 0.0; mawG.add(t);
+        mawG.add(t);
       }
       const rg = glowSprite(0xff2010, 300); rg.position.y = 8; mawG.add(rg);
       inner.add(mawG);
     }
-    // Randfeuer
-    const sides = [-1, 1];
-    const lights = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), bas(0xffe0aa, { fog: false }), 52);
+    // Randfeuer (Graspiste: orange Markierungen)
+    const nL = Math.round(L / (strip ? 46 : 40));
+    const lights = new THREE.InstancedMesh(strip ? new THREE.ConeGeometry(0.9, 1.6, 4) : new THREE.BoxGeometry(1.4, 1.4, 1.4), bas(strip ? 0xe07a2a : 0xffe0aa, { fog: false }), (nL + 1) * 2 + 60);
     const d = new THREE.Object3D(); let n = 0;
-    for (let i = 0; i <= 25; i++) for (const s of sides) {
-      if (ap.mimic && i === 13 && s === 1) continue;
-      d.position.set(-RUNWAY_LEN / 2 + i * (RUNWAY_LEN / 25), 0.9, s * (RUNWAY_W / 2 + 2)); d.updateMatrix(); lights.setMatrixAt(n++, d.matrix);
+    for (let i = 0; i <= nL; i++) for (const s of [-1, 1]) {
+      if (ap.mimic && i === (nL >> 1) && s === 1) continue;
+      d.position.set(-L / 2 + i * (L / nL), 0.9, s * (Wd / 2 + 2)); d.updateMatrix(); lights.setMatrixAt(n++, d.matrix);
+    }
+    // Schwellenfeuer und Anflugbefeuerung
+    if (!strip) for (const e of [-1, 1]) {
+      for (let k = -4; k <= 4; k++) { d.position.set(e * (L / 2 + 3), 0.9, k * Wd / 9); d.updateMatrix(); lights.setMatrixAt(n++, d.matrix); }
+      const reach = big ? 240 : size === 'medium' ? 150 : 0;
+      for (let r = 30; r <= reach; r += 30) { d.position.set(e * (L / 2 + r), 1.5, 0); d.scale.set(1, 1, r === 150 ? 14 : 5); d.updateMatrix(); lights.setMatrixAt(n++, d.matrix); d.scale.set(1, 1, 1); }
     }
     lights.count = n; lights.frustumCulled = false; inner.add(lights);
+    if (!strip) for (const e of [-1, 1]) {         // PAPI
+      for (let k = 0; k < 4; k++) inner.add(box(2.4, 1.2, 1.6, bas(k < 2 ? 0xff4030 : 0xfff2e0, { fog: false }), e * (L / 2 - 120), 0.8, -(Wd / 2 + 16 + k * 6)));
+    }
     let flick = null, flickG = null;
     if (ap.mimic) {
       flick = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), bas(0xffe0aa, { fog: false }));
-      flick.position.set(-RUNWAY_LEN / 2 + 13 * (RUNWAY_LEN / 25), 1.1, RUNWAY_W / 2 + 2); inner.add(flick);
+      flick.position.set(-L / 2 + (nL >> 1) * (L / nL), 1.1, Wd / 2 + 2); inner.add(flick);
       flickG = glowSprite(0xffe0aa, 22); flickG.position.copy(flick.position); flickG.position.y += 1; inner.add(flickG);
     }
     // Gebäude
-    const wall = lam(0x59636d), roof = lam(0xcfd8e0), tw = lam(0x6b747d), woodDark = lam(0x30343a);
-    function hangar(x, z, w) {
-      const h = new THREE.Group();
-      h.add(box(w, 14, 36, wall, 0, 7, 0));
-      const arch = new THREE.CylinderGeometry(18, 18, w, 6, 1, false, 0, Math.PI); arch.rotateZ(Math.PI / 2); arch.rotateY(Math.PI / 2);
-      h.add(mesh(arch, roof, 0, 14, 0));
-      h.add(box(w * 0.7, 10, 0.5, woodDark, 0, 5, 18.2));
+    const wall = lam(0x59636d), roof = lam(0xcfd8e0), tw = lam(0x6b747d), woodDark = lam(0x30343a), win = bas(0xffc878, { fog: false });
+    function hangar(x, z, w, dep) {
+      dep = dep || 36; const h = new THREE.Group();
+      h.add(box(w, 14 * dep / 36, dep, wall, 0, 7 * dep / 36, 0));
+      const arch = new THREE.CylinderGeometry(dep / 2, dep / 2, w, 6, 1, false, 0, Math.PI); arch.rotateZ(Math.PI / 2); arch.rotateY(Math.PI / 2);
+      h.add(mesh(arch, roof, 0, 14 * dep / 36, 0));
+      h.add(box(w * 0.7, 10 * dep / 36, 0.5, woodDark, 0, 5 * dep / 36, dep / 2 + 0.2));
+      h.add(box(w * 0.66, 0.6, 0.3, win, 0, 10.5 * dep / 36, dep / 2 + 0.5));
       h.position.set(x, 0, z); return h;
     }
-    inner.add(hangar(-190, 130, 50)); inner.add(hangar(-90, 130, 40));
-    // Tower
-    const tower = new THREE.Group();
-    tower.add(box(8, 26, 8, tw, 0, 13, 0));
-    tower.add(box(15, 7, 15, lam(0x3c444c), 0, 29, 0));
-    const win = bas(0xffc878, { fog: false });
-    for (const [wx, wz, ry] of [[0, 7.7, 0], [0, -7.7, 0], [7.7, 0, 1.57], [-7.7, 0, 1.57]]) tower.add(box(11, 4, 0.5, win, wx, 29, wz, 0, ry, 0));
-    tower.add(box(17, 1.4, 17, roof, 0, 33.2, 0));
-    tower.position.set(40, 0, 120); inner.add(tower);
-    // Mast mit rotem Blinklicht
-    const mast = box(1, 60, 1, lam(0x8a929a), 150, 30, 130); inner.add(mast);
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(2, 6, 5), bas(0xff2a1a, { fog: false })); beacon.position.set(150, 62, 130); inner.add(beacon);
-    const bglow = glowSprite(0xff3322, 150); bglow.position.copy(beacon.position); inner.add(bglow);
-    // warmes Licht der Tower-Fenster, weithin sichtbar
-    const tglow = glowSprite(0xffb870, 120); tglow.position.set(40, 30, 120); inner.add(tglow);
-    // Tanks, Schuppen
-    for (let i = 0; i < 3; i++) {
-      const t = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 12, 8), lam(0x808890)); t.position.set(200 + i * 18, 6, 90); inner.add(t);
-      const c = new THREE.Mesh(new THREE.ConeGeometry(7.4, 3, 8), roof); c.position.set(200 + i * 18, 13.4, 90); inner.add(c);
+    const side = Wd / 2;
+    let tglow, beacon, bglow, sk;
+    const mast = (x, z, hgt) => {
+      inner.add(box(1, hgt, 1, lam(0x8a929a), x, hgt / 2, z));
+      beacon = new THREE.Mesh(new THREE.SphereGeometry(2, 6, 5), bas(0xff2a1a, { fog: false })); beacon.position.set(x, hgt + 2, z); inner.add(beacon);
+      bglow = glowSprite(0xff3322, hgt * 2.5); bglow.position.copy(beacon.position); inner.add(bglow);
+    };
+    const sock = (x, z) => {
+      inner.add(box(0.5, 16, 0.5, lam(0xcccccc), x, 8, z));
+      const sg = new THREE.ConeGeometry(2, 9, 6); sg.rotateZ(-Math.PI / 2);
+      sk = mesh(sg, lam(0xe0702a), x + 5, 15, z); inner.add(sk);
+    };
+    const pole = (x, z, h) => { inner.add(box(0.6, h, 0.6, lam(0x40464d), x, h / 2, z)); inner.add(box(4, 1, 2, bas(0xfff0c0, { fog: false }), x, h, z)); const l = glowSprite(0xffe2a8, 60); l.position.set(x, h + 1, z); inner.add(l); };
+    const tanks = (x, z, k, r) => { for (let i = 0; i < k; i++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 1.7, 10), lam(0x808890)); t.position.set(x + i * r * 2.6, r * 0.85, z); inner.add(t); const c = new THREE.Mesh(new THREE.ConeGeometry(r * 1.06, r * 0.4, 10), roof); c.position.set(x + i * r * 2.6, r * 1.9, z); inner.add(c); } };
+    if (strip) {
+      // Außenposten: Hütte, Fässer, Funkmast, eine Laterne
+      const hut = new THREE.Group(); hut.add(box(9, 4.5, 7, lam(0x4a3a2e), 0, 2.25, 0)); hut.add(box(10, 0.8, 8, roof, 0, 4.9, 0)); hut.add(box(1.8, 1.4, 0.3, win, 2, 2.6, 3.6)); hut.add(box(0.4, 3, 0.4, woodDark, -3, 6.5, 0));
+      hut.position.set(-L / 2 + 70, 0, side + 34); hut.rotation.y = 0.12; inner.add(hut);
+      for (let i = 0; i < 6; i++) inner.add(mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.8, 8), lam(i % 2 ? 0x7a3a2a : 0x3a5a6a), -L / 2 + 84 + (i % 3) * 1.8, 0.9, side + 30 + Math.floor(i / 3) * 1.8));
+      mast(-L / 2 + 40, side + 48, 26); sock(-L / 2 + 110, side + 24);
+      tglow = glowSprite(0xffb870, 60); tglow.position.set(-L / 2 + 72, 3, side + 38); inner.add(tglow);
+      inner.add(box(1.2, 7, 1.2, woodDark, L / 2 - 20, 3.5, side + 10)); inner.add(box(2.4, 1.6, 0.2, lam(0xd8d0c0), L / 2 - 20, 6.5, side + 10.7));
+    } else if (small) {
+      flat(L * 0.24, 70, asph, -L * 0.25, side + 50);
+      flat(22, 46, asph, -L * 0.25, side + 10);
+      inner.add(hangar(-L * 0.32, side + 100, 40, 30)); inner.add(hangar(-L * 0.12, side + 102, 26, 22));
+      const tower = new THREE.Group(); tower.add(box(9, 10, 9, tw, 0, 5, 0)); tower.add(box(11, 4.5, 11, lam(0x3c444c), 0, 12.2, 0));
+      for (const [wx, wz, ry] of [[0, 5.6, 0], [0, -5.6, 0], [5.6, 0, 1.57], [-5.6, 0, 1.57]]) tower.add(box(8, 2.6, 0.4, win, wx, 12.4, wz, 0, ry, 0));
+      tower.add(box(12.5, 1, 12.5, roof, 0, 15, 0)); tower.position.set(L * 0.05, 0, side + 80); inner.add(tower);
+      tglow = glowSprite(0xffb870, 80); tglow.position.set(L * 0.05, 13, side + 80); inner.add(tglow);
+      mast(L * 0.16, side + 90, 40); tanks(L * 0.22, side + 70, 2, 5); sock(-L / 2 + 60, -side - 40);
+      pole(-L * 0.25, side + 88, 12); pole(-L * 0.38, side + 88, 12);
+      const pp = parkedPlane(14, 0xc8b08a); pp.position.set(-L * 0.2, 0, side + 50); pp.rotation.y = 0.8; inner.add(pp);
+    } else {
+      // Regional- und Großflughafen: Rollweg, Vorfeld, Hallen, Tower, Tanklager
+      const tw0 = side + (big ? 75 : 58), apZ = tw0 + (big ? 120 : 80), apD = big ? 170 : 110, apW = big ? L * 0.5 : L * 0.42;
+      flat(big ? L : L * 0.7, big ? 24 : 20, asph, big ? 0 : -L * 0.1, tw0);
+      for (const xx of big ? [-L / 2 + 40, -L * 0.2, L * 0.15, L / 2 - 40] : [-L * 0.42, L * 0.2]) flat(big ? 24 : 20, tw0 - side, asph, xx, (tw0 + side) / 2);
+      flat(apW, apD, asph, -L * 0.08, apZ);
+      const ylw = bas(0xd8b23a);
+      for (let i = 0; i < (big ? 60 : 36); i++) inner.add(box(6, 0.1, 0.5, ylw, (big ? -L / 2 : -L * 0.45) + i * (big ? L / 60 : L * 0.7 / 36), 0.32, tw0));
+      const hz = apZ + apD / 2 + 30;
+      if (big) {
+        for (let i = 0; i < 4; i++) inner.add(hangar(-L * 0.42 + i * 72, hz + 10, 62, 46));
+        // Terminal mit Glasfront und Fluggastbrücken
+        const term = new THREE.Group(), tl = L * 0.24;
+        term.add(box(tl, 16, 30, lam(0x4e565f), 0, 8, 0)); term.add(box(tl + 4, 1.5, 34, roof, 0, 16.6, 0));
+        for (let r = 0; r < 2; r++) term.add(box(tl - 8, 4.5, 0.4, win, 0, 4 + r * 7, -15.3));
+        for (let i = 0; i < 3; i++) { const jb = box(5, 4, 28, lam(0x8a929a), -tl * 0.3 + i * tl * 0.3, 6, -28, 0, 0.25, 0); term.add(jb); }
+        term.add(box(30, 9, 24, lam(0x4e565f), tl / 2 + 14, 4.5, 0));
+        term.position.set(L * 0.17, 0, apZ + apD / 2 + 18); inner.add(term);
+        for (let i = 0; i < 3; i++) { const pp = parkedPlane(40 + i * 6, [0xb9c0c7, 0xc9cdd2, 0x9aa4ae][i]); pp.position.set(L * 0.17 - L * 0.07 + i * L * 0.07, 0, apZ + 10); pp.rotation.y = Math.PI / 2; inner.add(pp); }
+        const cg = parkedPlane(58, 0x6d757d); cg.position.set(-L * 0.25, 0, apZ - 5); cg.rotation.y = 0.3; inner.add(cg);
+        // Radar
+        const rm = new THREE.Group(); rm.add(box(2, 18, 2, lam(0x6b747d), 0, 9, 0));
+        const dish = new THREE.Group(); dish.add(box(16, 5, 1.2, lam(0xd8dde2), 0, 0, 0, 0.25, 0, 0)); dish.add(box(1, 1, 4, lam(0x6b747d), 0, -1, 2)); dish.position.y = 20; rm.add(dish);
+        rm.position.set(L * 0.42, 0, hz + 40); inner.add(rm); extraTick.push((t) => { dish.rotation.y = t * 1.3; });
+        // Zaun
+        const fz0 = -side - 120, fz1 = hz + 90, fx = L / 2 + 120, posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 3, 0.4), lam(0x5a6068), 400); let pn = 0;
+        const fenceM = lam(0x6a7078);
+        for (const [x0, z0, x1, z1] of [[-fx, fz0, fx, fz0], [-fx, fz1, fx, fz1], [-fx, fz0, -fx, fz1], [fx, fz0, fx, fz1]]) {
+          const l = Math.hypot(x1 - x0, z1 - z0); inner.add(box(x0 === x1 ? 0.2 : l, 0.25, x0 === x1 ? l : 0.2, fenceM, (x0 + x1) / 2, 2.6, (z0 + z1) / 2)); inner.add(box(x0 === x1 ? 0.2 : l, 0.25, x0 === x1 ? l : 0.2, fenceM, (x0 + x1) / 2, 1.4, (z0 + z1) / 2));
+          for (let q = 0; q <= l && pn < 400; q += 24) { d.position.set(x0 + (x1 - x0) * q / l, 1.5, z0 + (z1 - z0) * q / l); d.updateMatrix(); posts.setMatrixAt(pn++, d.matrix); }
+        }
+        posts.count = pn; posts.frustumCulled = false; inner.add(posts);
+        for (let i = 0; i < 5; i++) pole(-L * 0.3 + i * L * 0.12, apZ - apD / 2 + 8, 22);
+        // Parkplatz mit Autos
+        flat(160, 60, asph, L * 0.17, hz + 60);
+        for (let i = 0; i < 18; i++) inner.add(box(4.2, 1.5, 2, lam([0x3a4a5a, 0x7a3a2a, 0x8a8a80, 0x2a2e32][i % 4]), L * 0.17 - 70 + (i % 9) * 16, 0.9, hz + 48 + Math.floor(i / 9) * 22));
+      } else {
+        inner.add(hangar(-L * 0.36, hz, 50)); inner.add(hangar(-L * 0.18, hz, 40));
+        const pp = parkedPlane(24, 0xb9c0c7); pp.position.set(-L * 0.05, 0, apZ); pp.rotation.y = Math.PI / 2 + 0.3; inner.add(pp);
+        for (let i = 0; i < 3; i++) pole(-L * 0.3 + i * L * 0.15, apZ - apD / 2 + 6, 16);
+      }
+      // Tower
+      const s2 = big ? 1.6 : 1, tower = new THREE.Group();
+      tower.add(box(8 * s2, 26 * s2, 8 * s2, tw, 0, 13 * s2, 0));
+      tower.add(box(15 * s2, 7 * s2, 15 * s2, lam(0x3c444c), 0, 29 * s2, 0));
+      for (const [wx, wz, ry] of [[0, 7.7, 0], [0, -7.7, 0], [7.7, 0, 1.57], [-7.7, 0, 1.57]]) tower.add(box(11 * s2, 4 * s2, 0.5, win, wx * s2, 29 * s2, wz * s2, 0, ry, 0));
+      tower.add(box(17 * s2, 1.4 * s2, 17 * s2, roof, 0, 33.2 * s2, 0));
+      tower.add(box(1, 10 * s2, 1, lam(0x8a929a), 4 * s2, 38 * s2, 4 * s2));
+      const tx = big ? L * 0.36 : 40, tz = big ? hz + 20 : hz - 10;
+      tower.position.set(tx, 0, tz); inner.add(tower);
+      tglow = glowSprite(0xffb870, 120 * s2); tglow.position.set(tx, 30 * s2, tz); inner.add(tglow);
+      mast(tx + 110, tz + 10, 60);
+      tanks(big ? L * 0.26 : 200, big ? hz + 120 : hz - 40, big ? 5 : 3, big ? 9 : 7);
+      inner.add(box(18, 8, 12, wall, tx + 70, 4, tz)); inner.add(box(19, 1.4, 13, roof, tx + 70, 8.6, tz));
+      sock(-L / 2 + 60, -side - 50);
+      // Rollhalt-Schilder
+      for (const xx of big ? [-L / 2 + 40, L / 2 - 40] : [-L * 0.42]) inner.add(box(3, 1.6, 0.4, bas(0xd8b23a), xx + 18, 1.2, side + 14));
     }
-    inner.add(box(18, 8, 12, wall, 110, 4, 120)); inner.add(box(19, 1.4, 13, roof, 110, 8.6, 120));
-    // Windsack
-    const pole = box(0.5, 16, 0.5, lam(0xcccccc), -240, 8, -90); inner.add(pole);
-    const sock = new THREE.ConeGeometry(2, 9, 6); sock.rotateZ(-Math.PI / 2);
-    const sk = mesh(sock, lam(0xe0702a), -235, 15, -90); inner.add(sk);
     g.userData.mimic = ap.mimic;
-    const tent = buildTentacles(Math.floor(ap.x * 7 + ap.z), RUNWAY_LEN * 0.8, maw ? 8 : 40); tent.visible = false; tent.position.y = 0.3; inner.add(tent);
+    const tent = buildTentacles(Math.floor(ap.x * 7 + ap.z), L * 0.8, maw ? 8 : 40); tent.visible = false; tent.position.y = 0.3; inner.add(tent);
     let dyingStart = null, dyingDone = false;
     g.userData.kill = function (instant) {
       tent.visible = true; g.visible = true;
@@ -1296,6 +1393,7 @@ const Models = (function () {
       }
       beacon.visible = (t % 2.2) < 0.35; bglow.visible = beacon.visible;
       sk.rotation.y = Math.sin(t * 0.3 + ap.ang) * 0.4;
+      for (const f of extraTick) f(t);
       tglow.material.opacity = 0.85 + Math.sin(t * 7 + ap.x) * 0.06 * (Math.sin(t * 0.37) > 0.9 ? 3 : 0.4);
     };
     if (ap.dead) g.userData.kill(true);
@@ -1429,27 +1527,52 @@ const Models = (function () {
   /* ---------- Steinbruch ---------- */
   function buildExcavator() {
     const g = new THREE.Group();
-    const yel = lam(0xc7a22b), dark = lam(0x25292d), steel = lam(0x5b636b), rust = lam(0x7a4a32), win = bas(0xffc878, { fog: false });
-    for (const sx of [-1, 1]) { g.add(box(18, 12, 90, dark, sx * 24, 6, 0)); g.add(box(14, 4, 84, steel, sx * 24, 13, 0)); }
-    g.add(box(70, 16, 70, yel, 0, 24, 0)); g.add(box(44, 26, 44, yel, 0, 45, -6)); g.add(box(14, 10, 14, steel, 14, 64, -18)); g.add(box(12, 6, 0.6, win, 14, 64, -25.3));
-    // Hauptausleger zum Schaufelrad
-    const a = new THREE.Vector3(0, 60, -20), b = new THREE.Vector3(0, 52, -150);
-    g.add(strut(a, b, 5, yel)); g.add(strut(new THREE.Vector3(0, 74, -10), b, 2, steel)); g.add(strut(new THREE.Vector3(-8, 56, -20), new THREE.Vector3(-4, 52, -148), 2, steel)); g.add(strut(new THREE.Vector3(8, 56, -20), new THREE.Vector3(4, 52, -148), 2, steel));
-    g.add(box(4, 44, 4, steel, 0, 78, 4)); g.add(strut(new THREE.Vector3(0, 98, 4), a.clone().add(new THREE.Vector3(0, 4, -40)), 1.2, steel));
+    const yel = lam(0xc7a22b), dark = lam(0x25292d), steel = lam(0x5b636b), rust = lam(0x7a4a32), win = bas(0xffc878, { fog: false }), wht = lam(0xd8d4c8);
+    // Raupenfahrwerk: drei Raupenpaare
+    for (const sx of [-1, 1]) for (const z of [-30, 0, 30]) { g.add(box(16, 10, 26, dark, sx * 26, 5, z)); for (let k = -2; k <= 2; k++) g.add(box(16.4, 1.2, 2, steel, sx * 26, 0.8, z + k * 5)); }
+    g.add(box(40, 6, 84, steel, 0, 12, 0));
+    // Drehscheibe und Oberwagen
+    g.add(mesh(new THREE.CylinderGeometry(30, 32, 6, 16), dark, 0, 18, 0));
+    g.add(box(64, 16, 64, yel, 0, 28, 0)); g.add(box(44, 24, 44, yel, 0, 48, -6));
+    // Maschinenhaus mit vielen kleinen Fenstern (die Fenster machen die Größe spürbar)
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { g.add(box(2.4, 1.6, 0.3, win, -18 + i * 4.5, 40 + r * 6, -28.3)); g.add(box(2.4, 1.6, 0.3, win, -18 + i * 4.5, 40 + r * 6, 16.3)); }
+    g.add(box(14, 10, 14, steel, 14, 65, -18)); g.add(box(12, 6, 0.6, win, 14, 65, -25.3));
+    // Laufstege mit Geländern rund um den Oberwagen
+    for (const y of [36.5, 60.5]) { g.add(box(70, 0.4, 3, steel, 0, y, -34)); g.add(box(70, 1.2, 0.2, wht, 0, y + 1.2, -35.4)); g.add(box(3, 0.4, 70, steel, 34, y, 0)); g.add(box(0.2, 1.2, 70, wht, 35.4, y + 1.2, 0)); }
+    for (let i = 0; i < 8; i++) g.add(box(0.3, 24, 0.3, wht, 33, 24 + 12, -30 + i * 8.5));
+    // Hauptausleger als Fachwerk zum Schaufelrad
+    const a0 = new THREE.Vector3(0, 60, -20), b0 = new THREE.Vector3(0, 52, -150);
+    for (const sx of [-6, 6]) for (const sy of [-4, 4]) g.add(strut(new THREE.Vector3(sx, 60 + sy, -22), new THREE.Vector3(sx * 0.6, 52 + sy * 0.6, -148), 1.4, yel));
+    for (let k = 0; k < 12; k++) {
+      const f0 = k / 12, f1 = (k + 1) / 12, p0 = a0.clone().lerp(b0, f0), p1 = a0.clone().lerp(b0, f1), w0 = 6 - f0 * 2.4, w1 = 6 - f1 * 2.4;
+      for (const sx of [-1, 1]) g.add(strut(new THREE.Vector3(sx * w0, p0.y - 4, p0.z), new THREE.Vector3(sx * w1, p1.y + 4, p1.z), 0.6, steel));
+      g.add(strut(new THREE.Vector3(-w0, p0.y + 4, p0.z), new THREE.Vector3(w1, p1.y + 4, p1.z), 0.6, steel));
+    }
+    g.add(box(4, 2, 128, dark, 0, 50, -86, 0.06, 0, 0));       // Förderband im Ausleger
+    // Pylon mit Abspannseilen
+    g.add(box(5, 50, 5, steel, 0, 82, 4)); g.add(box(9, 4, 9, yel, 0, 108, 4));
+    g.add(strut(new THREE.Vector3(0, 108, 4), new THREE.Vector3(0, 56, -146), 0.5, dark)); g.add(strut(new THREE.Vector3(0, 108, 4), new THREE.Vector3(0, 58, -90), 0.5, dark));
+    g.add(strut(new THREE.Vector3(0, 108, 4), new THREE.Vector3(0, 48, 116), 0.5, dark));
+    const tipL = new THREE.Mesh(new THREE.SphereGeometry(1.4, 6, 5), bas(0xff2a1a, { fog: false })); tipL.position.set(0, 112, 4); g.add(tipL);
+    const tipG = glowSprite(0xff3322, 40); tipG.position.copy(tipL.position); g.add(tipG);
     // Gegenausleger mit Gewicht
-    g.add(strut(new THREE.Vector3(0, 52, 20), new THREE.Vector3(0, 44, 110), 4, yel)); g.add(box(26, 22, 30, rust, 0, 34, 118));
+    g.add(strut(new THREE.Vector3(0, 52, 20), new THREE.Vector3(0, 44, 110), 4, yel)); g.add(box(28, 22, 32, rust, 0, 34, 118));
     // Abwurfausleger
-    g.add(strut(new THREE.Vector3(10, 40, 24), new THREE.Vector3(90, 30, 50), 5, steel)); g.add(box(8, 2, 70, dark, 60, 36, 40, 0, 0.35, 0));
+    g.add(strut(new THREE.Vector3(10, 40, 24), new THREE.Vector3(96, 30, 54), 4, steel)); g.add(box(8, 2, 76, dark, 62, 36, 42, 0, 0.35, 0));
+    // Flutlichter am Ausleger
+    for (const z of [-60, -120]) { g.add(box(3, 1.4, 1.4, bas(0xfff0c0, { fog: false }), 7, 58, z)); const fl = glowSprite(0xffe8b0, 26); fl.position.set(8, 58, z); g.add(fl); }
     // Schaufelrad (dreht um die Querachse)
     const wheel = new THREE.Group(); wheel.position.set(0, 52, -156);
     const R = 30;
-    for (let i = 0; i < 14; i++) {
-      const an = i / 14 * Math.PI * 2, c = new THREE.Group(); c.position.set(0, Math.cos(an) * R, Math.sin(an) * R); c.rotation.x = an;
-      c.add(box(12, 7, 10, rust, 0, 0, 0)); c.add(box(14, 2, 12, dark, 0, 4, 0)); wheel.add(c);
+    for (let i = 0; i < 18; i++) {
+      const an = i / 18 * Math.PI * 2, c = new THREE.Group(); c.position.set(0, Math.cos(an) * R, Math.sin(an) * R); c.rotation.x = an;
+      c.add(box(12, 7, 9, rust, 0, 0, 0)); c.add(box(14, 2, 11, dark, 0, 4, 0)); for (let t = -1; t <= 1; t++) c.add(box(1.2, 2.4, 1.2, steel, t * 4.5, 5.6, -4)); wheel.add(c);
     }
-    for (let i = 0; i < 6; i++) { const sp = box(3, 2 * R, 3, steel, 0, 0, 0); sp.rotation.x = i * Math.PI / 6; wheel.add(sp); }
+    for (let i = 0; i < 9; i++) { const sp = box(2.4, 2 * R, 2.4, steel, 0, 0, 0); sp.rotation.x = i * Math.PI / 9; wheel.add(sp); }
+    wheel.add(mesh(new THREE.TorusGeometry(R - 4, 1.4, 6, 24).rotateY(Math.PI / 2), steel, 4, 0, 0));
+    wheel.add(mesh(new THREE.TorusGeometry(R - 4, 1.4, 6, 24).rotateY(Math.PI / 2), steel, -4, 0, 0));
     wheel.add(mesh(new THREE.CylinderGeometry(7, 7, 20, 10).rotateZ(Math.PI / 2), steel, 0, 0, 0));
-    g.add(wheel); g.userData.wheel = wheel;
+    g.add(wheel); g.userData.wheel = wheel; g.userData.tip = [tipL, tipG];
     return g;
   }
   function buildSilo() {
@@ -1482,37 +1605,82 @@ const Models = (function () {
   }
   function flood(h) { const g = new THREE.Group(); g.add(box(1.6, h, 1.6, lam(0x3a4047), 0, h / 2, 0)); g.add(box(7, 3, 2, bas(0xfff0c0, { fog: false }), 0, h + 1, 0)); const s = glowSprite(0xffe0a0, 90); s.position.y = h + 2; g.add(s); return g; }
   function buildQuarry(Q, gf) {
-    const g = new THREE.Group(); const th = Q.ang, c = Math.cos(th), s = Math.sin(th);
+    const g = new THREE.Group(); const th = Q.ang, c = Math.cos(th), s = Math.sin(th), L = Q.lay;
     const W = (lx, lz) => [Q.x + lx * c + lz * s, Q.z - lx * s + lz * c];
     const put = (obj, lx, lz, dy, ry) => { const [wx, wz] = W(lx, lz); obj.position.set(wx, gf(wx, wz) + (dy || 0), wz); obj.rotation.y = th + (ry || 0); g.add(obj); return obj; };
-    const exc = put(buildExcavator(), 330, -250, -2, Math.PI * 0.9);
-    const silos = []; for (const [lx, lz] of [[1180, -130], [1180, 0], [1180, 130], [1255, -130], [1255, 0], [1255, 130]]) silos.push(put(buildSilo(), lx, lz, -1));
-    put(buildCrusher(), 1010, -150, -1, 0);
-    // Förderband: von der Grubensohle zu den Silos
-    const [ax, az] = W(420, -210), [bx, bz] = W(1160, -20);
-    const A = new THREE.Vector3(ax, gf(ax, az) + 26, az), Bv = new THREE.Vector3(bx, Q.h + 70, bz), dark = lam(0x23272b), steel = lam(0x666e76), belt = lam(0x111214);
-    g.add(strut(A, Bv, 7, steel)); g.add(strut(A.clone().add(new THREE.Vector3(0, 5, 0)), Bv.clone().add(new THREE.Vector3(0, 5, 0)), 4, belt));
-    const len = A.distanceTo(Bv), dir = Bv.clone().sub(A).normalize();
-    for (let d = 20; d < len; d += 42) { const p = A.clone().addScaledVector(dir, d), gg = gf(p.x, p.z); g.add(strut(new THREE.Vector3(p.x, p.y - 3, p.z), new THREE.Vector3(p.x, gg, p.z), 2.4, steel)); }
-    const rocks = new THREE.InstancedMesh(new THREE.BoxGeometry(5, 4, 5), lam(0x7e7b75), 46); rocks.frustumCulled = false; g.add(rocks);
+    const exc = put(buildExcavator(), L.exc.lx, L.exc.lz, -2, L.exc.ry); exc.scale.setScalar(L.exc.S);
+    const spr = put(buildExcavator(), L.spr.lx, L.spr.lz, -2, L.spr.ry); spr.scale.setScalar(L.spr.S);
+    const silos = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const sl = put(buildSilo(), L.silos.lx + j * 80, L.silos.lz - 150 + i * 80, -1); sl.scale.setScalar(L.silos.S); silos.push(sl); }
+    const cr = put(buildCrusher(), L.crusher.lx, L.crusher.lz, -1, 0); cr.scale.setScalar(L.crusher.S);
+    const dark = lam(0x23272b), steel = lam(0x666e76), belt = lam(0x111214);
+    // Förderband: von der Grubensohle in Etappen die Bänke hinauf bis zum Brecher
+    const way = [[L.exc.lx - 260, L.exc.lz - 170], [-700, -140], [-1350, 60], [-2150, 300], [L.crusher.lx + 40, L.crusher.lz - 60]];
+    const ptsV = way.map(([lx, lz], i) => { const [x, z] = W(lx, lz); return new THREE.Vector3(x, i === way.length - 1 ? Q.h + 150 : gf(x, z) + 22, z); });
+    const segs = []; let total = 0;
+    for (let i = 0; i < ptsV.length - 1; i++) {
+      const A = ptsV[i], Bv = ptsV[i + 1];
+      g.add(strut(A, Bv, 9, steel)); g.add(strut(A.clone().add(new THREE.Vector3(0, 6, 0)), Bv.clone().add(new THREE.Vector3(0, 6, 0)), 5, belt));
+      const len = A.distanceTo(Bv), dir = Bv.clone().sub(A).normalize();
+      for (let d = 30; d < len; d += 55) { const p = A.clone().addScaledVector(dir, d), gg = gf(p.x, p.z); if (p.y - gg > 4) g.add(strut(new THREE.Vector3(p.x, p.y - 3, p.z), new THREE.Vector3(p.x, gg, p.z), 3, steel)); }
+      for (let d = 80; d < len; d += 160) { const p = A.clone().addScaledVector(dir, d); const l = glowSprite(0xffd890, 40); l.position.set(p.x, p.y + 12, p.z); g.add(l); }
+      g.add(box(26, 22, 26, lam(0x8f9296), A.x, A.y - 4, A.z));       // Übergabestation
+      segs.push({ A, dir, len, s0: total }); total += len;
+    }
+    const NR = 120, rocks = new THREE.InstancedMesh(new THREE.BoxGeometry(6, 5, 6), lam(0x7e7b75), NR); rocks.frustumCulled = false; g.add(rocks);
     // Oberes Verteilband über den Silos
-    const [sx, sz] = W(1180, -150), [ex, ez] = W(1255, 150), tp = Q.h + 92;
-    g.add(strut(new THREE.Vector3(sx, tp, sz), new THREE.Vector3(ex, tp, ez), 5, steel));
-    // Halden, Muldenkipper, Flutlicht, Container
-    for (const [lx, lz, r] of [[960, 170, 42], [1050, 230, 36], [900, 250, 30]]) { const pile = new THREE.Mesh(new THREE.ConeGeometry(r, r * 0.8, 8), lam(0x77746e)); put(pile, lx, lz, r * 0.4); }
-    for (const [lx, lz, ry] of [[520, 330, 0.6], [-430, 450, 2.1], [160, -590, 4.0], [-380, -430, 1.0]]) put(buildHaulTruck(), lx, lz, 0, ry);
-    const towers = []; for (const [lx, lz] of [[1010, 320], [-1010, 60], [30, 1010], [20, -1020], [-700, -740], [700, 760]]) towers.push(put(flood(38), lx, lz, 0));
-    for (let i = 0; i < 4; i++) put(box(14, 8, 6, lam(i % 2 ? 0x3d6a8a : 0x9a4a3a), 0, 0, 0), 1140 + i * 16, 280, 4);
-    const glow = glowSprite(0xffd890, 700); put(glow, 1100, 0, 90);
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(2.5, 6, 5), bas(0xff2a1a, { fog: false })); put(beacon, 1180, 0, 94);
-    const bg = glowSprite(0xff3322, 90); bg.position.copy(beacon.position); g.add(bg);
+    const [sx, sz] = W(L.silos.lx + 40, L.silos.lz - 190), [ex, ez] = W(L.silos.lx + 40, L.silos.lz + 130), tp = Q.h + 150;
+    g.add(strut(new THREE.Vector3(sx, tp, sz), new THREE.Vector3(ex, tp, ez), 7, steel));
+    // Halden, Muldenkipper auf den Bänken, Flutlicht am Rand
+    for (const [lx, lz, r] of [[-2650, 1250, 90], [-2450, 1430, 70], [-2900, 1480, 60]]) { const pile = new THREE.Mesh(new THREE.ConeGeometry(r, r * 0.8, 9), lam(0x77746e)); put(pile, lx, lz, r * 0.4); }
+    const trucks = [];
+    // Maßstab: Muldenkipper und Pick-ups direkt neben dem Bagger wirken winzig
+    { const e = L.exc, c2 = Math.cos(th + e.ry), s2 = Math.sin(th + e.ry);
+      for (const [ex, ez, ry, k] of [[95, 40, 0.4, 1], [130, -10, 1.9, 1], [-110, 60, 2.6, 1], [70, 120, 0.2, 0.35], [-60, 150, 1.2, 0.35]]) {
+        const tr = k < 1 ? box(2.2, 2, 5, lam(0xd8d0b0), 0, 1.4, 0) : buildHaulTruck(); const wx = e.x + ex * c2 + ez * s2, wz = e.z - ex * s2 + ez * c2;
+        tr.position.set(wx, gf(wx, wz), wz); tr.rotation.y = th + ry; g.add(tr);
+      } }
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.4, e = 0.34 + (i % 3) * 0.17; trucks.push(put(buildHaulTruck(), Math.cos(a) * e * 1.3 * Q.r, Math.sin(a) * e * 0.8 * Q.r, 0, -a)); }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; put(flood(46), Math.cos(a) * 1.06 * 1.3 * Q.r, Math.sin(a) * 1.06 * 0.8 * Q.r, 0); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.3; put(flood(30), Math.cos(a) * 0.3 * 1.3 * Q.r, Math.sin(a) * 0.3 * 0.8 * Q.r, 0); }
+    for (let i = 0; i < 6; i++) put(box(14, 8, 6, lam(i % 2 ? 0x3d6a8a : 0x9a4a3a), 0, 0, 0), L.crusher.lx - 200 + i * 16, L.crusher.lz + 260, 4);
+    // Werkstatthalle und Verwaltungsbau mit Fenstern
+    const hall = new THREE.Group(); hall.add(box(160, 40, 70, lam(0x6a6e72), 0, 20, 0)); hall.add(box(166, 3, 76, lam(0xcfd8e0), 0, 41.5, 0)); for (let i = 0; i < 12; i++) hall.add(box(6, 4, 0.4, bas(0xffc878, { fog: false }), -66 + i * 12, 30, 35.3)); put(hall, L.crusher.lx + 320, L.crusher.lz + 120, -1, 0.1);
+    const glow = glowSprite(0xffd890, 1400); put(glow, L.crusher.lx, L.crusher.lz, 160);
+    const pitGlow = glowSprite(0xffe0a0, 1600); put(pitGlow, L.exc.lx, L.exc.lz, -Q.depth + 220);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(3, 6, 5), bas(0xff2a1a, { fog: false })); put(beacon, L.silos.lx, L.silos.lz, 160);
+    const bg = glowSprite(0xff3322, 120); bg.position.copy(beacon.position); g.add(bg);
     const m4 = new THREE.Object3D();
     g.userData.tick = function (t) {
-      exc.userData.wheel.rotation.x += 0.012;
-      for (let i = 0; i < 46; i++) { const f = ((i / 46) + t * 0.035) % 1; m4.position.copy(A).addScaledVector(dir, f * len); m4.position.y += 9; m4.updateMatrix(); rocks.setMatrixAt(i, m4.matrix); }
+      exc.userData.wheel.rotation.x += 0.006; spr.userData.wheel.rotation.x += 0.009;
+      const tip = (t % 1.6) < 0.3; for (const o of exc.userData.tip.concat(spr.userData.tip)) o.visible = tip;
+      for (let i = 0; i < NR; i++) {
+        const f = ((i / NR) + t * 0.006) % 1, sd = f * total; let sg = segs[0];
+        for (const q of segs) if (sd >= q.s0) sg = q;
+        m4.position.copy(sg.A).addScaledVector(sg.dir, Math.min(sg.len, sd - sg.s0)); m4.position.y += 11; m4.updateMatrix(); rocks.setMatrixAt(i, m4.matrix);
+      }
       rocks.instanceMatrix.needsUpdate = true;
       beacon.visible = bg.visible = (t % 1.7) < 0.35;
     };
+    return g;
+  }
+  /* ---------- Leuchtturm ---------- */
+  function buildLighthouse() {
+    const g = new THREE.Group(), white = lam(0xe8ecef), red = lam(0x9a2a24), dark = lam(0x23272b), stone = lam(0x6e6a64);
+    g.add(mesh(new THREE.CylinderGeometry(11, 13, 6, 12), stone, 0, 3, 0));
+    for (let i = 0; i < 6; i++) g.add(mesh(new THREE.CylinderGeometry(7.6 - i * 0.55, 8.2 - i * 0.55, 7, 12), i % 2 ? red : white, 0, 9.5 + i * 7, 0));
+    g.add(mesh(new THREE.CylinderGeometry(6.4, 6.4, 1.2, 12), dark, 0, 51.6, 0));
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; g.add(box(0.25, 1.6, 0.25, dark, Math.cos(a) * 6, 53, Math.sin(a) * 6)); }
+    g.add(mesh(new THREE.CylinderGeometry(4, 4, 5, 10), bas(0xfff2c8, { fog: false }), 0, 55, 0));
+    g.add(mesh(new THREE.ConeGeometry(5, 4, 10), red, 0, 59.5, 0));
+    for (let r = 0; r < 4; r++) g.add(box(1.4, 2, 0.3, bas(0xffc878, { fog: false }), 0, 14 + r * 9, 7.6 - r * 0.6));
+    const keeper = new THREE.Group(); keeper.add(box(14, 7, 10, white, 0, 3.5, 0)); keeper.add(mesh(new THREE.ConeGeometry(10, 5, 4), red, 0, 9.5, 0, 0, Math.PI / 4, 0)); keeper.add(box(2, 2, 0.3, bas(0xffc878, { fog: false }), 3, 4, 5.1));
+    keeper.position.set(16, 0, 6); g.add(keeper);
+    // drehender Lichtkegel
+    const rot = new THREE.Group(); rot.position.y = 55; g.add(rot);
+    const beamM = new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    for (const sd of [-1, 1]) { const cg = new THREE.ConeGeometry(34, 900, 12, 1, true); cg.translate(0, -450, 0); cg.rotateZ(sd * Math.PI / 2); const b = new THREE.Mesh(cg, beamM); rot.add(b); }
+    const gl = glowSprite(0xfff0c0, 120); gl.position.y = 55; g.add(gl);
+    g.userData.tick = function (t) { rot.rotation.y = t * 0.6; gl.material.opacity = 0.7 + 0.3 * Math.abs(Math.cos(t * 0.6)); };
     return g;
   }
 
@@ -1572,6 +1740,35 @@ const Models = (function () {
       if (i % 6 === 0 && extra && extra.groundAt) { const gy = extra.groundAt(t.x, t.z); const h = t.y - gy; if (h > 2) { const pier = mesh(new THREE.CylinderGeometry(2.6, 3.4, h, 7), pierM, t.x, gy + h / 2, t.z); G.add(pier); } }
       if (!gapIdx.has(i) && i % 2 === 0) G.add(box(1.0, 1.6, 52, beamM, t.x, t.y - 1.1, t.z, 0, t.yaw, 0).translateX(0));
     });
+    // Brückengeländer / Fachwerkträger auf beiden Seiten
+    const trussM = lam(0x3e3a36);
+    tiles.forEach((t, i) => {
+      if (!t.bridge || t.skip || gapIdx.has(i) || i % 2) return;
+      const cy = Math.cos(t.yaw), sy = Math.sin(t.yaw), h = extra && extra.groundAt ? t.y - extra.groundAt(t.x, t.z) : 10;
+      for (const so of [-3.6, 3.6]) {
+        G.add(box(0.5, 2.6, 52, trussM, t.x + cy * so, t.y + 1.0, t.z - sy * so, 0, t.yaw, 0));
+        if (h > 14 && i % 4 === 0) G.add(box(0.6, 6, 0.6, trussM, t.x + cy * so, t.y - 3.4, t.z - sy * so, 0, t.yaw, so > 0 ? 0.6 : -0.6));
+      }
+      G.add(box(8.6, 1.2, 52, lam(0x55504a), t.x, t.y - 0.7, t.z, t.pitch, t.yaw, 0));
+    });
+    // Tunnelportale: Betonstirn mit dunkler Öffnung
+    if (extra && extra.portals) for (const p of extra.portals) {
+      const pg = new THREE.Group(), conc = lam(0x7d7a74), dk = bas(0x040404);
+      pg.add(box(30, 26, 4, conc, 0, 11, 0)); pg.add(box(34, 2, 6, conc, 0, 24, 0));
+      pg.add(box(9.6, 8, 4.4, dk, 0, 4, 0.1)); pg.add(mesh(new THREE.CylinderGeometry(4.8, 4.8, 4.4, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), dk, 0, 8, 0.1));
+      for (const sx of [-1, 1]) pg.add(box(8, 20, 30, conc, sx * 16, 6, 14, 0, 0, sx * 0.08));
+      pg.position.set(p.x, p.y, p.z); pg.rotation.y = p.yaw; G.add(pg);
+    }
+    // Bahnhöfe: Bahnsteig, Wartehäuschen, eine Laterne
+    if (extra && extra.stations) for (const st of extra.stations) {
+      const sg = new THREE.Group(), conc = lam(0x8c8882), wood = lam(0x4a3a2e), roofM = lam(0xe6edf3);
+      sg.add(box(6, 1.1, 120, conc, 7.5, 0.3, 0));
+      const hut = new THREE.Group(); hut.add(box(9, 5, 16, wood, 0, 2.5, 0)); hut.add(box(11, 0.7, 19, roofM, 0, 5.4, 0)); hut.add(box(0.3, 1.6, 3, bas(0xffc878, { fog: false }), -4.6, 2.8, 0));
+      hut.position.set(15, 0.6, -14); sg.add(hut);
+      sg.add(box(0.4, 7, 0.4, lam(0x3a3f45), 9.5, 4, 22)); const lg = glowSprite(0xffd090, 30); lg.position.set(9.5, 7.8, 22); sg.add(lg);
+      sg.add(box(6, 2, 0.3, lam(0x2a3a4a), 9.5, 4.2, -40)); sg.add(box(0.3, 4, 0.3, lam(0x3a3f45), 9.5, 2, -40));
+      sg.position.set(st.x, st.y - 0.6, st.z); sg.rotation.y = st.yaw; G.add(sg);
+    }
     // Waggons (entgleist) und Signale
     if (extra && extra.wagons) for (const w of extra.wagons) { const bc = buildBoxcar(); bc.position.set(w.x, w.y, w.z); bc.rotation.set(w.rx, w.ry, w.rz); G.add(bc); }
     if (extra && extra.signals) for (const sg of extra.signals) {
@@ -1826,5 +2023,5 @@ const Models = (function () {
     return g;
   }
 
-  return { buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  return { buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

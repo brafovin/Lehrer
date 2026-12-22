@@ -272,7 +272,7 @@
   }
   function runwayStart(ap) {
     if (ap.sea && ap.shape === 'circle') return { x: ap.x, z: ap.z, yaw: 0 };
-    const off = ap.sea ? ap.len / 2 - 120 : 420;
+    const off = ap.sea ? ap.len / 2 - 120 : (ap.len || 1000) / 2 - 80;
     const dx = Math.cos(ap.ang), dz = -Math.sin(ap.ang);
     return { x: ap.x - dx * off, z: ap.z - dz * off, yaw: Math.atan2(-Math.cos(ap.ang), Math.sin(ap.ang)) };
   }
@@ -569,8 +569,9 @@
   function makeOffers(ap, key) {
     const sp = eff(key), rnd = rngFrom(ap.id + '|' + key + '|' + save.counter);
     const okTypes = sp.missions.filter((t) => (t !== 'shoot' || sp.gun || sp.missiles || sp.bombs || sp.gunship) && (t !== 'bomb' || sp.bombs > 0));
-    const target = Math.min(sp.cruise * 240, 30000);
-    const all = World.airportsNear(ap.x, ap.z, Math.max(target * 1.7, 26000)).filter((a) => a.id !== ap.id && !a.mimic && (!a.heliOnly || sp.heli))
+    const target = Math.min(sp.cruise * 420, 70000);      // etwa sieben Minuten Reiseflug
+    const need = sp.heli ? 0 : sp.stall > 50 ? 1000 : sp.stall > 30 ? 700 : 0;   // Mindestlänge der Zielpiste
+    const all = World.airportsNear(ap.x, ap.z, Math.max(target * 2.2, 60000)).filter((a) => a.id !== ap.id && !a.mimic && (!a.heliOnly || sp.heli) && (a.sea || (a.len || 1000) >= need))
       .map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) }));
     let c = all.filter((o) => o.d > target * 0.55 && o.d < target * 1.5);
     if (c.length < 3) c = all.slice().sort((p, q) => Math.abs(p.d - target) - Math.abs(q.d - target)).slice(0, 6);
@@ -1281,7 +1282,7 @@
       if (!ap.mimic || ap.gone || ap.dead) continue;
       const dx = x - ap.x, dz = z - ap.z, c = Math.cos(ap.ang), sn = Math.sin(ap.ang);
       const along = dx * c - dz * sn, lat = dx * sn + dz * c;
-      if (Math.abs(along) < 540 && Math.abs(lat) < 170 && y < ap.h + band && y > ap.h - 40) {
+      if (Math.abs(along) < (ap.len || 1000) / 2 + 40 && Math.abs(lat) < 170 && y < ap.h + band && y > ap.h - 40) {
         const first = ap.hp === undefined;
         ap.hp = (first ? 400 : ap.hp) - dmg;
         if (first && ap.hp > 0) say('The runway twitches under the fire…', '', 3);
@@ -1781,29 +1782,33 @@
   let fullT = 0;
   function drawFull() {
     const cv = $('fullmap'), c = cv.getContext('2d'), W = cv.width, R = World.BORDER * 1.04, s = W / (2 * R);
-    const t = ensureTopo('full', R, 320);
+    const t = ensureTopo('full', R, 440);
     c.imageSmoothingEnabled = false; c.fillStyle = '#0d1822'; c.fillRect(0, 0, W, W); c.drawImage(t.cv, 0, 0, W, W);
     const tf = (x, z) => [(x + R) * s, (z + R) * s];
     c.strokeStyle = 'rgba(255,90,70,.9)'; c.lineWidth = 2; c.setLineDash([14, 8]); const [bx, by] = tf(-World.BORDER, -World.BORDER); c.strokeRect(bx, by, 2 * World.BORDER * s, 2 * World.BORDER * s); c.setLineDash([]);
-    c.font = '13px Courier New';
+    c.font = '20px Courier New';
     const NMS = { forest: 'DEEP FOREST', fog: 'FOG MIRE', spires: 'THE SPIRES', storm: 'STORM SEA' };
-    for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm], [x, y] = tf(bz.x, bz.z); c.strokeStyle = 'rgba(235,242,250,.55)'; c.beginPath(); c.arc(x, y, bz.r * 0.8 * s, 0, 6.3); c.stroke(); c.fillStyle = 'rgba(235,242,250,.9)'; c.fillText(NMS[nm] || 'FOG', x - 30, y + 4); }
-    for (let i = -7; i <= 6; i++) for (let j = -7; j <= 6; j++) {
-      const ap = World.airportInCell(i, j); if (!ap || ap.gone) continue;
-      const [x, y] = tf(ap.x, ap.z); c.fillStyle = mission && mission.dest.id === ap.id ? '#f1d36a' : '#e4eef6'; c.fillRect(x - 2.5, y - 2.5, 5, 5);
-      c.font = '10px Courier New'; c.fillText(ap.name, x + 5, y + 3);
+    c.font = '16px Courier New';
+    for (const nm of Object.keys(World.BIOMES)) { const bz = World.BIOMES[nm], [x, y] = tf(bz.x, bz.z); c.strokeStyle = 'rgba(235,242,250,.4)'; c.beginPath(); c.arc(x, y, bz.r * 0.8 * s, 0, 6.3); c.stroke(); c.fillStyle = 'rgba(235,242,250,.7)'; c.fillText(NMS[nm.replace(/\d+$/, '')] || 'FOG', x - 25, y + 4); }
+    for (const ap of World.AIRPORTS) {
+      if (ap.gone) continue;
+      const [x, y] = tf(ap.x, ap.z), sz = { strip: 3, small: 4, medium: 5, large: 7 }[ap.size] || 5;
+      c.fillStyle = mission && mission.dest.id === ap.id ? '#f1d36a' : ap.size === 'strip' ? '#aebdca' : '#e4eef6';
+      c.save(); c.translate(x, y); c.rotate(-ap.ang); c.fillRect(-sz, -1.2, sz * 2, 2.4); c.restore(); c.fillRect(x - 2.5, y - 2.5, 5, 5);
+      c.font = ap.size === 'large' ? 'bold 16px Courier New' : '15px Courier New'; c.fillText(ap.name.toUpperCase(), x + 9, y + 5);
     }
+    { const L = World.LIGHTHOUSE, [x, y] = tf(L.x, L.z); c.fillStyle = '#ffe9a8'; c.beginPath(); c.arc(x, y, 3, 0, 6.3); c.fill(); c.font = '15px Courier New'; c.fillText('LIGHTHOUSE', x + 6, y - 4); }
     c.lineJoin = 'round'; c.strokeStyle = 'rgba(90,170,220,.95)'; c.lineWidth = 2; c.beginPath();
     World.RIVER.pts.forEach((q, i) => { const [x, y] = tf(q.x, q.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke();
-    c.strokeStyle = 'rgba(200,160,115,.95)'; c.lineWidth = 1.6; c.setLineDash([5, 4]); c.beginPath();
+    c.strokeStyle = 'rgba(120,70,40,.95)'; c.lineWidth = 2.4; c.setLineDash([6, 3]); c.beginPath();
     World.TRACK.mapPts.forEach((q, i) => { const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
-    { const [x, y] = tf(World.Q.x, World.Q.z); c.fillStyle = '#c9c1b0'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '12px Courier New'; c.fillStyle = '#e8e0d0'; c.fillText('QUARRY', x + 8, y + 4); }
-    { const D = World.RIVER.dam, [x, y] = tf(D.x, D.z); c.fillStyle = '#9ad0ee'; c.fillRect(x - 6, y - 2, 12, 4); c.font = '12px Courier New'; c.fillText('DAM', x + 8, y - 4); }
-    { const q = World.TRACK.mapPts[Math.floor(World.TRACK.mapPts.length * 0.2)], [x, y] = tf(q[0], q[1]); c.fillStyle = 'rgba(210,175,135,.95)'; c.font = '11px Courier New'; c.fillText('DISUSED RAILWAY', x - 20, y - 6); }
-    for (const e of World.EXTRA) { const [x, y] = tf(e.x, e.z); c.fillStyle = '#ffb860'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '11px Courier New'; c.fillText(e.name, x + 6, y + 4); }
-    { const [x, y] = tf(World.PLATFORM.x, World.PLATFORM.z); c.fillStyle = '#ff9a3a'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '11px Courier New'; c.fillText('OIL PLATFORM', x + 6, y + 14); }
-    { const [x, y] = tf(World.MEGA.x, World.MEGA.z); c.fillStyle = '#ff5a3a'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '12px Courier New'; c.fillText('MEGASTRUCTURE', x - 40, y - 10); }
-    { const zz = 4000, [x, y] = tf(World.coastX(zz) - 4000, zz); c.fillStyle = 'rgba(160,200,230,.9)'; c.font = '14px Courier New'; c.fillText('OPEN SEA', x - 40, y); }
+    { const [x, y] = tf(World.Q.x, World.Q.z); c.fillStyle = '#c9c1b0'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '18px Courier New'; c.fillStyle = '#e8e0d0'; c.fillText('QUARRY', x + 8, y + 4); }
+    { const D = World.RIVER.dam, [x, y] = tf(D.x, D.z); c.fillStyle = '#9ad0ee'; c.fillRect(x - 6, y - 2, 12, 4); c.font = '18px Courier New'; c.fillText('DAM', x + 8, y - 4); }
+    { const q = World.TRACK.mapPts[Math.floor(World.TRACK.mapPts.length * 0.2)], [x, y] = tf(q[0], q[1]); c.fillStyle = 'rgba(210,175,135,.95)'; c.font = '16px Courier New'; c.fillText('DISUSED RAILWAY', x - 20, y - 6); }
+    for (const e of World.EXTRA) { const [x, y] = tf(e.x, e.z); c.fillStyle = '#ffb860'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '16px Courier New'; c.fillText(e.name, x + 6, y + 4); }
+    { const [x, y] = tf(World.PLATFORM.x, World.PLATFORM.z); c.fillStyle = '#ff9a3a'; c.fillRect(x - 3, y - 3, 6, 6); c.font = '16px Courier New'; c.fillText('OIL PLATFORM', x + 6, y + 14); }
+    { const [x, y] = tf(World.MEGA.x, World.MEGA.z); c.fillStyle = '#ff5a3a'; c.fillRect(x - 5, y - 5, 10, 10); c.font = '18px Courier New'; c.fillText('MEGASTRUCTURE', x - 40, y - 10); }
+    { const zz = 60000, [x, y] = tf(World.coastX(zz) - 30000, zz); c.fillStyle = 'rgba(160,200,230,.9)'; c.font = '21px Courier New'; c.fillText('OPEN SEA', x - 40, y); }
     c.save(); { const [x, y] = tf(P.pos.x, P.pos.z); c.translate(x, y); c.rotate(-P.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); } c.restore();
   }
 
@@ -1870,7 +1875,7 @@
   const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
   function deathStory(reason) {
     const x = P.pos.x, z = P.pos.z;
-    const sea = x - World.coastX(z) < 0 && !World.deckAt(x, P.pos.y, z);
+    const sea = World.waterAt(x, z) && !World.deckAt(x, P.pos.y, z);
     const near = World.nearestAirport(x, z, 700);   // nur auf oder direkt neben dem Platz (Bahn 1000 m lang)
     const dist = (a) => a ? Math.hypot(a.x - x, a.z - z) : 1e9;
     const atDest = mission && dist(mission.dest) < 800;
@@ -1973,9 +1978,9 @@
     if (dk && dk.heliOnly && !spec().heli) dk = null;
     if (dk) return { h: dk.h, ap: dk, pad: true };
     const n = World.nearestAirport(P.pos.x, P.pos.z, 900);
-    return { h: World.surfaceAt(P.pos.x, P.pos.z), ap: n && n.ap, pad: !!(n && !n.ap.sea && n.d < World.FLAT_IN - 20) };
+    return { h: World.surfaceAt(P.pos.x, P.pos.z), ap: n && n.ap, pad: !!(n && !n.ap.sea && n.d < (n.ap.fi || World.FLAT_IN) - 20) };
   }
-  function groundCrash() { crash(P.pos.x - World.coastX(P.pos.z) < 0 && !World.deckAt(P.pos.x, P.pos.y, P.pos.z) ? 'water' : 'terrain'); }
+  function groundCrash() { crash(World.waterAt(P.pos.x, P.pos.z) && !World.deckAt(P.pos.x, P.pos.y, P.pos.z) ? 'water' : 'terrain'); }
   /* ================= Hubschrauber ================= */
   const _hv = new THREE.Vector3();
   function aimDir(out) {
@@ -2019,7 +2024,7 @@
     const nearAp = pi.ap ? { ap: pi.ap, d: 0 } : null, inPad = pi.pad;
     if (clear <= 0.05 && P.vel.y <= 0.3) {
       const vyDown = -P.vel.y;
-      if (vyDown > 17 || (!was && P.speed > 55) || (!pi.pad && P.pos.x - World.coastX(P.pos.z) < 0)) groundCrash();
+      if (vyDown > 17 || (!was && P.speed > 55) || (!pi.pad && World.waterAt(P.pos.x, P.pos.z))) groundCrash();
       else if (!was && vyDown > 8) { damagePlayer((vyDown - 7) * 4, 'terrain'); }
       else {
         P.pos.y = h + model.gearY; P.vel.y = 0; P.vel.x *= 1 - Math.min(1, 3 * dt); P.vel.z *= 1 - Math.min(1, 3 * dt);
@@ -2070,7 +2075,7 @@
     const pi = padInfo(), h = pi.h, clear = P.pos.y - model.gearY - h;
     if (clear <= 0.05 && P.vel.y <= 0.3) {
       const vyDown = -P.vel.y;
-      if (vyDown > 12 || (!was && P.speed > 30) || (!pi.pad && P.pos.x - World.coastX(P.pos.z) < 0)) groundCrash();
+      if (vyDown > 12 || (!was && P.speed > 30) || (!pi.pad && World.waterAt(P.pos.x, P.pos.z))) groundCrash();
       else {
         if (!was && vyDown > 6) damagePlayer((vyDown - 5) * 10, 'terrain');
         P.pos.y = h + model.gearY; P.vel.y = 0; P.vel.x *= 1 - Math.min(1, 2 * dt); P.vel.z *= 1 - Math.min(1, 2 * dt);
@@ -2704,16 +2709,16 @@
     const c = cv.getContext('2d'), img = c.createImageData(N, N), H = new Float32Array(N * N);
     const cx0 = fixed ? 0 : P.pos.x, cz0 = fixed ? 0 : P.pos.z, step = 2 * R / N;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = World.mapHeight(cx0 - R + (i + 0.5) * step, cz0 - R + (j + 0.5) * step);
-    const sea = (i, j) => (cx0 - R + (i + 0.5) * step) - World.coastX(cz0 - R + (j + 0.5) * step) < 0;
+    const sea = (i, j) => H[j * N + i] < World.WATER_Y - 0.1;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * N + i, h = H[k], x = cx0 - R + (i + 0.5) * step, z = cz0 - R + (j + 0.5) * step;
       let r, g, b;
       const isSea = sea(i, j);
-      if (isSea) { const st = World.biomeAt(x, z).storm; r = 30 - st * 14; g = 100 - st * 55; b = 140 - st * 70; }
-      else if (h <= 8.5) { r = 66; g = 96; b = 118; }
+      if (isSea) { const st = x < World.coastX(z) ? World.biomeAt(x, z).storm : 0; r = 30 - st * 14; g = 100 - st * 55; b = 140 - st * 70; if (x > World.coastX(z)) { r = 44; g = 112; b = 150; } }
+      else if (h <= 8.5) { r = 150; g = 170; b = 184; }
       else {
         const u = Math.min(1, (h - 8) / 950);
-        r = 58 + u * 160; g = 78 + u * 140; b = 80 + u * 140;
+        r = 118 + u * 110; g = 128 + u * 102; b = 132 + u * 104;
         const bm = World.biomeAt(x, z);
         if (bm.forest > 0.3) { r *= 0.62; g *= 0.85; b *= 0.7; }
         if (bm.fog > 0.3) { r = r * 0.7 + 60; g = g * 0.7 + 66; b = b * 0.7 + 70; }
@@ -2879,6 +2884,7 @@
       updateClock(dc);
       scene.fog.far = Math.max(330 - dk * 120, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8) * (1 - dk * 0.9));
       scene.fog.far *= 1 + 0.035 * Math.sin(T * 0.31) + 0.015 * Math.sin(T * 0.83);
+      { const qk = World.quarryK(P.pos.x, P.pos.z); if (qk > 0) scene.fog.far += (Math.max(scene.fog.far, 5200 * (1 - dk * 0.55)) - scene.fog.far) * qk; }   // klare Luft über dem Steinbruch
       scene.fog.near = (150 - Math.max(fogK * 0.9, stormK * 0.6) * 135) * (1 - dk * 0.92);
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
       Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : ['prop', 'biplane', 'cessna', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
