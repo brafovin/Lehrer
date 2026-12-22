@@ -516,6 +516,14 @@ const World = (function () {
     return h;
   }
   function heightAt(x, z) { return heightWith(x, z, airportsNear(x, z, FO_MAX + 10)); }
+  // Höhe exakt so, wie das Low-Poly-Gelände gezeichnet ist (gleiche Dreiecke wie buildChunk) – für Kollisionen
+  function meshHeight(x, z) {
+    const st = CHUNK / SEG, gi = Math.floor(x / st), gj = Math.floor(z / st), ax = gi * st, az = gj * st, u = (x - ax) / st, v = (z - az) / st;
+    const ci = Math.floor(gi / SEG), cj = Math.floor(gj / SEG), i = gi - ci * SEG, j = gj - cj * SEG;
+    const ha = heightAt(ax, az), hb = heightAt(ax + st, az), hc = heightAt(ax, az + st), hd = heightAt(ax + st, az + st);
+    if ((i + j) & 1) return u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
+    return u >= v ? ha + (hb - ha) * u + (hd - hb) * v : ha + (hc - ha) * v + (hd - hc) * u;
+  }
   function nearestAirport(x, z, range, incl) {
     let best = null, bd = range || 1e9;
     for (const ap of airportsNear(x, z, Math.min(range || 12000, 12000) + 400)) {
@@ -835,16 +843,18 @@ const World = (function () {
     return w;
   }
   // Wasser: Meer (außer auf Inseln) und Seen; Flüsse zählen als Wasser, wenn ihr Spiegel über dem Grund liegt
+  // Seewasser nur in echten Seebecken (nicht im Steinbruch oder in tiefen Einschnitten)
+  function lakeWater(x, z) { return rawHeight(x, z, true) < LAKE + 2 && !(Q.ready && Math.abs(x - Q.x) < Q.r * 2.2 && Math.abs(z - Q.z) < Q.r * 2.2 && qe(x, z) < 1.3); }
   function waterAt(x, z) {
     if (x - coastX(z) < 0) return islandH(x, z) < WATER_Y - 0.2;
-    if (rawHeight(x, z, true) < LAKE - 0.3) { const h = heightAt(x, z); return h < WATER_Y - 0.2; }
+    if (lakeWater(x, z) && heightAt(x, z) < WATER_Y - 0.2) return true;
     if (RIVER.ready) { const rq = riverQuery(x, z); if (rq && rq.d < rq.w) return true; }
     return false;
   }
   function surfaceAt(x, z) {
     if (x - coastX(z) < 0) { const ih = islandH(x, z); if (ih < WATER_Y) return WATER_Y + waveAt(x, z, waveT); }
-    const h = heightAt(x, z);
-    if (h < WATER_Y) return WATER_Y + 0.3 * Math.sin(x * 0.012 + waveT * 0.8);
+    const h = meshHeight(x, z);
+    if (h < WATER_Y && lakeWater(x, z)) return WATER_Y + 0.3 * Math.sin(x * 0.012 + waveT * 0.8);
     if (RIVER.ready) { const rq = riverQuery(x, z); if (rq && rq.d < rq.w && rq.wl > h) return rq.wl; }
     return h;
   }
@@ -1055,10 +1065,13 @@ const World = (function () {
   function excHit(o, x, y, z) {
     const th = Q.ang + o.ry, c = Math.cos(th), sn = Math.sin(th), dx = x - o.x, dz = z - o.z, S = o.S;
     const ex = (dx * c - dz * sn) / S, ez = (dx * sn + dz * c) / S, ey = (y - o.y) / S;
-    if (Math.abs(ex) < 44 && Math.abs(ez) < 50 && ey < 72 && ey > -4) return true;          // Raupen, Oberwagen
-    if (Math.abs(ex) < 12 && ez > -192 && ez < -20 && ey > 20 && ey < 88) return true;       // Ausleger und Schaufelrad
-    if (Math.abs(ex) < 18 && ez > 15 && ez < 136 && ey > 20 && ey < 62) return true;         // Gegengewicht
-    if (Math.abs(ex) < 4 && Math.abs(ez) < 6 && ey < 100) return true;                       // Mast
+    if (ey < -4 || ey > 116) return false;
+    if (Math.abs(ex) < 36 && Math.abs(ez) < 46 && ey < 71) return true;                      // Raupen, Oberwagen, Maschinenhaus
+    if (Math.abs(ex) < 8 && ez > -125 && ez < -20 && ey > 42 && ey < 72) return true;        // Ausleger
+    if (Math.abs(ex) < 10 && ez > -192 && ez < -120 && ey > 16 && ey < 88) return true;      // Schaufelrad
+    if (Math.abs(ex) < 15 && ez > 20 && ez < 135 && ey > 22 && ey < 56) return true;         // Gegengewicht
+    if (ex > 8 && ex < 100 && ez > 18 && ez < 62 && ey > 26 && ey < 44) return true;         // Abwurfausleger
+    if (Math.abs(ex) < 5 && Math.abs(ez - 4) < 5 && ey < 112) return true;                   // Pylon
     return false;
   }
   function quarryHit(x, y, z) {
@@ -1067,7 +1080,7 @@ const World = (function () {
     if (excHit(Q.lay.exc, x, y, z) || excHit(Q.lay.spr, x, y, z)) return true;
     const [lx, lz] = qLocal(x, z), L = Q.lay;
     if (Math.abs(lx - L.crusher.lx) < 80 && Math.abs(lz - L.crusher.lz) < 60 && y < Q.h + 190) return true;
-    if (Math.abs(lx - L.silos.lx) < 120 && Math.abs(lz - L.silos.lz) < 200 && y < Q.h + 140) return true;
+    if (Math.abs(lx - (L.silos.lx + 40)) < 78 && Math.abs(lz - (L.silos.lz - 30)) < 158 && y < Q.h + 142) return true;
     return false;
   }
   function init(sc) {
@@ -1076,5 +1089,5 @@ const World = (function () {
   }
 
   plan();
-  return { quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
+  return { quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
 })();
