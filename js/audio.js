@@ -294,11 +294,11 @@ const Snd = (function () {
       f = 41 + th * 7; g = on ? 0.0026 + th * 0.0012 : 0; ff = 115 + th * 20; rg = on ? 0.0022 + th * 0.0012 + sp * 0.001 : 0; rf = 210 + th * 30;
       eng2.frequency.setTargetAtTime(f * 2, t, 2.5);
     } else {                           // Propeller: ruhiges, warmes Brummen in reiner Quinte, Rauschen atmet langsam
-      f = 44 + th * 12; g = on ? 0.006 + th * 0.003 : 0; ff = 150 + th * 40; rg = on ? 0.0045 + th * 0.0025 + sp * 0.0015 : 0; rf = 300 + th * 60;
+      f = 44 + th * 6; g = on ? 0.0036 + th * 0.0008 : 0; ff = 128 + th * 14; rg = on ? 0.0028 + th * 0.0008 : 0; rf = 235 + th * 25;   // auch mit Vollgas nur ein leises, weiches Brummen
       eng2.frequency.setTargetAtTime(f * 1.5 + 0.18, t, 1.5);   // Quinte, ganz leicht verstimmt: sanfte, langsame Schwebung
     }
     const wren = s.type === 'wren', prop = s.type === 'prop' || wren, tc = wren ? 2.5 : prop ? 1.5 : 0.4;   // Propeller gleitet träge zwischen Drehzahlen
-    eng2G.gain.setTargetAtTime(wren ? 0.2 : prop ? 0.55 : 1, t, 0.3);
+    eng2G.gain.setTargetAtTime(wren ? 0.2 : prop ? 0.32 : 1, t, 0.3);
     calmD.gain.setTargetAtTime(wren ? 0.05 : prop ? 0.14 : 0.03, t, 1);
     eng1.frequency.setTargetAtTime(f, t, tc);
     engF.frequency.setTargetAtTime(ff, t, tc);
