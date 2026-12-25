@@ -2083,5 +2083,78 @@ const Models = (function () {
     g.userData.tick = (t) => { const f = 1 + Math.sin(t * 7.1) * 0.12 + Math.sin(t * 13.3) * 0.08; flame.scale.set(70 * f, 90 * f, 1); core.scale.setScalar(22 * f); };
     return g;
   }
-  return { buildRefinery, refineryHit, buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  /* Der Crooner: hagere, übergroße Gestalt in zerrissenem Totenhemd. Schiefer Kopf, nasses Haar vor dem Gesicht,
+     leere Augenhöhlen mit zwei Lichtpunkten, ein zu langer, offener Kiefer, Finger wie Äste. Etwa 11 m groß. */
+  function buildCrooner() {
+    const g = new THREE.Group();
+    let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const cloth = new THREE.MeshBasicMaterial({ color: 0x0b0a0c, side: THREE.DoubleSide, transparent: true, opacity: 0.94 });
+    const skin = new THREE.MeshBasicMaterial({ color: 0x9da29e });
+    const face = new THREE.MeshBasicMaterial({ color: 0xc9c6bb });
+    const hole = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    const hairM = new THREE.MeshBasicMaterial({ color: 0x050506, side: THREE.DoubleSide });
+    // Totenhemd: oben schmal, unten weit und zerfetzt
+    const prof = []; for (let i = 0; i <= 10; i++) { const k = i / 10; prof.push(new THREE.Vector2(0.9 + k * k * 1.6, -k * 6.5)); }
+    const robeG = new THREE.LatheGeometry(prof, 14); const pa = robeG.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const y = pa.getY(i), k = -y / 6.5; pa.setX(i, pa.getX(i) * (1 + (rnd() - 0.5) * 0.25 * k)); pa.setZ(i, pa.getZ(i) * (1 + (rnd() - 0.5) * 0.25 * k)); if (k > 0.95) pa.setY(i, y - rnd() * 1.6); }
+    robeG.computeVertexNormals();
+    const robe = new THREE.Mesh(robeG, cloth); robe.position.y = 1.2; g.add(robe);
+    const rags = [];
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * 6.283 + rnd() * 0.3, L = 2 + rnd() * 3.5, w = 0.35 + rnd() * 0.4;
+      const rg = new THREE.Mesh(new THREE.PlaneGeometry(w, L, 1, 3).translate(0, -L / 2, 0), cloth);
+      rg.position.set(Math.cos(a) * 2.3, -5.6, Math.sin(a) * 2.3); rg.rotation.y = -a + Math.PI / 2; g.add(rg); rags.push({ m: rg, ph: rnd() * 6.283 });
+    }
+    // Schultern, langer Hals, Kopf schief zur Seite
+    const sh = new THREE.Mesh(new THREE.SphereGeometry(1.25, 10, 6), cloth); sh.scale.set(1.5, 0.55, 0.9); sh.position.y = 1.25; g.add(sh);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.6, 6), skin); neck.position.set(0.15, 2.2, 0.05); neck.rotation.z = -0.3; g.add(neck);
+    const head = new THREE.Group(); head.position.set(0.45, 3.15, 0.15); head.rotation.set(0.12, 0, -0.42); g.add(head);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.78, 12, 10), face); skull.scale.set(0.82, 1.18, 0.9); head.add(skull);
+    const cheekL = new THREE.Mesh(new THREE.SphereGeometry(0.25, 6, 5), new THREE.MeshBasicMaterial({ color: 0x77786f })); cheekL.scale.set(0.6, 1, 0.4); cheekL.position.set(-0.38, -0.25, 0.58); head.add(cheekL);
+    const cheekR = cheekL.clone(); cheekR.position.x = 0.38; head.add(cheekR);
+    const eyes = [];
+    for (const sx of [-0.27, 0.27]) {
+      const so = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), hole); so.scale.set(1, 1.35, 0.5); so.position.set(sx, 0.18, 0.66); head.add(so);
+      const pu = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); pu.position.set(sx * 0.95, 0.15, 0.76); head.add(pu); eyes.push(pu);
+    }
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), hole); mouth.scale.set(0.55, 1.6, 0.35); mouth.position.set(0, -0.72, 0.58); head.add(mouth);
+    for (let i = 0; i < 7; i++) { const tth = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 4), face); tth.position.set(-0.12 + i * 0.04, -0.3, 0.66); tth.rotation.x = Math.PI; head.add(tth); }
+    // nasses, schwarzes Haar, hängt bis über die Brust und halb vors Gesicht
+    const hair = [];
+    for (let i = 0; i < 22; i++) {
+      let a = -Math.PI * 0.95 + rnd() * Math.PI * 1.9; if (Math.abs(a) < 0.32) a = Math.sign(a || 1) * (0.32 + rnd() * 0.2); const L = 2.4 + rnd() * 2.8, front = Math.abs(a) < 0.6;   // Haar rahmt das Gesicht, verdeckt es aber nicht
+      const st = new THREE.Mesh(new THREE.PlaneGeometry(0.12 + rnd() * 0.12, L, 1, 4).translate(0, -L / 2, 0), hairM);
+      const r = front ? 0.7 : 0.72; st.position.set(Math.sin(a) * r * 0.8, 0.75, Math.cos(a) * r * (front ? 1.12 : 0.9)); st.rotation.y = a; st.rotation.x = front ? -0.05 : 0.08;
+      head.add(st); hair.push({ m: st, ph: rnd() * 6.283 });
+    }
+    // Arme: dünn, viel zu lang, nach vorn greifend; Finger wie Äste
+    const arms = [];
+    for (const sx of [-1, 1]) {
+      const arm = new THREE.Group(); arm.position.set(sx * 1.55, 1.3, 0.2); g.add(arm);
+      const up = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 3, 6).translate(0, -1.5, 0), skin); arm.add(up);
+      const fore = new THREE.Group(); fore.position.y = -3; arm.add(fore);
+      fore.add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 3.2, 6).translate(0, -1.6, 0), skin));
+      const hand = new THREE.Group(); hand.position.y = -3.2; fore.add(hand);
+      hand.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.55, 0.14).translate(0, -0.25, 0), skin));
+      const fingers = [];
+      for (let k = 0; k < 4; k++) {
+        const f1 = new THREE.Group(); f1.position.set(-0.15 + k * 0.1, -0.5, 0); f1.rotation.z = (k - 1.5) * 0.12; hand.add(f1);
+        const L1 = 0.9 + rnd() * 0.3; f1.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, L1, 4).translate(0, -L1 / 2, 0), skin));
+        const f2 = new THREE.Group(); f2.position.y = -L1; f2.rotation.x = 0.5; f1.add(f2);
+        f2.add(new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.8, 4).translate(0, -0.4, 0).rotateX(Math.PI), skin));
+        fingers.push(f1);
+      }
+      arm.rotation.set(-0.95, 0, sx * 0.22); fore.rotation.x = -0.35; hand.rotation.x = -0.2;
+      arms.push({ arm, fore, fingers, sx });
+    }
+    g.userData.eyes = eyes;
+    g.userData.anim = (t, reach) => {
+      for (const r of rags) r.m.rotation.x = 0.5 + Math.sin(t * 3 + r.ph) * 0.35;
+      for (const h of hair) h.m.rotation.z = Math.sin(t * 1.7 + h.ph) * 0.06;
+      head.rotation.z = -0.42 + Math.sin(t * 0.7) * 0.05 + (Math.random() < 0.04 ? (Math.random() - 0.5) * 0.4 : 0);   // ruckt manchmal
+      for (const a of arms) { a.arm.rotation.x = -0.95 - reach * 0.25 + Math.sin(t * 1.3 + a.sx) * 0.05; a.arm.rotation.z = a.sx * (0.22 + reach * 0.08); a.fore.rotation.x = -0.35 + reach * 0.3; a.fingers.forEach((f, i) => { f.rotation.x = Math.sin(t * 6 + i + a.sx) * 0.15 - reach * 0.2; }); }
+    };
+    return g;
+  }
+  return { buildRefinery, refineryHit, buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, buildCrooner, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

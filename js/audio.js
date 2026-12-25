@@ -2,7 +2,7 @@
 /* FLEW BY – Klang: Wind, Motor, Melancholie, Herzschlag, Rauschen */
 const Snd = (function () {
   let ctx = null, rumF = null, master, wind, windG, eng1, eng2, engG, engF, noiseBuf, staticG, rumbleG, delay, fb, calmG = null, calmD = null, eng2G = null;
-  let dying = false, dWind = null, lockO = null, lockG = null;
+  let dying = false, dWind = null, lockO = null, lockG = null, outPost = null, gameLvl = 0.7, muted = false;
   let lastEngF = 50, nextNote = 0, nextBeat = 0, beatPhase = 0, gpwsT = 0;
   const SCALE = [110, 130.8, 146.8, 164.8, 196, 220, 261.6, 293.7, 329.6, 392, 440];
 
@@ -26,7 +26,7 @@ const Snd = (function () {
     master = ctx.createGain(); master.gain.value = 0.7;
     // Ausgang: feste Anhebung, dann ein weicher Sicherheits-Clipper. Bewusst KEIN Kompressor:
     // Chromes DynamicsCompressor hebt selbst an und pumpt – laute Stöße knackten und drückten danach alles weg.
-    const post = ctx.createGain(); post.gain.value = 0.8;   // entspricht dem Ruhepegel des früheren Limiters
+    const post = outPost = ctx.createGain(); post.gain.value = 0.8;   // entspricht dem Ruhepegel des früheren Limiters
     const clip = ctx.createWaveShaper(), cc = new Float32Array(4096);
     for (let i = 0; i < 4096; i++) { const x = (i / 2047.5 - 1) * 2, a = Math.abs(x); cc[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); }
     clip.curve = cc;
@@ -264,6 +264,7 @@ const Snd = (function () {
   function update(s) {
     if (!ctx) return;
     const t = ctx.currentTime;
+    rTick(t);
     if (angelOn && !dying) {   // Engel-Szene: nur Hörner, Pad und leiser Wind
       engG.gain.setTargetAtTime(0, t, 0.5); rumbleG.gain.setTargetAtTime(0, t, 0.5);
       staticG.gain.setTargetAtTime(0, t, 0.2); windG.gain.setTargetAtTime(0.015, t, 1.5);
@@ -485,7 +486,129 @@ const Snd = (function () {
       setTimeout(gust, len * 1000);
     })();
   }
+  /* ===== Das Radio des Crooners: ein altes Tanzlied aus den Vierzigern, das kein Sender spielt =====
+     Eigene Melodie und eigene Akkordfolge im Stil der Zeit (Es-Dur, langsamer Swing, gesummte Baritonstimme) */
+  const RBPM = 68, RQ = 60 / RBPM;
+  const RCHORD = {
+    Eb6: [51, [63, 67, 70, 72]], Cm7: [48, [60, 63, 67, 70]], Fm7: [53, [63, 65, 68, 72]], Bb7: [46, [62, 65, 68, 70]],
+    Edim: [52, [61, 64, 67, 70]], C7: [48, [60, 64, 67, 70]], F7: [53, [63, 65, 69, 72]], Eb7: [51, [61, 63, 67, 70]],
+    Ab6: [44, [60, 63, 65, 68]], Abm6: [44, [59, 63, 65, 68]], EbG: [43, [63, 67, 70, 72]], Gbd: [42, [60, 63, 66, 69]]
+  };
+  const RSONG = [   // [Akkorde], [Melodie: Ton, Schläge]
+    [[['Eb6', 4]], [[67, 1.5], [68, 0.5], [70, 2]]], [[['Cm7', 4]], [[72, 3], [70, 1]]],
+    [[['Fm7', 2], ['Bb7', 2]], [[68, 1.5], [67, 0.5], [65, 2]]], [[['Eb6', 2], ['Edim', 2]], [[67, 4]]],
+    [[['Fm7', 4]], [[68, 1.5], [70, 0.5], [72, 2]]], [[['Bb7', 4]], [[74, 1], [72, 1], [70, 2]]],
+    [[['Eb6', 2], ['C7', 2]], [[67, 1.5], [70, 0.5], [76, 2]]], [[['F7', 2], ['Bb7', 2]], [[72, 1], [69, 1], [70, 2]]],
+    [[['Eb6', 4]], [[67, 1.5], [68, 0.5], [70, 2]]], [[['Eb7', 4]], [[73, 2], [72, 1], [70, 1]]],
+    [[['Ab6', 4]], [[72, 3], [68, 1]]], [[['Abm6', 4]], [[71, 2], [68, 2]]],
+    [[['EbG', 2], ['Gbd', 2]], [[70, 2], [69, 2]]], [[['Fm7', 2], ['Bb7', 2]], [[68, 1.5], [65, 0.5], [74, 2]]],
+    [[['Eb6', 4]], [[75, 3], [null, 1]]], [[['Fm7', 2], ['Bb7', 2]], [[null, 2], [70, 1], [68, 1]]]
+  ];
+  const REV = (function () {   // alle Noten eines Durchlaufs in Schlägen
+    const ev = []; let b0 = 0;
+    RSONG.forEach(([ch, mel]) => {
+      let b = b0; for (const [n, d] of mel) { if (n) ev.push({ b, k: 'v', n, d }); b += d; }
+      b = b0; for (const [c, d] of ch) {
+        const [root, tones] = RCHORD[c];
+        for (let i = 0; i < d; i++) {
+          ev.push({ b: b + i, k: 'b', n: i % 2 ? root + 7 : root, d: 0.9 });
+          if (i % 2) ev.push({ b: b + i, k: 'c', ns: tones });
+        }
+        b += d;
+      }
+      for (let i = 0; i < 8; i++) ev.push({ b: b0 + i * 0.5 + (i % 2 ? 0.17 : 0), k: 'h', d: i % 2 ? 0.5 : 0.9 });
+      b0 += 4;
+    });
+    return ev.sort((a, c) => a.b - c.b);
+  })();
+  const RLEN = RSONG.length * 4;
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const rd = { on: false, built: false, inp: null, vol: null, pan: null, lp: null, warp: null, hiss: null, start: 0, done: 0, idx: 0, loop: 0, crackT: 0 };
+  function rBuild() {
+    if (rd.built) return; rd.built = true;
+    rd.inp = ctx.createGain(); rd.inp.gain.value = 1;
+    const sh = ctx.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); } sh.curve = cv;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 320; hp.Q.value = 0.7;
+    rd.lp = ctx.createBiquadFilter(); rd.lp.type = 'lowpass'; rd.lp.frequency.value = 2900; rd.lp.Q.value = 1.1;
+    const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1200; pk.gain.value = 5; pk.Q.value = 0.8;
+    rd.vol = ctx.createGain(); rd.vol.gain.value = 0;
+    rd.pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+    rd.inp.connect(sh); sh.connect(hp); hp.connect(pk); pk.connect(rd.lp); rd.lp.connect(rd.vol); rd.vol.connect(rd.pan); rd.pan.connect(outPost);
+    rd.warp = ctx.createConstantSource(); rd.warp.offset.value = 0; rd.warp.start();
+    // Rauschen der alten Platte
+    const hs = noiseSource(true), hf = ctx.createBiquadFilter(), hg = ctx.createGain(); hf.type = 'bandpass'; hf.frequency.value = 2400; hf.Q.value = 0.6; hg.gain.value = 0.018;
+    hs.connect(hf); hf.connect(hg); hg.connect(hp); hs.start(); rd.hiss = hg;
+  }
+  function rOsc(type, f, t, end) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); rd.warp.connect(o.detune); o.start(t); o.stop(end); return o; }
+  function rVoice(n, t, dur) {   // gesummte Baritonstimme, "ooh", mit Schleifer und spätem Vibrato
+    const f = mtof(n - 12), end = t + dur * RQ + 0.5, L = dur * RQ;
+    const o = rOsc('sawtooth', f * 0.965, t, end); o.frequency.setTargetAtTime(f, t, 0.07);
+    const o2 = rOsc('triangle', f * 0.5 * 1.003, t, end);
+    const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.1; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f * 0.014, t + Math.min(L, 1.1)); vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(end);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 0.14); g.gain.setValueAtTime(0.3, t + L - 0.05); g.gain.linearRampToValueAtTime(0, t + L + 0.35);
+    const mix = ctx.createGain(); mix.gain.value = 1; o.connect(mix); const o2g = ctx.createGain(); o2g.gain.value = 0.4; o2.connect(o2g); o2g.connect(mix);
+    for (const [ff, q, a] of [[330, 5, 1], [820, 7, 0.55], [2600, 9, 0.12]]) { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = q; const bg = ctx.createGain(); bg.gain.value = a; mix.connect(bp); bp.connect(bg); bg.connect(g); }
+    g.connect(rd.inp);
+  }
+  function rKeys(ns, t) {   // weicher Klavierakkord auf 2 und 4
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1); g.connect(rd.inp);
+    for (const n of ns) { const o = rOsc('triangle', mtof(n), t, t + 1.2); o.connect(g); }
+  }
+  function rBass(n, t, d) {
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d * RQ + 0.3); g.connect(rd.inp);
+    const o = rOsc('triangle', mtof(n), t, t + d * RQ + 0.35); o.connect(g);
+    const o2 = rOsc('sine', mtof(n + 12), t, t + 0.4), g2 = ctx.createGain(); g2.gain.setValueAtTime(0.06, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o2.connect(g2); g2.connect(rd.inp);
+  }
+  function rBrush(t, v) { nb(t, 0.12 + v * 0.1, 0.02 * v, 'bandpass', 5200, 3600, 0.9, rd.inp); }
+  function rTick(t) {
+    if (!rd.on) return;
+    if (t > rd.crackT) { rd.crackT = t + 0.03 + Math.random() * 0.25; nb(t + 0.01, 0.004 + Math.random() * 0.01, 0.05 + Math.random() * 0.12, 'highpass', 2500, 2500, 0.7, rd.inp); }
+    const horizon = t + 0.35;
+    while (true) {
+      const e = REV[rd.idx], at = rd.start + (rd.loop * RLEN + e.b) * RQ;
+      if (at > horizon) break;
+      if (at > t - 0.05) {
+        if (e.k === 'v') rVoice(e.n, at, e.d); else if (e.k === 'b') rBass(e.n, at, e.d); else if (e.k === 'c') rKeys(e.ns, at); else rBrush(at, e.d);
+      }
+      rd.idx++; if (rd.idx >= REV.length) { rd.idx = 0; rd.loop++; }
+    }
+  }
+  function rScratch(t, vol) {   // Nadel rutscht über die Platte
+    const s = noiseSource(false), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(3800, t + 0.12); f.frequency.exponentialRampToValueAtTime(600, t + 0.35);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    s.connect(f); f.connect(g); g.connect(rd.pan); noisePlay(s, t, 0.45);
+  }
+
   const api = {
+    gameDuck(on) { if (!ctx) return; gameLvl = on ? 0.07 : 0.7; if (!muted && !dying) master.gain.setTargetAtTime(gameLvl, ctx.currentTime, on ? 1.1 : 1.6); },
+    radioOn() {
+      if (!ctx) return; rBuild(); const t = ctx.currentTime;
+      rd.on = true; rd.idx = 0; rd.loop = 0; rd.start = t + 1.2; rd.warp.offset.cancelScheduledValues(t); rd.warp.offset.setValueAtTime(0, t);
+      rd.vol.gain.cancelScheduledValues(t); rd.vol.gain.setValueAtTime(0, t); rd.hiss.gain.value = 0.018;
+      nb(t, 0.6, 0.12, 'bandpass', 4000, 900, 0.8, rd.inp);   // Knacken beim Einschalten
+    },
+    radio(vol, pan, behind, warp) {   // Lautstärke (Nähe), Richtung, dumpfer von hinten, Leiern beim Näherkommen
+      if (!ctx || !rd.built) return; const t = ctx.currentTime;
+      rd.vol.gain.setTargetAtTime(muted ? 0 : vol, t, 0.25);
+      if (rd.pan.pan) rd.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.15);
+      rd.lp.frequency.setTargetAtTime(behind ? 1500 : 3000, t, 0.3);
+      rd.warp.offset.setTargetAtTime(warp, t, 0.6);
+    },
+    radioOff(scratch) {
+      if (!ctx || !rd.built) return; const t = ctx.currentTime;
+      if (scratch) rScratch(t, 0.5);
+      rd.on = false; rd.vol.gain.cancelScheduledValues(t); rd.vol.gain.setTargetAtTime(0, t + (scratch ? 0.08 : 0), scratch ? 0.05 : 0.9);
+    },
+    radioSkip() { if (!ctx || !rd.built) return; const t = ctx.currentTime; rScratch(t, 0.45); rd.idx = 0; rd.loop = 0; rd.start = t + 1.6; },
+    scream() {   // Schrei beim Zugriff: geht am geduckten Spielton vorbei direkt nach vorn
+      if (!ctx) return; const t = ctx.currentTime, g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.03); g.gain.setValueAtTime(0.5, t + 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3); g.connect(outPost);
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(1100, t); bp.frequency.linearRampToValueAtTime(2300, t + 0.9); bp.Q.value = 1.4; bp.connect(g);
+      for (const [f0, f1] of [[520, 1240], [560, 1320], [700, 1580], [433, 980]]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + 0.5); o.frequency.linearRampToValueAtTime(f1 * 0.92, t + 1.2); o.connect(bp); o.start(t); o.stop(t + 1.35); }
+      const s = noiseSource(false), sg = ctx.createGain(); sg.gain.setValueAtTime(0.35, t); sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.8); s.connect(sg); sg.connect(bp); noisePlay(s, t, 0.85);
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.6); og.gain.setValueAtTime(0.7, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.7); o.connect(og); og.connect(outPost); o.start(t); o.stop(t + 0.75);
+      if (rd.built) rScratch(t, 0.6);
+    },
     init, update, crashBig, deathWind, trumpets, angelPad,
     get gust() { return dWind ? dWind.gust : 0; },
     click() { if (!ctx) return; tone(660, ctx.currentTime, 0.12, 0.05, 'triangle'); },
@@ -537,7 +660,7 @@ const Snd = (function () {
     scare() { burst(1.6, 0.35, 1800, 90, 'bandpass'); if (ctx) thump(ctx.currentTime, 0.8); },
     radio() { burst(0.5, 0.06, 5000, 1500, 'highpass'); },
     coin() { if (!ctx) return; const t = ctx.currentTime; tone(880, t, 0.25, 0.08, 'triangle', true); tone(1320, t + 0.1, 0.4, 0.08, 'triangle', true); },
-    duck(sec) { if (!ctx) return; const t = ctx.currentTime; master.gain.setTargetAtTime(0.02, t, 0.15); master.gain.setTargetAtTime(0.7, t + sec, 0.6); },
+    duck(sec) { if (!ctx) return; const t = ctx.currentTime; master.gain.setTargetAtTime(0.02, t, 0.15); master.gain.setTargetAtTime(gameLvl, t + sec, 0.6); },
     ping() { if (!ctx) return; const t = ctx.currentTime; tone(98, t, 1.8, 0.09, 'sine', true); },
     hit() { burst(0.25, 0.35, 900, 120, 'lowpass'); },
     breath() {
@@ -559,7 +682,7 @@ const Snd = (function () {
     },
     thunder() { burst(3.2, 0.55, 700, 35, 'lowpass'); },
     pause(on) { if (!ctx) return; try { on ? ctx.suspend() : ctx.resume(); } catch (e) { } },
-    mute(on) { if (master) master.gain.value = on ? 0 : 0.7; },
+    mute(on) { muted = on; if (master) master.gain.value = on ? 0 : gameLvl; if (rd.vol && on) rd.vol.gain.value = 0; },
     toggleMusic() { mOn = !mOn; try { localStorage.setItem('flewby_music', mOn ? '1' : '0'); } catch (e) { } mDuck = -1; return mOn; }
   };
   return api;

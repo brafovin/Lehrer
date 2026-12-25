@@ -1378,6 +1378,7 @@
     if (mission) for (const t of mission.targets) if (t.alive) out.push({ pos: t.pos, ref: t, label: 'POSITION' });
     for (const ap of World.airportsNear(P.pos.x, P.pos.z, 6500)) if (ap.mimic && !ap.gone && !ap.dead) out.push({ pos: new THREE.Vector3(ap.x, ap.h + 4, ap.z), ref: ap, label: 'MIMIC AIRFIELD' });
     for (const sm of World.shipMimicsNear(P.pos.x, P.pos.z, 6500)) out.push({ pos: new THREE.Vector3(sm.x, sm.h - 14, sm.z), ref: sm.c, label: 'MIMIC SHIP' });
+    if (cn.active && cn.phase !== 'quiet' && cn.scare <= 0) out.push({ pos: cn.pos, ref: cn, label: 'SIGNAL' });
     return out;
   }
   function homingTarget() {
@@ -1537,7 +1538,8 @@
     scene.add(g);
     flares.push({ g, v: forward(new THREE.Vector3()).multiplyScalar(P.speed * 0.4).add(new THREE.Vector3(0, -6, 0)), t: 0 });
     Snd.flare();
-    if (cr.active) say('It turns toward the light…', '', 2.5);
+    if (cn.active) cnFlare();
+    else if (cr.active) say('It turns toward the light…', '', 2.5);
   }
   function mimicHit(x, y, z, dmg, band) {
     for (const ap of World.airportsNear(x, z, 700)) {
@@ -1587,6 +1589,7 @@
     // Schaden
     if (mission) for (const t of mission.targets) if (t.alive && t.pos.distanceTo(pos) < radius + 14) damageTarget(t, dmg || 100);
     if (cr.active && cr.pos.distanceTo(pos) < radius + 150 && radius < 80) damageCreature(Math.min(90, dmg || 90));
+    if (cn.active && cn.pos.distanceTo(pos) < radius + 25) cnDamage(radius >= 50 ? 1e6 : (dmg || 100));   // Zielsuchrakete: ein Treffer genügt
   }
   function damageTarget(t, d) {
     t.hp -= d;
@@ -1626,11 +1629,13 @@
         let h = b.life <= 0 || b.m.position.y < World.surfaceAt(b.m.position.x, b.m.position.z) + 1;
         if (!h && mission) for (const t of mission.targets) if (t.alive && segHitsSphere(p0, b.m.position, t.pos, 16)) { h = true; break; }
         if (!h && cr.active && segHitsSphere(p0, b.m.position, cr.pos, 150)) h = true;
+        if (!h && cn.active && segHitsSphere(p0, b.m.position, cn.pos, 26)) h = true;
         if (h) { explode(b.m.position.clone(), b.rad || 32, (b.rad || 32) >= 30, b.dmg); scene.remove(b.m); bullets.splice(i, 1); }
         continue;
       }
       if (mission) for (const t of mission.targets) if (t.alive && segHitsSphere(p0, b.m.position, t.pos, 14)) { damageTarget(t, b.dmg); hit = true; break; }
       if (!hit && cr.active && segHitsSphere(p0, b.m.position, cr.pos, 150)) { damageCreature(b.dmg * 0.6); hit = true; }
+      if (!hit && cn.active && segHitsSphere(p0, b.m.position, cn.pos, 26)) { cnDamage(b.dmg); hit = true; }
       if (!hit && mimicHit(b.m.position.x, b.m.position.y, b.m.position.z, b.dmg, 30)) hit = true;
       if (hit || b.life <= 0) { scene.remove(b.m); bullets.splice(i, 1); }
     }
@@ -1700,6 +1705,7 @@
     if (!force) {
       if (P.speed > 100) { cr.cool = 60; return; }
       if (P.cloak && Math.random() < 0.8) { cr.cool = 70; return; }
+      if (cn.active) { cr.cool = 90; return; }
       const near = World.nearestAirport(P.pos.x, P.pos.z, 2300);
       if (near) return;
     }
@@ -1901,6 +1907,132 @@
     phantom.off.multiplyScalar(1 - 0.045 * dt);
     if (phantom.t > 14 || mode !== 'flying') { scene.remove(phantom.g); phantom = null; Snd.scare(); }
   }
+  /* ================= Der Crooner =================
+     Erst wird alles leise, dann spielt das Funkgerät ein altes Tanzlied, das niemand sendet. Das Wesen selbst ist unsichtbar:
+     man sieht es nur auf dem Radar und hört es, weil das Lied lauter wird und aus seiner Richtung kommt. Erst ganz nah,
+     wenn die Lichter flackern, steht es im Dunkeln da. Abwehr: hinhören, hindrehen, feuern; Zielsuchrakete trifft sicher (50 Münzen);
+     zwei Fackeln aus nächster Nähe vertreiben es (kein Geld); Tarnung lässt es sofort verschwinden. */
+  const CN = { R0: 5200, SEE: 170, CATCH: 24, FLARE: 420, HP: 160, SPD: 135 };
+  const cn = { active: false, phase: 'off', t: 0, pos: new THREE.Vector3(), cool: 520 + Math.random() * 420, hp: 0, flares: 0, named: false, alive: false, gone: true, dist: 9999, dark: 0, darkT: 0, lit: true, scare: 0, scareFp: false, reach: 0, weave: Math.random() * 6 };
+  cn.mesh = Models.buildCrooner(); cn.mesh.visible = false; cn.mesh.frustumCulled = false;
+  cn.mesh.traverse((o) => { if (o.material) o.material.fog = false; o.frustumCulled = false; });
+  scene.add(cn.mesh);
+  function cnStart(force) {
+    if (cn.active) return;
+    if (!force) {
+      if (P.cloak) { cn.cool = 90; return; }   // getarnt: es kommt gar nicht erst
+      if (cr.active || eat || World.nearestAirport(P.pos.x, P.pos.z, 3000)) { cn.cool = 60; return; }
+    }
+    const off = Math.PI + (Math.random() - 0.5) * 2.6, a = P.yaw + off;
+    cn.pos.set(P.pos.x - Math.sin(a) * CN.R0, P.pos.y + (Math.random() - 0.3) * 120, P.pos.z - Math.cos(a) * CN.R0);
+    cn.pos.y = Math.max(cn.pos.y, World.surfaceAt(cn.pos.x, cn.pos.z) + 60);
+    Object.assign(cn, { radio: false, hitSaid: false, active: true, phase: 'quiet', t: 0, hp: CN.HP, flares: 0, alive: true, gone: false, dark: 0, darkT: 0, lit: true, scare: 0, reach: 0, dist: CN.R0 });
+    Snd.gameDuck(true);
+  }
+  function cnEnd(how) {   // 'kill' | 'flare' | 'cloak' | 'lost' | 'reset'
+    if (!cn.active && how !== 'reset') return;
+    cn.active = false; cn.alive = false; cn.gone = true; cn.phase = 'off'; cn.radio = false; cn.lit = true; cn.mesh.visible = false; cn.dark = 0; cn.scare = 0;
+    Snd.radioOff(how === 'kill' || how === 'flare' || how === 'cloak'); Snd.gameDuck(false);
+    cn.cool = 620 + Math.random() * 520;
+  }
+  function cnDamage(d) {
+    if (!cn.active || cn.phase === 'quiet') return;
+    cn.hp -= d;
+    if (cn.hp <= 0) {
+      save.coins += 50; persist(); updateCoins(); Snd.coin();
+      say('The song breaks off in the middle of a word. Something in the speaker screams, then only static. +50 coins', '', 6);
+      cnEnd('kill');
+    } else if (!cn.hitSaid) { cn.hitSaid = true; say('The song stutters. Something out there was hit.', '', 3); }
+  }
+  function cnFlare() {
+    if (!cn.active || cn.phase === 'quiet') return false;
+    if (cn.dist > CN.FLARE || cn.phase === 'recoil') { say('The song plays on. It is still too far away for the light to matter.', '', 3.5); return true; }
+    cn.flares++;
+    if (cn.flares >= 2) { say('The needle lifts off the record. Whatever it was has gone somewhere else tonight.', '', 6); cnEnd('flare'); }
+    else { cn.phase = 'recoil'; Snd.radioSkip(); say('It recoils from the light. The record starts again from the beginning.', '', 5); }
+    return true;
+  }
+  function cnSetDark(on) {   // Lichter aus: Welt schwarz, nur das Wesen bleibt sichtbar
+    cn.lit = !on;
+  }
+  function cnApplyDark() {
+    if (!cn.active || cn.lit) return;
+    scene.fog.color.setRGB(0, 0, 0); scene.background.setRGB(0, 0, 0); scene.fog.near = 1; scene.fog.far = 70;
+    skyMat.uniforms.hor.value.setRGB(0, 0, 0); skyMat.uniforms.top.value.setRGB(0, 0, 0); skyMat.uniforms.gk.value = 0;
+    stars.visible = false; hemi.intensity = 0.04; sun.intensity = 0.02; lamp.intensity = 0;
+  }
+  const _cq = new THREE.Vector3(), _cr = new THREE.Vector3();
+  function cnCatch() {
+    if (cn.scare > 0) return;
+    cn.scareFp = fp || walk.on; cn.scare = cn.scareFp ? 1.0 : 0.55;
+    Snd.scream(); setCloak(false);
+  }
+  function cnPlaceScare() {   // nach der Kameraberechnung: das Gesicht steht genau vor dir
+    if (!cn.active || cn.scare <= 0) return;
+    if (cn.scareFp) {
+      camera.getWorldDirection(_cq); _cr.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      const rt = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      cn.mesh.position.copy(camera.position).addScaledVector(_cq, 3.4).addScaledVector(_cr, -2.75).addScaledVector(rt, -0.75);
+      cn.mesh.position.x += (Math.random() - 0.5) * 0.1; cn.mesh.position.y += (Math.random() - 0.5) * 0.1;
+      cn.mesh.lookAt(camera.position.x, cn.mesh.position.y, camera.position.z);
+    } else { cn.mesh.position.copy(P.pos).addScaledVector(camera.getWorldDirection(_cq), -6).add(_cr.set(0, -6, 0)); cn.mesh.lookAt(camera.position); }
+  }
+  function updateCrooner(dt) {
+    if (!cn.active) {
+      if (mode === 'flying' && !P.onGround && P.airTime > 240) { cn.cool -= dt; if (cn.cool <= 0) cnStart(); }
+      return 0;
+    }
+    if (mode !== 'flying') { if (mode !== 'dead') cnEnd('reset'); return 0; }
+    cn.t += dt;
+    if (P.cloak && cn.scare <= 0) { say('The song stops mid-note. It cannot find you.', '', 4); cnEnd('cloak'); return 0; }
+    // Zugriff: Schreckmoment, dann Absturz
+    if (cn.scare > 0) {
+      cn.scare -= dt; cn.lit = Math.random() < 0.18; cn.mesh.visible = true; cn.reach = 1; cn.mesh.scale.setScalar(cn.scareFp ? 1 : 2.2);
+      cn.mesh.userData.anim(T * 3, 1);   // Platzierung erst direkt vor dem Rendern (cnPlaceScare), sonst fliegt die Kamera durch
+      if (cn.scare <= 0) { cn.lit = true; cn.mesh.visible = false; crash('crooner'); }
+      return 1;
+    }
+    const to = _cq.copy(P.pos).sub(cn.pos), d = to.length(); cn.dist = d; to.divideScalar(Math.max(1, d));
+    if (cn.phase === 'quiet') {   // erst wird alles still
+      if (cn.t > 3.4 && !cn.radio) { cn.radio = true; Snd.radioOn(); if (!cn.named) { cn.named = true; say('The radio comes on by itself. An old dance record. Nobody is broadcasting it.', '', 6); setTimeout(() => { if (cn.active) say('Old pilots call it the Crooner. The louder the song, the closer it is.', '', 6.5); }, 9000); } else say('Somewhere a record starts to play.', '', 4); }
+      if (cn.t > 6) cn.phase = 'hunt';
+    } else if (cn.phase === 'recoil') {
+      cn.pos.addScaledVector(to, -170 * dt); cn.pos.y += (P.pos.y + 200 - cn.pos.y) * Math.min(1, dt);
+      if (d > 2600) cn.phase = 'hunt';
+    } else {
+      const sp = d > 600 ? Math.max(CN.SPD, P.speed + 45) : Math.max(75, P.speed + 24);
+      cn.weave += dt * 0.7;
+      const side = _cr.set(-to.z, 0, to.x).multiplyScalar(Math.sin(cn.weave) * 0.35 * Math.min(1, d / 1500));
+      cn.pos.addScaledVector(to, sp * dt).addScaledVector(side, sp * dt);
+      cn.pos.y = Math.max(cn.pos.y, World.surfaceAt(cn.pos.x, cn.pos.z) + 20);
+      if (d < CN.CATCH) { cnCatch(); return 1; }
+      if (cn.t > 300 && d > 12000) { cnEnd('lost'); return 0; }
+    }
+    // Funkgerät: Lautstärke nach Nähe, Richtung im Stereobild, von hinten dumpfer, kurz vor dem Ziel leiert die Platte
+    if (cn.radio) {
+      const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+      const lx = to.x * rx + to.z * rz, lz = to.x * fx + to.z * fz;
+      const near = Math.max(0, 1 - d / CN.R0), vol = 0.1 + Math.pow(near, 1.7) * 1.1;
+      const warp = d < 520 ? -(1 - d / 520) * 140 + Math.sin(T * 2.3) * 18 * (1 - d / 520) : 0;
+      Snd.radio(vol, lx * 0.9, lz < -0.2, warp);
+    }
+    // Lichter flackern, wenn es nah ist; nur im Dunkeln steht es da
+    cn.darkT -= dt;
+    if (d < CN.SEE) {
+      const k = 1 - d / CN.SEE;
+      if (cn.darkT <= 0) { const goDark = cn.lit ? Math.random() < 0.45 + k * 0.5 : Math.random() < 0.25 * k; cn.lit = !goDark; cn.darkT = goDark ? 0.07 + Math.random() * (0.12 + k * 0.35) : 0.04 + Math.random() * 0.3 * (1 - k); }
+    } else if (d < 380) {
+      if (cn.darkT <= 0) { cn.lit = !(cn.lit && Math.random() < 0.18); cn.darkT = cn.lit ? 0.6 + Math.random() * 1.2 : 0.05 + Math.random() * 0.06; }
+    } else cn.lit = true;
+    const show = d < CN.SEE && !cn.lit;
+    cn.mesh.visible = show;
+    if (show) {
+      cn.reach = Math.min(1, cn.reach + dt * 0.8);
+      cn.mesh.scale.setScalar(2.2); cn.mesh.position.copy(cn.pos); cn.mesh.lookAt(P.pos);
+      cn.mesh.userData.anim(T, cn.reach);
+    }
+    return Math.min(0.9, Math.max(0.25, 1 - d / 3000));
+  }
   function clearEvents() {
     radar.ghosts.length = 0; radar.noise = 0;
     smile.state = 0; smile.wait = 0; if (smile.s) smile.s.visible = false;
@@ -2005,6 +2137,7 @@
       blip(World.PLATFORM.x, World.PLATFORM.z, 2.6, 'rgba(255,170,70,A)');
       for (const o of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) blip(World.MEGA.x + o[0] * 330, World.MEGA.z + o[1] * 330, 3.4, 'rgba(255,170,70,A)');
       if (cr.active && cr.dist < R) blip(cr.pos.x, cr.pos.z, 9 + Math.random() * 2, 'rgba(255,60,50,A)', true);
+      if (cn.active && cn.phase !== 'quiet' && cn.dist < R) blip(cn.pos.x, cn.pos.z, 4 + Math.random() * 2, 'rgba(235,240,255,A)');
       for (const g of radar.ghosts) blip(g.x + (Math.random() - 0.5) * 30, g.z + (Math.random() - 0.5) * 30, 11 + Math.random() * 4, 'rgba(255,70,60,A)', Math.random() < 0.8);
     }
     for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(130,200,150,' + Math.random() * 0.12 + ')'; c.fillRect(Math.random() * W, Math.random() * W, 2, 1); }
@@ -2117,6 +2250,7 @@
     say(what + ' ahead, 3 km. Fly low over it.', 'TEST', 5);
   }
   const DEV = [
+    ['The Crooner', () => { cnEnd('reset'); cnStart(true); }],
     ['The Angel – hunting', () => { cr.active = false; trySpawn('hunt'); }],
     ['The Angel – passing by', () => { cr.active = false; trySpawn('pass'); }],
     ['Smile in the fog', () => { smile.state = 0; evSmile(); }],
@@ -2217,6 +2351,7 @@
       bell: { title: 'THE BELL RANG ONCE', sub: 'Old Ennis drowned long ago. Its tower still stands watch over nothing.', last: ['People on the coast swear they heard the bell that night, across forty kilometres of water.', 'The sea had already taken the village. It made room for one more.'] },
       village: { title: 'SO NEAR THE LIGHTS', sub: 'The aircraft came down at the edge of ' + vn + '.', last: ['The whole village came out with shovels and lanterns. They dug until dawn, and then they dug a little longer.', 'Someone in ' + vn + ' keeps a candle in the window now. For the pilot who almost made it.', 'The children of ' + vn + ' built a snowman beside the wreck, facing the sky, so that whoever comes next will know where to look.'] },
       hwy: { title: 'ON THE OLD ROAD', sub: 'The highway lies under four metres of snow. The cars down there had waited years for company.', last: ['Nobody has driven the old road since the light went out. Tonight something came to rest on it after all.', 'One tail light on the buried road still blinks red. Now there are two.'] },
+      crooner: { title: 'THE LAST DANCE', sub: 'The radio was still playing when the engine stopped.', last: ['The aircraft came down far from any road. Inside, there was blood on the seat, on the canopy and across the instruments. There was no body. Nobody ever found the wreck, so nobody ever knew.', 'The wreck still lies where it fell. The harness is buckled. There is blood on the glass and on the seat, but no one in it. No search party ever came close enough to see.', 'Nobody found the aircraft. Had anyone looked inside, they would have found the cockpit dark with blood, the radio dial turned all the way up, and no pilot. Not a bone.'] },
       mountain: { title: 'THE MOUNTAIN STOOD STILL', sub: 'It was there before the sun went out, and it will be there long after.', last: ['A rescue team climbed for three days. They left a flag at the top and came down in silence.', 'The cloud closed around the summit as if pulling a blanket up over it.'] }
     };
     deathStory.S = null;
@@ -2229,6 +2364,7 @@
       else st = { title: 'THE SNOW CAME FIRST', sub: 'They searched for nine days. The snow was faster.', last: ['A beacon fire was kept burning on the ridge for a month, in case.', 'The radio operator called the call sign every evening for a year. Out of habit, she said. It was not habit.', 'By spring there was nothing left to see.', 'Somewhere out there, a light is still burning.'] };
     }
     if (reason === 'storm' && !sea) scene = 'wild';
+    if (reason === 'crooner') scene = sea ? 'water' : 'wild';
     if (reason === 'flak' && scene === 'runway') scene = 'wild';
     return { title: st.title, sub: st.sub, last: pickOne(st.last), scene, bg };
   }
@@ -2264,7 +2400,7 @@
   function respawn(note) {
     const D = $('dead');
     D.classList.add('hidden'); D.classList.remove('ending'); model.group.visible = true;
-    stormT = 0; clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 150; if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
+    stormT = 0; clearMission(); cr.active = false; cr.mesh.visible = false; cr.cool = 150; cnEnd('reset'); if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; } clearEvents();
     P.hp = P.maxHp; save.hp[P.key] = P.hp; clearFlak(); grace = 3;
     let ap = lastDock || World.airportInCell(0, 0); if (ap.heliOnly && !spec().heli) ap = World.airportInCell(0, 0); placeAtAirport(ap);
     $('fade').style.transition = 'opacity .6s'; $('fade').style.opacity = 0; mode = 'docked'; dock(ap);
@@ -3132,6 +3268,7 @@
       c.strokeStyle = '#ff7a4a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.moveTo(x - r * 1.6, y); c.lineTo(x + r * 1.6, y); c.moveTo(x, y - r * 1.6); c.lineTo(x, y + r * 1.6); c.stroke();
       if (!circle) { c.font = '13px Courier New'; c.fillStyle = '#ffb39a'; c.fillText('CRUISE TGT', x + 14, y - 8); }
     }
+    if (cn.active && cn.phase !== 'quiet' && cn.dist < range * 1.3 && Math.random() < 0.8) { const [x, y] = tf(cn.pos.x, cn.pos.z); c.fillStyle = 'rgba(235,240,255,' + (0.35 + Math.random() * 0.5) + ')'; c.beginPath(); c.arc(x, y, circle ? 3 : 5, 0, 6.3); c.fill(); }
     if (cr.active && cr.dist < 2600 && Math.random() < 0.7) {
       const [x, y] = tf(cr.pos.x + (Math.random() - 0.5) * 500, cr.pos.z + (Math.random() - 0.5) * 500);
       c.fillStyle = 'rgba(255,60,50,' + (0.4 + Math.random() * 0.5) + ')'; c.beginPath(); c.arc(x, y, 8 + Math.random() * 8, 0, 6.3); c.fill();
@@ -3160,6 +3297,7 @@
       if (mode === 'flying') { const hw = World.hitWhat(P.pos.x, P.pos.y, P.pos.z); if (hw) crash(hw); }
       updateWeapons(dt); updateFlak(dt);
       if (mode === 'flying') danger = updateCreature(dt);
+      { const cd = updateCrooner(dt); if (cd > danger) danger = cd; }
       if (eat) danger = Math.max(danger, 0.9);
       dangerSm += (danger - dangerSm) * Math.min(1, 3 * dt);
       updateMission(dt); updateDiscover(dt);   // auch am Boden: Gerettete einsteigen lassen, Kisten fallen weiter
@@ -3218,6 +3356,7 @@
       { const qk = World.quarryK(P.pos.x, P.pos.z); if (qk > 0) scene.fog.far += (Math.max(scene.fog.far, 9500 * (1 - dk * 0.55)) - scene.fog.far) * qk; }
       { const far = 9000 + 6000 * World.quarryK(P.pos.x, P.pos.z); if (Math.abs(camera.far - far) > 50) { camera.far = far; camera.updateProjectionMatrix(); } }   // Sichtweite für den riesigen Steinbruch   // klare Luft über dem Steinbruch
       scene.fog.near = (150 - Math.max(fogK * 0.9, stormK * 0.6) * 135) * (1 - dk * 0.92);
+      cnApplyDark();
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
       Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
@@ -3229,7 +3368,7 @@
       drawMap(mini, 7000, true, true);
     }
     if (hangarActive()) { hangarFrame(dt); renderer.render(hangar.scene, hangar.cam); }
-    else if (started) renderer.render(scene, camera);
+    else if (started) { cnPlaceScare(); renderer.render(scene, camera); }
   }
 
   /* ================= Start ================= */
@@ -3269,6 +3408,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { renderer, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { renderer, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
