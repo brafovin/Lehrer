@@ -1083,7 +1083,7 @@
       '</span></div></div>';
     if (menuNote) h += '<div class="card sel"><div>' + menuNote + '</div></div>';
     const tb = (id, n) => '<button data-a="tab" data-v="' + id + '" class="' + (menuTab === id ? 'on' : '') + '">' + n + '</button>';
-    h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button></div><div class="tabs">' + tb('jobs', 'CONTRACTS') + tb('hangar', 'HANGAR') + tb('shop', 'SHOP') + tb('inv', 'INVENTORY') + '<button data-a="go">TAKE OFF ▶</button></div>';
+    h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button> <button data-a="devall" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: GIVE ALL</button></div><div class="tabs">' + tb('jobs', 'CONTRACTS') + tb('hangar', 'HANGAR') + tb('shop', 'SHOP') + tb('inv', 'INVENTORY') + '<button data-a="go">TAKE OFF ▶</button></div>';
     if (menuTab === 'jobs') {
       if (mission) {
         const mv = mission.mv, tx = offerText(mission.o), ob = objective();
@@ -1146,6 +1146,13 @@
     if (a === 'tab') { menuTab = v; menuNote = ''; renderMenu(); }
     else if (a === 'go') { closeMenu(); undock(); }
     else if (a === 'dev') { save.coins += 500; persist(); Snd.coin(); updateCoins(); renderMenu(); }
+    else if (a === 'devall') {   // alle Flugzeuge, alle Geräte, alle Upgrades auf Maximum
+      for (const k in PLANES) { save.owned[k] = true; const u = save.upg[k] = save.upg[k] || {}; for (const q of upgradesFor(k)) u[q.id] = q.max; delete effCache[k]; save.hp[k] = eff(k).maxHp; }
+      for (const id in GEAR) { save.gear[id] = true; save.gearOff[id] = false; }
+      save.coins = Math.max(save.coins, 999999);
+      refreshStats(); P.hp = P.maxHp; save.hp[P.key] = P.hp; persist(); Snd.coin(); updateCoins(); hangar.key = null;
+      menuNote = 'DEV: every aircraft, all equipment and every upgrade at max level.'; renderMenu();
+    }
     else if (a === 'abort') { clearMission(); menuNote = 'Contract abandoned.'; renderMenu(); }
     else if (a === 'take') { if (freeSlots(P.key) < CARGO_NEED[makeOffers(menuAp, P.key)[+v].cat]) { menuNote = 'Not enough free inventory slots.'; renderMenu(); return; } const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
     else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); hvKey = v; menuNote = p.name + ' purchased. Use SELECT to fly it.'; updateCoins(); renderMenu(); } }
