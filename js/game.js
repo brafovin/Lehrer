@@ -113,7 +113,8 @@
   try { const s = JSON.parse(localStorage.getItem('flewby.save')); if (s && s.owned) save = s; } catch (e) { }
   save.owned.cessna = true; save.gear = save.gear || {}; save.gearOff = save.gearOff || {}; save.upg = save.upg || {}; save.inv = save.inv || {}; save.hp = save.hp || {};
   const gearOn = (id) => !!save.gear[id] && !save.gearOff[id];
-  save.disc = save.disc || {};
+  save.disc = save.disc || {}; save.sfx = save.sfx || {}; save.sact = save.sact || {};
+  for (const S of World.SITES) if (save.sfx[S.kind]) S.fx.lit = true;
   save.inv = {};   // alte Verbrauchsgüter (Fackeln/Reparaturkits) gibt es nicht mehr
   function persist() { try { localStorage.setItem('flewby.save', JSON.stringify(save)); } catch (e) { } }
 
@@ -485,6 +486,8 @@
       return;
     }
     if (walk.on && ['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV'].includes(e.code)) return;
+    if (e.code === 'KeyO' && started) footKey();
+    if (foot.on) { if (e.code === 'KeyE') footAct(); if (['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV', 'KeyT', 'KeyE', 'KeyH'].includes(e.code)) return; }
     if (e.code === 'KeyT' && mode === 'flying') { if (walk.on) exitWalk(); else if (canDismount()) enterWalk(); else if (Interiors.has(P.key)) say('Slow down to leave the controls.', 'SYSTEM', 2); }
     if (e.code === 'KeyE' && walk.on) interact();
     if (e.code === 'KeyC') cockpit = !cockpit;
@@ -521,6 +524,7 @@
   addEventListener('mousemove', (e) => {
     if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
     if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
+    if (foot.on) { foot.yaw -= (e.movementX || 0) * 0.0026; foot.pitch = Math.max(-1.35, Math.min(1.35, foot.pitch - (e.movementY || 0) * 0.0026 * (invertY ? -1 : 1))); return; }
     if (walk.on) {
       const mx = (e.movementX || 0) * 0.0026, my = (e.movementY || 0) * 0.0026 * (invertY ? -1 : 1), s = walk.sit;
       if (s && s.type === 'gun') { walk.gy = Math.max(-s.yawR, Math.min(s.yawR, walk.gy - mx)); walk.gp = Math.max(s.p0, Math.min(s.p1, walk.gp - my)); }
@@ -589,6 +593,11 @@
     platform: { cat: 'large', tag: 'PLATFORM', col: '#ffb060', name: 'Platform Supply', kind: 'deliver', base: 20 },
     echo: { cat: 'shoot', tag: 'WAR ECHO', col: '#e07070', name: 'Silence the Echo', kind: 'strike', base: 20, targets: 4 },
     hunt: { cat: 'shoot', tag: 'MIMIC HUNT', col: '#c38ae8', name: 'Mimic Hunt', kind: 'hunt', base: 26 },
+    logs: { cat: 'small', tag: 'WEATHER LOGS', col: '#b8d0e0', name: 'Kestrel Ridge Logs', kind: 'visit', base: 24, site: 'station', act: 'log' },
+    reels: { cat: 'small', tag: 'TAPE REELS', col: '#9fc8ff', name: 'The Listening Field', kind: 'visit', base: 26, site: 'array', act: 'phones' },
+    candles: { cat: 'small', tag: 'CANDLES', col: '#ffd890', name: 'Candles for Saint Aud', kind: 'visit', base: 22, site: 'chapel', act: 'candle' },
+    salvage: { cat: 'large', tag: 'SALVAGE', col: '#c8a888', name: 'Boneyard Salvage', kind: 'visit', base: 26, site: 'boneyard', act: 'shed' },
+    genpart: { cat: 'large', tag: 'MAGNETO', col: '#ff9a7a', name: 'Lights for Halloway', kind: 'visit', base: 28, site: 'fair', act: 'gen' },
     bury: { cat: 'bomb', tag: 'WAR ECHO', col: '#e07070', name: 'Bury the Trenches', kind: 'strike', base: 22, targets: 6 }
   };
   const ROLES = ['the schoolteacher', 'the harbour master', 'the radio operator', 'the night nurse', 'the mayor', 'the baker', 'the dam foreman', 'the refinery foreman', 'the old ferryman', 'the lamplighter', 'the postmistress', 'the priest', 'the mechanic', 'the children'];
@@ -663,6 +672,12 @@
         if (c === 'shoot') { const m = World.AIRPORTS.filter((a) => a.mimic && !a.gone && Math.hypot(a.x - ap.x, a.z - ap.z) < target * 2.2); if (m.length) { const t = pickR(rnd, m), dst = closestAp(t.x, t.z, sp, t) || ap; mk('hunt', dst, { prey: t, via: t }); } }
       }
     }
+    // Abgelegene Orte: hinfliegen, auf der Piste landen, aussteigen (O), etwas holen oder bringen
+    if (!sp.airship && (sp.heli || sp.stall <= 50)) for (const v of ['logs', 'reels', 'candles', 'salvage', 'genpart']) {
+      const S = World.SITES.find((q) => q.kind === MV[v].site); if (!S || !cats.includes(MV[v].cat) || Math.hypot(S.x - ap.x, S.z - ap.z) > target * 1.9) continue;
+      if ((v === 'candles' || v === 'genpart') && save.sfx[S.kind]) continue;
+      mk(v, closestAp(S.x, S.z, sp) || ap, { site: S, via: { x: S.x, z: S.z } });
+    }
     // Abwechslung: höchstens sechs, jede Variante einmal, gemischt
     const seen = {}, out = [];
     for (const o of pool.sort(() => rnd() - 0.5)) { if (seen[o.v] || out.length >= 6) continue; seen[o.v] = 1; out.push(o); }
@@ -689,6 +704,11 @@
       case 'platform': return ['Pump parts for the oil platform.', 'If the pumps stop, the flare goes out. Land on the helideck.'];
       case 'echo': return ['Old gun positions near ' + S.name + ' have woken up.', 'Nobody built them. Nobody remembers the war that did. Silence all four, then land at ' + d + '.'];
       case 'hunt': return [o.prey.name + ' is not an airfield.', 'Its lights count wrong. Destroy it before someone tries to land there, then land at ' + d + '.'];
+      case 'logs': return ['The weather logs from Kestrel Ridge.', 'Forty years of readings, and nobody has fetched them since the keeper left. Land on the strip, step out (O), collect them, then fly to ' + d + '.'];
+      case 'reels': return ['Tape reels from the Listening Field.', 'Somebody in ' + d + ' wants to know what the dishes heard. Land on the strip, step out (O), take the reels from the bunker.'];
+      case 'candles': return ['Two hundred candles for Saint Aud.', 'The chapel has been dark for years. Somebody in town wants it lit again, just once. Land beside it, step out (O), light them, then land at ' + d + '.'];
+      case 'salvage': return ['Spare parts from the Boneyard.', 'Magnetos and plugs from the parts shed. Nothing new is made any more. Land on the strip, step out (O), load up, then fly to ' + d + '.'];
+      case 'genpart': return ['A new magneto for Halloway Fair.', 'An old showman in ' + d + ' asked for it. He will never go back, he says. He just wants to know the lights are on. Land, step out (O), fit it.'];
       case 'bury': return ['A trench line has surfaced near ' + S.name + '.', 'From a war nobody won. Bomb it back into the ground, then land at ' + d + '.'];
     }
     return [MV[o.v].name, ''];
@@ -722,6 +742,7 @@
     }
     if (mv.kind === 'patrol') mission.wps = o.wps.map((w) => ({ x: w.x, z: w.z, name: w.name, done: false, g: siteModel(w.x, w.z, 'beacon') }));
     if (mv.kind === 'hunt') mission.prey = o.prey;
+    if (mv.kind === 'visit') mission.visit = { S: o.site, act: mv.act, done: false };
     if (mv.kind === 'strike') {
       const rnd = rngFrom(origin.id + o.S.name + save.counter + 't');
       let cx = o.S.x + (rnd() - 0.5) * 5000, cz = o.S.z + (rnd() - 0.5) * 5000;
@@ -752,6 +773,7 @@
     if (m.search && !m.search.found) return { pos: P2(m.search.cx, m.search.cz), label: 'SEARCH AREA', hint: 'search low and slow', area: m.search };
     if (m.pick && !m.pick.done) return { pos: P2(m.pick.x, m.pick.z), label: 'SURVIVORS', hint: 'land beside them' };
     if (m.search && m.search.found && m.cat === 'small' && !m.kit) return { pos: P2(m.search.x, m.search.z), label: 'SURVIVORS', hint: 'drop the survival kit (B)', drop: true };
+    if (m.visit && !m.visit.done) { const S = m.visit.S, near = Math.hypot(S.x - P.pos.x, S.z - P.pos.z) < 1200; return { pos: P2(S.x, S.z, S.h + 20), label: S.name.toUpperCase(), hint: !near ? 'fly to ' + S.name : foot.on ? (SITE_SPOTS[S.kind].find((q) => q.id === m.visit.act) || {}).label : P.onGround ? 'step outside (O)' : 'land on the strip' }; }
     if (m.drop && !m.drop.done) return { pos: P2(m.drop.x, m.drop.z), label: 'DROP ZONE', hint: 'drop over the cross (B) · crates ' + m.drop.crates, drop: true };
     return { pos: P2(m.dest.x, m.dest.z, (m.dest.h || 0) + 20), label: m.dest.name.toUpperCase(), hint: 'land' };
   }
@@ -822,6 +844,14 @@
     raft: 'A raft of lanterns, drifting. On the coast, people set one out for everyone they have lost. There are a lot of lanterns.',
     berg: 'Icebergs. Older than every village on this coast. They do not care that the sun has gone out.'
   };
+  const SITE_DISC = {
+    station: 'A weather station on a bare ridge. The anemometer still spins and the mast light still blinks. The last keeper left in a hurry and left the kettle on the stove. There is a strip beside it. You could land.',
+    array: 'Nine dishes in a snowfield, all turned to the same empty patch of sky. Every few minutes they move, together, very slightly. The bunker light is on. There is a strip beside it.',
+    chapel: 'A wooden chapel with nobody left to pray in it, and a churchyard with more names than the nearest village ever had. There is a strip beside it, swept by somebody.',
+    boneyard: 'Where aircraft came to be taken apart. Rows of them, wingless, sinking into the snow. The parts shed still has a light on. There is a strip.',
+    stones: 'A ring of standing stones around a frozen pool. Older than the villages, older than the roads. The snow does not settle on the tops of the stones. There is a strip beside it, which is the strangest thing of all.',
+    fair: 'A travelling fair that stopped travelling. The wheel, the carousel, the stalls, all frozen where they stood. There is a strip beside it.'
+  };
   let discT = 2;
   function discover(id, title, text) {
     if (save.disc[id]) return; save.disc[id] = 1; save.coins += 3; persist(); updateCoins(); Snd.coin();
@@ -843,6 +873,7 @@
         : S.survivors ? 'Buried to the roof ridges. One chimney still smokes. Someone is down there, keeping warm.' : 'Buried. No smoke, no light. The snow came in a single night.';
       discover('S:' + S.name, S.name, t);
     }
+    { const nk = dayCycle().k < 0.5; for (const S of World.SITES) { S.fx.night = nk; if (d(S) < 1600) discover('site:' + S.kind, S.name, SITE_DISC[S.kind]); } }
     const RF = World.REFINERY; if (d(RF) < 2500) discover('refinery', 'Lastwell Refinery', 'The last bastion. Its flare is the brightest light on the coast. Without Lastwell the aircraft fall silent, and the towns go cold.');
     if (d(World.PLATFORM) < 2500) discover('platform', 'The Oil Platform', 'Crude from under the sea, pumped by a crew who have not seen land in months. The reason anything still flies.');
     const D = World.RIVER.dam; if (D && d(D) < 1800) discover('dam', 'The Dam', 'Forty metres of concrete and two turbines. Six villages have light because a handful of people refuse to leave this wall.');
@@ -868,6 +899,11 @@
     platform: ['The pumps start with a groan. Somewhere behind you, the flare climbs higher.', 'The platform crew writes your call sign on the helideck in yellow paint.'],
     echo: ['The old guns are quiet again. For now. They are always quiet only for now.', 'Nobody in ' + 'the valley' + ' knows whose war it was. Nobody wants to know.'],
     hunt: ['The false airfield is ash. Somewhere, a real runway seems to sigh with relief.', 'The ground crew paints a small mark on your fuselage. It is not a kill mark. It is a warning mark.'],
+    logs: ['The meteorologist turns the pages very carefully, as if they might still be warm.', 'Forty years of weather go into a dry cupboard. Someone will read them. Someone always does.'],
+    reels: ['They thread the first reel and turn the volume all the way up. Nothing. Then they turn it up further.', 'The reels are locked in a drawer. The key is kept by someone who does not sleep well.'],
+    candles: ['From the tower, on a clear night, somebody swears they can see a light where Saint Aud stands.', 'The old woman who asked for the candles says nothing at all. She holds your hand for a while.'],
+    salvage: ['The mechanics unpack the crate like it is Christmas.', 'Two aircraft that were grounded will fly again by the end of the week.'],
+    genpart: ['The old showman listens to your story twice, and then once more.', '"The wheel is turning?" he asks. You nod. He goes outside and stands in the snow for a long time.'],
     bury: ['The trenches are under the snow again. The snow is good at that.', 'Something in the ground stopped singing.']
   };
   function thanks(m) { return pickOne(THANKS[m.type] || ['Thank you.']); }
@@ -2279,6 +2315,7 @@
     spot(World.Q.x, World.Q.z, '#d8d0c0', 'QUARRY', 5);
     spot(World.LIGHTHOUSE.x, World.LIGHTHOUSE.z, '#ffe9a8', 'LIGHTHOUSE', 3, true);
     spot(World.MEGA.x, World.MEGA.z, '#ff5a3a', '???', 5);
+    for (const S of World.SITES) if (save.disc['site:' + S.kind] || (mission && mission.visit && mission.visit.S === S)) spot(S.x, S.z, '#cfe0c8', S.name.toUpperCase(), 3);
     drawRoute(c, tf, s, true);
     c.save(); { const [x, y] = tf(P.pos.x, P.pos.z); c.translate(x, y); c.rotate(-P.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); } c.restore();
   }
@@ -2293,6 +2330,7 @@
   const DEV = [
     ['The Shrieker', () => { cnEnd('reset'); cnStart(true); }],
     ['Shrieker: Angel rescue', () => { cnEnd('reset'); cnAngelSave(); }],
+    ['Remote site: land on the next strip', () => { dev.site = ((dev.site === undefined ? -1 : dev.site) + 1) % World.SITES.length; landAtSite(World.SITES[dev.site]); }],
     ['The Angel – hunting', () => { cr.active = false; trySpawn('hunt'); }],
     ['The Angel – passing by', () => { cr.active = false; trySpawn('pass'); }],
     ['Smile in the fog', () => { smile.state = 0; evSmile(); }],
@@ -2314,6 +2352,14 @@
     ['Random event', () => directEvent()]
   ];
   const dev = { open: false, job: null, t: 0, el: null, cd: null };
+  function landAtSite(S) {
+    if (!S) return; if (foot.on) { foot.on = false; Snd.hum(false); } if (walk.on) exitWalk(true);
+    const [x, z] = World.siteWorld(S, -250, 0), [x2, z2] = World.siteWorld(S, 1, 0);
+    P.yaw = Math.atan2(-(x2 - S.x), -(z2 - S.z)); P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true;
+    P.pos.set(x, S.h + model.gearY, z); P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); mode = 'flying'; dockLock = true;
+    World.update(x, z, T, true);
+    say('Landed at ' + S.name + '. O: step outside.', 'DEV', 3);
+  }
   function devMenu(open) {
     if (!dev.el) {
       dev.el = document.createElement('div'); dev.el.id = 'devMenu'; document.body.appendChild(dev.el);
@@ -2394,6 +2440,7 @@
       village: { title: 'SO NEAR THE LIGHTS', sub: 'The aircraft came down at the edge of ' + vn + '.', last: ['The whole village came out with shovels and lanterns. They dug until dawn, and then they dug a little longer.', 'Someone in ' + vn + ' keeps a candle in the window now. For the pilot who almost made it.', 'The children of ' + vn + ' built a snowman beside the wreck, facing the sky, so that whoever comes next will know where to look.'] },
       hwy: { title: 'ON THE OLD ROAD', sub: 'The highway lies under four metres of snow. The cars down there had waited years for company.', last: ['Nobody has driven the old road since the light went out. Tonight something came to rest on it after all.', 'One tail light on the buried road still blinks red. Now there are two.'] },
       shrieker: { title: 'THE SHRIEKER', sub: 'The radio was still playing when the engine stopped.', last: ['The aircraft came down far from any road. Inside, there was blood on the seat, on the canopy and across the instruments. There was no body. Nobody ever found the wreck, so nobody ever knew.', 'The wreck still lies where it fell. The harness is buckled. There is blood on the glass and on the seat, but no one in it. No search party ever came close enough to see.', 'Nobody found the aircraft. Had anyone looked inside, they would have found the cockpit dark with blood, the radio dial turned all the way up, and no pilot. Not a bone.'] },
+      site: { title: 'SO FAR FROM ANYWHERE', sub: 'Of all the places to come down, it came down at the one place somebody had built something.', last: ['Nobody came for a long time. When they did, they found the wreck already dusted with snow, as if it had always been part of the place.', 'The place is on the maps now with a small cross beside it. Pilots give it a wide berth and do not say why.'] },
       mountain: { title: 'THE MOUNTAIN STOOD STILL', sub: 'It was there before the sun went out, and it will be there long after.', last: ['A rescue team climbed for three days. They left a flag at the top and came down in silence.', 'The cloud closed around the summit as if pulling a blanket up over it.'] }
     };
     deathStory.S = null;
@@ -2479,6 +2526,7 @@
     let dk = World.deckAt(P.pos.x, P.pos.y, P.pos.z);
     if (dk && dk.heliOnly && !spec().heli) dk = null;
     if (dk) return { h: dk.h, ap: dk, pad: true };
+    const st = World.siteStrip(P.pos.x, P.pos.z); if (st) return { h: st.h, ap: null, pad: true };
     const n = World.nearestAirport(P.pos.x, P.pos.z, 900);
     return { h: World.surfaceAt(P.pos.x, P.pos.z), ap: n && n.ap, pad: !!(n && !n.ap.sea && n.d < (n.ap.fi || World.FLAT_IN) - 20) };
   }
@@ -2495,7 +2543,7 @@
   }
   const auto = { alt: -1, yaw: 0, manual: false, turning: false };
   function updateHeli(dt) {
-    const sp = spec(), keys = walk.on ? NOKEYS : KEYS;
+    const sp = spec(), keys = walk.on || foot.on ? NOKEYS : KEYS;
     if (sp.airship) { updateAirship(dt); return; }
     const upIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     const strafe = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
@@ -2534,7 +2582,7 @@
         P.onGround = true;
       }
     } else { P.onGround = false; P.airTime += dt; }
-    if (P.onGround && inPad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05) dock(nearAp.ap);
+    if (P.onGround && inPad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05 && nearAp && nearAp.ap) dock(nearAp.ap);
     gpws = false;
     if (!P.onGround && !eat) checkMimic();
     if (P.flareCd > 0) P.flareCd -= dt;
@@ -2542,7 +2590,7 @@
 
   /* Luftschiff: Auftrieb statt Rotor; träge Gierbewegung, W schaltet Autopilot (Kurs + Höhe halten) */
   function updateAirship(dt) {
-    const sp = spec(), keys = walk.on ? NOKEYS : KEYS;
+    const sp = spec(), keys = walk.on || foot.on ? NOKEYS : KEYS;
     if (walk.on) autoShip();
     const upIn = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp || (keys.Space && !acCam() && !speerCam() && !cm.locked) ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)));
     const turnIn = (keys.KeyA || keys.ArrowLeft || keys.KeyQ ? 1 : 0) - (keys.KeyD || keys.ArrowRight || keys.KeyE ? 1 : 0);
@@ -2585,7 +2633,7 @@
         P.onGround = true;
       }
     } else { P.onGround = false; P.airTime += dt; }
-    if (P.onGround && pi.pad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05) dock(pi.ap);
+    if (P.onGround && pi.pad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05 && pi.ap) dock(pi.ap);
     gpws = false;
     if (!P.onGround && !eat) checkMimic();
     if (P.flareCd > 0) P.flareCd -= dt;
@@ -2604,7 +2652,7 @@
   function updateFlight(dt) {
     if (eat) { updateEat(dt); return; }
     if (spec().heli) { updateHeli(dt); return; }
-    const sp = spec(), keys = walk.on ? NOKEYS : KEYS;
+    const sp = spec(), keys = walk.on || foot.on ? NOKEYS : KEYS;
     let rollIn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
     let pitchIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     if (invertY) pitchIn = -pitchIn;
@@ -2667,7 +2715,7 @@
     } else P.onGround = false;
 
     // Andocken
-    if (P.onGround && inPad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05) dock(nearAp.ap);
+    if (P.onGround && inPad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05 && nearAp && nearAp.ap) dock(nearAp.ap);
 
     if (!P.onGround && !eat) checkMimic();
     // Bodenwarnung
@@ -2902,6 +2950,99 @@
     }
     walk.near = nearSpot();
   }
+  /* ================= Zu Fuß draußen: nur an den abgelegenen Orten ================= */
+  const foot = { on: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bob: 0, S: null, near: null, ox: 0, oz: 0, step: 0, pr: 6, cyc: 0 };
+  const SITE_SPOTS = {
+    station: [{ id: 'log', x: -20, z: 144.4, label: 'read the station log' }, { id: 'radio', x: 11, z: 158.3, label: 'switch on the radio' }],
+    array: [{ id: 'phones', x: 0, z: 85.9, label: 'put on the headphones' }],
+    chapel: [{ id: 'rope', x: -1.4, z: 175.1, label: 'pull the bell rope' }, { id: 'candle', x: 1.4, z: 175.1, label: 'light a candle' }],
+    boneyard: [{ id: 'shed', x: 120, z: 257.4, label: 'search the parts shed' }],
+    stones: [{ id: 'stone', x: 0, z: 187.1, label: 'lay a hand on the centre stone' }],
+    fair: [{ id: 'gen', x: 70, z: 233.8, label: 'pull the generator cord' }, { id: 'booth', x: -70, z: 209.3, label: 'look into the ticket booth' }]
+  };
+  const SITE_TXT = {
+    log: ['The last entry is in pencil: "Pressure falling." Then forty pages of the same two words, in a hand that gets steadier, not shakier.', 'Under the logbook, a photograph of three people in fur hats, squinting into a sun that was still there.'],
+    radio: ['Static, and under it a woman reading the shipping forecast for sea areas that have not seen a ship in years. You listen until she reaches yours.', 'A dance band, very faint, from a station that went off the air before the war. You switch it off quickly. Then you check twice that it is off.', 'Only static. It is a comfortable sort of static.'],
+    phones: ['Nine dishes, all listening to the same empty patch of sky. In the headphones: nothing. Then, very faintly, a sound like wind across a bottle. The needles do not move either way.', 'A note is taped to the desk in a careful hand: IT IS ONLY THE SKY. KEEP LISTENING ANYWAY.'],
+    candle: (S) => S.fx.lit ? 'Rows of candles are burning already. You add one to the end of a row.' : 'One stub of candle is left on the altar. You light it. It does not do much against the dark, but it does something.',
+    rope: ['The bell rings out over the snow. A long time later, from very far away, a dog barks back.', 'You ring it three times, for no one in particular. The snow takes the sound and keeps it.'],
+    shed: ['Magnetos, cylinder heads, a box of spark plugs wrapped in newspaper from before the dark. Someone kept this place in very good order for a very long time.', 'A ledger: every wreck in the field, its tail number, and what was taken from it. The last line reads: "Kept the rest. Felt wrong."'],
+    stone: ['The stone is warm. Under the snow the frozen pool lights from below, pale blue, and the ring answers stone by stone. Then it is only a stone again, and very cold.'],
+    gen: (S) => S.fx.lit ? 'The generator hums. You leave it running. Nobody else is coming, but you leave it running.' : 'The generator coughs twice and dies. The magneto is cracked clean through. Someone would have to fly a new one out here.',
+    booth: ['The last ticket on the roll says ADMIT ONE. The date stamped on it is the last day the sun came up properly.']
+  };
+  const VISIT_DONE = {
+    logs: 'You fill a sack with forty years of weather: logbooks, chart rolls, a jar of pencils. Take them to %.',
+    reels: 'Nine reels of tape, labelled by hand. Nobody has listened to the last three. Take them to %.',
+    candles: 'You set out two hundred candles and light them one by one. Saint Aud glows across the snow for the first time in years. Land at %.',
+    salvage: 'Two magnetos, a propeller hub and a crate of spark plugs. The aircraft sits lower on its wheels. Take it all to %.',
+    genpart: 'The new magneto fits. One pull, and the generator catches. Halloway Fair lights up in the middle of nowhere, and the wheel begins to turn. Land at %.'
+  };
+  const canStepOut = () => mode === 'flying' && !walk.on && !foot.on && !eat && P.onGround && P.speed < 1.5 && !!World.siteNear(P.pos.x, P.pos.z, 1200);
+  function enterFoot() {
+    if (cn.active) { say('Not now. The radio is still playing.', 'SYSTEM', 3); return; }
+    const S = World.siteNear(P.pos.x, P.pos.z, 1200); if (!S) return;
+    const sz = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
+    foot.pr = Math.max(4, Math.min(32, Math.max(sz.x, sz.z) * 0.5));
+    const off = 3 + foot.pr * 0.15;
+    foot.x = P.pos.x - Math.cos(P.yaw) * off; foot.z = P.pos.z + Math.sin(P.yaw) * off;
+    for (let k = 0; k < 12 && World.siteSolid(S, foot.x, foot.z); k++) { foot.x -= Math.cos(P.yaw) * 2; foot.z += Math.sin(P.yaw) * 2; }
+    foot.y = World.meshHeight(foot.x, foot.z);
+    const [cx, cz] = World.siteWorld(S, 0, 180);
+    foot.yaw = Math.atan2(-(cx - foot.x), -(cz - foot.z)); foot.pitch = 0; foot.ox = P.pos.x; foot.oz = P.pos.z; foot.S = S; foot.on = true; foot.near = null;
+    P.throttle = 0; cockpit = false; laser.act = false;
+    say('You climb down into the snow. It is very quiet out here.', 'SYSTEM', 3);
+  }
+  function exitFoot() {
+    foot.on = false; foot.near = null; Snd.hum(false); dockLock = true; look.y = 0; look.p = 0;
+    say('You climb back aboard and pull the door shut.', 'SYSTEM', 2.5);
+  }
+  function footKey() {
+    if (foot.on) { if (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < foot.pr + 6) exitFoot(); else say('Walk back to the aircraft first.', 'SYSTEM', 2); }
+    else if (canStepOut()) enterFoot();
+    else if (mode === 'flying' && World.siteNear(P.pos.x, P.pos.z, 1200)) say(P.onGround ? 'Stop the aircraft first.' : 'Land first. There is a strip beside it.', 'SYSTEM', 2);
+  }
+  function updateFoot(dt) {
+    if (!foot.on) return;
+    if (mode !== 'flying' || !P.onGround) { foot.on = false; foot.near = null; Snd.hum(false); return; }
+    const run = keys.ShiftLeft || keys.ShiftRight, sp = run ? 6 : 3;
+    const fIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), sIn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    if (fIn || sIn) {
+      const n = Math.hypot(fIn, sIn), c = Math.cos(foot.yaw), si = Math.sin(foot.yaw);
+      const dx = (-si * fIn + c * sIn) / n * sp * dt, dz = (-c * fIn - si * sIn) / n * sp * dt;
+      for (const [ax, az] of [[dx, dz], [dx, 0], [0, dz]]) {
+        if (!ax && !az) continue;
+        const nx = foot.x + ax, nz = foot.z + az;
+        if (Math.hypot(nx - foot.ox, nz - foot.oz) > 560) continue;
+        if (foot.S && World.siteSolid(foot.S, nx, nz)) continue;
+        const ny = World.meshHeight(nx, nz); if (ny - foot.y > Math.hypot(ax, az) * 1.4 + 0.02) continue;
+        foot.x = nx; foot.z = nz; foot.y = ny; foot.bob += sp * dt * 2.4; break;
+      }
+      foot.step -= sp * dt; if (foot.step <= 0) { foot.step = run ? 1.7 : 1.3; Snd.step(); }
+    }
+    foot.near = null; const S = foot.S;
+    if (S) { let bd = 2.6; for (const q of SITE_SPOTS[S.kind] || []) { const [wx, wz] = World.siteWorld(S, q.x, q.z), d = Math.hypot(wx - foot.x, wz - foot.z); if (d < bd) { bd = d; foot.near = q; } } }
+    Snd.hum(!!S && S.kind === 'fair' && !!S.fx.lit && Math.hypot(foot.x - S.x, foot.z - S.z) < 450);
+  }
+  function footAct() {
+    const q = foot.near, S = foot.S; if (!q || !S) return;
+    const m = mission;
+    if (m && m.visit && !m.visit.done && m.visit.S === S && m.visit.act === q.id) {
+      m.visit.done = true; Snd.coin();
+      if (m.type === 'candles' || m.type === 'genpart') { save.sfx[S.kind] = 1; S.fx.lit = true; persist(); }
+      if (m.type === 'candles') Snd.bell(2);
+      say(VISIT_DONE[m.type].replace('%', m.dest.name), 'LOGBOOK', 9); return;
+    }
+    let txt = SITE_TXT[q.id];
+    if (typeof txt === 'function') txt = txt(S); else txt = txt[foot.cyc++ % txt.length];
+    if (q.id === 'rope') { S.fx.ring = T; Snd.bell(3); }
+    if (q.id === 'stone') { S.fx.awake = T; Snd.ping(); }
+    if (q.id === 'gen') { if (S.fx.lit) Snd.hum(true); else Snd.knock(); }
+    if (q.id === 'radio' || q.id === 'phones') Snd.click();
+    const k = S.kind + ':' + q.id;
+    if (!save.sact[k]) { save.sact[k] = 1; save.coins += 2; persist(); updateCoins(); txt += ' <span style="color:#f1d36a">+2</span>'; }
+    say(txt, S.name.toUpperCase(), 9);
+  }
   // Autopilot der Flächenflugzeuge: Flügel waagerecht, Höhe halten, vor Gelände steigen
   const _af = new THREE.Vector3();
   function autoFw(sp) {
@@ -2947,9 +3088,13 @@
   function updateCamera(dt, shake) {
     const sp = model;
     const hc = !!spec().heliCam, ac = !!spec().camgun, tgt = cockpit && (spec().laser || spec().gunship || hc || ac || spec().speer) && mode === 'flying', side = !!spec().gunship;
-    const fov = tgt && !walk.on ? 34 : 68, near = walk.on || (fp && !tgt) ? 0.15 : 1;
+    const fov = tgt && !walk.on && !foot.on ? 34 : 68, near = walk.on || foot.on || (fp && !tgt) ? 0.15 : 1;
     if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
-    if (walk.on && model.inner) {
+    if (foot.on) {
+      laser.on = false; laser.act = false; model.group.visible = true; if (model.inner) innerShow('');
+      camera.position.set(foot.x, foot.y + 1.66 + Math.sin(foot.bob) * 0.04, foot.z);
+      camera.quaternion.setFromEuler(_ieu.set(foot.pitch, foot.yaw, 0, 'YXZ'));
+    } else if (walk.on && model.inner) {
       laser.on = false; laser.act = false; model.group.visible = true;
       const s = walk.sit; let yaw = walk.yaw, pit = walk.pitch;
       if (s) { _iv.fromArray(s.eye); if (s.type === 'gun') { yaw = s.yaw + walk.gy; pit = walk.gp; } else yaw = s.yaw + walk.yaw; }
@@ -3192,8 +3337,10 @@
         : walk.ladder ? 'W / S: climb ' + (walk.ldir > 0 ? 'up / down' : 'down / up') : walk.near ? (walk.near.type === 'pilot' ? 'E / T: ' + walk.near.label.toLowerCase() : 'E: ' + walk.near.label + ' · T: take the controls') : 'WASD: walk · Shift: run · T: take the controls';
       if (!P.onGround && !s) hint = 'AUTOPILOT ' + Math.round(auto.alt) + ' M · ' + hint;
     } else if (mode === 'flying' && canDismount() && P.onGround && !hint) hint = 'T: leave the controls and walk around';
+    if (foot.on) hint = (foot.near ? 'E: ' + foot.near.label + ' · ' : '') + 'WASD: walk · Shift: run · ' + (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < foot.pr + 6 ? 'O: climb aboard' : 'walk back to the aircraft to board');
+    else if (canStepOut()) hint = (hint ? hint + ' · ' : '') + 'O: step outside';
     $('hint').textContent = hint;
-    $('dot').style.display = walk.on && (!walk.sit || walk.sit.type === 'gun') ? 'block' : 'none';
+    $('dot').style.display = foot.on || (walk.on && (!walk.sit || walk.sit.type === 'gun')) ? 'block' : 'none';
   }
   /* ----- topografische Karte ----- */
   const topo = {};
@@ -3330,7 +3477,7 @@
     if (started) {
       let danger = 0;
       if (mapAim && (!showMap || mode !== 'flying')) { mapAim = false; $('bigmapWrap').classList.remove('aim'); }
-      updateWalk(dt);
+      updateWalk(dt); updateFoot(dt);
       if (mode === 'flying') { updateFlight(dt); updateGear(dt); }
       else if (mode === 'docked') { P.pos.y = P.pos.y; for (const p of model.props) p.rotation.z += 2 * dt; }
       if (mode !== 'dead' || true) applyPlane();
@@ -3391,6 +3538,11 @@
         const ff = forward(new THREE.Vector3());
         lamp.position.copy(P.pos).addScaledVector(ff, model.radius * 0.8);
         lamp.target.position.copy(lamp.position).addScaledVector(ff, 120).add(new THREE.Vector3(0, -22, 0));
+      }
+      if (foot.on) {   // zu Fuß: Handlampe, weicher Kegel aus Kopfhöhe
+        const cd = camera.getWorldDirection(new THREE.Vector3());
+        lamp.intensity = 1.4 + (1 - dk) * 0.4; lamp.position.copy(camera.position).add(new THREE.Vector3(0.25, -0.3, 0));
+        lamp.target.position.copy(camera.position).addScaledVector(cd, 30);
       }
       updateClock(dc);
       scene.fog.far = Math.max(330 - dk * 120, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8) * (1 - dk * 0.9));
@@ -3454,6 +3606,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { renderer, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { renderer, foot, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

@@ -661,6 +661,16 @@ const Snd = (function () {
     radio() { burst(0.5, 0.06, 5000, 1500, 'highpass'); },
     coin() { if (!ctx) return; const t = ctx.currentTime; tone(880, t, 0.25, 0.08, 'triangle', true); tone(1320, t + 0.1, 0.4, 0.08, 'triangle', true); },
     duck(sec) { if (!ctx) return; const t = ctx.currentTime; master.gain.setTargetAtTime(0.02, t, 0.15); master.gain.setTargetAtTime(gameLvl, t + sec, 0.6); },
+    bell(n) {   // Kirchenglocke: Teiltöne mit langem Ausklang
+      if (!ctx) return; const t0 = ctx.currentTime;
+      for (let k = 0; k < (n || 3); k++) { const t = t0 + k * 2.1; for (const [m, v, d] of [[1, 0.16, 6], [2.0, 0.07, 4], [2.4, 0.06, 3.5], [3.0, 0.04, 2.5], [4.2, 0.025, 1.8], [0.5, 0.08, 7]]) tone(196 * m, t, d, v, 'sine', true); }
+    },
+    step() { if (!ctx) return; burst(0.07, 0.05, 900, 300, 'lowpass'); },
+    hum(on) {   // Generator: tiefes Brummen
+      if (!ctx) return;
+      if (on && !this._hum) { const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 50; f.type = 'lowpass'; f.frequency.value = 220; g.gain.value = 0.0; g.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 1.5); o.connect(f); f.connect(g); g.connect(master); o.start(); this._hum = { o, g }; }
+      else if (!on && this._hum) { const h = this._hum; h.g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.8); h.o.stop(ctx.currentTime + 1); this._hum = null; }
+    },
     ping() { if (!ctx) return; const t = ctx.currentTime; tone(98, t, 1.8, 0.09, 'sine', true); },
     hit() { burst(0.25, 0.35, 900, 120, 'lowpass'); },
     breath() {
