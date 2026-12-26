@@ -1731,7 +1731,16 @@ const Models = (function () {
         if (rnd(i, 60) < 0.45) place(snows, sp[0], t.y + 0.88, sp[1], t.pitch, t.yaw, 0, 0.5, 1, 1);
       }
     });
-    const mk = (geo, mat, arr) => { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, arr.length)); arr.forEach((m, i) => im.setMatrixAt(i, m)); im.count = arr.length; im.frustumCulled = false; G.add(im); return im; };
+    // in Kacheln aufteilen: jede Kachel wird außer Sicht und in der Ferne ausgeblendet (vorher lief die ganze Strecke in jedem Bild mit)
+    const TC = 2500; G.userData.cells = [];
+    const mk = (geo, mat, arr) => {
+      const bins = new Map();
+      for (const m of arr) { const k = Math.floor(m.elements[12] / TC) + ',' + Math.floor(m.elements[14] / TC); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(m); }
+      for (const [k, list] of bins) {
+        const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere();
+        const [ci, cj] = k.split(',').map(Number); im.userData.cx = (ci + 0.5) * TC; im.userData.cz = (cj + 0.5) * TC; G.add(im); G.userData.cells.push(im);
+      }
+    };
     mk(new THREE.BoxGeometry(0.34, 0.5, 26), railMat, rails);
     mk(new THREE.BoxGeometry(6.4, 0.38, 1.2), sleeperMat, sleepers);
     mk(new THREE.BoxGeometry(8.6, 0.4, 26.4), ballastMat, ballast);

@@ -736,13 +736,18 @@ const World = (function () {
     { const hw = highwayChunk(cx, cz, aps); if (hw) { scene.add(hw); chunk.extras.push(hw); } }
     return chunk;
   }
+  let trackG = null;
+  // Geometrie entfernter Teile freigeben (sonst wächst der Grafikspeicher mit jedem Kilometer)
+  function freeGeo(root) {
+    root.traverse((o) => { if ((o.isMesh || o.isInstancedMesh) && o.geometry && o.geometry !== pineGeo && o.geometry !== cabinGeo && o.geometry !== figGeo) { o.geometry.dispose(); if (o.userData.ownTex) o.material.map.dispose(); } });
+  }
   function disposeChunk(key) {
     const c = chunks.get(key);
     if (!c) return;
     scene.remove(c.mesh); c.mesh.geometry.dispose();
     if (c.instanced) { scene.remove(c.instanced); c.instanced.dispose(); }
     for (const e of c.extras) {
-      scene.remove(e);
+      scene.remove(e); freeGeo(e);
       const i = figures.indexOf(e); if (i >= 0) figures.splice(i, 1);
     }
     chunks.delete(key);
@@ -780,6 +785,7 @@ const World = (function () {
     updateWater(px, pz, t);
     updateSeaShips(px, pz, t);
     updateFixed(px, pz, t);
+    if (trackG) { const tr = 5200 + quarryK(px, pz) * 5000; for (const im of trackG.userData.cells) im.visible = Math.abs(im.userData.cx - px) < tr && Math.abs(im.userData.cz - pz) < tr; }
     const dmd = RIVER.dam ? Math.hypot(px - RIVER.dam.x, pz - RIVER.dam.z) : 1e9;
     if (dmd < 9000 && !damGroup) { damGroup = Models.buildDam(RIVER.dam); scene.add(damGroup); } else if (dmd >= 9000 && damGroup) { scene.remove(damGroup); damGroup = null; }
     if (damGroup) damGroup.userData.tick(t);
@@ -1322,7 +1328,7 @@ const World = (function () {
     for (const it of items) {
       const d = Math.hypot(px - it.x, pz - it.z), g = fixedG.get(it.id);
       if (d < it.r && !g) { if (n++ > 0 && fixedG.size > 3) continue; const ng = it.mk(); scene.add(ng); fixedG.set(it.id, ng); }   // unterwegs höchstens eines pro Bild
-      else if (d >= it.r + 400 && g) { scene.remove(g); fixedG.delete(it.id); }
+      else if (d >= it.r + 400 && g) { scene.remove(g); freeGeo(g); fixedG.delete(it.id); }
       else if (g && g.userData.tick) g.userData.tick(t, px, pz);
     }
   }
@@ -1645,7 +1651,7 @@ const World = (function () {
         o.userData.keep = true; dyn.push(o); tagged.carousel = [o];
       } else if (p[0] === 'sign') {
         const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#d8d4cc'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#8a2a22'; x.font = 'bold 30px Georgia'; x.textAlign = 'center'; x.fillText(p[4], 128, 43);
-        o = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 3.4), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(c) })); o.position.set(p[1], p[2], p[3]); o.rotation.y = Math.PI;
+        o = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 3.4), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(c) })); o.position.set(p[1], p[2], p[3]); o.rotation.y = Math.PI; o.userData.ownTex = true; o.userData.keep = true;
       }
       if (o) g.add(o);
     }
@@ -1751,7 +1757,7 @@ const World = (function () {
       let bi = 0, bd = 1e12; T.forEach((t, i) => { const d = (t.x - p.x) ** 2 + (t.z - p.z) ** 2; if (d < bd && !t.skip && !t.bridge) { bd = d; bi = i; } });
       const t = T[bi]; return { x: t.x, y: t.y, z: t.z, yaw: t.yaw };
     });
-    const tg = Models.buildTrack(T, { groundAt: heightAt, wagons, signals, portals: TRACK.portals, stations }); scene.add(tg);
+    const tg = Models.buildTrack(T, { groundAt: heightAt, wagons, signals, portals: TRACK.portals, stations }); scene.add(tg); trackG = tg;
   }
   function damHit(x, y, z) {
     const D = RIVER.dam; if (!D) return false;
