@@ -1533,7 +1533,7 @@
     if (P.flareCd > 0 || mode !== 'flying') return;
     if (P.flares <= 0) { say('No flares left.', 'SYSTEM', 2); return; }
     P.flares--;
-    P.flareCd = 5;
+    P.flareCd = 0.12;   // kein echter Cooldown: im Notfall darf man Fackeln spammen
     const g = Models.glowSprite(0xffe0a0, 90); g.position.copy(P.pos).addScaledVector(forward(new THREE.Vector3()), -12);
     scene.add(g);
     flares.push({ g, v: forward(new THREE.Vector3()).multiplyScalar(P.speed * 0.4).add(new THREE.Vector3(0, -6, 0)), t: 0 });
@@ -1922,10 +1922,16 @@
   cn.mesh = Models.buildShrieker(); cn.mesh.visible = false; cn.mesh.frustumCulled = false;
   cn.mesh.traverse((o) => { if (o.material) o.material.fog = false; o.frustumCulled = false; });
   scene.add(cn.mesh);
+  // Schimmer: solange es unsichtbar ist, verrät es sich nur als flimmernde Luft – genug, um darauf zu zielen
+  const cnShimMat = new THREE.MeshBasicMaterial({ color: 0xcfdcf0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  cn.shim = Models.buildShrieker(); cn.shim.visible = false;
+  cn.shim.traverse((o) => { if (o.material) o.material = cnShimMat; o.frustumCulled = false; });
+  scene.add(cn.shim);
   function cnStart(force) {
     if (cn.active) return;
     if (!force) {
       if (save.peaceful || P.cloak) return;   // getarnt: es kommt gar nicht erst
+      if (eff(P.key).gunners > 0) return;   // Bordschützen: an Maschinen mit Besatzung wagt es sich nicht heran
       if (cr.active || eat || World.nearestAirport(P.pos.x, P.pos.z, 3000)) return;
     }
     const off = Math.PI + (Math.random() - 0.5) * 2.6, a = P.yaw + off;
@@ -1937,7 +1943,7 @@
   }
   function cnEnd(how) {   // 'kill' | 'flare' | 'cloak' | 'lost' | 'reset'
     if (!cn.active && how !== 'reset') return;
-    cn.active = false; cn.alive = false; cn.gone = true; cn.phase = 'off'; cn.radio = false; cn.lit = true; cn.mesh.visible = false; cn.dark = 0; cn.scare = 0;
+    cn.active = false; cn.alive = false; cn.gone = true; cn.phase = 'off'; cn.radio = false; cn.lit = true; cn.mesh.visible = false; cn.shim.visible = false; cn.dark = 0; cn.scare = 0;
     Snd.radioOff(how === 'kill' || how === 'flare' || how === 'cloak'); Snd.gameDuck(false);
     save.shriekT = 0; cn.extra = Math.random() * 90; persist();   // Timer beginnt von vorn
   }
@@ -1968,8 +1974,18 @@
     stars.visible = false; hemi.intensity = 0.04; sun.intensity = 0.02; lamp.intensity = 0;
   }
   const _cq = new THREE.Vector3(), _cr = new THREE.Vector3(), _cs = new THREE.Vector3();
+  function cnAngelSave() {   // selten kommt der Engel dazwischen: der Shrieker vergeht, der Pilot lebt
+    cn.caught = true; cnEnd('kill');
+    const f = forward(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 0.01) f.set(0, 0, -1); f.normalize();
+    cr.pos.copy(P.pos).addScaledVector(f, -700); cr.pos.y = Math.max(P.pos.y + 140, World.surfaceAt(cr.pos.x, cr.pos.z) + 300);
+    cr.dir.copy(f); cr.active = true; cr.mode = 'pass'; cr.age = 0; cr.hp = cr.maxHp; cr.mesh.visible = true; cr.close = false; cr.shot = false; cr.hold = 0; cr.seen = true;
+    Snd.trumpets(false); grace = Math.max(grace || 0, 20);
+    say('Light floods the cockpit from behind. Something shrieks, then the record is gone.', '', 5);
+    setTimeout(() => say('Behind you, the Angel. It came for the other thing this time. It lets you fly on.', '', 6), 5200);
+  }
   function cnCatch() {
     if (cn.scare > 0) return;
+    if (Math.random() < 0.1) { cnAngelSave(); return; }
     cn.caught = true;
     cn.scareFp = fp || walk.on; cn.scare = cn.scareFp ? 1.0 : 0.55;
     Snd.scream(); setCloak(false);
@@ -2010,11 +2026,11 @@
       if (cn.t > 3.4) { cn.phase = 'hunt'; cn.h0 = cn.t; }
     } else if (cn.phase === 'recoil') {
       cn.pos.add(_cs.copy(P.pos).sub(cn.lastP)).addScaledVector(to, -420 * dt); cn.pos.y += (P.pos.y + 200 - cn.pos.y) * Math.min(1, dt);
-      if (d > 2600) { cn.phase = 'hunt'; cn.h0 = cn.t - 3.5; }
+      if (d > 2600) { cn.phase = 'hunt'; cn.h0 = cn.t - 12; }
     } else {
       // an das Flugzeug gekoppelt: es fliegt jede Bewegung mit und schließt in festem Takt auf
-      // (gut 7 s bis auf 520 m heran, dann ~3 s für den Rest; dort wirken die Fackeln)
-      const el = cn.t - cn.h0, sp = d > 520 ? (d - 520) / Math.max(0.35, 7 - el) + 60 : 175;
+      // (rund 26 s bis auf 520 m heran, dann ~4 s für den Rest; Zeit genug zum Umdrehen und Feuern)
+      const el = cn.t - cn.h0, sp = d > 520 ? (d - 520) / Math.max(0.35, 26 - el) + 40 : 135;
       cn.weave += dt * 0.9;
       const side = _cr.set(-to.z, 0, to.x).multiplyScalar(Math.sin(cn.weave) * 0.12 * Math.min(1, d / 1500));
       cn.pos.add(_cs.copy(P.pos).sub(cn.lastP)).addScaledVector(to, sp * dt).addScaledVector(side, sp * dt);
@@ -2026,9 +2042,9 @@
     if (cn.radio) {
       const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
       const lx = to.x * rx + to.z * rz, lz = to.x * fx + to.z * fz;
-      const near = Math.max(0, 1 - d / CN.R0), vol = 0.1 + Math.pow(near, 1.7) * 1.1;
+      const near = Math.max(0, 1 - d / CN.R0), vol = 0.3 + Math.pow(near, 1.5) * 0.95;
       const warp = d < 520 ? -(1 - d / 520) * 140 + Math.sin(T * 2.3) * 18 * (1 - d / 520) : 0;
-      Snd.radio(vol, lx * 0.9, lz < -0.2, warp);
+      Snd.radioMix(vol, lx * 0.9, lz < -0.2, warp);
     }
     // Lichter flackern, wenn es nah ist; nur im Dunkeln steht es da
     cn.darkT -= dt;
@@ -2040,6 +2056,16 @@
     } else cn.lit = true;
     const show = d < CN.SEE && !cn.lit;
     cn.mesh.visible = show;
+    const sh = !show && cn.phase !== 'quiet' && d < 3600;
+    cn.shim.visible = sh;
+    if (sh) {
+      const k = 1 - d / 3600, fl = 0.55 + 0.45 * Math.sin(T * 7.3) * Math.sin(T * 2.9 + 1.3);
+      cnShimMat.opacity = (0.05 + 0.22 * k * k) * fl * (Math.random() < 0.06 ? 0.2 : 1);
+      const sc = 2.2 * Math.max(1, d / 900);   // auf Distanz etwas größer, damit man es überhaupt treffen kann
+      cn.shim.scale.set(sc * (1 + 0.04 * Math.sin(T * 11)), sc * (1 + 0.04 * Math.sin(T * 9 + 2)), sc);
+      cn.shim.position.copy(cn.pos).add(_cs.set(Math.sin(T * 13) * 0.6, Math.sin(T * 17) * 0.5, 0)); cn.shim.lookAt(P.pos);
+      cn.shim.userData.anim(T, cn.reach);
+    }
     if (show) {
       cn.reach = Math.min(1, cn.reach + dt * 0.8);
       cn.mesh.scale.setScalar(2.2); cn.mesh.position.copy(cn.pos); cn.mesh.lookAt(P.pos);
@@ -2266,6 +2292,7 @@
   }
   const DEV = [
     ['The Shrieker', () => { cnEnd('reset'); cnStart(true); }],
+    ['Shrieker: Angel rescue', () => { cnEnd('reset'); cnAngelSave(); }],
     ['The Angel – hunting', () => { cr.active = false; trySpawn('hunt'); }],
     ['The Angel – passing by', () => { cr.active = false; trySpawn('pass'); }],
     ['Smile in the fog', () => { smile.state = 0; evSmile(); }],

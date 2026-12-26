@@ -201,6 +201,27 @@ const Interiors = (function () {
     };
     return R;
   }
+  // Beschriftetes Schild (Canvas-Textur), als eigenes Mesh in der dynamischen Gruppe
+  const SIGNSTY = { brass: ['#1d1a16', '#b08d4a', '#e8dcc0', 'Georgia, serif'], mil: ['#2b2f26', '#c9a43a', '#e0d8b8', 'Courier New, monospace'], warn: ['#c9a43a', '#1a1a1a', '#1a1a1a', 'Arial, sans-serif'], red: ['#5a1a16', '#d8c8b0', '#f0e0d0', 'Arial, sans-serif'] };
+  function signMesh(b, text, x, y, z, ry, w, sty, rx) {
+    const st = SIGNSTY[sty || 'brass'], c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = st[0]; g.fillRect(0, 0, 256, 64);
+    if (sty === 'warn') { g.fillStyle = '#1a1a1a'; for (let i = -64; i < 256; i += 32) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 16, 64); g.lineTo(i + 32, 48); g.lineTo(i + 16, 48); g.fill(); } }
+    g.strokeStyle = st[1]; g.lineWidth = 4; g.strokeRect(5, 5, 246, sty === 'warn' ? 40 : 54);
+    let fs = 30; g.font = 'bold ' + fs + 'px ' + st[3]; const mw = g.measureText(text).width; if (mw > 220) { fs = Math.floor(fs * 220 / mw); g.font = 'bold ' + fs + 'px ' + st[3]; }
+    g.fillStyle = st[2]; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, sty === 'warn' ? 26 : 34);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const m = new THREE.MeshBasicMaterial({ map: t, fog: false }); DM.push(m);
+    const me = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), m); me.position.set(x, y, z); me.rotation.set(rx || 0, ry || 0, 0, 'YXZ'); b.dyn.add(me); return me;
+  }
+  // Blinkende Kontrolllampen (dynamisch, ein gemeinsames Material je Farbe, Takt per Zufall)
+  function blinkers(b, list) {
+    const g = new THREE.Group(); g.userData.blink = true;
+    for (const [x, y, z, col, ry] of list) { const m = new THREE.MeshBasicMaterial({ color: col, fog: false }); DM.push(m); const me = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.02), m); me.position.set(x, y, z); me.rotation.y = ry || 0; me.userData.ph = Math.random() * 6; me.userData.sp = 0.7 + Math.random() * 2.5; g.add(me); }
+    b.dyn.add(g);
+    let last = 0; const tick = () => { const t = performance.now() / 1000; if (t - last < 0.03) return; last = t; for (const me of g.children) me.scale.setScalar(Math.sin(t * me.userData.sp + me.userData.ph) > -0.3 ? 1 : 0.01); };
+    g.children.forEach((me) => { me.onBeforeRender = tick; });
+  }
   const inBox = (c, x0, x1, y0, y1, z0, z1) => c.x > x0 && c.x < x1 && c.y > y0 && c.y < y1 && c.z > z0 && c.z < z1;
   const anc = (o, flag) => { for (let p = o; p; p = p.parent) if (p.userData && p.userData[flag]) return true; return false; };
 
@@ -384,6 +405,39 @@ const Interiors = (function () {
     for (const [x, z] of [[0.9, 8.6], [0.95, 9.6], [-0.95, 9.0]]) b.box(0.6, 0.5, 0.7, 0x4d5536, x, fy(z) + 0.25, z);
     for (let z = -11; z < 9; z += 2.5) b.box(0.15, 0.04, 0.8, LAMP, 0, top(z) - 0.1, z, 0, 0, 0, { basic: true });
     b.box(0.2, 0.04, 0.4, RED, 0, top(-13.5) - 0.2, -13.5, 0, 0, 0, { basic: true });
+    // --- Ausbau: Munitionsgurte, Granatenregale, Netze, Klappsitze, Leitungen, Ladeplatz, Schilder ---
+    { const blk = [], STEN = 0xc9b88a;
+      // Munitionsgurte von den Kästen zu den Geschützen
+      for (let k = 0; k < 10; k++) b.box(0.18, 0.03, 0.07, 0xb08d4a, -1.85 + k * 0.03, -0.55 + Math.sin(k * 0.6) * 0.06 - k * 0.01, -10.1 + k * 0.08, 0.4, 0, 0);
+      for (let k = 0; k < 8; k++) b.box(0.22, 0.04, 0.08, 0xb08d4a, -1.6, FL + 1.05 + k * 0.04, 2.2 + k * 0.08, 0.6, 0, 0);
+      // Granatenregal hinter der Haubitze, leere Hülsen in einer Kiste
+      b.box(0.6, 1.4, 1.8, 0x3d4448, 1.5, FL + 0.7, 6.6); for (let r = 0; r < 4; r++) for (let k = 0; k < 5; k++) { b.cylX(0.07, 0.5, 8, 0x8a7a3a, 1.45, FL + 0.25 + r * 0.32, 5.85 + k * 0.36); b.cylX(0.04, 0.08, 6, 0x5d646b, 1.17, FL + 0.25 + r * 0.32, 5.85 + k * 0.36); }
+      b.box(0.8, 0.5, 0.8, 0x4d5536, -0.7, FL + 0.25, 7.4); for (let k = 0; k < 9; k++) b.cyl(0.05, 0.05, 0.35, 6, 0xb08d4a, -0.95 + (k % 3) * 0.2, FL + 0.55, 7.15 + Math.floor(k / 3) * 0.2, 0.3 * (k % 2), 0, 0.4);
+      // Lastnetze und Klappsitze an der rechten Wand hinten
+      for (let z = 0.8; z < 5.6; z += 0.55) { b.box(0.12, 0.06, 0.5, 0x7a2a26, 1.72, FL + 0.48, z); b.box(0.04, 0.5, 0.5, 0x7a2a26, 1.95, FL + 0.75, z, 0, 0, 0.25); b.beam([1.72, FL + 0.48, z - 0.2], [1.72, FL + 0.05, z - 0.2], 0.025, METAL); }
+      for (let i = 0; i < 6; i++) b.beam([1.95, FL + 1.1, 0.6 + i * 0.9], [1.95, FL + 2.2, 0.6 + i * 0.9], 0.012, 0x3a3f2c); for (let j = 0; j < 4; j++) b.beam([1.95, FL + 1.15 + j * 0.3, 0.6], [1.95, FL + 1.15 + j * 0.3, 5.1], 0.012, 0x3a3f2c);
+      b.spot({ type: 'seat', x: 1.4, y: FL, z: 2.45, eye: [1.65, FL + 1.25, 2.45], yaw: -PI / 2 + PI, label: 'Sit on the jump seat' });
+      // Leitungen und Kabelkanäle unter der Decke, Feuerlöscher, Sauerstoff, Sprechstellen
+      for (const sx of [-1, 1]) { for (const dy of [0.25, 0.34]) b.beam([sx * 1.1, top(-11) - dy, -11], [sx * 1.1, top(5) - dy, 5], 0.035, dy > 0.3 ? 0x5a2a22 : 0x2a2e33); }
+      b.box(0.5, 0.06, 18, 0x3a3f44, 0, top(-2) - 0.22, -2);
+      for (const [x, z] of [[1.9, -10.5], [-1.95, 0.0], [1.9, 7.6]]) { b.cyl(0.08, 0.08, 0.45, 8, 0x9a2a22, x, FL + 0.7, z); b.box(0.06, 0.08, 0.06, DARK, x, FL + 0.98, z); }
+      for (const z of [-11.2, -8.0]) b.cyl(0.11, 0.11, 0.8, 8, 0x3f6b3a, 1.8, FL + 0.9, z);
+      for (const [x, z, r] of [[-1.98, -7.8, PI / 2], [1.98, -1.0, -PI / 2], [-1.98, 4.0, PI / 2]]) { b.box(0.04, 0.22, 0.16, 0x4d5536, x, FL + 1.5, z); b.beam([x, FL + 1.4, z], [x * 0.95, FL + 1.0, z + 0.15], 0.012, DARK); blk.push([x + (x > 0 ? -0.025 : 0.025), FL + 1.58, z, 0xf0b040, r]); }
+      // Bordingenieur-Paneel hinter dem Cockpit
+      b.box(0.04, 0.8, 1.1, 0x2a2e33, 1.82, FD + 1.0, -13.0); for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) { b.cyl(0.04, 0.04, 0.02, 8, 0xe8e0c8, 1.79, FD + 0.75 + r * 0.17, -13.4 + k * 0.16, 0, 0, PI / 2, { basic: true }); if ((r * 3 + k) % 4 === 0) blk.push([1.795, FD + 0.68 + r * 0.17, -13.4 + k * 0.16, 0xd83a2a, -PI / 2]); }
+      // Ladeplatz an der Rampe, Zurrringe, Bodenmarkierungen
+      b.box(0.6, 1.0, 0.5, 0x3d4448, 1.5, fy(8) + 0.5, 8.2); b.box(0.03, 0.3, 0.4, 0x1d4a6e, 1.19, fy(8) + 0.85, 8.2, 0, 0, 0, { basic: true });
+      for (let z = -10; z < 7; z += 1.6) for (const x of [-0.75, 0.75]) b.geo(new THREE.TorusGeometry(0.05, 0.012, 3, 8), 0x8a9298, {}, x, FL + 0.01, z, PI / 2, 0, 0);
+      for (const z of [-11.6, 6.9]) b.box(1.8, 0.012, 0.08, 0xc9a43a, 0, FL + 0.007, z, 0, 0, 0, { basic: true });
+      // Rotes Gefechtslicht
+      for (let z = -10; z < 8; z += 3) b.box(0.08, 0.03, 0.3, 0xb83a2a, 1.0, top(z) - 0.3, z, 0, 0, 0, { basic: true });
+      blinkers(b, blk);
+      // Schablonenschrift an den Stationen
+      signMesh(b, '25 MM', -1.15, FL + 2.0, -9.4, PI / 2, 0.5, 'mil'); signMesh(b, '40 MM', -1.15, FL + 2.0, 2.85, PI / 2, 0.5, 'mil'); signMesh(b, '105 MM HOWITZER', -1.15, FL + 2.0, 6.25, PI / 2, 0.8, 'mil');
+      signMesh(b, 'SENSOR / FIRE CONTROL', 1.3, FL + 2.1, -4.0, -PI / 2, 1.0, 'mil'); signMesh(b, 'FLIGHT ENGINEER', 1.79, FD + 1.6, -13.0, -PI / 2, 0.7, 'mil');
+      signMesh(b, 'LOADMASTER', 1.18, fy(8) + 1.3, 8.2, -PI / 2, 0.6, 'mil'); signMesh(b, 'KEEP CLEAR · RAMP', 0, fy(11) + 0.02, 11, 0, 0.9, 'warn', -PI / 2 + Math.atan2(fy(12) - fy(10), 2));
+      signMesh(b, 'HEARING PROTECTION REQUIRED', -0.9, FL + 2.15, -0.5, PI / 2, 0.9, 'red');
+    }
     // Zonen
     b.zone(-0.3, 0.3, -14.0, -12.6, FD, FD, 2.1); b.zone(-1.0, 1.0, -13.65, -12.6, FD, FD, 2.1);
     b.zone(-0.5, 0.5, -12.6, -11.7, FD, FL, 2.6);
@@ -531,6 +585,44 @@ const Interiors = (function () {
     for (const z of [-5.95, -5.7]) b.cyl(0.11, 0.11, 0.7, 8, 0x3f6b3a, 1.55, FL + 0.35, z);
     b.cyl(0.07, 0.07, 0.3, 8, 0x8a2a22, 1.45, FL + 0.6, -3.6); b.box(0.4, 0.28, 0.25, 0x5a4636, -0.6, FL + 0.14, -3.4);
     for (const z of [-6.0, -4.3]) b.box(0.3, 0.02, 0.5, LAMP, 0, ceil(0, z) - 0.02, z, 0, 0, 0, { basic: true });
+    // --- mehr Leben im Cockpit: Steuerknüppel, Schubhebel, Deckenpaneele, Seitenkonsolen, Bildschirmrahmen ---
+    { const blk = [];
+      for (const sx of [-1, 1]) {
+        const x = sx * 0.62;
+        b.box(0.05, 0.42, 0.05, DARK, x, FL + 0.38, -7.72, 0.25, 0, 0); b.box(0.09, 0.14, 0.08, 0x2e3236, x, FL + 0.62, -7.78, 0.25, 0, 0); b.box(0.02, 0.02, 0.03, 0xb83a2a, x, FL + 0.7, -7.8, 0, 0, 0, { basic: true });   // Knüppel
+        for (const dz of [-0.25, 0.25]) b.box(0.22, 0.04, 0.32, DARK, x, FL + 0.03, -7.9 + dz * 0.4);   // Pedale
+        // Bildschirmrahmen mit Tasten ringsum
+        for (let k = 0; k < 2; k++) { const xx = sx * (0.38 + k * 0.42); b.box(0.36, 0.32, 0.015, 0x22262a, xx, FL + 0.5, Z0 + 0.405, -0.3, 0, 0); for (let i = 0; i < 5; i++) { b.box(0.03, 0.02, 0.012, 0x8a9298, xx - 0.12 + i * 0.06, FL + 0.67, Z0 + 0.36, -0.3, 0, 0); b.box(0.03, 0.02, 0.012, 0x8a9298, xx - 0.12 + i * 0.06, FL + 0.33, Z0 + 0.46, -0.3, 0, 0); } }
+        // Seitenkonsole: Reihen von Schaltern, Kontrolllampen
+        const cx = sx * 1.37; b.box(0.03, 0.02, 0.9, 0x22262a, cx + sx * -0.18, FL + 0.51, -7.4);
+        for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) { b.box(0.025, 0.04, 0.025, 0x8a9298, cx - sx * 0.1 + r * 0.08 * sx * -1, FL + 0.52, -7.8 + k * 0.15); if (r === 1 && k % 2) blk.push([cx - sx * 0.02, FL + 0.53, -7.8 + k * 0.15, k % 4 === 1 ? 0x6fd38a : 0xf0b040]); }
+        b.box(0.18, 0.14, 0.012, 0x1d4a6e, cx, FL + 0.51, -7.0, -PI / 2, 0, 0, { basic: true });
+        // Deckenpaneel mit Schutzschaltern
+        const cy = ceil(x, -7.0) - 0.04; b.box(0.5, 0.03, 0.6, 0x2a2e33, x, cy, -7.0);
+        for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) b.box(0.02, 0.025, 0.04, k % 3 ? 0x5d646b : 0x9a3a2a, x - 0.18 + k * 0.07, cy - 0.025, -7.22 + r * 0.14);
+        b.cyl(0.08, 0.08, 0.04, 8, 0x22262a, x + sx * 0.35, cy - 0.02, -6.8);   // Leselampe
+        // Sauerstoffmaske und Checkliste
+        b.cyl(0.06, 0.08, 0.12, 8, 0x5a5f55, sx * 1.05, FL + 1.25, -6.95, PI / 2, 0, 0); b.beam([sx * 1.05, FL + 1.25, -6.88], [sx * 0.85, FL + 0.6, -6.9], 0.015, 0x2a2e33);
+        b.box(0.22, 0.03, 0.3, 0x7a5a2a, sx * 1.3, FL + 0.53, -6.6, 0, sx * 0.3, 0); b.box(0.2, 0.005, 0.28, 0xe8e0c8, sx * 1.3, FL + 0.55, -6.6, 0, sx * 0.3, 0, { basic: true });
+      }
+      // Schubhebel auf der Mittelkonsole
+      for (let k = 0; k < 4; k++) { const x = -0.12 + k * 0.08; b.box(0.025, 0.2, 0.025, 0x8a9298, x, FL + 0.66, -7.35, -0.4, 0, 0); b.box(0.05, 0.04, 0.06, k < 2 ? 0x2e3236 : 0x3a3f45, x, FL + 0.76, -7.4); }
+      for (let k = 0; k < 5; k++) blk.push([-0.15 + k * 0.075, FL + 0.56, -7.95, k === 2 ? 0xd83a2a : 0x6fd38a]);
+      b.box(0.08, 0.1, 0.06, 0xb08d4a, 0.15, FL + 0.6, -7.0); b.cyl(0.04, 0.035, 0.09, 8, 0xe8e0c8, -0.16, FL + 0.6, -6.98);   // Thermobecher
+      // Rückraum: Elektronikschrank mit blinkenden Lämpchen, Kabelstränge, Notausstieg, Kühlbox, Wasserkocher
+      b.box(0.55, 1.05, 0.9, 0x2a2e33, -1.5, FL + 0.53, -6.15);
+      for (let r = 0; r < 4; r++) { b.box(0.02, 0.18, 0.8, 0x22262a, -1.22, FL + 0.2 + r * 0.24, -6.15); for (let k = 0; k < 7; k++) if ((r + k) % 2) blk.push([-1.205, FL + 0.25 + r * 0.24, -6.5 + k * 0.11, (r + k) % 3 ? 0x6fd38a : 0xf0b040, PI / 2]); }
+      for (const [x0, x1] of [[-1.6, 1.6]]) for (const dy of [0, 0.05, 0.1]) b.beam([x0, ceil(0, -5.0) - 0.12 - dy, -5.0 - dy], [x1, ceil(0, -5.0) - 0.12 - dy, -5.0 - dy], 0.03, dy === 0.05 ? 0x5a2a22 : 0x22262a);
+      b.box(0.9, 0.012, 0.9, 0xc9a43a, 0.5, FL + 0.006, -5.3); b.box(0.75, 0.014, 0.75, 0x3a3f45, 0.5, FL + 0.008, -5.3);
+      b.box(0.45, 0.32, 0.35, 0x5a6a70, -0.55, FL + 0.16, -3.9); b.box(0.47, 0.04, 0.37, 0xe8e8e0, -0.55, FL + 0.34, -3.9);
+      b.box(0.2, 0.25, 0.2, 0x8a9298, 1.45, FL + 0.95, -4.25); b.box(0.06, 0.04, 0.04, LAMP, 1.38, FL + 1.05, -4.18, 0, 0, 0, { basic: true });
+      b.box(0.02, 0.4, 0.3, 0xd8cfb0, -1.84, FL + 1.0, -4.8, 0, 0, 0, { basic: true }); b.box(0.02, 0.34, 0.24, 0x7a8a6a, -1.835, FL + 1.0, -4.8, 0, 0, 0, { basic: true });   // Foto an der Wand
+      b.box(1.6, 0.012, 0.06, 0x7a2a26, 0, FL + 0.008, -5.0, 0, 0, 0, { basic: true });   // Nachtlicht am Boden
+      blinkers(b, blk);
+      signMesh(b, 'BOMB BAY · NO ENTRY IN FLIGHT', 0, FL + 1.55, Z1 + 0.06, PI, 1.1, 'warn');
+      signMesh(b, 'EMERGENCY EGRESS', 0.5, FL + 0.02, -5.85, 0, 0.6, 'red', -PI / 2);
+      signMesh(b, 'PILOT', -0.62, FL + 1.88, -6.9, PI, 0.4, 'mil'); signMesh(b, 'MISSION CMDR', 0.62, FL + 1.88, -6.9, PI, 0.5, 'mil');
+    }
     b.zone(-1.0, 1.0, -6.6, -3.25, FL, FL, ceil(0, -6.4) - FL);
     b.zone(-0.28, 0.28, -7.9, -6.6, FL, FL, ceil(0, -7.6) - FL);
     const r = b.done();
@@ -848,15 +940,7 @@ const Interiors = (function () {
     sign('CREW QUARTERS', 0, yk(12) + 2.32, 11.94, PI, 1.2); sign('DORSAL GUN', 1.1, DK + 2.7, -32.75, PI, 1.0);
     sign('TAIL GUN', 0, yk(89) + 2.3, 89, PI, 0.9);
     for (const sx of [-1, 1]) sign('GUN STATION', sx * 8.38, DK + 2.5, -22, -sx * PI / 2, 1.1);
-    for (const [text, x, y, z, ry, w] of SIGNS) {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
-      g.fillStyle = '#1d1a16'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#b08d4a'; g.lineWidth = 4; g.strokeRect(5, 5, 246, 54);
-      let fs = 30; g.font = 'bold ' + fs + 'px Georgia, serif'; const mw = g.measureText(text).width; if (mw > 220) { fs = Math.floor(fs * 220 / mw); g.font = 'bold ' + fs + 'px Georgia, serif'; }
-      g.fillStyle = '#e8dcc0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 34);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-      const m = new THREE.MeshBasicMaterial({ map: t, fog: false }); DM.push(m);
-      const me = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), m); me.position.set(x, y, z); me.rotation.y = ry; b.dyn.add(me);
-    }
+    for (const [text, x, y, z, ry, w] of SIGNS) signMesh(b, text, x, y, z, ry, w);
     const r = b.done();
     const hide = (c, o) => {
       if (anc(o, 'fig')) return 'fig';

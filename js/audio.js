@@ -587,7 +587,7 @@ const Snd = (function () {
       rd.vol.gain.cancelScheduledValues(t); rd.vol.gain.setValueAtTime(0, t); rd.hiss.gain.value = 0.018;
       nb(t, 0.6, 0.12, 'bandpass', 4000, 900, 0.8, rd.inp);   // Knacken beim Einschalten
     },
-    radio(vol, pan, behind, warp) {   // Lautstärke (Nähe), Richtung, dumpfer von hinten, Leiern beim Näherkommen
+    radioMix(vol, pan, behind, warp) {   // Lautstärke (Nähe), Richtung, dumpfer von hinten, Leiern beim Näherkommen
       if (!ctx || !rd.built) return; const t = ctx.currentTime;
       rd.vol.gain.setTargetAtTime(muted ? 0 : vol, t, 0.25);
       if (rd.pan.pan) rd.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.15);
@@ -599,6 +599,7 @@ const Snd = (function () {
       if (scratch) rScratch(t, 0.5);
       rd.on = false; rd.vol.gain.cancelScheduledValues(t); rd.vol.gain.setTargetAtTime(0, t + (scratch ? 0.08 : 0), scratch ? 0.05 : 0.9);
     },
+    get radioLevel() { return rd.vol ? rd.vol.gain.value : 0; },
     radioSkip() { if (!ctx || !rd.built) return; const t = ctx.currentTime; rScratch(t, 0.45); rd.idx = 0; rd.loop = 0; rd.start = t + 1.6; },
     scream() {   // Schrei beim Zugriff: geht am geduckten Spielton vorbei direkt nach vorn
       if (!ctx) return; const t = ctx.currentTime, g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.03); g.gain.setValueAtTime(0.5, t + 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3); g.connect(outPost);
