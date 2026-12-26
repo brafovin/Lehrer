@@ -115,6 +115,8 @@
   const gearOn = (id) => !!save.gear[id] && !save.gearOff[id];
   save.disc = save.disc || {}; save.sfx = save.sfx || {}; save.sact = save.sact || {};
   for (const S of World.SITES) if (save.sfx[S.kind]) S.fx.lit = true;
+  save.st = save.st || { hj: 0, km: 0, plow: 0, sites: {} }; save.st.sites = save.st.sites || {}; save.rw = save.rw || {};
+  homeCfgSync();
   save.inv = {};   // alte Verbrauchsgüter (Fackeln/Reparaturkits) gibt es nicht mehr
   function persist() { try { localStorage.setItem('flewby.save', JSON.stringify(save)); } catch (e) { } }
 
@@ -486,8 +488,8 @@
       return;
     }
     if (walk.on && ['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV'].includes(e.code)) return;
+    if (plan.open) { planKey(e.code); return; }
     if (e.code === 'KeyO' && started) footKey();
-    if (foot.on && e.code === 'KeyR' && !e.repeat) homeBuy();
     if (foot.on) { if (e.code === 'KeyE') footAct(); if (['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV', 'KeyT', 'KeyE', 'KeyH'].includes(e.code)) return; }
     if (e.code === 'KeyT' && mode === 'flying') { if (walk.on) exitWalk(); else if (canDismount()) enterWalk(); else if (Interiors.has(P.key)) say('Slow down to leave the controls.', 'SYSTEM', 2); }
     if (e.code === 'KeyE' && walk.on) interact();
@@ -525,6 +527,7 @@
   addEventListener('mousemove', (e) => {
     if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
     if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
+    if (foot.on && plan.open) return;
     if (foot.on) { foot.yaw -= (e.movementX || 0) * 0.0026; foot.pitch = Math.max(-1.35, Math.min(1.35, foot.pitch - (e.movementY || 0) * 0.0026 * (invertY ? -1 : 1))); return; }
     if (walk.on) {
       const mx = (e.movementX || 0) * 0.0026, my = (e.movementY || 0) * 0.0026 * (invertY ? -1 : 1), s = walk.sit;
@@ -1231,7 +1234,7 @@
     else if (a === 'stepout') { const A = apCtx(menuAp); closeMenu(); undock(); if (A) enterFoot(A); }
     else if (a === 'take') { const offs = menuHJ ? hangarOffers(menuAp, P.key) : makeOffers(menuAp, P.key); if (freeSlots(P.key) < CARGO_NEED[offs[+v].cat]) { menuNote = 'Not enough free inventory slots.'; renderMenu(); return; } const o = offs[+v]; startMission(o, menuAp); closeMenu(); undock(); }
     else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); hvKey = v; menuNote = p.name + ' purchased. Use SELECT to fly it.'; updateCoins(); renderMenu(); } }
-    else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); hvKey = v; P.vel.set(0, 0, 0); P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
+    else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); hvKey = v; P.vel.set(0, 0, 0); P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = menuAp.own ? homePlacePlane() : ''; renderMenu(); }
     else if (a === 'gtoggle') { save.gearOff[v] = !save.gearOff[v]; persist(); menuNote = GEAR[v].name + (save.gearOff[v] ? ' switched off.' : ' switched on.'); renderMenu(); }
     else if (a === 'gear') { const g = GEAR[v]; if (save.coins >= g.price) { save.coins -= g.price; save.gear[v] = true; persist(); Snd.coin(); updateCoins(); menuNote = g.name + ' installed.'; renderMenu(); } }
     else if (a === 'upg') { const l = lvl(P.key, v); const c = upgCost(P.key, v, l); if (save.coins >= c) { save.coins -= c; (save.upg[P.key] = save.upg[P.key] || {})[v] = l + 1; Snd.coin(); updateCoins(); refreshStats(); hangar.key = null; menuNote = upgName(P.key, v) + ' level ' + (l + 1) + ' fitted.'; renderMenu(); } }
@@ -1254,7 +1257,7 @@
     if (mission && mission.dest.id === ap.id) {
       if (!objectivesDone()) note = 'You are at ' + ap.name + ', but the contract is not finished: ' + objective().hint + '.';
       else {
-        const rew = mission.reward; save.coins += rew; save.counter++; save.shriekT = 0; persist(); Snd.coin(); updateCoins();
+        const rew = mission.reward; save.coins += rew; save.counter++; if (mission.mv && mission.mv.hangar) save.st.hj++; save.shriekT = 0; persist(); Snd.coin(); updateCoins();
         note = 'CONTRACT COMPLETE: ' + mission.mv.name + ' · +' + rew + ' coins<br><i style="opacity:.8">' + thanks(mission) + '</i>';
         clearMission();
       }
@@ -3059,9 +3062,12 @@
   /* ----- Flughafen zu Fuß: Pistenkoordinaten, Hindernisse, Halle ----- */
   const apL = (ap, x, z) => { const dx = x - ap.x, dz = z - ap.z, c = Math.cos(ap.ang), s = Math.sin(ap.ang); return [dx * c - dz * s, dx * s + dz * c]; };
   const apW = (ap, lx, lz) => { const c = Math.cos(ap.ang), s = Math.sin(ap.ang); return [ap.x + lx * c + lz * s, ap.z - lx * s + lz * c]; };
-  function apCtx(ap) { const g = ap && !ap.gone && World.airportGroup(ap.id); return g && g.userData.hangar ? { ap, g, hg: g.userData.hangar, sol: g.userData.solids } : null; }
-  function apSolid(A, x, z) { const [lx, lz] = apL(A.ap, x, z); for (const r of A.sol) if (lx > r[0] - 0.25 && lx < r[1] + 0.25 && lz > r[2] - 0.25 && lz < r[3] + 0.25) return true; return false; }
-  function inHangar(A, x, z, m) { const [lx, lz] = apL(A.ap, x, z), r = A.hg.inside; m = m || 0; return lx > r[0] - m && lx < r[1] + m && lz > r[2] - m && lz < r[3] + m; }
+  function apCtx(ap) { const g = ap && !ap.gone && World.airportGroup(ap.id); return g && g.userData.hangar ? { ap, g, hg: g.userData.hangar, halls: g.userData.halls || [g.userData.hangar], get sol() { return g.userData.solids; } } : null; }
+  function apSolid(A, x, z) { const [lx, lz] = apL(A.ap, x, z); for (const r of A.sol) if (lx > r[0] - 0.25 && lx < r[1] + 0.25 && lz > r[2] - 0.25 && lz < r[3] + 0.25) return true; return A.ap.own && doorBlock(A, lx, lz); }
+  // in welcher Halle (oder keiner) liegt der Punkt
+  function inHangar(A, x, z, m) { const [lx, lz] = apL(A.ap, x, z); m = m || 0; for (const hg of A.halls) { const r = hg.inside; if (lx > r[0] - m && lx < r[1] + m && lz > r[2] - m && lz < r[3] + m) return hg; } return null; }
+  // geschlossene Glastore sind fest (zu Fuß, mit der Raupe)
+  function doorBlock(A, lx, lz) { for (const hg of A.halls) { const gd = hg.glass; if (!gd || gd.k > 0.75) continue; const zz = hg.doorZ - (hg.S.zep ? 1.0 : 0.32); if (Math.abs(lx - hg.x) < hg.S.doorW / 2 + 0.2 && Math.abs(lz - zz) < 0.6) return true; } return false; }
   const airCtxHere = () => { const n = World.nearestAirport(P.pos.x, P.pos.z, 900); return n && !n.ap.mimic && n.d < (n.ap.fo || 1200) ? apCtx(n.ap) : null; };
   function planeDims() {   // Spannweite, Länge, Höhe des aktuellen Modells (ohne Drehung gemessen)
     if (model.dims) return model.dims;
@@ -3072,21 +3078,26 @@
   }
   // Das Flugzeug am Boden gegen die Halle: nur durchs Tor, nur wenn es passt, Nase vor der Rückwand
   const hcPrev = new THREE.Vector3(); let hcMsg = 0;
-  function hangarBad(A, x, z, D) {
-    const hg = A.hg, S = hg.S, [a, b] = apL(A.ap, x, z), lx = a - hg.x, lz = b - hg.z, hw = S.w / 2 + 0.4, hd = S.d / 2, r = D.span / 2;
+  function hallBad(A, hg, x, z, D) {
+    const S = hg.S, [a, b] = apL(A.ap, x, z), lx = a - hg.x, lz = b - hg.z, hw = S.w / 2 + 0.4, hd = S.d / 2, r = D.span / 2;
     if (lz < -hd - Math.min(6, D.len / 2) || lz > hd + D.len / 2 + 0.5 || Math.abs(lx) > hw + r) return '';
+    if (S.display && !(S.zep && spec().airship)) return 'display';
     if (D.span > S.doorW - 0.4) return 'wide'; if (D.h > hg.doorH - 0.3) return 'tall';
     if (Math.abs(lx) + r > S.doorW / 2 + 0.2) return 'wall';
     if (lz > hd - 0.8 - D.len / 2) return 'wall';
+    if (hg.glass && hg.glass.k < 0.92 && lz < -hd + D.len / 2 + 0.5) return 'closed';
     return '';
   }
+  function hangarBad(A, x, z, D) { for (const hg of A.halls) { const r = hallBad(A, hg, x, z, D); if (r) return r; } return ''; }
   function hangarCollide() {
     if (!P.onGround || walk.on) { hcPrev.copy(P.pos); return; }
     const A = airCtxHere(); if (!A) { hcPrev.copy(P.pos); return; }
     const D = planeDims(), bad = hangarBad(A, P.pos.x, P.pos.z, D);
-    if (bad && !hangarBad(A, hcPrev.x, hcPrev.z, D)) {
+    if (bad && (bad === 'closed' || !hangarBad(A, hcPrev.x, hcPrev.z, D))) {
       P.pos.x = hcPrev.x; P.pos.z = hcPrev.z; P.vel.x = 0; P.vel.z = 0; P.speed = 0;
-      if (performance.now() > hcMsg) { hcMsg = performance.now() + 4000; Snd.knock(); say(bad === 'wide' ? 'The ' + spec().name + ' is too wide for this hangar door.' : bad === 'tall' ? 'The ' + spec().name + ' is too tall for this hangar door.' : 'Easy. That is the hangar wall.', 'SYSTEM', 2.5); }
+      if (performance.now() > hcMsg) { hcMsg = performance.now() + 4000; if (bad !== 'closed') Snd.knock();
+        say(bad === 'wide' ? 'The ' + spec().name + ' is too wide for this hangar door.' + (A.ap.own ? ' A bigger main hangar is on the site plan.' : '') : bad === 'tall' ? 'The ' + spec().name + ' is too tall for this hangar door.' + (A.ap.own ? ' A bigger main hangar is on the site plan.' : '')
+          : bad === 'display' ? 'That hall is for the collection. Park in the main hangar.' : bad === 'closed' ? 'The glass doors are folding up. Give them a moment.' : 'Easy. That is the hangar wall.', 'SYSTEM', 2.5); }
     }
     hcPrev.copy(P.pos);
   }
@@ -3105,10 +3116,14 @@
   }
   // Abgestellt in der Halle: auftanken, reparieren, Auftrag abschließen, aussteigen
   function parkInHangar(A) {
+    const hg = inHangar(A, P.pos.x, P.pos.z, 0);
+    if (hg) { const D = planeDims(), [a] = apL(A.ap, P.pos.x, P.pos.z), S = hg.S, lim = Math.max(0, S.doorW / 2 - D.span / 2 - 0.6);
+      const lx = hg.x + Math.max(-lim, Math.min(lim, a - hg.x)), lz = D.len + 3.6 < S.d ? hg.z - S.d / 2 + D.len / 2 + 2.6 : hg.z, [wx, wz] = apW(A.ap, lx, lz);
+      P.pos.x = wx; P.pos.z = wz; P.yaw = A.ap.ang; P.pitch = 0; P.roll = 0; applyPlane(); camQuat.copy(P.quat); hcPrev.copy(P.pos); }
     const note = dockCore(A.ap).replace(/<br>/g, ' ').replace(/<[^>]+>/g, '');
     P.throttle = 0; P.speed = 0; P.vel.set(0, 0, 0); dockLock = true;
     enterFoot(A, true);
-    say((note ? note + ' ' : '') + (A.ap.own ? 'Home. The engine ticks as it cools.' : 'Engine off. The hangar smells of oil and cold coffee. The board with the long contracts is by the office.'), 'LOGBOOK', note ? 8 : 4);
+    say((note ? note + ' ' : '') + (A.ap.own ? 'Home. You tow her round with the tug, nose to the door. The engine ticks as it cools.' : 'Engine off. The ground crew turns her round, nose to the door. The hangar smells of oil and cold coffee; the board with the long contracts is by the office.'), 'LOGBOOK', note ? 8 : 5);
   }
   const canStepOut = () => mode === 'flying' && !walk.on && !foot.on && !eat && P.onGround && P.speed < 1.5 && (!!World.siteNear(P.pos.x, P.pos.z, 1200) || !!airCtxHere());
   function enterFoot(A, quiet) {
@@ -3121,7 +3136,7 @@
     foot.x = P.pos.x - Math.cos(P.yaw) * off; foot.z = P.pos.z + Math.sin(P.yaw) * off;
     for (let k = 0; k < 12 && World.siteSolid(S, foot.x, foot.z); k++) { foot.x -= Math.cos(P.yaw) * 2; foot.z += Math.sin(P.yaw) * 2; }
     foot.y = World.meshHeight(foot.x, foot.z);
-    foot.A = null; const [cx, cz] = World.siteWorld(S, 0, 180);
+    foot.A = null; const [cx, cz] = World.siteWorld(S, 0, 180); save.st.sites[S.kind] = 1;
     foot.yaw = Math.atan2(-(cx - foot.x), -(cz - foot.z)); foot.pitch = 0; foot.ox = P.pos.x; foot.oz = P.pos.z; foot.S = S; foot.on = true; foot.near = null;
     P.throttle = 0; cockpit = false; laser.act = false;
     say('You climb down into the snow. It is very quiet out here.', 'SYSTEM', 3);
@@ -3149,6 +3164,7 @@
   }
   function updateFoot(dt) {
     if (!foot.on || foot.menu) return;
+    if (plan.open) { if (mode !== 'flying') closePlanner(); else { planTick(dt); return; } }
     if (foot.drive && (mode !== 'flying' || !P.onGround)) { foot.drive = false; Snd.diesel(false); }
     if (foot.drive) { updateCat(dt); return; }
     if (mode !== 'flying' || !P.onGround) { foot.on = false; foot.near = null; foot.room = null; Snd.hum(false); footLight.intensity = 0; flakes.visible = true; return; }
@@ -3179,11 +3195,12 @@
     flakes.visible = !rm;
   }
   function updateFootAp(dt) {
-    const A = foot.A, hg = A.hg, [lx, lz] = apL(A.ap, foot.x, foot.z);
-    let bd = 2.4; for (const q of hg.spots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; foot.near = q; } }
+    const A = foot.A, [lx, lz] = apL(A.ap, foot.x, foot.z);
+    let bd = 2.4; for (const h of A.halls) for (const q of h.spots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; foot.near = q; } }
     if (A.ap.own) homeFootTick(dt, lx, lz);
-    const ins = inHangar(A, foot.x, foot.z, 0.3); foot.room = ins ? A : null;
-    if (ins) { const own = A.ap.own, [wx, wz] = apW(A.ap, hg.x + (own ? -8 : 0), hg.z + (own ? 7 : 0)); footLight.position.set(wx, A.ap.h + (own ? 3.4 : hg.S.hW - 1.5), wz); footLight.color.setHex(own ? 0xffc27a : 0xffd49a); footLight.distance = own ? 30 : Math.max(hg.S.w, hg.S.d) * 1.1; footLight.intensity = own ? 8 : 5.5; }
+    const hg = inHangar(A, foot.x, foot.z, 0.3), ins = !!hg; foot.room = ins ? A : null;
+    if (ins) { const own = A.ap.own && hg === A.hg, near = own && lx < hg.x - hg.S.w / 2 + 22 && lz > hg.z + hg.S.d / 2 - 16;
+      const [wx, wz] = apW(A.ap, near ? hg.x - hg.S.w / 2 + 8.5 : hg.x, near ? hg.z + hg.S.d / 2 - 6 : hg.z); footLight.position.set(wx, A.ap.h + (near ? 3.4 : Math.min(hg.S.hW - 1.5, 14)), wz); footLight.color.setHex(near ? 0xffc27a : 0xffd49a); footLight.distance = near ? 30 : Math.min(110, Math.max(hg.S.w, hg.S.d) * 1.1); footLight.intensity = near ? 8 : 5.5; }
     else { footLight.intensity = 0; footLight.distance = 22; }
     flakes.visible = !ins;
   }
@@ -3201,15 +3218,20 @@
     say(t[foot.cyc++ % t.length], 'HANGAR', 6);
   }
   /* ================= Lantern Field: die eigene Piste, die eigene Halle ================= */
-  const home = { ap: null, g: null, field: null, depth: null, berm: null, NX: 0, NZ: 6, cat: null, c: null, decorG: null, items: {}, spots: [], dirty: true, meshT: 0, saveT: 0, avgT: 0, prev: null, spray: null, sp: [], warnT: 0 };
-  const HOME_POS = { rug: [-8.5, 7.0, 0], sofa: [-8.5, 8.8, 0], stove: [-5.3, 10.6, 0], lights: [0, 0, 0], wall: [-8.5, 12.72, 0], plant: [-15.8, 6.4, 0], shelf: [-5.4, 12.6, 0], pet: [-6.6, 8.4, 0], flag: [0, 3, 0], jukebox: [0.2, 12.0, 0], paint: null };
-  const HOME_SPOT = { rug: [-10.4, 5.8], sofa: [-6.9, 7.4], stove: [-4.3, 9.4], lights: [-16.2, -7], wall: [-8.5, 11.4], plant: [-14.4, 5.4], shelf: [-5.8, 11.7], pet: [-5.6, 7.6], flag: [0, 1.4], jukebox: [0.2, 10.7], paint: [-16.2, -1] };
+  const home = { ap: null, g: null, field: null, depth: null, berm: null, NX: 0, NZ: 6, cat: null, c: null, decorG: null, items: {}, dspots: [], dispSig: '', dispLeft: [], dispG: [], dirty: true, meshT: 0, saveT: 0, avgT: 0, prev: null, spray: null, sp: [], warnT: 0, clr: 0, lb: null, bar: null };
+  // Lage der Deko: Abstand von der hinteren linken Ecke der Haupthalle (die Wohnecke wächst nicht mit); c = von der Hallenmitte aus
+  const HOME_POS = { rug: [8.5, -6.0, 0], sofa: [8.5, -4.2, 0], stove: [11.7, -2.4, 0], lights: [0, 0, 0, 1], wall: [8.5, -0.28, 0], plant: [1.2, -6.6, 0], shelf: [11.6, -0.4, 0], pet: [10.4, -4.6, 0], flag: [0, 3, 0, 1], jukebox: [17.2, -1.0, 0], paint: null };
+  const HOME_LOOK = { rug: [8.5, -6, 0.2], sofa: [8.5, -4.2, 0.6], stove: [11.7, -2.4, 0.8], lights: [8.5, -8, 6.5], wall: [8.5, -0.3, 1.9], plant: [1.2, -6.6, 1.0], shelf: [11.6, -0.4, 1.8], pet: [10.4, -4.6, 0.4], flag: [8, -9, 7.5], jukebox: [17.2, -1.0, 0.9], paint: [4, -0.3, 3.0] };
+  // Preise des Ausbaus
+  const HOME_UP = { main: [0, 350, 800], glass: 120, s: 150, m: 320, l: 650, z: 900 };
+  const HALL_NAME = { main: 'Main hangar', s: 'Small display hall', m: 'Medium display hall', l: 'Large display hall', z: 'Airship shed' };
   function homeSave() {
     if (!save.home) save.home = { decor: {}, own: {}, snow: null, berm: null, t: Date.now(), cat: null, armed: 1, visits: 0 };
-    return save.home;
+    const H = save.home; H.main = H.main || 0; H.halls = H.halls || {}; return H;
   }
+  function homeCfgSync() { const H = homeSave(), c = Hangars.homeCfg; c.main = H.main; c.halls = Object.assign({}, H.halls); c.glass = H.glass ? 1 : 0; }
   const homeAp = () => home.ap || (home.ap = World.AIRPORTS.find((a) => a.own) || null);
-  // Die veränderlichen Teile (Schnee, Raupe, Deko) hängen an der Flughafengruppe; wird sie neu gebaut, hängen wir sie neu an
+  // Die veränderlichen Teile (Schnee, Raupe, Deko, Ausstellung) hängen an der Flughafengruppe; wird sie neu gebaut, hängen wir sie neu an
   function homeAttach() {
     const ap = homeAp(); if (!ap) return null;
     const g = World.airportGroup(ap.id); if (!g || !g.userData.hangar) return null;
@@ -3225,15 +3247,18 @@
     }
     home.field = Hangars.snowField(ap.len, ap.wid, home.NX, home.NZ); home.field.mesh.position.y = 0.2; inner.add(home.field.mesh); home.dirty = true;
     home.cat = Hangars.snowcat(); inner.add(home.cat);
-    if (!home.c) { const cs = H.cat; home.c = cs ? { x: cs[0], z: cs[1], yaw: cs[2], v: 0 } : { x: hg.x - hg.S.w / 2 - hg.S.doorW / 2 - 4.5, z: hg.z - hg.S.d / 2 + 2, yaw: 0, v: 0 }; }
+    const catHome = () => ({ x: hg.x - hg.S.doorW / 2 - 3, z: hg.doorZ - 9, yaw: 0, v: 0 });
+    if (!home.c) { const cs = H.cat; home.c = cs ? { x: cs[0], z: cs[1], yaw: cs[2], v: 0 } : catHome(); }
+    for (const h of g.userData.halls) { const r = h.inside; if (home.c.x > r[0] - 4 && home.c.x < r[1] + 4 && home.c.z > r[2] - 1 && home.c.z < r[3] + 4 && !foot.drive) { home.c = catHome(); H.cat = null; break; } }
     // Schneegischt hinter dem Räumschild
-    const pg = new THREE.BufferGeometry(), pn = 90; pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pn * 3).fill(-999), 3));
-    home.spray = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xf4f8fc, size: 0.45, map: (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const g = cv.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.6, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(cv); })(), transparent: true, opacity: 0.95, depthWrite: false })); home.spray.frustumCulled = false; inner.add(home.spray);
+    const pg = new THREE.BufferGeometry(), pn = 160; pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pn * 3).fill(-999), 3));
+    home.spray = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xf4f8fc, size: 0.5, map: (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const g = cv.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.6, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(cv); })(), transparent: true, opacity: 0.95, depthWrite: false })); home.spray.frustumCulled = false; inner.add(home.spray);
     home.sp = []; for (let i = 0; i < pn; i++) home.sp.push({ x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, t: 0 });
     home.decorG = new THREE.Group(); home.decorG.position.set(hg.x, 0, hg.z); inner.add(home.decorG); home.items = {};
     for (const k in Hangars.DECOR) homeDecor(k);
-    home.spots = Object.keys(HOME_SPOT).map((k) => ({ slot: k, x: hg.x + HOME_SPOT[k][0], z: hg.z + HOME_SPOT[k][1], get label() { return homeLabel(k); } }));
+    home.dispSig = ''; home.dspots = [];
     homeCatPose(0);
+    if (foot.A && foot.A.ap === ap) foot.A = apCtx(ap);
     return g;
   }
   function homeSnow(sec) {   // Schneefall: ungleichmäßig, Rand etwas mehr
@@ -3243,37 +3268,213 @@
   }
   function homeCell(lx, lz) { const ap = home.ap; if (!home.depth || Math.abs(lx) >= ap.len / 2 || Math.abs(lz) >= ap.wid / 2) return -1; const i = Math.floor((lx + ap.len / 2) / ap.len * home.NX), j = Math.floor((lz + ap.wid / 2) / ap.wid * home.NZ); return j * home.NX + i; }
   function homeDepthAt(x, z) { const ap = homeAp(); if (!ap || !home.depth) return 0; const [lx, lz] = apL(ap, x, z), k = homeCell(lx, lz); return k < 0 ? 0 : home.depth[k]; }
+  /* ----- Deko: Besitz, Belohnungen, Anzeige ----- */
   const decorOf = (slot) => { const H = homeSave(), D = Hangars.DECOR[slot], id = H.decor[slot]; return D.opts.find((o) => o[0] === id) || D.opts[0]; };
-  const decorOwned = (slot, o) => !o[2] || !!homeSave().own[slot + ':' + o[0]];
+  const decorOwned = (slot, o) => o[3] ? !!save.rw[o[3]] : (!o[2] || !!homeSave().own[slot + ':' + o[0]]);
   function homeDecor(slot, id) {
-    const g = home.g; if (!g) return; const hg = g.userData.hangar, o = id ? Hangars.DECOR[slot].opts.find((q) => q[0] === id) : decorOf(slot);
+    const g = home.g; if (!g) return; const hg = g.userData.hangar, S = hg.S, o = id ? Hangars.DECOR[slot].opts.find((q) => q[0] === id) : decorOf(slot);
     if (slot === 'paint') { const c = Hangars.PAINT[o[0]] || 0x9a7a58, m = Hangars.paintMat(); m.color.setHex(c); m.emissive.setHex(c).multiply(new THREE.Color(1, 0.82, 0.58)).multiplyScalar(0.16); return; }
     if (home.items[slot]) { home.decorG.remove(home.items[slot]); home.items[slot].traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }
-    const b = Hangars.decorItem(slot, o[0], hg.S), p = HOME_POS[slot]; b.group.position.set(p[0], 0, p[1]); b.group.rotation.y = p[2]; home.decorG.add(b.group); home.items[slot] = b.group;
+    const b = Hangars.decorItem(slot, o[0], S), p = HOME_POS[slot], px = p[3] ? p[0] : -S.w / 2 + p[0], pz = p[3] ? p[1] : S.d / 2 + p[1];
+    b.group.position.set(px, 0, pz); b.group.rotation.y = p[2]; home.decorG.add(b.group); home.items[slot] = b.group;
     // Kollision der Deko: Rechtecke in Pistenkoordinaten in die Hindernisliste der Gruppe
     g.userData.solids = (g.userData.solids || []).filter((r) => r.slot !== slot);
-    for (const r of b.solids) { const q = [r[0] + p[0] + hg.x, r[1] + p[0] + hg.x, r[2] + p[1] + hg.z, r[3] + p[1] + hg.z]; q.slot = slot; g.userData.solids.push(q); }
-    if (foot.A && foot.A.g === g) foot.A.sol = g.userData.solids;
-  }
-  function homeLabel(slot) {
-    const D = Hangars.DECOR[slot], o = (home.prev && home.prev.slot === slot ? D.opts.find((q) => q[0] === home.prev.id) : null) || decorOf(slot);
-    const own = decorOwned(slot, o);
-    return 'change the ' + D.label + ' (' + o[1] + (own ? '' : ' · ● ' + o[2] + ' · R: buy') + ')';
-  }
-  function homeCycle(slot) {
-    const D = Hangars.DECOR[slot], cur = home.prev && home.prev.slot === slot ? home.prev.id : decorOf(slot)[0];
-    const i = D.opts.findIndex((q) => q[0] === cur), nx = D.opts[(i + 1) % D.opts.length];
-    if (decorOwned(slot, nx)) { homeSave().decor[slot] = nx[0]; home.prev = null; persist(); homeDecor(slot); Snd.click(); }
-    else { home.prev = { slot, id: nx[0] }; homeDecor(slot, nx[0]); Snd.click(); }
-  }
-  function homeBuy() {
-    const pv = home.prev; if (!pv || !foot.A || !foot.A.ap.own) return;
-    const o = Hangars.DECOR[pv.slot].opts.find((q) => q[0] === pv.id); if (!o) return;
-    if (save.coins < o[2]) { say('Not enough coins for the ' + o[1] + '.', 'SYSTEM', 2.5); return; }
-    save.coins -= o[2]; const H = homeSave(); H.own[pv.slot + ':' + o[0]] = 1; H.decor[pv.slot] = o[0]; home.prev = null; persist(); updateCoins(); Snd.coin();
-    say(['It arrives on the next mail flight, wrapped in newspaper.', 'You carry it in yourself. It looks like it was always here.', 'A good choice. The hangar feels a little more like yours.'][Math.floor(Math.random() * 3)], 'HOME', 3.5);
+    for (const r of b.solids) { const q = [r[0] + px + hg.x, r[1] + px + hg.x, r[2] + pz + hg.z, r[3] + pz + hg.z]; q.slot = slot; g.userData.solids.push(q); }
   }
   function homeRevert() { if (!home.prev) return; const s = home.prev.slot; home.prev = null; homeDecor(s); }
+  /* ----- Ausstellung: alle anderen eigenen Flugzeuge stehen in den Ausstellungshallen ----- */
+  const dimsCache = {};
+  function dimsOf(key, mdl) {
+    if (dimsCache[key]) return dimsCache[key];
+    const b = new THREE.Box3(); mdl.group.updateMatrixWorld(true); mdl.group.traverse((o) => { if (o.isMesh && o.visible && o.geometry && !o.userData.inner) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+    const sz = b.getSize(new THREE.Vector3()); return (dimsCache[key] = { span: sz.x, len: sz.z, h: b.max.y - b.min.y, cz: (b.min.z + b.max.z) / 2 });
+  }
+  function homeDisplay() {
+    const g = home.g, ap = home.ap; if (!g) return;
+    const halls = g.userData.halls.filter((h) => h.S.display), keys = Object.keys(save.owned).filter((k) => save.owned[k] && PLANES[k] && k !== P.key).sort();
+    const sig = keys.join(',') + '|' + halls.map((h) => h.key).join(',') + '|' + (spec().airship ? 1 : 0); if (sig === home.dispSig) return; home.dispSig = sig;
+    for (const o of home.dispG) { o.parent && o.parent.remove(o); o.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); } home.dispG = [];
+    g.userData.solids = g.userData.solids.filter((r) => !r.ex); home.dspots = []; home.dispLeft = [];
+    const items = keys.map((k) => { const m = BUILD[k](); return { k, m, D: dimsOf(k, m), gy: m.gearY }; }).sort((a, b) => b.D.span - a.D.span);
+    // Packen: freie Rechtecke je Halle (von vorn nach hinten), das kleinste passende gewinnt; das Luftschiff steht mittig im Schuppen
+    const fr = new Map(), outs = new Map(halls.map((h) => [h, []]));
+    for (const h of halls) { const S = h.S; if (S.zep) { const hw = S.w / 2, cb = 28.2; fr.set(h, [[-hw + 4, -cb, -S.d / 2 + 18, S.d / 2 - 24], [cb, hw - 4, -S.d / 2 + 18, S.d / 2 - 24]]); }
+      else fr.set(h, [[-S.w / 2 + 2.5, S.w / 2 - 2.5, -S.d / 2 + 2.5, S.d / 2 - 2.5]]); }
+    for (const it of items) {
+      const fw = it.D.span + 2.8, fd = it.D.len + 5.0;
+      if (PLANES[it.k].airship) { const h = halls.find((q) => q.S.zep); if (h) outs.get(h).push({ it, x: 0, z: -h.S.d / 2 + 6.6 + it.D.len / 2 }); else home.dispLeft.push(it.k); continue; }
+      let best = null;
+      for (const h of halls) { if (it.D.span > h.S.doorW - 0.4 || it.D.h > h.doorH - 0.3) continue;
+        for (const r of fr.get(h)) { const rw = r[1] - r[0], rd = r[3] - r[2]; if (fw > rw || fd > rd) continue; const waste = rw * rd - fw * fd; if (!best || waste < best.waste) best = { h, r, waste }; } }
+      if (!best) { home.dispLeft.push(it.k); continue; }
+      const L = fr.get(best.h), r = best.r; L.splice(L.indexOf(r), 1);
+      if (r[1] - (r[0] + fw) > 8) L.push([r[0] + fw, r[1], r[2], r[2] + fd]);
+      if (r[3] - (r[2] + fd) > 8) L.push([r[0], r[1], r[2] + fd, r[3]]);
+      outs.get(best.h).push({ it, x: r[0] + fw / 2, z: r[2] + 3.6 + it.D.len / 2 });
+    }
+    const st = halls.map((h) => ({ h, out: outs.get(h) }));
+    for (const q of st) {
+      if (!q.out.length) continue; const hg = q.h;
+      for (const o of q.out) { const mg = Hangars.mergeModel(o.it.m.group, true); mg.position.set(o.x, o.it.gy + 0.12, o.z - o.it.D.cz); hg.group.add(mg); home.dispG.push(mg); }
+      const ex = Hangars.exhibit(q.out.map((o) => ({ x: o.x, z: o.z, span: o.it.D.span, len: o.it.D.len, name: PLANES[o.it.k].name, key: o.it.k }))); hg.group.add(ex.group); home.dispG.push(ex.group);
+      for (const r of ex.solids) { const qq = [r[0] + hg.x, r[1] + hg.x, r[2] + hg.z, r[3] + hg.z]; qq.ex = 1; g.userData.solids.push(qq); }
+      for (const sp of ex.spots) home.dspots.push(Object.assign({}, sp, { x: sp.x + hg.x, z: sp.z + hg.z }));
+    }
+  }
+  // Nach dem Wechsel des Flugzeugs auf der eigenen Piste: es steht in der kleinsten Halle, in die es passt (sonst auf dem Vorfeld)
+  function homePlacePlane() {
+    const ap = homeAp(), A = apCtx(ap); if (!A) return '';
+    const D = planeDims(), fit = (h) => D.span < h.S.doorW - 0.4 && D.h < h.doorH - 0.3 && D.len + 3.6 < h.S.d;
+    let hg = fit(A.hg) && !spec().airship ? A.hg : null;
+    if (!hg && spec().airship) hg = A.halls.find((h) => h.S.zep) || null;
+    let lx, lz, where;
+    if (hg) { lx = hg.x; lz = hg.z - hg.S.d / 2 + D.len / 2 + 2.6; where = 'in the ' + HALL_NAME[hg.key].toLowerCase(); }
+    else { lx = A.hg.x; lz = A.hg.doorZ - D.len / 2 - 9; where = 'on the apron. ' + (spec().airship ? 'An airship shed would take her in.' : 'A bigger main hangar would take her in.'); }
+    const [wx, wz] = apW(ap, lx, lz); P.pos.set(wx, ap.h + model.gearY, wz); P.yaw = ap.ang; P.pitch = 0; P.roll = 0; P.onGround = true; applyPlane(); camQuat.copy(P.quat); hcPrev.copy(P.pos);
+    foot.ox = P.pos.x; foot.oz = P.pos.z; home.dispSig = '';
+    return 'The ' + spec().name + ' is waiting ' + where;
+  }
+  /* ----- Ausbau der Anlage ----- */
+  const fade = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:40'; document.body.appendChild(d); return d; })();
+  function homeRebuild() {
+    const ap = homeAp(); homeCfgSync();
+    const g = World.rebuildAirport(ap.id); home.g = null; home.field = null; homeAttach();
+    if (foot.A && foot.A.ap === ap) { foot.A = apCtx(ap); if (apSolid(foot.A, foot.x, foot.z)) { const sp = foot.A.hg.spots.find((q) => q.id === (plan.tab === 1 ? 'layout' : 'planner')); if (sp) { const [x, z] = apW(ap, sp.x, sp.z); foot.x = x; foot.z = z; } } foot.y = footY(); }
+    return g;
+  }
+  function homeBuyItem(key) {
+    const H = homeSave(); let price, what;
+    if (key === 'main') { if (H.main >= 2) return; price = HOME_UP.main[H.main + 1]; what = 'The main hangar grows to ' + ['', 'medium', 'large'][H.main + 1] + '.'; }
+    else if (key === 'glass') { if (H.glass) return; price = HOME_UP.glass; what = 'Glass doors on every hall at Lantern Field. They fold up when someone comes.'; }
+    else { if (H.halls[key]) return; price = HOME_UP[key]; what = HALL_NAME[key] + ' built.'; }
+    if (save.coins < price) { say('Not enough coins (' + price + ').', 'SYSTEM', 2.5); Snd.knock(); return; }
+    save.coins -= price; updateCoins(); Snd.coin();
+    if (key === 'main') H.main++; else if (key === 'glass') H.glass = 1; else H.halls[key] = 1;
+    persist(); fade.style.opacity = 1;
+    setTimeout(() => { homeRebuild(); plan.dirty = true; fade.style.opacity = 0; say(what + ' ' + ['The builders worked through three nights and left a thermos behind.', 'It smells of fresh paint and cold steel.', 'The crew drove off before dawn. The new steel still ticks in the cold.'][Math.floor(Math.random() * 3)], 'HOME', 6); }, 650);
+  }
+  /* ----- Belohnungen ----- */
+  const REWARDS = [
+    { id: 'first', name: 'First Contract', desc: 'Complete a contract.', n: () => save.counter || 0, goal: 1 },
+    { id: 'ten', name: 'Regular', desc: 'Complete 10 contracts.', n: () => save.counter || 0, goal: 10 },
+    { id: 'hj', name: 'Long Hauler', desc: 'Complete 3 hangar contracts.', n: () => save.st.hj, goal: 3 },
+    { id: 'plow', name: 'Keeper of the Field', desc: 'Clear the whole strip 3 times.', n: () => save.st.plow, goal: 3 },
+    { id: 'sites', name: 'Far and Wide', desc: 'Walk around 4 remote places.', n: () => Object.keys(save.st.sites).length, goal: 4 },
+    { id: 'km', name: 'The Long Way Round', desc: 'Fly 1500 km.', n: () => Math.floor(save.st.km), goal: 1500 },
+    { id: 'disc', name: 'Cartographer', desc: 'Make 8 discoveries.', n: () => Object.keys(save.disc).length, goal: 8 },
+    { id: 'fleet3', name: 'Small Fleet', desc: 'Own 3 aircraft.', n: () => Object.keys(save.owned).filter((k) => save.owned[k]).length, goal: 3 },
+    { id: 'fleet6', name: 'Collector', desc: 'Own 6 aircraft.', n: () => Object.keys(save.owned).filter((k) => save.owned[k]).length, goal: 6 },
+    { id: 'halls', name: 'Aerodrome', desc: 'Build all four display halls.', n: () => Object.keys(homeSave().halls).length, goal: 4 }
+  ];
+  const rewardItem = (id) => { for (const slot in Hangars.DECOR) for (const o of Hangars.DECOR[slot].opts) if (o[3] === id) return [slot, o]; return null; };
+  let rwT = 0;
+  function rewardsTick(dt) {
+    if ((rwT -= dt) > 0) return; rwT = 1.5;
+    for (const r of REWARDS) if (!save.rw[r.id] && r.n() >= r.goal) {
+      save.rw[r.id] = 1; persist(); plan.dirty = true; const it = rewardItem(r.id); Snd.coin(); Snd.bell && Snd.bell(1);
+      say('REWARD · ' + r.name + '. ' + (it ? 'New for the hangar: ' + it[1][1] + '. It is waiting in the hangar planner at Lantern Field.' : ''), 'REWARD', 7); break;
+    }
+  }
+  /* ----- Hangar-Planer: ein Klemmbrett in der Hand, die Halle bleibt rechts im Blick ----- */
+  const plan = { open: false, tab: 0, row: 0, el: null, cv: null, ctx: null, dirty: true };
+  const PLAN_TABS = ['DECOR', 'SITE PLAN', 'REWARDS'], PLAN_SITE = ['main', 'glass', 's', 'm', 'l', 'z'];
+  function planRows() { return plan.tab === 0 ? Object.keys(Hangars.DECOR) : plan.tab === 1 ? PLAN_SITE : REWARDS.map((r) => r.id); }
+  function planBuild() {
+    const wr = document.createElement('div'); wr.style.cssText = 'position:fixed;left:3vw;top:7vh;height:84vh;aspect-ratio:3/4;z-index:30;display:none;pointer-events:none;transform:perspective(1400px) rotateY(14deg) rotateZ(-1.2deg);transform-origin:left center;background:#6a4a2e;border-radius:12px;padding:1.6vh;box-shadow:0 2vh 5vh rgba(0,0,0,.6),inset 0 0 0 2px rgba(255,255,255,.08);transition:opacity .25s';
+    const clip = document.createElement('div'); clip.style.cssText = 'position:absolute;left:35%;top:-1.4vh;width:30%;height:3.6vh;background:linear-gradient(#c8c8c0,#8a8a82);border-radius:6px 6px 3px 3px;box-shadow:0 .4vh .8vh rgba(0,0,0,.5)';
+    const cv = document.createElement('canvas'); cv.width = 1152; cv.height = 1536; cv.style.cssText = 'width:100%;height:100%;display:block;border-radius:3px';
+    wr.appendChild(cv); wr.appendChild(clip); document.body.appendChild(wr); plan.el = wr; plan.cv = cv; plan.ctx = cv.getContext('2d');
+  }
+  function openPlanner(tab) {
+    if (!plan.cv) planBuild(); plan.open = true; plan.tab = tab; plan.row = 0; plan.dirty = true; plan.el.style.display = 'block'; Snd.click(); foot.near = null;
+  }
+  function closePlanner() { homeRevert(); plan.open = false; if (plan.el) plan.el.style.display = 'none'; Snd.click(); }
+  function planKey(code) {
+    const rows = planRows(), n = rows.length;
+    if (code === 'KeyE' || code === 'Escape' || code === 'KeyO') { closePlanner(); return; }
+    if (code === 'KeyQ' || code === 'Tab') { homeRevert(); plan.tab = (plan.tab + 1) % 3; plan.row = 0; plan.dirty = true; Snd.click(); return; }
+    const dg = /^Digit([1-3])$/.exec(code); if (dg) { homeRevert(); plan.tab = +dg[1] - 1; plan.row = 0; plan.dirty = true; Snd.click(); return; }
+    if (code === 'KeyW' || code === 'ArrowUp' || code === 'KeyS' || code === 'ArrowDown') { homeRevert(); plan.row = (plan.row + (code === 'KeyW' || code === 'ArrowUp' ? n - 1 : 1)) % n; plan.dirty = true; Snd.click(); return; }
+    const slot = rows[plan.row];
+    if (plan.tab === 0 && (code === 'KeyA' || code === 'ArrowLeft' || code === 'KeyD' || code === 'ArrowRight')) {
+      const D = Hangars.DECOR[slot], cur = home.prev && home.prev.slot === slot ? home.prev.id : decorOf(slot)[0], i = D.opts.findIndex((q) => q[0] === cur);
+      const nx = D.opts[(i + (code === 'KeyA' || code === 'ArrowLeft' ? D.opts.length - 1 : 1)) % D.opts.length];
+      if (decorOwned(slot, nx)) { homeSave().decor[slot] = nx[0]; home.prev = null; persist(); homeDecor(slot); }
+      else { home.prev = { slot, id: nx[0] }; homeDecor(slot, nx[0]); }
+      Snd.click(); plan.dirty = true; return;
+    }
+    if (code === 'KeyR' || code === 'Space') {
+      if (plan.tab === 0) { const pv = home.prev; if (!pv) return; const o = Hangars.DECOR[pv.slot].opts.find((q) => q[0] === pv.id); if (!o) return;
+        if (o[3]) { const r = REWARDS.find((q) => q.id === o[3]); say('Locked. Reward: ' + r.name + ' (' + r.desc + ')', 'SYSTEM', 3); Snd.knock(); return; }
+        if (save.coins < o[2]) { say('Not enough coins for the ' + o[1] + '.', 'SYSTEM', 2.5); Snd.knock(); return; }
+        save.coins -= o[2]; const H = homeSave(); H.own[pv.slot + ':' + o[0]] = 1; H.decor[pv.slot] = o[0]; home.prev = null; persist(); updateCoins(); Snd.coin(); plan.dirty = true;
+        say(['It arrives on the next mail flight, wrapped in newspaper.', 'You carry it in yourself. It looks like it was always here.', 'A good choice. The hangar feels a little more like yours.'][Math.floor(Math.random() * 3)], 'HOME', 3.5); }
+      else if (plan.tab === 1) homeBuyItem(slot);
+    }
+  }
+  // Blickziel für die gewählte Zeile (Pistenkoordinaten und Höhe)
+  function planLook() {
+    const g = home.g; if (!g) return null; const hg = g.userData.hangar, S = hg.S, slot = planRows()[plan.row];
+    if (plan.tab === 0) { const p = HOME_LOOK[slot]; return [hg.x - S.w / 2 + p[0], hg.z + S.d / 2 + p[1], p[2]]; }
+    if (plan.tab === 1) { const ap = home.ap, zD = ap.wid / 2 + 33;
+      if (slot === 'main' || slot === 'glass') return [hg.x, hg.doorZ, Math.min(10, S.hW * 0.6)];
+      const h = Hangars.HOME_HALLS[slot]; return [ap.len * h.fx, zD + Math.min(h.d / 2, 40), Math.min(18, (h.hW || 40) * 0.5)]; }
+    return null;
+  }
+  function planTick(dt) {
+    const L = planLook();
+    if (L) { const ap = home.ap, [wx, wz] = apW(ap, L[0], L[1]), dx = wx - foot.x, dz = wz - foot.z, ty = Math.atan2(-dx, -dz), tp = Math.atan2(ap.h + L[2] - (foot.y + 1.66), Math.hypot(dx, dz));
+      let dy = ty - foot.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; const k = Math.min(1, dt * 3.5);
+      foot.yaw += (dy + 0.3) * k; foot.pitch += (Math.max(-0.9, Math.min(0.9, tp)) - foot.pitch) * k; }
+    if (plan.dirty) planDraw();
+  }
+  function planPlace() {}
+  function planDraw() {
+    plan.dirty = false; const c = plan.ctx, W = 768, H = 1024, rows = planRows(); c.setTransform(1.5, 0, 0, 1.5, 0, 0);
+    c.fillStyle = '#efe6d2'; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(120,100,70,.08)'; for (let y = 120; y < H; y += 34) c.fillRect(30, y, W - 60, 2);
+    c.fillStyle = 'rgba(160,40,30,.35)'; c.fillRect(70, 0, 3, H);
+    c.font = 'bold 34px Courier New, monospace'; c.fillStyle = '#2a241c'; c.textBaseline = 'middle';
+    c.fillText('LANTERN FIELD', 92, 46); c.font = '22px Courier New, monospace'; c.fillStyle = '#6a5a44'; c.fillText('● ' + save.coins + ' coins', W - 230, 46);
+    PLAN_TABS.forEach((t, i) => { const x = 92 + i * 210; c.fillStyle = i === plan.tab ? '#2a241c' : 'rgba(42,36,28,.12)'; c.fillRect(x, 78, 196, 40); c.fillStyle = i === plan.tab ? '#efe6d2' : '#2a241c'; c.font = 'bold 20px Courier New, monospace'; c.fillText((i + 1) + ' ' + t, x + 12, 99); });
+    let y = 150; const line = (txt, x, col, f) => { c.font = f || '22px Courier New, monospace'; c.fillStyle = col || '#2a241c'; c.fillText(txt, x, y); };
+    const chip = (txt, x, col) => { c.font = 'bold 18px Courier New, monospace'; const w = c.measureText(txt).width + 14; c.fillStyle = col; c.fillRect(x, y - 14, w, 28); c.fillStyle = '#efe6d2'; c.fillText(txt, x + 7, y + 1); return w; };
+    const sel = (i, h) => { if (i === plan.row) { c.fillStyle = 'rgba(217,176,42,.32)'; c.fillRect(80, y - 24, W - 110, h); c.fillStyle = '#a02a20'; c.fillText('▶', 84, y); } };
+    if (plan.tab === 0) {
+      for (let i = 0; i < rows.length; i++) { const slot = rows[i], D = Hangars.DECOR[slot], cur = home.prev && home.prev.slot === slot ? home.prev.id : decorOf(slot)[0];
+        sel(i, 74); line(D.label.toUpperCase(), 112, '#6a5a44', 'bold 18px Courier New, monospace');
+        let x = 300; D.opts.forEach((o) => { const on = o[0] === cur; c.fillStyle = on ? '#2a241c' : decorOwned(slot, o) ? 'rgba(42,36,28,.35)' : o[3] ? 'rgba(160,40,30,.45)' : 'rgba(42,36,28,.15)'; c.beginPath(); c.arc(x, y, on ? 8 : 6, 0, 7); c.fill(); x += 22; });
+        y += 30; const o = D.opts.find((q) => q[0] === cur), own = decorOwned(slot, o);
+        line(o[1], 112, '#2a241c', (i === plan.row ? 'bold ' : '') + '22px Courier New, monospace');
+        if (!own) { c.font = 'bold 18px Courier New, monospace'; const t = o[3] ? 'LOCKED · ' + REWARDS.find((r) => r.id === o[3]).name : '● ' + o[2] + (save.coins >= o[2] ? '  R: BUY' : '  (not enough)'); const w = c.measureText(t).width + 14; chip(t, W - 50 - w, o[3] ? '#8a2a20' : '#3a5a3a'); }
+        y += 44; }
+      y = H - 48; line('W/S choose · A/D try · R buy · Q page · E close', 92, '#6a5a44', '19px Courier New, monospace');
+    } else if (plan.tab === 1) {
+      const Hs = homeSave(), D = planeDims();
+      for (let i = 0; i < rows.length; i++) { const k = rows[i]; sel(i, 98);
+        let title, state, price = 0, fits = '';
+        if (k === 'main') { const n = Hs.main, M = Hangars.HOME_MAIN; title = 'MAIN HANGAR · ' + ['small', 'medium', 'large'][n].toUpperCase() + ' (' + M[n].w + ' × ' + M[n].d + ' m)'; price = n < 2 ? HOME_UP.main[n + 1] : 0; state = n < 2 ? 'grow to ' + ['', 'medium', 'large'][n + 1] : 'fully grown';
+          const M2 = M[Math.min(2, n + 1)], ks = Object.keys(PLANES).filter((q) => !PLANES[q].airship && dimsCache[q] && dimsCache[q].span < M2.w * 0.8 - 0.4 && dimsCache[q].h < M2.hW - 1.5); fits = n < 2 ? 'then fits: ' + (ks.length ? ks.map((q) => PLANES[q].name.split(' ')[0]).join(', ') : 'larger aircraft') : 'every aircraft but the airship fits'; }
+        else if (k === 'glass') { title = 'GLASS DOORS'; price = Hs.glass ? 0 : HOME_UP.glass; state = Hs.glass ? 'fitted on every hall' : 'fold up when someone comes'; fits = 'see the collection lit up at night'; }
+        else { title = HALL_NAME[k].toUpperCase(); price = Hs.halls[k] ? 0 : HOME_UP[k]; state = Hs.halls[k] ? 'built' : 'not built'; fits = k === 'z' ? 'the Leviathan can moor inside' : 'shows the aircraft you are not flying'; }
+        line(title, 112, '#2a241c', (i === plan.row ? 'bold ' : '') + '22px Courier New, monospace'); y += 30;
+        line(state + ' · ' + fits, 112, '#6a5a44', '17px Courier New, monospace');
+        if (price) { const t = '● ' + price + (save.coins >= price ? '  R: BUILD' : ''); c.font = 'bold 18px Courier New, monospace'; const w = c.measureText(t).width + 14; y -= 30; chip(t, W - 50 - w, save.coins >= price ? '#3a5a3a' : '#7a6a52'); y += 30; }
+        else { c.font = 'bold 18px Courier New, monospace'; c.fillStyle = '#3a5a3a'; y -= 30; c.fillText('✓', W - 70, y); y += 30; }
+        y += 68; }
+      const others = Object.keys(save.owned).filter((k) => save.owned[k] && k !== P.key).length, shown = others - home.dispLeft.length, anyHall = Object.keys(Hs.halls).length > 0;
+      line('COLLECTION: ' + (!anyHall ? (others ? 'build a display hall to show your ' + others + ' other aircraft' : 'buy more aircraft to start a collection') : Math.max(0, shown) + ' on display' + (home.dispLeft.length ? ' · no room yet for ' + home.dispLeft.map((q) => PLANES[q].name.split(' ')[0]).join(', ') : '')), 92, '#2a241c', 'bold 18px Courier New, monospace');
+      y = H - 48; line('W/S choose · R build · Q page · E close', 92, '#6a5a44', '19px Courier New, monospace');
+    } else {
+      const got = REWARDS.filter((r) => save.rw[r.id]).length; line(got + ' of ' + REWARDS.length + ' earned', 112, '#6a5a44', 'bold 18px Courier New, monospace'); y += 36;
+      for (let i = 0; i < REWARDS.length; i++) { const r = REWARDS[i], ok = !!save.rw[r.id], it = rewardItem(r.id), n = Math.min(r.goal, r.n()); sel(i, 74);
+        line((ok ? '✓ ' : '  ') + r.name, 104, ok ? '#3a5a3a' : '#2a241c', 'bold 21px Courier New, monospace');
+        c.fillStyle = 'rgba(42,36,28,.15)'; c.fillRect(W - 240, y - 6, 180, 12); c.fillStyle = ok ? '#3a5a3a' : '#b08d4a'; c.fillRect(W - 240, y - 6, 180 * n / r.goal, 12);
+        c.font = 'bold 15px Courier New, monospace'; c.fillStyle = '#6a5a44'; c.fillText(n + '/' + r.goal, W - 240 - c.measureText(n + '/' + r.goal).width - 10, y + 1);
+        y += 28; line(r.desc + (it ? ' → ' + it[1][1] : ''), 104, '#6a5a44', '16px Courier New, monospace'); y += 46; }
+      y = H - 48; line('Rewards unlock pieces in the decor page · Q page · E close', 92, '#6a5a44', '18px Courier New, monospace');
+    }
+  }
   // Schneeraupe: Lage, Schild, Rundumleuchte
   function homeCatPose(dt) {
     const c = home.c, cat = home.cat, ap = home.ap; if (!cat || !c) return;
@@ -3284,17 +3485,18 @@
     c.y = y;
   }
   function catBlocked(x, z, yaw) {
-    const ap = home.ap, A = foot.A, hg = A.hg;
-    if (Math.abs(x) > ap.len / 2 + 90 || z < -ap.wid / 2 - 70 || z > hg.z + hg.S.d / 2 + 50) return true;
+    const ap = home.ap, A = foot.A; let zmax = 0; for (const h of A.halls) zmax = Math.max(zmax, h.z + h.S.d / 2);
+    if (Math.abs(x) > ap.len / 2 + 90 || z < -ap.wid / 2 - 70 || z > zmax + 50) return true;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
     for (const [f, r] of [[-2.3, -1.5], [-2.3, 1.5], [0, -1.6], [0, 1.6], [2.3, -1.5], [2.3, 1.5], [3.2, -1.8], [3.2, 1.8], [3.2, 0]]) {
       const px = x + fx * f + rx * r, pz = z + fz * f + rz * r;
       for (const q of A.sol) if (px > q[0] && px < q[1] && pz > q[2] && pz < q[3]) return true;
+      if (doorBlock(A, px, pz)) return true;
     }
     const [plx, plz] = apL(ap, P.pos.x, P.pos.z), D = planeDims(); if (Math.hypot(plx - x, plz - z) < Math.max(D.span, D.len) * 0.42 + 2) return true;
     return false;
   }
-  function enterCat() { foot.drive = true; home.c.v = 0; foot.yaw = home.c.yaw + home.ap.ang; foot.pitch = -0.12; Snd.diesel(true, 0.1); say('The diesel coughs, catches, settles into a steady knock. W/S: drive · A/D: steer · E: climb out.', 'HOME', 4); }
+  function enterCat() { foot.drive = true; home.c.v = 0; home.lb = null; foot.yaw = home.c.yaw + home.ap.ang; foot.pitch = -0.12; Snd.diesel(true, 0.1); say('The diesel coughs, catches, settles into a steady knock. One run down each half of the strip clears it. W/S: drive · A/D: steer · E: climb out.', 'HOME', 5); }
   function exitCat() {
     const c = home.c, ap = home.ap, rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
     let ok = false; for (const s of [-1, 1]) { const lx = c.x - rx * 2.8 * s, lz = c.z - rz * 2.8 * s, [wx, wz] = apW(ap, lx, lz); if (!apSolid(foot.A, wx, wz)) { foot.x = wx; foot.z = wz; ok = true; break; } }
@@ -3304,58 +3506,77 @@
   function updateCat(dt) {
     const c = home.c, ap = home.ap; if (!c || !home.cat) { foot.drive = false; return; }
     const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-    const tgt = thr > 0 ? 9 : thr < 0 ? -3.5 : 0; c.v += Math.max(-7 * dt, Math.min(3.2 * dt, tgt - c.v));
-    const dy = turn * (0.55 + Math.min(1, Math.abs(c.v) / 5) * 0.35) * dt * (c.v < -0.2 ? -1 : 1); 
+    const tgt = thr > 0 ? 13 : thr < 0 ? -4 : 0; c.v += Math.max(-8 * dt, Math.min(4 * dt, tgt - c.v));
+    const dy = turn * (0.6 + Math.min(1, Math.abs(c.v) / 5) * 0.3) * dt * (c.v < -0.2 ? -1 : 1);
     const fx = -Math.sin(c.yaw + dy), fz = -Math.cos(c.yaw + dy), nx = c.x + fx * c.v * dt, nz = c.z + fz * c.v * dt;
     if (!catBlocked(nx, nz, c.yaw + dy) || catBlocked(c.x, c.z, c.yaw)) { c.x = nx; c.z = nz; c.yaw += dy; foot.yaw += dy; }
     else { if (Math.abs(c.v) > 2.5) Snd.knock(); c.v = 0; }
     homeCatPose(dt);
-    // Räumen: der Schild schiebt den Schnee zur nächsten Pistenkante
-    if (c.v > 0.3 && home.depth) {
-      const bx = c.x + fx * 3.3, bz = c.z + fz * 3.3, rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw); let tot = 0;
-      for (let k = -2; k <= 2; k++) { const px = bx + rx * k * 0.85, pz = bz + rz * k * 0.85, ci = homeCell(px, pz); if (ci < 0) continue;
-        const rm = home.depth[ci] * Math.min(1, dt * c.v * 1.3); if (rm <= 0.0005) continue; home.depth[ci] -= rm; tot += rm;
-        const i = ci % home.NX, sd = pz < 0 ? 0 : 1; home.berm[sd][i] = Math.min(2.2, home.berm[sd][i] + rm * 0.32); }
-      if (tot > 0) { home.dirty = true; Snd.scrape(tot * 6); const n = Math.min(6, Math.ceil(tot * 40)); for (let q = 0; q < n; q++) { const p = home.sp.find((s) => s.t <= 0); if (!p) break; const side = Math.random() < 0.5 ? -1 : 1; p.x = bx + rx * side * 1.8; p.z = bz + rz * side * 1.8; p.y = c.y + 0.5; p.vx = rx * side * (2 + Math.random() * 3) + fx * c.v * 0.6; p.vz = rz * side * (2 + Math.random() * 3) + fz * c.v * 0.6; p.vy = 2 + Math.random() * 3; p.t = 0.8 + Math.random() * 0.5; } }
+    // Räumen: Schild mit Flügeln räumt eine halbe Pistenbreite auf einmal; der Schnee geht zur nächsten Pistenkante
+    const bx = c.x + fx * 3.3, bz = c.z + fz * 3.3, lb = home.lb; home.lb = [bx, bz];
+    if (c.v > 0.3 && home.depth && lb && Math.hypot(bx - lb[0], bz - lb[1]) < 8) {
+      const cw = ap.len / home.NX, ch = ap.wid / home.NZ, rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw); let tot = 0;
+      const i0 = Math.floor((Math.min(lb[0], bx) - 1.5 + ap.len / 2) / cw), i1 = Math.floor((Math.max(lb[0], bx) + 1.5 + ap.len / 2) / cw);
+      for (let i = Math.max(0, i0); i <= Math.min(home.NX - 1, i1); i++) for (let j = 0; j < home.NZ; j++) {
+        const zc = -ap.wid / 2 + (j + 0.5) * ch; if (Math.abs(zc - bz) > 7.8) continue; const k = j * home.NX + i, v = home.depth[k]; if (v < 0.02) continue;
+        home.depth[k] = v * 0.03; const rm = v * 0.97; tot += rm; home.berm[zc < 0 ? 0 : 1][i] = Math.min(2.4, home.berm[zc < 0 ? 0 : 1][i] + rm * 0.2);
+      }
+      if (tot > 0) { home.dirty = true; Snd.scrape(Math.min(1, tot * 1.5)); const n = Math.min(10, 2 + Math.ceil(tot * 6));
+        for (let q = 0; q < n; q++) { const p = home.sp.find((s) => s.t <= 0); if (!p) break; const side = Math.random() < 0.5 ? -1 : 1, off = 2 + Math.random() * 2.6; p.x = bx + rx * side * off; p.z = bz + rz * side * off; p.y = c.y + 0.6; p.vx = rx * side * (3 + Math.random() * 5) + fx * c.v * 0.5; p.vz = rz * side * (3 + Math.random() * 5) + fz * c.v * 0.5; p.vy = 2.5 + Math.random() * 4; p.t = 0.9 + Math.random() * 0.6; } }
     }
     // Sicht aus der Kabine (Fahrersitz links)
     const ex = c.x - 0.25 * Math.cos(c.yaw) + 0.5 * Math.sin(c.yaw), ez = c.z + 0.25 * Math.sin(c.yaw) + 0.5 * Math.cos(c.yaw), [wx, wz] = apW(ap, ex, ez);
     foot.x = wx; foot.z = wz; foot.y = ap.h + c.y + 2.35 - 1.66 + Math.sin(T * 40) * 0.012 * Math.min(1, Math.abs(c.v)); foot.bob = 0;
-    Snd.diesel(true, Math.min(1, Math.abs(c.v) / 9 * 0.8 + (thr ? 0.25 : 0)));
+    Snd.diesel(true, Math.min(1, Math.abs(c.v) / 13 * 0.8 + (thr ? 0.25 : 0)));
     footLight.intensity = 0; flakes.visible = true; foot.room = null; foot.near = null;
+  }
+  // Fortschritt beim Räumen: Anteil der Zellen ohne nennenswerten Schnee
+  function homeBar(show) {
+    if (!home.bar) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);font:12px Courier New,monospace;letter-spacing:.12em;color:#e8dcc0;background:rgba(18,14,10,.55);border:1px solid rgba(232,220,192,.25);padding:7px 12px 8px;z-index:12;pointer-events:none;display:none;text-align:center';
+      d.innerHTML = '<div class="t"></div><div style="width:260px;height:7px;margin-top:6px;background:rgba(232,220,192,.15)"><div class="f" style="height:100%;width:0;background:#e8dcc0;transition:width .4s"></div></div>'; document.body.appendChild(d); home.bar = d; }
+    const d = home.bar; d.style.display = show ? 'block' : 'none'; if (!show) return;
+    const p = Math.round(home.clr * 100); d.querySelector('.t').textContent = p >= 97 ? 'LANTERN FIELD · RUNWAY CLEAR' : 'LANTERN FIELD · RUNWAY ' + p + '% CLEAR'; const f = d.querySelector('.f'); f.style.width = p + '%'; f.style.background = p >= 97 ? '#9ad08a' : p > 60 ? '#e8dcc0' : '#e0a060';
   }
   // Läuft jeden Frame, solange die Piste geladen ist
   function homeTick(dt) {
     const ap = homeAp(); if (!ap) return;
-    const d = Math.hypot(P.pos.x - ap.x, P.pos.z - ap.z); if (d > 6000) return;
+    const d = Math.hypot(P.pos.x - ap.x, P.pos.z - ap.z); if (d > 6000) { if (home.bar) homeBar(false); return; }
     if (!homeAttach()) return;
     const H = homeSave(); homeSnow(dt * 0.9); H.t = Date.now();
     home.meshT -= dt; if (home.dirty && home.meshT <= 0 && d < 3500) { home.field.set(home.depth, home.berm); home.dirty = false; home.meshT = 0.12; }
+    if (d < 3000) homeDisplay();
     // Gischt
     if (home.spray) { const a = home.spray.geometry.attributes.position; for (let i = 0; i < home.sp.length; i++) { const p = home.sp[i]; if (p.t > 0) { p.t -= dt; p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < 0.2) p.t = 0; } a.setXYZ(i, p.x, p.t > 0 ? p.y : -999, p.z); } a.needsUpdate = true; }
     if (!foot.drive) homeCatPose(dt);
+    // Glastore: öffnen sich, wenn jemand kommt
+    if (mode === 'flying') for (const hg of home.g.userData.halls) { const gd = hg.glass; if (!gd) continue;
+      const cx = hg.x, cz = hg.doorZ, hw = hg.S.doorW / 2; let want = false;
+      if (!foot.on) { const [a, b] = apL(ap, P.pos.x, P.pos.z); if (Math.abs(a - cx) < hw + 30 && b > cz - 80 && b < cz + hg.S.d && P.pos.y - ap.h < 90 && (P.speed > 0.4 || P.throttle > 0.04 || !P.onGround)) want = true; }
+      else if (!foot.drive) { const [a, b] = apL(ap, foot.x, foot.z); if (Math.abs(a - cx) < hw + 2 && Math.abs(b - cz) < 6) want = true; }
+      if (foot.drive && home.c && Math.abs(home.c.x - cx) < hw + 5 && Math.abs(home.c.z - cz) < 16) want = true;
+      const tg = want ? 1 : 0; if (gd.k !== tg) gd.set(gd.k + Math.sign(tg - gd.k) * Math.min(Math.abs(tg - gd.k), dt * (hg.S.zep ? 0.1 : 0.32))); }
     home.saveT -= dt; if (home.saveT <= 0) { home.saveT = 10; H.snow = Array.from(home.depth, (v) => Math.round(v * 100) / 100); H.berm = home.berm.map((b) => Array.from(b, (v) => Math.round(v * 100) / 100)); persist(); }
-    home.avgT -= dt; if (home.avgT <= 0) { home.avgT = 1; let s2 = 0; for (const v of home.depth) s2 += v; const avg = s2 / home.depth.length;
-      if (avg > 0.3) H.armed = 1; else if (H.armed && avg < 0.06) { H.armed = 0; save.coins += 20; updateCoins(); Snd.coin(); persist(); say('The whole strip is clear, the berms are tidy. Lantern Field is open. +20 coins from the post office for keeping a field open.', 'HOME', 6); } }
+    home.avgT -= dt; if (home.avgT <= 0) { home.avgT = 0.5; let n = 0; for (const v of home.depth) if (v < 0.1) n++; home.clr = n / home.depth.length;
+      if (home.clr < 0.6) H.armed = 1; else if (H.armed && home.clr >= 0.97) { H.armed = 0; save.st.plow++; save.coins += 20; updateCoins(); Snd.coin(); persist(); say('The whole strip is clear, the berms are tidy. Lantern Field is open. +20 coins from the post office for keeping a field open.', 'HOME', 6); } }
+    homeBar(d < 1500 && mode === 'flying' && (P.onGround || foot.on) && !plan.open);
     // Tiefer Schnee: das Flugzeug kommt nicht auf Startgeschwindigkeit
     if (mode === 'flying' && P.onGround && !foot.on && !spec().heli) {
       const dp = homeDepthAt(P.pos.x, P.pos.z);
       if (dp > 0.22) { const cap = 26 - dp * 18; if (P.speed > cap) { P.speed = cap; const hv = Math.hypot(P.vel.x, P.vel.z); if (hv > cap) { P.vel.x *= cap / hv; P.vel.z *= cap / hv; } }
-        if (P.throttle > 0.5 && performance.now() > home.warnT) { home.warnT = performance.now() + 12000; say('The snow on the strip is too deep to get airborne. Park, step out, and clear a lane with the snowcat by the hangar.', 'HOME', 5); } }
+        if (P.throttle > 0.5 && performance.now() > home.warnT) { home.warnT = performance.now() + 12000; say('The snow on the strip is too deep to get airborne. Park, step out, and clear the strip with the snowcat by the hangar: one run down each half.', 'HOME', 5); } }
     }
   }
   function homeFootTick(dt, lx, lz) {
-    if (!home.spots.length) return;
     let bd = foot.near ? Math.hypot(foot.near.x - lx, foot.near.z - lz) : 2.4, best = foot.near;
-    for (const q of home.spots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; best = q; } }
+    for (const q of home.dspots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; best = q; } }
     const c = home.c; if (c) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < 4.2 && d < bd + 1.5) best = { id: 'cat', x: c.x, z: c.z, label: 'climb into the snowcat' }; }
     foot.near = best;
-    if (home.prev && (!best || best.slot !== home.prev.slot)) homeRevert();
   }
   function homeAct(q) {
-    if (q.slot) { homeCycle(q.slot); return true; }
     if (q.id === 'cat') { enterCat(); return true; }
-    if (q.id === 'catalogue') { Snd.click(); say('The mail-order catalogue, dog-eared. Everything in the hangar can be changed: walk to a corner and press E to try something else, R to order it. Coins: ' + save.coins + '.', 'HOME', 7); return true; }
+    if (q.id === 'planner') { openPlanner(0); return true; }
+    if (q.id === 'layout') { openPlanner(1); return true; }
+    if (q.id === 'plaque') { const p = PLANES[q.key]; Snd.click(); say(p.name + '. ' + p.desc, 'THE COLLECTION', 8); return true; }
     return false;
   }
   function landAtHome(ap) {
@@ -3679,7 +3900,8 @@
         : walk.ladder ? 'W / S: climb ' + (walk.ldir > 0 ? 'up / down' : 'down / up') : walk.near ? (walk.near.type === 'pilot' ? 'E / T: ' + walk.near.label.toLowerCase() : 'E: ' + walk.near.label + ' · T: take the controls') : 'WASD: walk · Shift: run · T: take the controls';
       if (!P.onGround && !s) hint = 'AUTOPILOT ' + Math.round(auto.alt) + ' M · ' + hint;
     } else if (mode === 'flying' && canDismount() && P.onGround && !hint) hint = 'T: leave the controls and walk around';
-    if (foot.on && foot.drive) hint = 'W/S: drive · A/D: steer · mouse: look · E: climb out';
+    if (foot.on && plan.open) hint = '';
+    else if (foot.on && foot.drive) hint = 'W/S: drive · A/D: steer · mouse: look · E: climb out';
     else if (foot.on) hint = (foot.near ? 'E: ' + foot.near.label + ' · ' : '') + 'WASD: walk · Shift: run · ' + (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < foot.pr + 6 ? 'O: climb aboard' : 'walk back to the aircraft to board');
     else if (canStepOut()) hint = (hint ? hint + ' · ' : '') + 'O: step outside';
     $('hint').textContent = hint;
@@ -3823,7 +4045,7 @@
       updateWalk(dt); updateFoot(dt);
       if (mode === 'flying') { updateFlight(dt); updateGear(dt); hangarCollide(); }
       else if (mode === 'docked') { P.pos.y = P.pos.y; for (const p of model.props) p.rotation.z += 2 * dt; }
-      homeTick(dt);
+      homeTick(dt); rewardsTick(dt); if (mode === 'flying' && !P.onGround) save.st.km += P.speed * dt / 1000;
       if (mode !== 'dead' || true) applyPlane();
       if (model.rotors) { const rf = mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }
       if (model.turret && mode === 'flying') aimDir(new THREE.Vector3());
@@ -3906,7 +4128,7 @@
       drawMap(mini, 7000, true, true);
     }
     if (hangarActive()) { hangarFrame(dt); renderer.render(hangar.scene, hangar.cam); }
-    else if (started) { cnPlaceScare(); renderer.render(scene, camera); }
+    else if (started) { cnPlaceScare(); planPlace(); renderer.render(scene, camera); }
   }
 
   /* ================= Start ================= */
@@ -3950,6 +4172,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, home, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, homeCycle, homeBuy, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, home, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

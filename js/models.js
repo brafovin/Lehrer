@@ -1456,14 +1456,21 @@ const Models = (function () {
     }
     // begehbare Halle mit Vorfeld-Ausstattung (Tor zeigt zur Piste)
     if (!maw && typeof Hangars !== 'undefined') {
-      const hs = Hangars.specFor(ap, L, Wd, size), H = Hangars.build(hs.S);
-      H.group.position.set(hs.x, 0, hs.z); inner.add(H.group);
-      const dr = Hangars.dressAirport(ap, L, Wd, size, { x: hs.x, z: hs.z, S: hs.S }); inner.add(dr.group);
-      const off = (r) => [r[0] + hs.x, r[1] + hs.x, r[2] + hs.z, r[3] + hs.z];
-      g.userData.hangar = { x: hs.x, z: hs.z, S: hs.S, H, group: H.group, spots: H.spots.map((o) => Object.assign({}, o, { x: o.x + hs.x, z: o.z + hs.z })), lamps: H.lamps.map((l) => [l[0] + hs.x, l[1], l[2] + hs.z]),
-        inside: off(H.inside), park: off(H.park), door: [H.door[0] + hs.x, H.door[1] + hs.x], doorZ: hs.z - hs.S.d / 2, doorH: H.doorH };
-      g.userData.solids = sol.concat(H.solids.map(off), dr.solids);
-      g.userData.hglows = (H.group.userData.glows || []).concat(dr.group.userData.glows || []);
+      // eigene Piste: alle gekauften Hallen; sonst die eine Halle des Flughafens
+      const specs = ap.own ? Hangars.homeLayout(ap, L, Wd) : [Hangars.specFor(ap, L, Wd, size)], halls = [];
+      let hsol = [], hgl = [];
+      for (const hs of specs) {
+        const H = Hangars.build(hs.S); H.group.position.set(hs.x, 0, hs.z); inner.add(H.group);
+        const off = (r) => [r[0] + hs.x, r[1] + hs.x, r[2] + hs.z, r[3] + hs.z];
+        halls.push({ key: hs.key || 'main', x: hs.x, z: hs.z, S: hs.S, H, group: H.group, spots: H.spots.map((o) => Object.assign({}, o, { x: o.x + hs.x, z: o.z + hs.z })), lamps: H.lamps.map((l) => [l[0] + hs.x, l[1], l[2] + hs.z]),
+          inside: off(H.inside), park: off(H.park), door: [H.door[0] + hs.x, H.door[1] + hs.x], doorZ: hs.z - hs.S.d / 2, doorH: H.doorH, glass: H.glass });
+        hsol = hsol.concat(H.solids.map(off)); hgl = hgl.concat(H.group.userData.glows || []);
+      }
+      const dr = Hangars.dressAirport(ap, L, Wd, size, halls[0], halls); inner.add(dr.group);
+      for (const o of dr.spots) halls[0].spots.push(o);
+      g.userData.hangar = halls[0]; g.userData.halls = halls;
+      g.userData.solids = sol.concat(hsol, dr.solids);
+      g.userData.hglows = hgl.concat(dr.group.userData.glows || []);
     } else g.userData.solids = sol;
     g.userData.mimic = ap.mimic;
     const tent = buildTentacles(Math.floor(ap.x * 7 + ap.z), L * 0.8, maw ? 8 : 40); tent.visible = false; tent.position.y = 0.3; inner.add(tent);

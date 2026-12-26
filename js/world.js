@@ -833,6 +833,12 @@ const World = (function () {
     return best ? { ap: best, d: bd } : null;
   }
   function airportGroup(id) { return apGroups.get(id); }
+  // Anlage neu bauen (z. B. nach einem Ausbau der eigenen Piste): sofort, damit Zeiger gleich wieder gültig sind
+  function rebuildAirport(id) {
+    const old = apGroups.get(id), ap = AIRPORTS.find((a) => a.id === id); if (!ap) return null;
+    if (old) { scene.remove(old); old.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); apGroups.delete(id); }
+    const g = Models.buildAirport(ap); scene.add(g); apGroups.set(id, g); return g;
+  }
 
   let water = null, wBase = null, platform = null, mega = null, waveT = 0;
   const PLATFORM = { x: 0, z: 3000 };
@@ -2054,5 +2060,5 @@ const World = (function () {
 
   plan();
   const setSnow = (k) => { SNOW_U.value = k; };
-  return { setSnow, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
+  return { setSnow, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
 })();
