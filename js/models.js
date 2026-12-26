@@ -1472,7 +1472,7 @@ const Models = (function () {
       }
       const dr = Hangars.dressAirport(ap, L, Wd, size, halls[0], halls); inner.add(dr.group);
       for (const o of dr.spots) halls[0].spots.push(o);
-      if (ap.own) { const hx = Hangars.homeSite(ap, L, Wd, halls); inner.add(hx.group); for (const o of hx.spots) halls[0].spots.push(o); for (const f of hx.ticks) extraTick.push(f); sol.push(...hx.solids); g.userData.site = hx; hgl.push(...(hx.group.userData.glows || [])); }
+      if (ap.own) { const hx = Hangars.homeSite(ap, L, Wd, halls, runwayTexture()); inner.add(hx.group); for (const o of hx.spots) halls[0].spots.push(o); for (const f of hx.ticks) extraTick.push(f); sol.push(...hx.solids); g.userData.site = hx; hgl.push(...(hx.group.userData.glows || [])); }
       g.userData.hangar = halls[0]; g.userData.halls = halls;
       g.userData.solids = sol.concat(hsol, dr.solids); g.userData.floors = hfl;
       g.userData.hglows = hgl.concat(dr.group.userData.glows || []);

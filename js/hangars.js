@@ -527,11 +527,16 @@ const Hangars = (function () {
     // Werkstatt vorn rechts
     { const X = w / 2 - 0.75, Z = F0 + 14.3; P.bench(b, X, Z, -PI / 2, 3.6, rnd); P.toolchest(b, X - 0.1, Z - 2.7, -PI / 2); P.compressor(b, X - 0.1, F0 + 7.2); P.extinguisher(b, w / 2 - 0.3, 1.1, F0 + 9.0); P.tires(b, X - 0.2, F0 + 2.2, 3);
       for (let k = 0; k < 3; k++) P.drum(b, X - 0.2 + (k % 2) * -0.68, F0 + 4.0 + k * 0.4, [0x2a4a7a, 0xa83a26, 0x3a5a3a][k]); }
-    // Flugzeugtafel links vorn: welches Flugzeug wartet wo; hier holt man ein anderes heran
-    { const z = F0 + 5.0, x = L0 + 0.3; b.box(0.08, 1.5, 2.2, 0x2a2e32, x, 1.75, z, 0, 0, 0, { em: 0.12 }); b.box(0.02, 1.3, 2.0, 0x1e2a22, x + 0.05, 1.75, z, 0, 0, 0, { em: 0.3 });
-      for (let k = 0; k < 6; k++) { b.box(0.01, 0.05, 1.1, 0xe8e0c8, x + 0.07, 2.25 - k * 0.18, z - 0.3, 0, 0, 0, { em: 0.5 }); b.box(0.012, 0.08, 0.08, k % 3 ? 0x3aff6a : 0xd9b02a, x + 0.07, 2.25 - k * 0.18, z + 0.6, 0, 0, 0, { b: true }); }
-      sign(b, 'AIRCRAFT', x + 0.08, 2.7, z, PI / 2, 1.6, 'dark'); b.box(0.3, 0.06, 0.6, 0xfff0c8, x + 0.3, 2.95, z, 0, 0, 0, { b: true }); b.glow(0xffe0a8, 2.6, x + 0.6, 2.7, z);
-      b.spot({ id: 'fleet', x: L0 + 1.5, z, label: 'look at the aircraft board (bring another aircraft in)' }); }
+    // Hangar-Terminal links vorn: Pult mit Bildschirm und Ladeschale fürs Pad (Flugzeuge, Stellplätze)
+    { const z = F0 + 5.0, x = L0 + 0.75;
+      b.box(0.9, 1.0, 1.4, 0x2a2e34, x, 0.5, z, 0, 0, 0, { tex: 'metal', em: 0.1 }); b.box(1.0, 0.06, 1.5, 0x3a3e44, x, 1.03, z, 0, 0, 0, { em: 0.1 });
+      b.box(0.1, 0.9, 1.4, 0x16181c, x - 0.35, 1.62, z, 0, 0, -0.25); b.box(0.02, 0.76, 1.26, 0x2a7a6a, x - 0.28, 1.62, z, 0, 0, -0.25, { b: true });
+      for (let k = 0; k < 5; k++) b.box(0.01, 0.05, 0.5 + (k % 2) * 0.3, 0x9affd8, x - 0.265, 1.86 - k * 0.12, z - 0.3, 0, 0, -0.25, { b: true });
+      for (let k = 0; k < 3; k++) b.box(0.01, 0.18, 0.22, k ? 0x4ad0a0 : 0xffd27a, x - 0.265, 1.62, z + 0.22 + k * 0.17, 0, 0, -0.25, { b: true });
+      b.box(0.42, 0.03, 0.6, 0x101214, x + 0.1, 1.08, z - 0.25, -0.2, 0, 0); b.box(0.36, 0.01, 0.52, 0x3aa08a, x + 0.1, 1.1, z - 0.25, -0.2, 0, 0, { b: true });
+      b.box(0.2, 0.02, 0.2, 0x3a3e44, x + 0.15, 1.07, z + 0.4); b.glow(0x6af0c8, 2.4, x - 0.1, 1.7, z); b.solid(x - 0.5, x + 0.5, z - 0.75, z + 0.75);
+      sign(b, 'HANGAR CONTROL', L0 + 0.08, 2.75, z, PI / 2, 1.9, 'dark');
+      b.spot({ id: 'fleet', x: L0 + 2.0, z, label: 'pick up the hangar pad (aircraft and parking bays)' }); }
     // Tuning-Ecke (gekauft): Lochwand mit Werkzeug, Lackierpistolen, Terminal
     if (S.tuning) { const z = F0 + 14.1, x = L0 + 0.3; b.box(0.06, 1.8, 3.0, 0x8a7a5a, x, 1.6, z, 0, 0, 0, { em: 0.2, tex: 'fab' });
       for (let k = 0; k < 14; k++) b.box(0.05, 0.08 + (k % 3) * 0.1, 0.05, [0xa02a20, 0x2a2a2a, 0xd9b02a, 0x8a8e90][k % 4], x + 0.06, 1.0 + (k % 4) * 0.35, z - 1.2 + Math.floor(k / 4) * 0.7);
@@ -850,14 +855,22 @@ const Hangars = (function () {
     return out;
   }
   // Ausbau draußen (Pistenkoordinaten): zweite Bahn, Tower, Leuchtfeuer, Anflugbefeuerung, Feuerstelle
-  function homeSite(ap, L, Wd, halls) {
+  function homeSite(ap, L, Wd, halls, rwTex) {
     const st = ap.site || {}, b = Builder(), ticks = [], zD = Wd / 2 + 33, asph = st.surf >= 1;
-    if (st.rw2) { const a = 0.8, cx = 330, cz = -60, len = 460, wd = 24;
+    if (st.rw2) { const a = 0.8, cx = 360, cz = -40, len = 720, wd = 40;
       b.at(cx, 0, cz, -a, () => {
-        b.box(len, 0.02, wd, asph ? 0x3a3e44 : 0xb2b1ac, 0, 0.17, 0, 0, 0, 0, { em: asph ? 0.06 : 0.2 }); b.box(len * 0.96, 0.02, wd * 0.45, asph ? 0x34383e : 0x9d9b96, 0, 0.175, 0, 0, 0, 0, { em: 0.15 });
-        for (let x = -len / 2 + 30; x < len / 2 - 30; x += 30) b.box(12, 0.02, 0.8, 0xe8e4dc, x, 0.19, 0, 0, 0, 0, { em: 0.4 });
-        for (const e of [-1, 1]) for (let k = -4; k <= 4; k++) b.box(1.5, 0.02, 1.2, 0xe8e4dc, e * (len / 2 - 8), 0.19, k * 2.4, 0, 0, 0, { em: 0.4 });
-        for (let x = -len / 2; x <= len / 2; x += 46) for (const sd of [-1, 1]) b.cyl(0, 0.9, 1.6, 4, 0xe07a2a, x, 0.8, sd * (wd / 2 + 2), 0, 0, 0, { b: true });
+        // geräumter, dunkler Belag mit Schneewällen: aus der Luft deutlich zu sehen
+        if (rwTex) { const me = new THREE.Mesh(new THREE.PlaneGeometry(len, wd), new THREE.MeshLambertMaterial({ map: rwTex, color: asph ? 0xc8ccd2 : 0xe0dcd4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); me.rotation.x = -PI / 2; me.position.y = 0.2; b.add(me); }
+        else b.box(len, 0.02, wd, 0x3a3e44, 0, 0.19, 0, 0, 0, 0, { em: 0.06 });
+        b.box(len + 8, 0.02, wd + 10, 0x6a6e72, 0, 0.16, 0, 0, 0, 0, { em: 0.08 });
+        const XC = 55.8, gap = 50;   // dort kreuzt sie die Hauptbahn: keine Wälle, keine Lampen
+        for (const sd of [-1, 1]) for (const [x0, x1] of [[-len / 2 - 6, XC - gap], [XC + gap, len / 2 + 6]]) b.box(x1 - x0, 1.1, 3.2, 0xeef2f6, (x0 + x1) / 2, 0.45, sd * (wd / 2 + 6), 0, 0, 0, { em: 0.25 });
+        for (const e of [-1, 1]) for (let k = -6; k <= 6; k++) b.box(5, 0.03, 1.6, 0xf4f0e8, e * (len / 2 - 14), 0.23, k * 2.9, 0, 0, 0, { em: 0.5 });
+        for (const e of [-1, 1]) { b.box(4, 0.03, 9, 0xf4f0e8, e * (len / 2 - 32), 0.23, -4, 0, 0, 0, { em: 0.5 }); b.box(4, 0.03, 9, 0xf4f0e8, e * (len / 2 - 32), 0.23, 7, 0, 0, 0, { em: 0.5 }); }
+        for (let x = -len / 2; x <= len / 2; x += 40) for (const sd of [-1, 1]) { if (Math.abs(x - XC) < gap) continue; b.box(0.3, 0.7, 0.3, 0x3a3a3a, x, 0.35, sd * (wd / 2 + 1.5)); b.box(0.6, 0.4, 0.6, 0xffd9a0, x, 0.85, sd * (wd / 2 + 1.5), 0, 0, 0, { b: true }); }
+        for (const e of [-1, 1]) { for (let k = -7; k <= 7; k++) b.box(0.9, 0.6, 0.9, e > 0 ? 0xff5a4a : 0x6aff8a, e * (len / 2 + 1.5), 0.5, k * wd / 15, 0, 0, 0, { b: true }); b.glow(e > 0 ? 0xff6a5a : 0x7aff9a, 26, e * (len / 2 + 2), 2, 0); }
+        for (let r = 40; r <= 160; r += 40) for (const e of [-1, 1]) b.box(1.2, 1.2, 10, 0xfff0d0, e * (len / 2 + r), 1.3, 0, 0, 0, 0, { b: true });
+        for (let x = -len / 2 + 60; x <= len / 2 - 60; x += 120) b.glow(0xffe0b0, 14, x, 1.5, 0);
       }); }
     if (st.tower) { const x = 236, z = zD + 14;
       b.at(x, 0, z, 0.3, () => { b.box(5.6, 11, 5.6, 0x59636d, 0, 5.5, 0, 0, 0, 0, { tex: 'metal', em: 0.08 }); for (let k = 0; k < 4; k++) b.box(5.7, 0.2, 5.7, 0x3a3e42, 0, 2.6 + k * 2.6, 0);

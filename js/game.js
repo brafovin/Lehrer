@@ -290,6 +290,7 @@
   }
   /* Einziehfahrwerk: kurz nach dem Start einfahren, im Sinkflug nahe am Boden wieder ausfahren */
   const gear = { parts: [], up: false, t: 0, lift: 0 };
+  let engK = 1;   // Motor läuft (1) oder ist abgestellt (0), Propeller laufen aus
   function setupGear() {
     gear.parts = model.group.children.filter((c) => c.userData.gear).map((m) => ({ m, p: m.position.clone(), s: m.scale.clone() }));
     gear.lift = model.gearY * 0.6; gear.up = false; gear.t = 0; poseGear();
@@ -2809,7 +2810,7 @@
       }
     }
     // Propeller
-    const spin = (0.25 + P.throttle) * model.propSpeed * (mode === 'dead' ? 0 : 1);
+    const spin = (0.25 + P.throttle) * model.propSpeed * (mode === 'dead' ? 0 : 1) * engK;
     for (const p of model.props) p.rotation.z += spin * dt;
     if (model.afterburner) model.afterburner.visible = P.throttle > 0.85 && !P.onGround;
     if (P.flareCd > 0) P.flareCd -= dt;
@@ -3103,6 +3104,7 @@
   function hallBad(A, hg, x, z, D) {
     const S = hg.S, [a, b] = apL(A.ap, x, z), lx = a - hg.x, lz = b - hg.z, hw = S.w / 2 + 0.4, hd = S.d / 2, r = D.span / 2;
     if (lz < -hd - Math.min(6, D.len / 2) || lz > hd + D.len / 2 + 0.5 || Math.abs(lx) > hw + r) return '';
+    if (A.ap.own && hg.key === 'main' && home.parkR) for (const q of home.parkR) if (lx + r * 0.92 > q[0] && lx - r * 0.92 < q[1] && lz + D.len * 0.46 > q[2] && lz - D.len * 0.46 < q[3]) return 'parked';
     if (S.display && !(S.zep && spec().airship)) return 'display';
     if (D.span > S.doorW - 0.4) return 'wide'; if (D.h > hg.doorH - 0.3) return 'tall';
     if (Math.abs(lx) + r > S.doorW / 2 + 0.2) return 'wall';
@@ -3119,7 +3121,7 @@
       P.pos.x = hcPrev.x; P.pos.z = hcPrev.z; P.vel.x = 0; P.vel.z = 0; P.speed = 0;
       if (performance.now() > hcMsg) { hcMsg = performance.now() + 4000; if (bad !== 'closed') Snd.knock();
         say(bad === 'wide' ? 'The ' + spec().name + ' is too wide for this hangar door.' + (A.ap.own ? ' A bigger main hangar is on the site plan.' : '') : bad === 'tall' ? 'The ' + spec().name + ' is too tall for this hangar door.' + (A.ap.own ? ' A bigger main hangar is on the site plan.' : '')
-          : bad === 'display' ? 'That hall is for the collection. Park in the main hangar.' : bad === 'closed' ? 'The glass doors are folding up. Give them a moment.' : 'Easy. That is the hangar wall.', 'SYSTEM', 2.5); }
+          : bad === 'display' ? 'That hall is for the collection. Park in the main hangar.' : bad === 'parked' ? 'Careful. Another aircraft is parked there.' : bad === 'closed' ? 'The glass doors are folding up. Give them a moment.' : 'Easy. That is the hangar wall.', 'SYSTEM', 2.5); }
     }
     hcPrev.copy(P.pos);
   }
@@ -3350,12 +3352,37 @@
     const b = new THREE.Box3(); mdl.group.updateMatrixWorld(true); mdl.group.traverse((o) => { if (o.isMesh && o.visible && o.geometry && !o.userData.inner) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
     const sz = b.getSize(new THREE.Vector3()); return (dimsCache[key] = { span: sz.x, len: sz.z, h: b.max.y - b.min.y, cz: (b.min.z + b.max.z) / 2 });
   }
+  // Haupthalle als privater Hangar: vorn Stellplatz 1 (Startbucht, Nase zum Tor), dahinter weitere Stellplätze, so viele hineinpassen
+  function parkLayout() {
+    const g = home.g, hg = g.userData.hangar, S = hg.S, H = homeSave(), w = S.w, d = S.d, L0 = -w / 2, BK = d / 2 - 0.6; H.park = H.park || [];
+    const cd = !spec().airship && fitsMain(P.key) ? dimsFor(P.key) : null, bayL = Math.max(16, (cd ? cd.len : 12) + 5.5), bayW = Math.min(S.doorW, Math.max(20, (cd ? cd.span : 16) + 4));
+    const bay = [-bayW / 2, bayW / 2, -d / 2 + 0.5, -d / 2 + 0.5 + bayL], zf = bay[3] + 1.5, big = w >= 50, xl = L0 + (big ? 7 : 2), xr = w / 2 - (big ? 7 : 2);
+    const fr = [];
+    if (big) { const livD = S.LA && S.LA.y ? 0 : 19, livW = 25, xrB = S.lounge ? w / 2 - 30 : xr;
+      if (BK - livD - zf > 6) fr.push([xl, xr, zf, BK - livD - 1]);
+      if (livD) fr.push([L0 + livW + 1, xrB, Math.max(zf, BK - livD - 1), BK - 5]);
+      // neben der Startbucht (die Gasse zum Tor bleibt frei)
+      if (bay[0] - 1.5 - xl > 8) fr.push([xl, bay[0] - 1.5, -d / 2 + 1.5, zf]);
+      if (xr - bay[1] - 1.5 > 8) fr.push([bay[1] + 1.5, xr, -d / 2 + 1.5, zf]); }
+    const slots = [], left = [], order = H.park.filter((k) => k !== P.key && save.owned[k] && PLANES[k] && fitsMain(k)).sort((a, b) => { const A = dimsFor(a), B = dimsFor(b); return B.span * B.len - A.span * A.len; });
+    for (const k of order) { const D = dimsFor(k), fw = D.span + 2.4, fd = D.len + 3.2;
+      let best = null; for (const r of fr) { const rw = r[1] - r[0], rd = r[3] - r[2]; if (fw > rw || fd > rd) continue; const waste = rw * rd - fw * fd; if (!best || waste < best.waste) best = { r, waste }; }
+      if (!best) { left.push(k); continue; } const r = best.r; fr.splice(fr.indexOf(r), 1);
+      const cx = (r[0] + r[1]) / 2 > 0 ? r[1] - fw : r[0];   // von den Wänden her füllen, die Mitte bleibt frei
+      if (cx === r[0]) { if (r[1] - (r[0] + fw) > 6) fr.push([r[0] + fw, r[1], r[2], r[2] + fd]); } else if (r[1] - fw - r[0] > 6) fr.push([r[0], r[1] - fw, r[2], r[2] + fd]);
+      if (r[3] - (r[2] + fd) > 6) fr.push([r[0], r[1], r[2] + fd, r[3]]);
+      slots.push({ k, D, n: 0, r: [cx, cx + fw, r[2], r[2] + fd], x: cx + fw / 2, z: r[2] + 1.6 + D.len / 2 }); }
+    slots.sort((a, b) => (a.r[2] - b.r[2]) || (a.r[0] - b.r[0])).forEach((q, i) => { q.n = i + 2; });   // nummeriert von vorn nach hinten
+    return { bay, slots, left, free: fr };
+  }
   function homeDisplay() {
     const g = home.g, ap = home.ap; if (!g) return;
-    const halls = g.userData.halls.filter((h) => h.S.display), keys = Object.keys(save.owned).filter((k) => save.owned[k] && PLANES[k] && k !== P.key).sort();
-    const sig = keys.map((k) => k + ((save.tune && save.tune[k] && save.tune[k].paint) || '')).join(',') + '|' + halls.map((h) => h.key).join(',') + '|' + (spec().airship ? 1 : 0); if (sig === home.dispSig) return; home.dispSig = sig;
+    const H = homeSave(); H.park = H.park || [];
+    const halls = g.userData.halls.filter((h) => h.S.display), all = Object.keys(save.owned).filter((k) => save.owned[k] && PLANES[k] && k !== P.key).sort();
+    const sig = all.map((k) => k + ((save.tune && save.tune[k] && save.tune[k].paint) || '')).join(',') + '|' + halls.map((h) => h.key).join(',') + '|' + (spec().airship ? 1 : 0) + '|' + P.key + '|' + H.park.join(',') + '|' + g.userData.hangar.S.w; if (sig === home.dispSig) return; home.dispSig = sig;
+    const pl = home.park = parkLayout(), parked = new Set(pl.slots.map((q) => q.k)), keys = all.filter((k) => !parked.has(k));
     for (const o of home.dispG) { o.parent && o.parent.remove(o); o.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); } home.dispG = [];
-    g.userData.solids = g.userData.solids.filter((r) => !r.ex); home.dspots = []; home.dispLeft = [];
+    g.userData.solids = g.userData.solids.filter((r) => !r.ex); home.dspots = []; home.dispLeft = []; home.dpos = {};
     const items = keys.map((k) => { const m = BUILD[k](); paintPlane(m.group, k); return { k, m, D: dimsOf(k, m), gy: m.gearY }; }).sort((a, b) => b.D.span - a.D.span);
     // Packen: freie Rechtecke je Halle (von vorn nach hinten), das kleinste passende gewinnt; das Luftschiff steht mittig im Schuppen
     const fr = new Map(), outs = new Map(halls.map((h) => [h, []]));
@@ -3374,13 +3401,23 @@
       outs.get(best.h).push({ it, x: r[0] + fw / 2, z: r[2] + 3.6 + it.D.len / 2 });
     }
     const st = halls.map((h) => ({ h, out: outs.get(h) }));
+    // die geparkten in der Haupthalle: Nase zum Tor, mit Bodenmarkierung und Nummer
+    { const hg = g.userData.halls[0], out = pl.slots.map((q) => { const m = BUILD[q.k](); paintPlane(m.group, q.k); return { it: { k: q.k, m, D: q.D, gy: m.gearY }, x: q.x, z: q.z, q }; });
+      home.parkR = pl.slots.map((q) => q.r);
+      if (out.length) st.push({ h: hg, out, park: true }); else home.parkR = []; }
     for (const q of st) {
       if (!q.out.length) continue; const hg = q.h;
       for (const o of q.out) { const mg = Hangars.mergeModel(o.it.m.group, true); mg.position.set(o.x, o.it.gy + 0.12, o.z - o.it.D.cz); hg.group.add(mg); home.dispG.push(mg); }
-      for (const o of q.out) home.dpos[o.it.k] = [hg.x + o.x, hg.z + o.z - o.it.D.cz];
+      for (const o of q.out) if (!q.park) home.dpos[o.it.k] = [hg.x + o.x, hg.z + o.z - o.it.D.cz];
       const ex = Hangars.exhibit(q.out.map((o) => ({ x: o.x, z: o.z, span: o.it.D.span, len: o.it.D.len, name: PLANES[o.it.k].name, key: o.it.k, walk: Interiors.has(o.it.k) }))); hg.group.add(ex.group); home.dispG.push(ex.group);
+      if (q.park) { const mk = Hangars.Builder(); for (const o of q.out) { const r = o.q.r, Y = 0x6ad0b0; for (const [a, b2, c, e] of [[r[0], r[1], r[2], r[2] + 0.25], [r[0], r[1], r[3] - 0.25, r[3]], [r[0], r[0] + 0.25, r[2], r[3]], [r[1] - 0.25, r[1], r[2], r[3]]]) mk.box(b2 - a, 0.012, e - c, Y, (a + b2) / 2, 0.128, (c + e) / 2, 0, 0, 0, { em: 0.5 });
+          for (let i = 0; i < o.q.n; i++) mk.box(0.5, 0.014, 1.6, 0xe8f0ec, r[0] + 1.2 + i * 0.9, 0.13, r[2] + 1.4, 0, 0, 0, { em: 0.5 }); }
+        { const b0 = pl.bay; for (const [a, b2, c, e] of [[b0[0], b0[1], b0[3] - 0.25, b0[3]], [b0[0], b0[0] + 0.25, b0[2], b0[3]], [b0[1] - 0.25, b0[1], b0[2], b0[3]]]) mk.box(b2 - a, 0.012, e - c, 0xd9b02a, (a + b2) / 2, 0.128, (c + e) / 2, 0, 0, 0, { em: 0.5 }); mk.box(0.5, 0.014, 1.6, 0xe8f0ec, b0[0] + 1.2, 0.13, b0[3] - 1.6, 0, 0, 0, { em: 0.5 }); }
+        mk.done(); hg.group.add(mk.group); home.dispG.push(mk.group); }
       for (const r of ex.solids) { const qq = [r[0] + hg.x, r[1] + hg.x, r[2] + hg.z, r[3] + hg.z]; qq.ex = 1; g.userData.solids.push(qq); }
-      for (const sp of ex.spots) home.dspots.push(Object.assign({}, sp, { x: sp.x + hg.x, z: sp.z + hg.z }));
+      for (const sp of ex.spots) { const o = Object.assign({}, sp, { x: sp.x + hg.x, z: sp.z + hg.z });
+        if (q.park) { if (o.id === 'xfly') { o.id = 'ptake'; o.label = 'take the ' + PLANES[o.key].name + ' (towed to bay 1, nose to the door)'; } else if (o.id === 'xboard') { o.id = 'pboard'; o.label = 'step aboard the ' + PLANES[o.key].name; } }
+        home.dspots.push(o); }
     }
   }
   // Nach dem Wechsel des Flugzeugs auf der eigenen Piste: es steht in der kleinsten Halle, in die es passt (sonst auf dem Vorfeld)
@@ -3404,26 +3441,32 @@
   // in der Halle drehen: Nase zum Tor, mittig, hinten Platz
   function noseOut(A, hg) {
     const D = planeDims(), S = hg.S, lz = D.len + 3.6 < S.d ? hg.z - S.d / 2 + D.len / 2 + 2.6 : hg.z, [wx, wz] = apW(A.ap, hg.x, lz);
-    P.pos.x = wx; P.pos.z = wz; P.yaw = A.ap.ang; P.pitch = 0; P.roll = 0; P.vel.set(0, 0, 0); P.speed = 0; applyPlane(); camQuat.copy(P.quat); hcPrev.copy(P.pos);
+    P.pos.set(wx, A.ap.h + model.gearY, wz); P.yaw = A.ap.ang; P.pitch = 0; P.roll = 0; P.vel.set(0, 0, 0); P.speed = 0; P.throttle = 0; P.onGround = true; P.airTime = 0; gear.up = false; gear.t = 0; poseGear(); applyPlane(); camQuat.copy(P.quat); hcPrev.copy(P.pos);
   }
+  function footOff() { foot.on = false; foot.drive = false; foot.near = null; foot.room = null; foot.sitting = null; foot.sitY = 0; Snd.diesel(false); Snd.hum(false); footLight.intensity = 0; flakes.visible = true; }
   // auf die Startbahn, Nase in Startrichtung; mit Innenraum gleich an Bord, sonst im Cockpit
   function toRunway(aboard) {
-    const ap = homeAp(); if (foot.on) { foot.on = false; foot.drive = false; foot.near = null; foot.room = null; Snd.diesel(false); Snd.hum(false); footLight.intensity = 0; flakes.visible = true; }
+    const ap = homeAp(); if (foot.on) footOff();
     if (walk.on) exitWalk(true); if (plan.open) closePlanner(); if (ui.open) uiClose();
     placeAtAirport(ap); hcPrev.copy(P.pos); dockLock = true; look.y = 0; look.p = 0;
     if (aboard && Interiors.has(P.key) && ensureInner()) enterWalk(); else { fp = true; cockpit = false; }
     persist();
   }
   // ein anderes eigenes Flugzeug heranholen (Tafel in der Halle)
-  function callPlane(k) {
-    if (!save.owned[k] || !PLANES[k]) return; const ap = homeAp(), A = apCtx(ap);
+  function callPlane(k, board) {
+    if (!save.owned[k] || !PLANES[k]) return; const ap = homeAp(), A = apCtx(ap), H = homeSave(); H.park = H.park || [];
     fade.style.opacity = 1; Snd.click();
     setTimeout(() => {
-      if (k !== P.key) { setPlane(k); applyPlane(); }
+      if (k !== P.key) { const old = P.key, inMain = P.onGround && inHangar(A, P.pos.x, P.pos.z, 1) === A.hg, i = H.park.indexOf(k);
+        if (inMain && fitsMain(old)) { if (i >= 0) H.park[i] = old; else if (!H.park.includes(old)) H.park.push(old); } else if (i >= 0) H.park.splice(i, 1);
+        const j = H.park.indexOf(k); if (j >= 0) H.park.splice(j, 1);
+        setPlane(k); applyPlane(); home.dispSig = ''; }
       const D = planeDims(), m = A.hg, fit = !PLANES[k].airship && D.span < m.S.doorW - 0.4 && D.h < m.doorH - 0.3 && D.len + 3.6 < m.S.d;
       if (fit) { noseOut(A, m); P.throttle = 0; foot.ox = P.pos.x; foot.oz = P.pos.z; home.dispSig = '';
         if (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < Math.max(D.span, D.len) * 0.5) { const sp = m.spots.find((q) => q.id === 'fleet'); if (sp) { const [x, z] = apW(ap, sp.x, sp.z); foot.x = x; foot.z = z; } }
-        say('The ' + spec().name + ' is towed in from the collection and turned nose to the door. She is ready.', 'HOME', 5); }
+        home.dispSig = ''; homeDisplay(); const lost = home.park && home.park.left.length ? ' There was no bay left for the ' + home.park.left.map((q) => PLANES[q].name).join(', ') + '; she goes to the collection.' : '';
+        if (board && Interiors.has(k) && ensureInner()) { if (foot.on) footOff(); enterWalk(); say('You climb aboard the ' + spec().name + ' in bay 1. Take the controls when you are ready.' + lost, 'HANGAR', 5); }
+        else say('The ' + spec().name + ' is towed to bay 1 and turned nose to the door. She is ready.' + lost, 'HANGAR', 5); }
       else { toRunway(true); say('The ' + spec().name + ' is too big for the main hangar. The ground crew has her waiting on the runway, and you are already aboard.', 'HOME', 6); }
       home.dispSig = ''; fade.style.opacity = 0;
     }, 650);
@@ -3486,20 +3529,26 @@
   }
   /* ----- Tafeln: Flugzeuge, Schlüsselkasten, Tuning, Lageplan ----- */
   const ui = { open: false, el: null, o: null, row: 0, cam: null, tg: new THREE.Vector3(), cv: new THREE.Vector3() };
-  function uiBuild() { const d = document.createElement('div'); d.style.cssText = 'position:fixed;right:3.5vw;top:9vh;width:min(660px,48vw);z-index:30;display:none;pointer-events:none;background:linear-gradient(#24302a,#1c2621);border:12px solid #5a3e26;border-radius:5px;box-shadow:0 2vh 5vh rgba(0,0,0,.6),inset 0 0 40px rgba(0,0,0,.4);font:15px Courier New,monospace;color:#e8e4d4;padding:16px 20px 14px'; document.body.appendChild(d); ui.el = d; }
-  function uiOpen(o) { if (!ui.el) uiBuild(); ui.o = o; ui.open = true; ui.row = 0; ui.cam = null; ui.el.style.display = 'block'; ui.el.style.left = o.left ? '3.5vw' : ''; ui.el.style.right = o.left ? '' : '3.5vw'; foot.near = null; Snd.click(); uiDraw(); }
+  const UI_SKIN = {
+    board: 'position:fixed;top:9vh;width:min(660px,48vw);z-index:30;pointer-events:none;background:linear-gradient(#24302a,#1c2621);border:12px solid #5a3e26;border-radius:5px;box-shadow:0 2vh 5vh rgba(0,0,0,.6),inset 0 0 40px rgba(0,0,0,.4);font:15px Courier New,monospace;color:#e8e4d4;padding:16px 20px 14px',
+    pad: 'position:fixed;top:6vh;width:min(700px,50vw);z-index:30;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 30% 20%,#13302c,#081614 75%);border:16px solid #17191c;outline:2px solid #3a3e44;border-radius:26px;box-shadow:0 3vh 6vh rgba(0,0,0,.7),inset 0 0 50px rgba(60,255,200,.08),inset 0 0 0 1px rgba(120,255,220,.15);font:15px Courier New,monospace;color:#c8f2e2;padding:14px 20px 12px;text-shadow:0 0 6px rgba(90,255,200,.25)' };
+  function uiBuild() { const d = document.createElement('div'); d.style.display = 'none'; document.body.appendChild(d); ui.el = d; }
+  function uiOpen(o) { if (!ui.el) uiBuild(); ui.o = o; ui.open = true; ui.row = 0; ui.cam = null; ui.el.style.cssText = UI_SKIN[o.skin || 'board']; ui.el.style.display = 'block'; ui.el.style.left = o.left ? '3.5vw' : ''; ui.el.style.right = o.left ? '' : '3.5vw'; foot.near = null; Snd.click(); uiDraw(); }
   function uiClose() { ui.open = false; ui.cam = null; if (ui.el) ui.el.style.display = 'none'; const o = ui.o; ui.o = null; if (o && o.close) o.close(); Snd.click(); }
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   function uiDraw() {
     const o = ui.o; if (!o) return; const rows = o.rows(); ui.row = Math.max(0, Math.min(ui.row, rows.length - 1));
-    const per = o.per || 9, top = Math.max(0, Math.min(rows.length - per, ui.row - Math.floor(per / 2)));
-    let h = '<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font:bold 21px Courier New,monospace;letter-spacing:.14em;color:#f4ecd0;white-space:nowrap">' + esc(o.title) + '</span><span style="color:#f1d36a;white-space:nowrap">● ' + save.coins + '</span></div>';
+    const per = o.per || 9, top = Math.max(0, Math.min(rows.length - per, ui.row - Math.floor(per / 2))), pad = o.skin === 'pad', AC = pad ? '#6af0c0' : '#f1d36a', AB = pad ? 'rgba(106,240,192,.14)' : 'rgba(241,211,106,.13)';
+    let h = pad ? '<div style="display:flex;justify-content:space-between;font-size:11px;opacity:.55;margin-bottom:6px;letter-spacing:.1em"><span>LANTERN FIELD · HANGAR CONTROL</span><span>' + (() => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); })() + ' · ▮▮▮▯ · ◔ 87%</span></div>' : '';
+    h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font:bold 21px Courier New,monospace;letter-spacing:.14em;color:' + (pad ? '#e8fff6' : '#f4ecd0') + ';white-space:nowrap">' + esc(o.title) + '</span><span style="color:' + (pad ? '#ffd27a' : '#f1d36a') + ';white-space:nowrap">● ' + save.coins + '</span></div>';
     h += '<div style="opacity:.62;margin:3px 0 10px;font-size:13px">' + (o.sub ? o.sub() : '') + '</div>';
+    if (o.draw) h += '<canvas id="uimap" width="640" height="' + (o.drawH || 190) + '" style="width:100%;display:block;margin:0 0 8px;border:1px solid rgba(106,240,192,.3);border-radius:6px;background:rgba(0,20,16,.55)"></canvas>';
     if (top > 0) h += '<div style="opacity:.4;text-align:center;font-size:12px">▲</div>';
     rows.slice(top, top + per).forEach((r, j) => { const i = top + j, sel = i === ui.row;
-      h += '<div style="padding:5px 8px;margin:2px 0;border-left:3px solid ' + (sel ? '#f1d36a' : 'transparent') + ';' + (sel ? 'background:rgba(241,211,106,.13)' : '') + '"><div style="display:flex;justify-content:space-between;gap:12px"><span style="white-space:nowrap;' + (sel ? 'font-weight:bold;color:#fff6d0' : '') + (r.dim ? ';opacity:.5' : '') + '">' + (r.side && sel ? '◀ ' : '') + esc(r.label) + (r.side && sel ? ' ▶' : '') + '</span><span style="white-space:nowrap;font-size:13px;color:' + (r.rc || '#b8d8a0') + '">' + esc(r.right || '') + '</span></div>' + (r.sub && (sel || o.subs) ? '<div style="opacity:.6;font-size:12.5px;margin-top:2px">' + esc(r.sub) + '</div>' : '') + '</div>'; });
+      h += '<div style="padding:5px 8px;margin:2px 0;border-left:3px solid ' + (sel ? AC : 'transparent') + ';' + (sel ? 'background:' + AB + (pad ? ';border-radius:0 6px 6px 0' : '') : '') + '"><div style="display:flex;justify-content:space-between;gap:12px"><span style="white-space:nowrap;' + (sel ? 'font-weight:bold;color:' + (pad ? '#ffffff' : '#fff6d0') : '') + (r.dim ? ';opacity:.5' : '') + '">' + (r.side && sel ? '◀ ' : '') + esc(r.label) + (r.side && sel ? ' ▶' : '') + '</span><span style="white-space:nowrap;font-size:13px;color:' + (r.rc || '#b8d8a0') + '">' + esc(r.right || '') + '</span></div>' + (r.sub && (sel || o.subs) ? '<div style="opacity:.6;font-size:12.5px;margin-top:2px">' + esc(r.sub) + '</div>' : '') + '</div>'; });
     if (top + per < rows.length) h += '<div style="opacity:.4;text-align:center;font-size:12px">▼</div>';
-    h += '<div style="opacity:.5;margin-top:10px;font-size:12.5px">' + (o.help || 'W/S choose · E select · Q close') + '</div>'; ui.el.innerHTML = h; }
+    h += '<div style="opacity:.5;margin-top:10px;font-size:12.5px">' + (o.help || 'W/S choose · E select · Q close') + '</div>'; ui.el.innerHTML = h;
+    if (o.draw) { const cv = ui.el.querySelector('#uimap'); if (cv) o.draw(cv.getContext('2d'), cv.width, cv.height, rows[ui.row]); } }
   function uiKey(code) { const o = ui.o, rows = o.rows(), n = rows.length, r = rows[ui.row];
     if (code === 'Escape' || code === 'KeyQ' || code === 'KeyO' || code === 'Tab') { uiClose(); return; }
     if (code === 'KeyW' || code === 'ArrowUp') { ui.row = (ui.row + n - 1) % n; Snd.click(); }
@@ -3512,17 +3561,36 @@
     if (!ui.cam) { ui.cam = new THREE.Vector3(foot.x, foot.y + 1.66, foot.z); ui.tg.set(foot.x - Math.sin(foot.yaw) * 5, foot.y + 1.4, foot.z - Math.cos(foot.yaw) * 5); }
     const k = Math.min(1, dt * (o.camK || 2.2)); ui.cv.set(L[0], L[1], L[2]); ui.cam.lerp(ui.cv, k); ui.cv.set(L[3], L[4], L[5]); ui.tg.lerp(ui.cv, k); }
   const buy = (price, what) => { if (save.coins < price) { say('Not enough coins (' + price + ') for ' + what + '.', 'SYSTEM', 2.5); Snd.knock(); return false; } save.coins -= price; updateCoins(); Snd.coin(); persist(); return true; };
-  // Flugzeugtafel in der Haupthalle
+  // Hangar-Pad in der Haupthalle: alle Flugzeuge, Stellplätze, heranholen
+  function fitsMain(k) { const D = dimsFor(k), m = home.g && home.g.userData.hangar; return !!(D && m && !PLANES[k].airship && D.span < m.S.doorW - 0.4 && D.h < m.doorH - 0.3 && D.len + 3.6 < m.S.d); }
+  function dimsFor(k) { if (dimsCache[k]) return dimsCache[k]; if (!BUILD[k]) return null; const m = BUILD[k](); const D = dimsOf(k, m); m.group.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); return D; }
   function openFleet() {
-    const ap = homeAp(), A = apCtx(ap);
-    const where = (k) => { if (k === P.key) { const hg = inHangar(A, P.pos.x, P.pos.z, 1); return hg ? 'HERE · ' + (hg.key === 'main' ? 'main hangar' : HALL_NAME[hg.key].toLowerCase()) : 'out on the field'; }
-      const dp = home.dpos[k]; if (dp) { const h = A.halls.find((q) => { const r = q.inside; return dp[0] > r[0] && dp[0] < r[1] && dp[1] > r[2] && dp[1] < r[3]; }); return h ? 'on display · ' + HALL_NAME[h.key].toLowerCase() : 'on display'; } return 'in the back store'; };
-    uiOpen({ title: 'AIRCRAFT', left: false, sub: () => 'Chalk on the board. Pick one and the crew brings her in, nose to the door.',
-      rows: () => { const out = []; const own = Object.keys(PLANES).filter((k) => save.owned[k]);
-        for (const k of own) { const cur = k === P.key, big = PLANES[k].airship || !(() => { const D = dimsCache[k], m = A.hg; return !D || (D.span < m.S.doorW - 0.4 && D.h < m.doorH - 0.3 && D.len + 3.6 < m.S.d); })();
-          out.push({ label: PLANES[k].name, right: where(k), rc: cur ? '#f1d36a' : '#b8d8a0', sub: cur ? 'The one you are flying.' : big ? 'Too big for this hall: she will wait on the runway, and you go aboard.' : 'E: bring her in.', act: () => { if (cur) return; uiClose(); callPlane(k); } }); }
+    const ap = homeAp(), A = apCtx(ap), H = homeSave(); H.park = H.park || [];
+    const where = (k) => { const pl = home.park || { slots: [] }, sl = pl.slots.find((q) => q.k === k);
+      if (k === P.key) { const hg = inHangar(A, P.pos.x, P.pos.z, 1); return hg ? (hg.key === 'main' ? ['BAY 1', '#ffd27a'] : ['in the ' + HALL_NAME[hg.key].toLowerCase(), '#ffd27a']) : [P.onGround ? 'on the field' : 'flying', '#ffd27a']; }
+      if (sl) return ['BAY ' + sl.n, '#6af0c0']; if (H.park.includes(k)) return ['no room · collection', '#e8a070'];
+      if (home.dpos[k]) return ['collection', '#9ac8b8']; return ['back store', '#7a9a90']; };
+    uiOpen({ skin: 'pad', title: 'AIRCRAFT', left: false, per: 7, drawH: 200, help: 'W/S choose · E bring her to bay 1 · A/D park in the hangar / send to the collection · Q close',
+      sub: () => { const pl = home.park; return pl ? 'Main hangar: ' + (pl.slots.length + 1) + ' aircraft parked · bay 1 is the launch bay, nose to the door.' : ''; },
+      rows: () => { const out = [], own = Object.keys(PLANES).filter((k) => save.owned[k]);
+        for (const k of own) { const cur = k === P.key, fit = fitsMain(k), [w, c] = where(k), inP = H.park.includes(k);
+          out.push({ k, label: PLANES[k].name, right: w, rc: c,
+            sub: cur ? 'The one you are flying.' : !fit ? (PLANES[k].airship ? 'Lives in the airship shed. E: she is walked out to the runway, and you go aboard.' : 'Too big for the main hangar as it is. E: she waits on the runway, you go aboard.') : inP ? 'Parked in the hangar. E: tow her to bay 1 · A/D: back to the collection.' : 'E: tow her to bay 1 · A/D: park her in the hangar.',
+            act: () => { if (cur) return; uiClose(); callPlane(k); },
+            side: !cur && fit ? () => { const i = H.park.indexOf(k); if (i >= 0) H.park.splice(i, 1); else H.park.push(k); home.dispSig = ''; homeDisplay(); persist(); Snd.click();
+              if (i < 0 && !home.park.slots.find((q) => q.k === k)) say('No free bay is big enough for the ' + PLANES[k].name + '. She stays in the collection until there is room.', 'HANGAR', 3.5);
+              else say(i < 0 ? 'The ' + PLANES[k].name + ' is towed in and parked in bay ' + home.park.slots.find((q) => q.k === k).n + '.' : 'The ' + PLANES[k].name + ' goes back to the collection.', 'HANGAR', 3); } : null }); }
         if (P.onGround && inHangar(A, P.pos.x, P.pos.z, 1)) out.push({ label: 'Turn the ' + spec().name + ' round', right: Math.cos(P.yaw - ap.ang) > 0.9 ? 'nose to the door' : 'facing the wall', sub: 'The tug swings her round so she can roll straight out.', act: () => { const hg = inHangar(A, P.pos.x, P.pos.z, 1); noseOut(A, hg); Snd.knock(); say('The tug swings her round, nose to the door.', 'HOME', 3); } });
-        return out; } });
+        return out; },
+      draw: (x, W, Hh, sel) => { const g = home.g; if (!g) return; const S = g.userData.hangar.S, pl = home.park || { slots: [], bay: null }, sc = Math.min((W - 40) / S.w, (Hh - 34) / S.d), ox = W / 2, oy = 12 + S.d * sc / 2;
+        const R = (r) => [ox + r[0] * sc, oy - r[3] * sc, (r[1] - r[0]) * sc, (r[3] - r[2]) * sc];   // Tor unten
+        x.strokeStyle = 'rgba(106,240,192,.8)'; x.lineWidth = 2; x.strokeRect(...R([-S.w / 2, S.w / 2, -S.d / 2, S.d / 2]));
+        x.fillStyle = '#081614'; x.fillRect(ox - S.doorW / 2 * sc, oy + S.d / 2 * sc - 2, S.doorW * sc, 5); x.fillStyle = 'rgba(106,240,192,.6)'; x.font = '11px Courier New'; x.textAlign = 'center'; x.fillText('DOOR', ox, oy + S.d / 2 * sc + 14);
+        const box = (r, n, k, solid) => { const q = R(r), hi = sel && sel.k === k; x.fillStyle = hi ? 'rgba(255,210,122,.35)' : solid ? 'rgba(106,240,192,.18)' : 'rgba(106,240,192,.05)'; x.fillRect(...q); x.setLineDash(solid ? [] : [5, 4]); x.strokeStyle = hi ? '#ffd27a' : 'rgba(106,240,192,.75)'; x.strokeRect(...q); x.setLineDash([]);
+          x.fillStyle = hi ? '#ffd27a' : '#c8f2e2'; x.font = 'bold 15px Courier New'; x.fillText(String(n), q[0] + q[2] / 2, q[1] + q[3] / 2 + 1); if (k && PLANES[k] && q[2] > 44 && q[3] > 30) { const nm = PLANES[k].name.split(' ')[0].toUpperCase(); x.font = (q[2] > 64 ? 10 : 8) + 'px Courier New'; x.fillText(q[2] > 64 ? nm : nm.slice(0, 6), q[0] + q[2] / 2, q[1] + q[3] / 2 + 13); } };
+        if (pl.bay) box(pl.bay, 1, inHangar(A, P.pos.x, P.pos.z, 1) === A.hg ? P.key : null, inHangar(A, P.pos.x, P.pos.z, 1) === A.hg);
+        for (const q of pl.slots) box(q.r, q.n, q.k, true);
+        for (const q of pl.free || []) { const r = R(q); x.strokeStyle = 'rgba(106,240,192,.18)'; x.setLineDash([2, 4]); x.strokeRect(...r); x.setLineDash([]); } } });
   }
   // Schlüsselkasten: Fahrzeuge kaufen, wählen, verbessern
   function openGarage() {
@@ -3592,7 +3660,7 @@
         const SU = ['packed snow', 'asphalt', 'asphalt, heated'];
         out.push({ label: 'Surface: ' + SU[ST.surf] + (ST.surf >= 2 && ST.off.surf ? ' (heating off)' : ''), right: ST.surf < 2 ? '● ' + SITE_UP.surf[ST.surf + 1] + ' → ' + SU[ST.surf + 1] : 'best', f: [0, 0, 420], sub: ST.surf < 1 ? 'Asphalt first; heating can only go under asphalt.' : ST.surf < 2 ? 'Heating coils under the asphalt: no more snow on the strip.' : 'A/D: heating on or off.', side: ST.surf >= 2 ? () => { ST.off.surf = !ST.off.surf; persist(); homeCfgSync(); home.heatT = 0; Snd.click(); uiDraw(); } : null,
           act: () => { if (ST.surf >= 2 || !buy(SITE_UP.surf[ST.surf + 1], 'the new surface')) return; ST.surf++; rebuild(ST.surf === 1 ? 'Asphalt, black and steaming in the cold. It will still need ploughing.' : 'The heating hums under the strip. The snow melts as it lands.'); } });
-        const ext = [['rw2', 'Crosswind runway', 'A second strip across the wind, north-east of the field.', [330, -60, 520]], ['tower', 'Control tower', 'While you are away the tower takes the odd call and the landing fees: about 10 coins an hour (up to a day).', [236, zD + 14, 140]], ['beacon', 'Rotating beacon', 'Green and white, sweeping the dark. You can see home from far away.', [ST.tower ? 236 : 212, zD + 8, 80]], ['appr', 'Approach lights', 'Rows of lights and a running strobe at both ends of the strip.', [-ST.len / 2 - 110, 0, 260]], ['fire', 'Fire pit', 'Stones, logs and a fire beside the main hangar.', (() => { const p = hallPos('main'); return [p[0] - 40, zD + 8, 70]; })()]];
+        const ext = [['rw2', 'Crosswind runway', 'A second strip across the wind, north-east of the field.', [360, -40, 660]], ['tower', 'Control tower', 'While you are away the tower takes the odd call and the landing fees: about 10 coins an hour (up to a day).', [236, zD + 14, 140]], ['beacon', 'Rotating beacon', 'Green and white, sweeping the dark. You can see home from far away.', [ST.tower ? 236 : 212, zD + 8, 80]], ['appr', 'Approach lights', 'Rows of lights and a running strobe at both ends of the strip.', [-ST.len / 2 - 110, 0, 260]], ['fire', 'Fire pit', 'Stones, logs and a fire beside the main hangar.', (() => { const p = hallPos('main'); return [p[0] - 40, zD + 8, 70]; })()]];
         for (const [k, nm, d, f] of ext) { const b = !!ST[k];
           out.push(Object.assign({ label: nm + (b && ST.off[k] ? ' (off)' : ''), right: b ? (ST.off[k] ? 'A/D: on' : 'built') : '● ' + SITE_UP[k], rc: b ? '#b8d8a0' : '#e8c080', f, sub: d + (b ? ' A/D: on or off.' : ''), act: () => { if (b || !buy(SITE_UP[k], nm.toLowerCase())) return; ST[k] = 1; if (k === 'tower') H.towerT = Date.now(); rebuild(nm + ' built.'); } }, b ? onoff(k) : {})); }
         return out; } });
@@ -3898,6 +3966,7 @@
     if (q.id === 'scopeX') { homeSay('scope'); return true; }
     if (q.id === 'plaque') { const p = PLANES[q.key]; Snd.click(); say(p.name + '. ' + p.desc, 'THE COLLECTION', 8); return true; }
     if (q.id === 'xfly' || q.id === 'xboard') { exhibitAct(q); return true; }
+    if (q.id === 'ptake' || q.id === 'pboard') { callPlane(q.key, q.id === 'pboard'); return true; }
     if (q.id === 'bdoor') { const hg = home.g && home.g.userData.halls.find((h) => h.spots.includes(q)); if (!hg) return true; const k = hg.key, open = hg.glass && hg.glass.k > 0.5;
       home.dw[k] = !open; if (k === 'main' && open) home.dw[k] = false; Snd.click(); say(open ? 'You press the red button. The doors grind shut.' : 'You press the green button. A bell rings, and the doors begin to move.', 'HOME', 2.5); return true; }
     if (q.id === 'fleet') { openFleet(); return true; }
@@ -4373,10 +4442,11 @@
       if (mapAim && (!showMap || mode !== 'flying')) { mapAim = false; $('bigmapWrap').classList.remove('aim'); }
       updateWalk(dt); updateFoot(dt);
       if (mode === 'flying') { updateFlight(dt); updateGear(dt); hangarCollide(); }
-      else if (mode === 'docked') { P.pos.y = P.pos.y; for (const p of model.props) p.rotation.z += 2 * dt; }
+      else if (mode === 'docked') { P.pos.y = P.pos.y; for (const p of model.props) p.rotation.z += 2 * dt * engK; }
+      { const q = mode === 'docked' ? (() => { const A = airCtxHere(); return !!(A && inHangar(A, P.pos.x, P.pos.z, 2)); })() : mode === 'flying' ? engineQuiet() : false; engK += ((q ? 0 : 1) - engK) * Math.min(1, dt * (q ? 0.9 : 2.5)); if (q && engK < 0.02) engK = 0; }
       homeTick(dt); rewardsTick(dt); if (mode === 'flying' && !P.onGround) save.st.km += P.speed * dt / 1000;
       if (mode !== 'dead' || true) applyPlane();
-      if (model.rotors) { const rf = mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }
+      if (model.rotors) { const rf = (mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15) * engK; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }
       if (model.turret && mode === 'flying') aimDir(new THREE.Vector3());
       if (mode === 'flying') { const hw = World.hitWhat(P.pos.x, P.pos.y, P.pos.z); if (hw) crash(hw); }
       updateWeapons(dt); updateFlak(dt);
@@ -4448,7 +4518,7 @@
       if (ui.open && ui.o && ui.o.bird && ui.cam) { const hh = ui.cam.y - (homeAp() ? homeAp().h : 0); scene.fog.near = Math.max(scene.fog.near, hh * 0.9); scene.fog.far = Math.max(scene.fog.far, hh * 2.6 + 300); }   // Lageplan: klare Sicht von oben
       cnApplyDark();
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
-      Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && !engineQuiet(), danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
+      Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && engK > 0.15, throttle: P.throttle * engK, danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
       $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
       if (gearOn('radar')) { updateRadar(dt); drawRadar(); }
@@ -4502,6 +4572,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, uiClose, parkLayout, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
