@@ -543,8 +543,10 @@ const World = (function () {
   }
 
   /* ---------- Farben ---------- */
+  let faceRock = 0;
+  const SNOW_U = { value: 0 };   // 1 = dunkler Fels, den das Tageslicht in Richtung Schnee aufhellt
   function faceColor(avgH, ny, x, z, rnd, out) {
-    let r, g, b;
+    let r, g, b; faceRock = 0;
     const v = 0.94 + rnd * 0.12;
     const fk = forestK(x, z), sk = spireK(x, z), cu = x - coastX(z);
     if (Q.ready && Math.abs(x - Q.x) < Q.r * 2 && Math.abs(z - Q.z) < Q.r * 2 && qe(x, z) < 1.1) { const qv = 0.92 + rnd * 0.16; out[0] = 0.5 * qv; out[1] = 0.48 * qv; out[2] = 0.46 * qv; if (ny < 0.6) { out[0] = 0.36 * qv; out[1] = 0.34 * qv; out[2] = 0.33 * qv; } return; }
@@ -555,10 +557,10 @@ const World = (function () {
     if (avgH <= LAKE + 0.6 && ny > 0.97) {
       r = 0.6; g = 0.66; b = 0.72;                                                      // Eis
     }
-    else if (ny < 0.6) { if (rnd > 0.55 && ny > 0.4) { r = 0.86; g = 0.87; b = 0.9; } else { r = 0.31; g = 0.29; b = 0.3; if (sk > 0.3) { r = 0.21; g = 0.19; b = 0.21; } } }   // Schnee klebt auch in den Wänden
-    else if (ny < 0.72) { if (rnd > 0.35) { r = 0.88; g = 0.89; b = 0.92; } else { r = 0.58; g = 0.56; b = 0.57; if (sk > 0.3) { r = 0.38; g = 0.36; b = 0.38; } } }
+    else if (ny < 0.6) { if (rnd > 0.55 && ny > 0.4) { r = 0.86; g = 0.87; b = 0.9; } else { r = 0.31; g = 0.29; b = 0.3; faceRock = 1; if (sk > 0.3) { r = 0.21; g = 0.19; b = 0.21; faceRock = 0.85; } } }   // Schnee klebt auch in den Wänden
+    else if (ny < 0.72) { if (rnd > 0.35) { r = 0.88; g = 0.89; b = 0.92; } else { r = 0.58; g = 0.56; b = 0.57; faceRock = 0.8; if (sk > 0.3) { r = 0.38; g = 0.36; b = 0.38; faceRock = 0.8; } } }
     else if (cu < 650 && avgH < 60) { r = 0.82; g = 0.76; b = 0.62; }                     // Sandstrand (dunkel gegen Schnee)
-    else if (sk > 0.35) { r = 0.48; g = 0.46; b = 0.48; }                               // Zackengrat
+    else if (sk > 0.35) { r = 0.48; g = 0.46; b = 0.48; faceRock = 0.7; }                               // Zackengrat
     else if (fk > 0.25) { r = 0.62 + (1 - fk) * 0.24; g = 0.66 + (1 - fk) * 0.2; b = 0.66 + (1 - fk) * 0.22; } // dichter Wald (verschneiter Boden)
     else if (avgH < 520 && forestMask(x, z) > 0.52) { r = 0.84; g = 0.85; b = 0.87; }
     else { r = 0.93; g = 0.91; b = 0.9; }
@@ -595,6 +597,14 @@ const World = (function () {
     ]);
     pineMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    // Tagsüber liegt Schnee auf dem Fels: markierte Felsflächen werden zur Schneefarbe gezogen (nachts bleibt der Fels dunkel)
+    terrainMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uSnow = SNOW_U;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rock;\nvarying float vRock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = rock;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow;\nvarying float vRock;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat sw = uSnow * vRock * 0.8;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.86, 0.9), sw);')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uSnow * 0.32;');   // Streulicht im Whiteout: Schatten auf Schnee bleiben hell
+    };
     cabinGeo = mergeColored([
       { geo: new THREE.BoxGeometry(14, 7, 10), matrix: t(0, 3.5, 0), color: [0.4, 0.26, 0.17] },
       { geo: new THREE.ConeGeometry(11, 6, 4), matrix: new THREE.Matrix4().makeRotationY(Math.PI / 4).setPosition(0, 10, 0), color: [0.95, 0.93, 0.91] }
@@ -617,7 +627,7 @@ const World = (function () {
     const aps = airportsNear(x0 + CHUNK / 2, z0 + CHUNK / 2, CHUNK * 0.75 + FO_MAX);
     const H = new Float32Array(N * N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = heightWith(x0 + i * step, z0 + j * step, aps);
-    const pos = new Float32Array(SEG * SEG * 18), col = new Float32Array(SEG * SEG * 18);
+    const pos = new Float32Array(SEG * SEG * 18), col = new Float32Array(SEG * SEG * 18), rk = new Float32Array(SEG * SEG * 6);
     let p = 0;
     const c3 = [0, 0, 0];
     function tri(ax, ay, az, bx, by, bz, cx_, cy, cz_) {
@@ -630,7 +640,7 @@ const World = (function () {
       faceColor(avgH, ny / len, mx, mz, hash2(Math.floor(mx), Math.floor(mz), 9), c3);
       pos[p] = ax; pos[p + 1] = ay; pos[p + 2] = az; pos[p + 3] = bx; pos[p + 4] = by; pos[p + 5] = bz;
       pos[p + 6] = cx_; pos[p + 7] = cy; pos[p + 8] = cz_;
-      for (let k = 0; k < 3; k++) { col[p + k * 3] = c3[0]; col[p + k * 3 + 1] = c3[1]; col[p + k * 3 + 2] = c3[2]; }
+      for (let k = 0; k < 3; k++) { col[p + k * 3] = c3[0]; col[p + k * 3 + 1] = c3[1]; col[p + k * 3 + 2] = c3[2]; rk[p / 3 + k] = faceRock; }
       p += 9;
     }
     for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) {
@@ -647,7 +657,7 @@ const World = (function () {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('rock', new THREE.BufferAttribute(rk, 1));
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, terrainMat);
     scene.add(mesh);
@@ -2020,5 +2030,6 @@ const World = (function () {
   }
 
   plan();
-  return { SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
+  const setSnow = (k) => { SNOW_U.value = k; };
+  return { setSnow, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
 })();

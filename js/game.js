@@ -150,7 +150,7 @@
   }
   const C = (h) => new THREE.Color(h);
   const NIGHT = { fog: C(0x233150), fogB: C(0x34405a), top: C(0x070b1a), hemiS: C(0x7f96cc), hemiG: C(0x26283a), sun: C(0xb4c4ec), glow: C(0x5a70a8) };
-  const DAY = { fog: C(0xdedad5), fogB: C(0xe6e2dc), top: C(0xd8d6d4), hemiS: C(0xfff3e6), hemiG: C(0xa29a92), sun: C(0xfff0de), glow: C(0xffe0c0) };
+  const DAY = { fog: C(0xdedad5), fogB: C(0xe6e2dc), top: C(0xd8d6d4), hemiS: C(0xfff3e6), hemiG: C(0xc4beb8), sun: C(0xfff0de), glow: C(0xffe0c0) };
   const _c1 = new THREE.Color(), _c2 = new THREE.Color();
   // Himmelskuppel: Horizont = Nebelfarbe, oben dämmriges Blauviolett, warmes Glühen Richtung Sonne
   const skyMat = new THREE.ShaderMaterial({
@@ -3560,7 +3560,7 @@
       const dc = dayCycle(), dk = dc.k;
       _c1.copy(NIGHT.fogB).lerp(DAY.fogB, dk);
       scene.fog.color.copy(NIGHT.fog).lerp(DAY.fog, dk).lerp(new THREE.Color(0x2a1a1e), dangerSm * 0.55).lerp(_c1, bm.fog * 0.5).lerp(new THREE.Color(0x141820), stormK * 0.8);
-      hemi.color.copy(NIGHT.hemiS).lerp(DAY.hemiS, dk); hemi.groundColor.copy(NIGHT.hemiG).lerp(DAY.hemiG, dk); hemi.intensity = 1.0 + dk * 0.3;
+      World.setSnow(dk); hemi.color.copy(NIGHT.hemiS).lerp(DAY.hemiS, dk); hemi.groundColor.copy(NIGHT.hemiG).lerp(DAY.hemiG, dk); hemi.intensity = 1.0 + dk * 0.3;
       sun.color.copy(NIGHT.sun).lerp(DAY.sun, dk); sun.intensity = 0.5 + dk * 0.06;
       skyMat.uniforms.glow.value.copy(NIGHT.glow).lerp(DAY.glow, dk);
       flakes.material.color.setHex(0xeef1ff).lerp(_c2.setHex(0xfff4e6), dk);
