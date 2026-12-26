@@ -1358,11 +1358,12 @@ const Models = (function () {
       h.add(box(w, 14 * dep / 36, dep, wall, 0, 7 * dep / 36, 0));
       const arch = new THREE.CylinderGeometry(dep / 2, dep / 2, w, 6, 1, false, 0, Math.PI); arch.rotateZ(Math.PI / 2); arch.rotateY(Math.PI / 2);
       h.add(mesh(arch, roof, 0, 14 * dep / 36, 0));
-      h.add(box(w * 0.7, 10 * dep / 36, 0.5, woodDark, 0, 5 * dep / 36, dep / 2 + 0.2));
-      h.add(box(w * 0.66, 0.6, 0.3, win, 0, 10.5 * dep / 36, dep / 2 + 0.5));
-      h.position.set(x, 0, z); return h;
+      h.add(box(w * 0.7, 10 * dep / 36, 0.5, woodDark, 0, 5 * dep / 36, -dep / 2 - 0.2));   // Tor zur Piste
+      h.add(box(w * 0.66, 0.6, 0.3, win, 0, 10.5 * dep / 36, -dep / 2 - 0.5));
+      h.add(box(w + 0.6, 0.5, dep * 0.7, lam(0xe8eef3), 0, 14 * dep / 36 + dep * 0.36, 0));
+      h.position.set(x, 0, z); sol.push([x - w / 2, x + w / 2, z - dep / 2, z + dep / 2]); return h;
     }
-    const side = Wd / 2;
+    const side = Wd / 2, sol = [];
     let tglow, beacon, bglow, sk;
     const mast = (x, z, hgt) => {
       inner.add(box(1, hgt, 1, lam(0x8a929a), x, hgt / 2, z));
@@ -1375,11 +1376,11 @@ const Models = (function () {
       sk = mesh(sg, lam(0xe0702a), x + 5, 15, z); inner.add(sk);
     };
     const pole = (x, z, h) => { inner.add(box(0.6, h, 0.6, lam(0x40464d), x, h / 2, z)); inner.add(box(4, 1, 2, bas(0xfff0c0, { fog: false }), x, h, z)); const l = glowSprite(0xffe2a8, 60); l.position.set(x, h + 1, z); inner.add(l); };
-    const tanks = (x, z, k, r) => { for (let i = 0; i < k; i++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 1.7, 10), lam(0x808890)); t.position.set(x + i * r * 2.6, r * 0.85, z); inner.add(t); const c = new THREE.Mesh(new THREE.ConeGeometry(r * 1.06, r * 0.4, 10), roof); c.position.set(x + i * r * 2.6, r * 1.9, z); inner.add(c); } };
+    const tanks = (x, z, k, r) => { for (let i = 0; i < k; i++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 1.7, 10), lam(0x808890)); t.position.set(x + i * r * 2.6, r * 0.85, z); inner.add(t); const c = new THREE.Mesh(new THREE.ConeGeometry(r * 1.06, r * 0.4, 10), roof); c.position.set(x + i * r * 2.6, r * 1.9, z); inner.add(c); sol.push([x + i * r * 2.6 - r, x + i * r * 2.6 + r, z - r, z + r]); } };
     if (strip) {
       // Außenposten: Hütte, Fässer, Funkmast, eine Laterne
       const hut = new THREE.Group(); hut.add(box(9, 4.5, 7, lam(0x4a3a2e), 0, 2.25, 0)); hut.add(box(10, 0.8, 8, roof, 0, 4.9, 0)); hut.add(box(1.8, 1.4, 0.3, win, 2, 2.6, 3.6)); hut.add(box(0.4, 3, 0.4, woodDark, -3, 6.5, 0));
-      hut.position.set(-L / 2 + 70, 0, side + 34); hut.rotation.y = 0.12; inner.add(hut);
+      hut.position.set(-L / 2 + 70, 0, side + 34); hut.rotation.y = 0.12; if (!ap.own) { inner.add(hut); sol.push([-L / 2 + 65, -L / 2 + 75, side + 30, side + 38]); }
       for (let i = 0; i < 6; i++) inner.add(mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.8, 8), lam(i % 2 ? 0x7a3a2a : 0x3a5a6a), -L / 2 + 84 + (i % 3) * 1.8, 0.9, side + 30 + Math.floor(i / 3) * 1.8));
       mast(-L / 2 + 40, side + 48, 26); sock(-L / 2 + 110, side + 24);
       tglow = glowSprite(0xffb870, 60); tglow.position.set(-L / 2 + 72, 3, side + 38); inner.add(tglow);
@@ -1387,10 +1388,10 @@ const Models = (function () {
     } else if (small) {
       flat(L * 0.24, 70, asph, -L * 0.25, side + 50);
       flat(22, 46, asph, -L * 0.25, side + 10);
-      inner.add(hangar(-L * 0.32, side + 100, 40, 30)); inner.add(hangar(-L * 0.12, side + 102, 26, 22));
+      inner.add(hangar(-L * 0.12, side + 102, 26, 22));
       const tower = new THREE.Group(); tower.add(box(9, 10, 9, tw, 0, 5, 0)); tower.add(box(11, 4.5, 11, lam(0x3c444c), 0, 12.2, 0));
       for (const [wx, wz, ry] of [[0, 5.6, 0], [0, -5.6, 0], [5.6, 0, 1.57], [-5.6, 0, 1.57]]) tower.add(box(8, 2.6, 0.4, win, wx, 12.4, wz, 0, ry, 0));
-      tower.add(box(12.5, 1, 12.5, roof, 0, 15, 0)); tower.position.set(L * 0.05, 0, side + 80); inner.add(tower);
+      tower.add(box(12.5, 1, 12.5, roof, 0, 15, 0)); tower.position.set(L * 0.05, 0, side + 80); inner.add(tower); sol.push([L * 0.05 - 6, L * 0.05 + 6, side + 74, side + 86]);
       tglow = glowSprite(0xffb870, 80); tglow.position.set(L * 0.05, 13, side + 80); inner.add(tglow);
       mast(L * 0.16, side + 90, 40); tanks(L * 0.22, side + 70, 2, 5); sock(-L / 2 + 60, -side - 40);
       pole(-L * 0.25, side + 88, 12); pole(-L * 0.38, side + 88, 12);
@@ -1405,7 +1406,7 @@ const Models = (function () {
       for (let i = 0; i < (big ? 60 : 36); i++) inner.add(box(6, 0.1, 0.5, ylw, (big ? -L / 2 : -L * 0.45) + i * (big ? L / 60 : L * 0.7 / 36), 0.32, tw0));
       const hz = apZ + apD / 2 + 30;
       if (big) {
-        for (let i = 0; i < 4; i++) inner.add(hangar(-L * 0.42 + i * 72, hz + 10, 62, 46));
+        for (let i = 1; i < 4; i++) inner.add(hangar(-L * 0.42 + 130 + (i - 1) * 72, hz + 10, 62, 46));
         // Terminal mit Glasfront und Fluggastbrücken
         const term = new THREE.Group(), tl = L * 0.24;
         term.add(box(tl, 16, 30, lam(0x4e565f), 0, 8, 0)); term.add(box(tl + 4, 1.5, 34, roof, 0, 16.6, 0));
@@ -1432,7 +1433,7 @@ const Models = (function () {
         flat(160, 60, asph, L * 0.17, hz + 60);
         for (let i = 0; i < 18; i++) inner.add(box(4.2, 1.5, 2, lam([0x3a4a5a, 0x7a3a2a, 0x8a8a80, 0x2a2e32][i % 4]), L * 0.17 - 70 + (i % 9) * 16, 0.9, hz + 48 + Math.floor(i / 9) * 22));
       } else {
-        inner.add(hangar(-L * 0.36, hz, 50)); inner.add(hangar(-L * 0.18, hz, 40));
+        inner.add(hangar(-L * 0.18, hz, 40));
         const pp = parkedPlane(24, 0xb9c0c7); pp.position.set(-L * 0.05, 0, apZ); pp.rotation.y = Math.PI / 2 + 0.3; inner.add(pp);
         for (let i = 0; i < 3; i++) pole(-L * 0.3 + i * L * 0.15, apZ - apD / 2 + 6, 16);
       }
@@ -1444,7 +1445,7 @@ const Models = (function () {
       tower.add(box(17 * s2, 1.4 * s2, 17 * s2, roof, 0, 33.2 * s2, 0));
       tower.add(box(1, 10 * s2, 1, lam(0x8a929a), 4 * s2, 38 * s2, 4 * s2));
       const tx = big ? L * 0.36 : 40, tz = big ? hz + 20 : hz - 10;
-      tower.position.set(tx, 0, tz); inner.add(tower);
+      tower.position.set(tx, 0, tz); inner.add(tower); sol.push([tx - 5 * s2, tx + 5 * s2, tz - 5 * s2, tz + 5 * s2], [tx + 61, tx + 79, tz - 6, tz + 6]);
       tglow = glowSprite(0xffb870, 120 * s2); tglow.position.set(tx, 30 * s2, tz); inner.add(tglow);
       mast(tx + 110, tz + 10, 60);
       tanks(big ? L * 0.26 : 200, big ? hz + 120 : hz - 40, big ? 5 : 3, big ? 9 : 7);
@@ -1453,6 +1454,17 @@ const Models = (function () {
       // Rollhalt-Schilder
       for (const xx of big ? [-L / 2 + 40, L / 2 - 40] : [-L * 0.42]) inner.add(box(3, 1.6, 0.4, bas(0xd8b23a), xx + 18, 1.2, side + 14));
     }
+    // begehbare Halle mit Vorfeld-Ausstattung (Tor zeigt zur Piste)
+    if (!maw && typeof Hangars !== 'undefined') {
+      const hs = Hangars.specFor(ap, L, Wd, size), H = Hangars.build(hs.S);
+      H.group.position.set(hs.x, 0, hs.z); inner.add(H.group);
+      const dr = Hangars.dressAirport(ap, L, Wd, size, { x: hs.x, z: hs.z, S: hs.S }); inner.add(dr.group);
+      const off = (r) => [r[0] + hs.x, r[1] + hs.x, r[2] + hs.z, r[3] + hs.z];
+      g.userData.hangar = { x: hs.x, z: hs.z, S: hs.S, H, group: H.group, spots: H.spots.map((o) => Object.assign({}, o, { x: o.x + hs.x, z: o.z + hs.z })), lamps: H.lamps.map((l) => [l[0] + hs.x, l[1], l[2] + hs.z]),
+        inside: off(H.inside), park: off(H.park), door: [H.door[0] + hs.x, H.door[1] + hs.x], doorZ: hs.z - hs.S.d / 2, doorH: H.doorH };
+      g.userData.solids = sol.concat(H.solids.map(off), dr.solids);
+      g.userData.hglows = (H.group.userData.glows || []).concat(dr.group.userData.glows || []);
+    } else g.userData.solids = sol;
     g.userData.mimic = ap.mimic;
     const tent = buildTentacles(Math.floor(ap.x * 7 + ap.z), L * 0.8, maw ? 8 : 40); tent.visible = false; tent.position.y = 0.3; inner.add(tent);
     let dyingStart = null, dyingDone = false;

@@ -1982,7 +1982,30 @@ const World = (function () {
     Q.W = W;
     genTrack(); finishTrack();
     for (const k of ['exc', 'spr']) { const o = Q.lay[k], [x, z] = W(o); o.y = heightAt(x, z); o.x = x; o.z = z; }
-    planRefinery(); planSettlements(); planRoads(); planHighways(); planPOI(); planSites();
+    planRefinery(); planSettlements(); planRoads(); planHighways(); planPOI(); planSites(); planHome();
+  }
+  // Die eigene Piste: abseits, aber nicht zu weit von Stillhaven; ruhiges Gelände, keine Straße, kein Dorf daneben
+  function planHome() {
+    const S = { len: 760, wid: 30, fi: 560, fo: 1150 };
+    let best = null, bs = 1e12;
+    for (let k = 0; k < 420; k++) {
+      const a = hash2(k, 7, 9191) * 6.283, r = 10000 + hash2(k, 8, 9191) * 9000, x = HOME.x + Math.cos(a) * r, z = HOME.z + Math.sin(a) * r;
+      if (x - coastX(z) < S.fo + 900 || Math.abs(x) > BORDER - 4000 || Math.abs(z) > BORDER - 4000) continue;
+      const h = rawHeight(x, z, true); if (h < LAKE + 10 || h > 420) continue;
+      if (RIVER.ready && distToRiver(x, z) < S.fo + 600) continue;
+      if (TRACK.ready) { const tq = trackQuery(x, z); if (tq && tq.d < S.fo + 500) continue; }
+      if (Q.ready && Math.hypot(x - Q.x, z - Q.z) < 9000) continue;
+      if (AIRPORTS.some((o) => Math.hypot(o.x - x, o.z - z) < 8000) || SITES.some((o) => Math.hypot(o.x - x, o.z - z) < 7000)) continue;
+      let sn = 1e9; for (const o of SETTLE) sn = Math.min(sn, Math.hypot(o.x - x, o.z - z)); if (sn < 3800) continue;
+      const sq = segQuery(x, z); if (sq && sq.d < S.fo + 400) continue;
+      let lakeN = 0; for (let q = 0; q < 8; q++) { const aa = q * 0.785; if (rawHeight(x + Math.cos(aa) * S.fo, z + Math.sin(aa) * S.fo, true) < LAKE + 3) lakeN++; } if (lakeN) continue;
+      const sc = slopeAt(x, z, S.fi) * 3 + slopeAt(x, z, S.fo) + spireAdd(x, z) * 4 + Math.abs(r - 14000) * 0.002 - Math.min(sn, 9000) * 0.001;
+      if (sc < bs) { bs = sc; best = { x, z, h }; }
+    }
+    if (!best) return;
+    let ang = 0, av = 1e12;
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI, c = Math.cos(a), sn = -Math.sin(a); let v = 0; for (let t = -1; t <= 1; t += 0.25) v += Math.abs(rawHeight(best.x + c * S.len * 0.6 * t, best.z + sn * S.len * 0.6 * t, true) - best.h); if (v < av) { av = v; ang = a; } }
+    AIRPORTS.push({ id: 'home', name: 'Lantern Field', size: 'strip', ring: 'own', own: true, len: S.len, wid: S.wid, fi: S.fi, fo: S.fo, mimic: null, gone: false, x: best.x, z: best.z, ang, h: Math.max(22, Math.min(420, best.h)), island: false });
   }
   function initFeatures() {
     buildRiverMesh();

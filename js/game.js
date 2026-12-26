@@ -487,6 +487,7 @@
     }
     if (walk.on && ['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV'].includes(e.code)) return;
     if (e.code === 'KeyO' && started) footKey();
+    if (foot.on && e.code === 'KeyR' && !e.repeat) homeBuy();
     if (foot.on) { if (e.code === 'KeyE') footAct(); if (['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV', 'KeyT', 'KeyE', 'KeyH'].includes(e.code)) return; }
     if (e.code === 'KeyT' && mode === 'flying') { if (walk.on) exitWalk(); else if (canDismount()) enterWalk(); else if (Interiors.has(P.key)) say('Slow down to leave the controls.', 'SYSTEM', 2); }
     if (e.code === 'KeyE' && walk.on) interact();
@@ -599,7 +600,12 @@
     salvage: { cat: 'large', tag: 'SALVAGE', col: '#c8a888', name: 'Boneyard Salvage', kind: 'visit', base: 26, site: 'boneyard', act: 'shed' },
     woodpecker: { cat: 'small', tag: 'TRANSMITTER', col: '#ff7a6a', name: 'Silence the Choir', kind: 'visit', base: 30, site: 'radar', act: 'console' },
     genpart: { cat: 'large', tag: 'MAGNETO', col: '#ff9a7a', name: 'Lights for Halloway', kind: 'visit', base: 28, site: 'fair', act: 'gen' },
-    bury: { cat: 'bomb', tag: 'WAR ECHO', col: '#e07070', name: 'Bury the Trenches', kind: 'strike', base: 22, targets: 6 }
+    bury: { cat: 'bomb', tag: 'WAR ECHO', col: '#e07070', name: 'Bury the Trenches', kind: 'strike', base: 22, targets: 6 },
+    // nur an der Tafel in der Halle: länger, besser bezahlt
+    charter: { cat: 'small', tag: 'CHARTER', col: '#d8c08a', name: 'Private Charter', kind: 'deliver', base: 34, hangar: true },
+    longhaul: { cat: 'small', tag: 'LONG HAUL', col: '#e0a86a', name: 'The Long Haul', kind: 'deliver', base: 40, hangar: true },
+    survey: { cat: 'small', tag: 'SURVEY', col: '#9ad0c0', name: 'Survey Flight', kind: 'patrol', base: 44, hangar: true },
+    nightmail: { cat: 'small', tag: 'NIGHT MAIL', col: '#c8b0e8', name: 'The Night Mail Round', kind: 'deliver', base: 48, hangar: true }
   };
   const ROLES = ['the schoolteacher', 'the harbour master', 'the radio operator', 'the night nurse', 'the mayor', 'the baker', 'the dam foreman', 'the refinery foreman', 'the old ferryman', 'the lamplighter', 'the postmistress', 'the priest', 'the mechanic', 'the children'];
   const FOLK = ['Ingrid', 'Tomas', 'Halla', 'Ove', 'Marit', 'Eskil', 'Agnes', 'Bram', 'Solveig', 'Ruben', 'Elin', 'Josef', 'Liv', 'Anton', 'Greta', 'Nils'];
@@ -607,7 +613,7 @@
   function canLand(a, sp) { if (!a || a.mimic || a.gone) return false; if (a.heliOnly && !sp.heli) return false; if (sp.heli) return true; return (a.len || 1000) >= (sp.stall > 50 ? 1000 : sp.stall > 30 ? 700 : 0); }
   function closestAp(x, z, sp, excl) {
     let b = null, bd = 1e12;
-    for (const a of World.airportsNear(x, z, 60000)) { if (a === excl || !canLand(a, sp) || a.sea) continue; const d = Math.hypot(a.x - x, a.z - z); if (d < bd) { bd = d; b = a; } }
+    for (const a of World.airportsNear(x, z, 60000)) { if (a === excl || !canLand(a, sp) || a.sea || a.own) continue; const d = Math.hypot(a.x - x, a.z - z); if (d < bd) { bd = d; b = a; } }
     return b;
   }
   function flatSpot(cx, cz, rnd, lakeOK) {   // ebener Fleck für Lager, Leuchtfeuer oder Vermisste
@@ -626,7 +632,7 @@
     const sp = eff(key), rnd = rngFrom(ap.id + '|' + key + '|' + save.counter);
     const cats = sp.missions.filter((t) => !(save.peaceful && (t === 'shoot' || t === 'bomb')) && (t !== 'shoot' || sp.gun || sp.missiles || sp.bombs || sp.gunship) && (t !== 'bomb' || sp.bombs > 0));
     const target = Math.min(sp.cruise * 420, 70000);      // etwa sieben Minuten Reiseflug
-    const aps = World.airportsNear(ap.x, ap.z, Math.max(target * 2.2, 60000)).filter((a) => a.id !== ap.id && canLand(a, sp) && a.id !== 'platform' && !a.sea)
+    const aps = World.airportsNear(ap.x, ap.z, Math.max(target * 2.2, 60000)).filter((a) => a.id !== ap.id && canLand(a, sp) && a.id !== 'platform' && !a.sea && !a.own)
       .map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) }));
     let near = aps.filter((o) => o.d > target * 0.55 && o.d < target * 1.5);
     if (near.length < 3) near = aps.slice().sort((p, q) => Math.abs(p.d - target) - Math.abs(q.d - target)).slice(0, 6);
@@ -684,6 +690,24 @@
     for (const o of pool.sort(() => rnd() - 0.5)) { if (seen[o.v] || out.length >= 6) continue; seen[o.v] = 1; out.push(o); }
     return out.sort((a, b) => a.dist - b.dist);
   }
+  // Aufträge an der Tafel in der Halle: längere Flüge mit Zwischenlandungen oder Fotoflügen, deutlich besser bezahlt
+  function hangarOffers(ap, key) {
+    const sp = eff(key), rnd = rngFrom(ap.id + '|H|' + key + '|' + save.counter), target = Math.min(sp.cruise * 420, 70000);
+    const aps = World.airportsNear(ap.x, ap.z, Math.max(target * 3.4, 90000)).filter((a) => a.id !== ap.id && canLand(a, sp) && a.id !== 'platform' && !a.sea && !a.own).map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) }));
+    if (!aps.length) return [];
+    const out = [], by = (lo, hi) => { const c = aps.filter((o) => o.d > target * lo && o.d < target * hi); return (c.length ? c : aps.slice().sort((p, q) => Math.abs(p.d - target * (lo + hi) / 2) - Math.abs(q.d - target * (lo + hi) / 2)).slice(0, 4)); };
+    const mk = (v, dest, extra) => {
+      const o = Object.assign({ v, cat: MV[v].cat, dest, origin: ap, hangar: true }, extra || {}), pts = [ap].concat(o.stops || [], o.wps || [], [dest]);
+      let legs = 0; for (let i = 1; i < pts.length; i++) legs += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      o.dist = legs; o.minutes = legs / sp.cruise / 60; o.reward = Math.round(MV[v].base + legs / 1000 * 0.55 + (o.stops ? o.stops.length * 8 : 0)); o.who = pickR(rnd, FOLK) + ', ' + pickR(rnd, ROLES).replace('the ', ''); out.push(o);
+    };
+    { const a = pickR(rnd, by(0.4, 1.1)).a, rest = by(0.6, 1.6).filter((o) => o.a !== a); if (rest.length) mk('charter', pickR(rnd, rest).a, { stops: [a], guest: pickR(rnd, ['a retired judge', 'a piano tuner with his tools', 'a surveyor and her theodolite', 'a man who will not give his name', 'two nuns and a crate of preserves', 'a travelling photographer']) }); }
+    { const f = by(1.5, 3.0); if (f.length) mk('longhaul', pickR(rnd, f).a, { load: pickR(rnd, ['a church organ, in pieces', 'seed stock for the greenhouses', 'a diesel generator', 'school books for a whole winter', 'the archive of a closed newspaper']) }); }
+    { const st = World.SITES.filter((S) => Math.hypot(S.x - ap.x, S.z - ap.z) < target * 1.8).sort(() => rnd() - 0.5).slice(0, 3);
+      if (st.length >= 2) { st.sort((p, q) => Math.atan2(p.z - ap.z, p.x - ap.x) - Math.atan2(q.z - ap.z, q.x - ap.x)); const last = st[st.length - 1], dst = closestAp(last.x, last.z, sp, ap) || ap; mk('survey', dst, { wps: st.map((S) => ({ x: S.x, z: S.z, name: S.name })), via: last }); } }
+    { const c = by(0.5, 1.3); if (c.length >= 3) { const sh = c.slice().sort(() => rnd() - 0.5), st = [sh[0].a, sh[1].a]; mk('nightmail', sh[2].a, { stops: st, sacks: 6 + Math.floor(rnd() * 10) }); } }
+    return out.sort((a, b) => a.dist - b.dist);
+  }
   // Beschreibung eines Angebots: warm, knapp, im Ton der Welt
   function offerText(o) {
     const d = o.dest.name, S = o.S;
@@ -712,6 +736,10 @@
       case 'woodpecker': return ['Every radio in the north taps at night.', 'Ten taps a second, from the steel wall they call the Pale Choir. Nobody has worked there in years. Land on the strip, step out (O), switch the transmitter off at the console, then fly to ' + d + '.'];
       case 'genpart': return ['A new magneto for Halloway Fair.', 'An old showman in ' + d + ' asked for it. He will never go back, he says. He just wants to know the lights are on. Land, step out (O), fit it.'];
       case 'bury': return ['A trench line has surfaced near ' + S.name + '.', 'From a war nobody won. Bomb it back into the ground, then land at ' + d + '.'];
+      case 'charter': return ['A private charter: ' + o.guest + '.', 'Set down at ' + o.stops[0].name + ' on the way (touch the runway, no need to stop), then on to ' + d + '. They pay well and ask nothing.'];
+      case 'longhaul': return ['The long haul: ' + o.load + ' for ' + d + '.', 'Further than anyone on the runway will send you. Take the time, mind the fuel, bring it all the way.'];
+      case 'survey': return ['Survey flight: ' + o.wps.map((w) => w.name).join(', ') + '.', 'The map office wants new photographs of the far places. Fly past each one low, then land at ' + d + '.'];
+      case 'nightmail': return ['The night mail round: ' + o.sacks + ' sacks.', 'Touch down at ' + o.stops.map((a) => a.name).join(' and ') + ', then end the round at ' + d + '. The old route, flown the old way.'];
     }
     return [MV[o.v].name, ''];
   }
@@ -742,7 +770,8 @@
       mission.site = siteModel(f.x, f.z, 'camp');
       if (mv.kind === 'rescue') mission.pick = { x: f.x, z: f.z, done: false };
     }
-    if (mv.kind === 'patrol') mission.wps = o.wps.map((w) => ({ x: w.x, z: w.z, name: w.name, done: false, g: siteModel(w.x, w.z, 'beacon') }));
+    if (mv.kind === 'patrol') mission.wps = o.wps.map((w) => ({ x: w.x, z: w.z, name: w.name, done: false, g: o.v === 'survey' ? null : siteModel(w.x, w.z, 'beacon') }));
+    if (o.stops) mission.stops = o.stops.map((a) => ({ ap: a, done: false }));
     if (mv.kind === 'hunt') mission.prey = o.prey;
     if (mv.kind === 'visit') mission.visit = { S: o.site, act: mv.act, done: false };
     if (mv.kind === 'strike') {
@@ -771,7 +800,8 @@
     const m = mission, P2 = (x, z, h) => new THREE.Vector3(x, h === undefined ? World.heightAt(x, z) + 20 : h, z);
     if (targetsLeft() > 0) { let b = null, bd = 1e9; for (const t of m.targets) if (t.alive) { const d = t.pos.distanceTo(P.pos); if (d < bd) { bd = d; b = t; } } return { pos: b.pos, label: 'TARGET', hint: 'destroy the positions' }; }
     if (m.prey && !m.prey.gone) return { pos: P2(m.prey.x, m.prey.z, m.prey.h + 20), label: m.prey.name.toUpperCase(), hint: 'destroy the false airfield' };
-    if (m.wps) { const w = m.wps.find((q) => !q.done); if (w) return { pos: P2(w.x, w.z), label: 'BEACON ' + w.name.toUpperCase(), hint: 'fly past the beacon (' + m.wps.filter((q) => q.done).length + '/3)' }; }
+    if (m.wps) { const w = m.wps.find((q) => !q.done); if (w) return m.type === 'survey' ? { pos: P2(w.x, w.z), label: 'PHOTOGRAPH ' + w.name.toUpperCase(), hint: 'fly past ' + w.name + ' (' + m.wps.filter((q) => q.done).length + '/' + m.wps.length + ')' } : { pos: P2(w.x, w.z), label: 'BEACON ' + w.name.toUpperCase(), hint: 'fly past the beacon (' + m.wps.filter((q) => q.done).length + '/3)' }; }
+    if (m.stops) { const q = m.stops.find((t) => !t.done); if (q) return { pos: P2(q.ap.x, q.ap.z, (q.ap.h || 0) + 20), label: q.ap.name.toUpperCase(), hint: 'touch down at ' + q.ap.name }; }
     if (m.search && !m.search.found) return { pos: P2(m.search.cx, m.search.cz), label: 'SEARCH AREA', hint: 'search low and slow', area: m.search };
     if (m.pick && !m.pick.done) return { pos: P2(m.pick.x, m.pick.z), label: 'SURVIVORS', hint: 'land beside them' };
     if (m.search && m.search.found && m.cat === 'small' && !m.kit) return { pos: P2(m.search.x, m.search.z), label: 'SURVIVORS', hint: 'drop the survival kit (B)', drop: true };
@@ -819,7 +849,9 @@
     if (flareFx) { flareFx.t += dt; flareFx.s.position.y += dt * 40 * Math.max(0, 1 - flareFx.t / 4); flareFx.s.material.opacity = Math.max(0, 1 - Math.max(0, flareFx.t - 5) / 4); if (flareFx.t > 9) { mGroup.remove(flareFx.s); flareFx = null; } }
     if (!mission || mode !== 'flying') return;
     const m = mission, px = P.pos.x, pz = P.pos.z, agl = P.pos.y - World.surfaceAt(px, pz);
-    if (m.wps) for (const w of m.wps) if (!w.done && Math.hypot(w.x - px, w.z - pz) < 700) {
+    if (m.stops) { const q = m.stops.find((t) => !t.done); if (q && P.onGround && Math.hypot(q.ap.x - px, q.ap.z - pz) < (q.ap.len || 1000) / 2 + 250) { q.done = true; Snd.coin(); const nx = m.stops.find((t) => !t.done); say('Touched down at ' + q.ap.name + '. ' + (m.type === 'nightmail' ? 'Two sacks off, one on. ' : 'A handshake through the window. ') + (nx ? 'Next: ' + nx.ap.name + '.' : 'On to ' + m.dest.name + '.'), 'LOGBOOK', 5); } }
+    if (m.wps && m.type === 'survey') for (const w of m.wps) if (!w.done && Math.hypot(w.x - px, w.z - pz) < 900) { w.done = true; Snd.click(); const n = m.wps.filter((q) => q.done).length; say('Shutter. ' + w.name + ' on film' + (n < m.wps.length ? '. ' + (m.wps.length - n) + ' to go.' : '. That is the whole roll. Land at ' + m.dest.name + '.'), 'CAMERA', 4); }
+    if (m.wps && m.type !== 'survey') for (const w of m.wps) if (!w.done && Math.hypot(w.x - px, w.z - pz) < 700) {
       w.done = true; const n = m.wps.filter((q) => q.done).length;
       say(n < 3 ? 'Beacon at ' + w.name + ': ' + ['burning steady.', 'burning. Someone has stacked fresh wood beside it.', 'low, but alive. They will feed it tonight.'][n % 3] : 'All three beacons burning. That is three more nights of finding the way home. Land at ' + m.dest.name + '.', 'RADIO', 6);
     }
@@ -913,6 +945,7 @@
   function thanks(m) { return pickOne(THANKS[m.type] || ['Thank you.']); }
   /* ================= Menü ================= */
   let menuTab = 'jobs', menuAp = null, menuNote = '';
+  let menuHJ = false;
   function openMenu(ap, note) { menuAp = ap; menuNote = note || ''; $('menu').classList.remove('hidden'); renderMenu(); }
   function closeMenu() { $('menu').classList.add('hidden'); $('menu').classList.remove('hv'); document.body.classList.remove('hv'); }
 
@@ -1123,14 +1156,15 @@
       '</span></div></div>';
     if (menuNote) h += '<div class="card sel"><div>' + menuNote + '</div></div>';
     const tb = (id, n) => '<button data-a="tab" data-v="' + id + '" class="' + (menuTab === id ? 'on' : '') + '">' + n + '</button>';
-    h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button> <button data-a="devall" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: GIVE ALL</button></div><div class="tabs">' + tb('jobs', 'CONTRACTS') + tb('hangar', 'HANGAR') + tb('shop', 'SHOP') + tb('inv', 'INVENTORY') + '<button data-a="go">TAKE OFF ▶</button></div>';
+    h += '<div style="text-align:right;margin-bottom:6px"><button data-a="dev" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: +500 COINS</button> <button data-a="devall" style="font-size:11px;padding:3px 10px;opacity:.6">DEV: GIVE ALL</button></div><div class="tabs">' + tb('jobs', 'CONTRACTS') + tb('hangar', 'HANGAR') + tb('shop', 'SHOP') + tb('inv', 'INVENTORY') + '' + (!foot.menu && apCtx(ap) && !ap.mimic ? '<button data-a="stepout">STEP OUT</button>' : '') + '<button data-a="go">' + (foot.menu ? '◀ BACK' : 'TAKE OFF ▶') + '</button></div>';
     if (menuTab === 'jobs') {
       if (mission) {
         const mv = mission.mv, tx = offerText(mission.o), ob = objective();
         h += '<div class="card sel mcard" style="--mc:' + mv.col + '"><div><em class="mtag">' + mv.tag + '</em><h3>' + mv.name + ' → ' + mission.dest.name + '</h3><small>' + tx[0] + ' ' + tx[1] + '<br>Next: ' + ob.hint + (mission.total ? ' · targets left: ' + targetsLeft() + '/' + mission.total : '') + '</small></div><button data-a="abort">ABANDON</button></div>';
       } else {
-        const offers = makeOffers(ap, P.key);
-        if (!offers.length) h += '<div class="card"><div>No contracts for this aircraft. Weapons can be fitted in the shop.</div></div>';
+        const offers = menuHJ ? hangarOffers(ap, P.key) : makeOffers(ap, P.key);
+        if (menuHJ) h += '<div class="hint2">Pinned to the cork board in the hangar. Longer flights, stops on the way, better pay.</div>';
+        if (!offers.length) h += '<div class="card"><div>' + (menuHJ ? 'The board is empty today.' : 'No contracts for this aircraft. Weapons can be fitted in the shop.') + '</div></div>';
         const free = freeSlots(P.key);
         offers.forEach((o, i) => {
           const mv = MV[o.v], need = CARGO_NEED[o.cat], bad = free < need, tx = offerText(o);
@@ -1194,7 +1228,8 @@
       menuNote = 'DEV: every aircraft, all equipment and every upgrade at max level.'; renderMenu();
     }
     else if (a === 'abort') { clearMission(); menuNote = 'Contract abandoned.'; renderMenu(); }
-    else if (a === 'take') { if (freeSlots(P.key) < CARGO_NEED[makeOffers(menuAp, P.key)[+v].cat]) { menuNote = 'Not enough free inventory slots.'; renderMenu(); return; } const o = makeOffers(menuAp, P.key)[+v]; startMission(o, menuAp); closeMenu(); undock(); }
+    else if (a === 'stepout') { const A = apCtx(menuAp); closeMenu(); undock(); if (A) enterFoot(A); }
+    else if (a === 'take') { const offs = menuHJ ? hangarOffers(menuAp, P.key) : makeOffers(menuAp, P.key); if (freeSlots(P.key) < CARGO_NEED[offs[+v].cat]) { menuNote = 'Not enough free inventory slots.'; renderMenu(); return; } const o = offs[+v]; startMission(o, menuAp); closeMenu(); undock(); }
     else if (a === 'buy') { const p = PLANES[v]; if (save.coins >= p.price) { save.coins -= p.price; save.owned[v] = true; persist(); Snd.coin(); hvKey = v; menuNote = p.name + ' purchased. Use SELECT to fly it.'; updateCoins(); renderMenu(); } }
     else if (a === 'pick') { const keepPos = P.pos.clone(), yaw = P.yaw; setPlane(v); hvKey = v; P.vel.set(0, 0, 0); P.pos.copy(keepPos); P.pos.y = menuAp.h + model.gearY; P.yaw = yaw; applyPlane(); camQuat.copy(P.quat); menuNote = ''; renderMenu(); }
     else if (a === 'gtoggle') { save.gearOff[v] = !save.gearOff[v]; persist(); menuNote = GEAR[v].name + (save.gearOff[v] ? ' switched off.' : ' switched on.'); renderMenu(); }
@@ -1203,12 +1238,17 @@
     else if (a === 'drop') { const inv = invOf(P.key); if (inv[v]) { inv[v]--; if (!inv[v]) delete inv[v]; persist(); renderMenu(); } }
   });
   function undock() {
+    foot.menu = false; menuHJ = false;
     mode = 'flying'; dockLock = true; P.vel.set(0, 0, 0); P.onGround = true; look.y = 0; look.p = 0; lookBlock = performance.now() + 300; lockPtr();
     $('fade').style.opacity = 0;
   }
   function dock(ap) {
+    const note = dockCore(ap); menuTab = 'jobs'; menuHJ = false; mode = 'docked'; unlockPtr();
+    openMenu(ap, note + (apCtx(ap) && !ap.mimic && Math.random() < 0.5 ? (note ? '<br>' : '') + '<i style="opacity:.7">Taxi into the hangar and park there for the long contracts on the board.</i>' : ''));
+  }
+  function dockCore(ap) {
     setCloak(false); if (mode === 'flying') gunnerSay('land', 0.5);
-    mode = 'docked'; unlockPtr(); P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); lastDock = ap; refill(); clearFlak(); P.hp = P.maxHp; save.hp[P.key] = P.hp; persist();
+    P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); lastDock = ap; refill(); clearFlak(); P.hp = P.maxHp; save.hp[P.key] = P.hp; persist();
     cr.active = false; cr.cool = 320 + Math.random() * 200; cr.mesh.visible = false; clearEvents();
     let note = '';
     if (mission && mission.dest.id === ap.id) {
@@ -1219,9 +1259,8 @@
         clearMission();
       }
     } else if (mission) note = 'The contract leads to ' + mission.dest.name + '.';
-    menuTab = 'jobs';
     if (Math.random() < 0.75) note += (note ? '<br>' : '') + '<i style="opacity:.75">' + bagPick('dock', LINES.dock) + '</i>';
-    openMenu(ap, note);
+    return note;
   }
   function updateCoins() { $('coins').textContent = save.coins; }
 
@@ -2305,7 +2344,7 @@
     for (const p of World.POI) { if (p.kind === 'buoy' || p.kind === 'berg' || p.kind === 'raft' || !save.disc[p.id]) continue; const [x, y] = tf(p.x, p.z); c.fillStyle = p.kind === 'ghost' ? '#9fe8d8' : p.kind === 'shelf' ? '#d8ecf8' : '#b08a70'; c.fillRect(x - 2, y - 2, 4, 4); }
     // Flughäfen mit Namen
     for (const ap of World.AIRPORTS) {
-      if (ap.gone) continue;
+      if (ap.gone || ap.own) continue;
       const [x, y] = tf(ap.x, ap.z), sz = { strip: 3, small: 4, medium: 5, large: 7 }[ap.size] || 5, dest = mission && mission.dest.id === ap.id;
       c.fillStyle = dest ? GREEN : ap.size === 'strip' ? '#aebdca' : '#e4eef6';
       c.save(); c.translate(x, y); c.rotate(-ap.ang); c.fillRect(-sz, -1.2, sz * 2, 2.4); c.restore(); c.fillRect(x - 2.5, y - 2.5, 5, 5);
@@ -2320,6 +2359,7 @@
     spot(World.LIGHTHOUSE.x, World.LIGHTHOUSE.z, '#ffe9a8', 'LIGHTHOUSE', 3, true);
     spot(World.MEGA.x, World.MEGA.z, '#ff5a3a', '???', 5);
     for (const S of World.SITES) spot(S.x, S.z, '#3aa0ff', S.name.toUpperCase(), 5, S.x > World.BORDER * 0.6);   // neue Orte: blauer Punkt
+    { const H = World.AIRPORTS.find((a) => a.own); if (H) spot(H.x, H.z, '#3aa0ff', 'LANTERN FIELD (HOME)', 6); }
     drawRoute(c, tf, s, true);
     c.save(); { const [x, y] = tf(P.pos.x, P.pos.z); c.translate(x, y); c.rotate(-P.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); } c.restore();
   }
@@ -2375,6 +2415,8 @@
     const x = (e.clientX - r.left) / r.width * 2 * R - R, z = (e.clientY - r.top) / r.height * 2 * R - R;
     const site = World.siteNear(x, z, 2200);
     $('fullmapWrap').classList.add('hidden'); lookBlock = performance.now() + 300; lockPtr();
+    const own = World.AIRPORTS.find((a) => a.own);
+    if (own && Math.hypot(own.x - x, own.z - z) < 2500 && (!site || Math.hypot(own.x - x, own.z - z) < Math.hypot(site.x - x, site.z - z))) { $('fullmapWrap').classList.add('hidden'); landAtHome(own); return; }
     if (site) { landAtSite(site); return; }
     const B = World.BORDER - 3000, tx = Math.max(-B, Math.min(B, x)), tz = Math.max(-B, Math.min(B, z));
     if (foot.on) { foot.on = false; Snd.hum(false); } if (walk.on) exitWalk(true);
@@ -2523,8 +2565,10 @@
   }
 
   /* ================= Absturz ================= */
+  let lastCrashWhy = '';
   function crash(reason) {
     if (mode === 'dead') return;
+    lastCrashWhy = reason;
     mode = 'dead'; unlockPtr();
     explode(P.pos.clone(), 70, true, undefined, true);   // Ton kommt allein von crashBig, sonst stapeln sich zwei Knalle
     model.group.visible = false;
@@ -2608,7 +2652,7 @@
         P.onGround = true;
       }
     } else { P.onGround = false; P.airTime += dt; }
-    if (P.onGround && inPad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05 && nearAp && nearAp.ap) dock(nearAp.ap);
+    if (P.onGround && inPad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05 && nearAp && nearAp.ap) tryDock(nearAp.ap);
     gpws = false;
     if (!P.onGround && !eat) checkMimic();
     if (P.flareCd > 0) P.flareCd -= dt;
@@ -2659,7 +2703,7 @@
         P.onGround = true;
       }
     } else { P.onGround = false; P.airTime += dt; }
-    if (P.onGround && pi.pad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05 && pi.ap) dock(pi.ap);
+    if (P.onGround && pi.pad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05 && pi.ap) tryDock(pi.ap);
     gpws = false;
     if (!P.onGround && !eat) checkMimic();
     if (P.flareCd > 0) P.flareCd -= dt;
@@ -2741,7 +2785,7 @@
     } else P.onGround = false;
 
     // Andocken
-    if (P.onGround && inPad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05 && nearAp && nearAp.ap) dock(nearAp.ap);
+    if (P.onGround && inPad && !dockLock && !walk.on && P.speed < 2.2 && P.throttle < 0.05 && nearAp && nearAp.ap) tryDock(nearAp.ap);
 
     if (!P.onGround && !eat) checkMimic();
     // Bodenwarnung
@@ -3012,32 +3056,101 @@
     genpart: 'The new magneto fits. One pull, and the generator catches. Halloway Fair lights up in the middle of nowhere, and the wheel begins to turn. Land at %.'
   };
   const footLight = new THREE.PointLight(0xffc890, 0, 22, 1.1); scene.add(footLight);
-  const canStepOut = () => mode === 'flying' && !walk.on && !foot.on && !eat && P.onGround && P.speed < 1.5 && !!World.siteNear(P.pos.x, P.pos.z, 1200);
-  function enterFoot() {
+  /* ----- Flughafen zu Fuß: Pistenkoordinaten, Hindernisse, Halle ----- */
+  const apL = (ap, x, z) => { const dx = x - ap.x, dz = z - ap.z, c = Math.cos(ap.ang), s = Math.sin(ap.ang); return [dx * c - dz * s, dx * s + dz * c]; };
+  const apW = (ap, lx, lz) => { const c = Math.cos(ap.ang), s = Math.sin(ap.ang); return [ap.x + lx * c + lz * s, ap.z - lx * s + lz * c]; };
+  function apCtx(ap) { const g = ap && !ap.gone && World.airportGroup(ap.id); return g && g.userData.hangar ? { ap, g, hg: g.userData.hangar, sol: g.userData.solids } : null; }
+  function apSolid(A, x, z) { const [lx, lz] = apL(A.ap, x, z); for (const r of A.sol) if (lx > r[0] - 0.25 && lx < r[1] + 0.25 && lz > r[2] - 0.25 && lz < r[3] + 0.25) return true; return false; }
+  function inHangar(A, x, z, m) { const [lx, lz] = apL(A.ap, x, z), r = A.hg.inside; m = m || 0; return lx > r[0] - m && lx < r[1] + m && lz > r[2] - m && lz < r[3] + m; }
+  const airCtxHere = () => { const n = World.nearestAirport(P.pos.x, P.pos.z, 900); return n && !n.ap.mimic && n.d < (n.ap.fo || 1200) ? apCtx(n.ap) : null; };
+  function planeDims() {   // Spannweite, Länge, Höhe des aktuellen Modells (ohne Drehung gemessen)
+    if (model.dims) return model.dims;
+    const q = model.group.quaternion.clone(), p = model.group.position.clone(); model.group.quaternion.identity(); model.group.position.set(0, 0, 0); model.group.updateMatrixWorld(true);
+    const b = new THREE.Box3(); model.group.traverse((o) => { if (o.isMesh && o.visible && o.geometry && !o.userData.inner) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+    model.group.quaternion.copy(q); model.group.position.copy(p); model.group.updateMatrixWorld(true);
+    const sz = b.getSize(new THREE.Vector3()); return (model.dims = { span: sz.x, len: sz.z, h: b.max.y - b.min.y });
+  }
+  // Das Flugzeug am Boden gegen die Halle: nur durchs Tor, nur wenn es passt, Nase vor der Rückwand
+  const hcPrev = new THREE.Vector3(); let hcMsg = 0;
+  function hangarBad(A, x, z, D) {
+    const hg = A.hg, S = hg.S, [a, b] = apL(A.ap, x, z), lx = a - hg.x, lz = b - hg.z, hw = S.w / 2 + 0.4, hd = S.d / 2, r = D.span / 2;
+    if (lz < -hd - Math.min(6, D.len / 2) || lz > hd + D.len / 2 + 0.5 || Math.abs(lx) > hw + r) return '';
+    if (D.span > S.doorW - 0.4) return 'wide'; if (D.h > hg.doorH - 0.3) return 'tall';
+    if (Math.abs(lx) + r > S.doorW / 2 + 0.2) return 'wall';
+    if (lz > hd - 0.8 - D.len / 2) return 'wall';
+    return '';
+  }
+  function hangarCollide() {
+    if (!P.onGround || walk.on) { hcPrev.copy(P.pos); return; }
+    const A = airCtxHere(); if (!A) { hcPrev.copy(P.pos); return; }
+    const D = planeDims(), bad = hangarBad(A, P.pos.x, P.pos.z, D);
+    if (bad && !hangarBad(A, hcPrev.x, hcPrev.z, D)) {
+      P.pos.x = hcPrev.x; P.pos.z = hcPrev.z; P.vel.x = 0; P.vel.z = 0; P.speed = 0;
+      if (performance.now() > hcMsg) { hcMsg = performance.now() + 4000; Snd.knock(); say(bad === 'wide' ? 'The ' + spec().name + ' is too wide for this hangar door.' : bad === 'tall' ? 'The ' + spec().name + ' is too tall for this hangar door.' : 'Easy. That is the hangar wall.', 'SYSTEM', 2.5); }
+    }
+    hcPrev.copy(P.pos);
+  }
+  // Hallenlampen: nachts warme Höfe, tagsüber nur noch kleine Punkte
+  let hgT = 0;
+  function hangarGlow(dk) {
+    if ((hgT = (hgT + 1) % 15) !== 0) return;
+    for (const ap of World.airportsNear(P.pos.x, P.pos.z, 5000)) { const g = !ap.sea && World.airportGroup(ap.id); if (!g || !g.userData.hglows) continue;
+      if (g.userData.gk !== undefined && Math.abs(g.userData.gk - dk) < 0.02) continue; g.userData.gk = dk;
+      for (const s of g.userData.hglows) { const z = s.userData.sz || 4; s.scale.setScalar(z * (1 - dk * 0.6)); s.material.opacity = 1 - dk * 0.7; } }
+  }
+  function tryDock(ap) {
+    const A = apCtx(ap);
+    if (A && !ap.mimic && inHangar(A, P.pos.x, P.pos.z, 0)) { parkInHangar(A); return; }
+    dock(ap);
+  }
+  // Abgestellt in der Halle: auftanken, reparieren, Auftrag abschließen, aussteigen
+  function parkInHangar(A) {
+    const note = dockCore(A.ap).replace(/<br>/g, ' ').replace(/<[^>]+>/g, '');
+    P.throttle = 0; P.speed = 0; P.vel.set(0, 0, 0); dockLock = true;
+    enterFoot(A, true);
+    say((note ? note + ' ' : '') + (A.ap.own ? 'Home. The engine ticks as it cools.' : 'Engine off. The hangar smells of oil and cold coffee. The board with the long contracts is by the office.'), 'LOGBOOK', note ? 8 : 4);
+  }
+  const canStepOut = () => mode === 'flying' && !walk.on && !foot.on && !eat && P.onGround && P.speed < 1.5 && (!!World.siteNear(P.pos.x, P.pos.z, 1200) || !!airCtxHere());
+  function enterFoot(A, quiet) {
     if (cn.active) { say('Not now. The radio is still playing.', 'SYSTEM', 3); return; }
-    const S = World.siteNear(P.pos.x, P.pos.z, 1200); if (!S) return;
+    if (A && A.ap) { enterFootAp(A, quiet); return; }
+    const S = World.siteNear(P.pos.x, P.pos.z, 1200); if (!S) { const B = airCtxHere(); if (B) enterFootAp(B, quiet); return; }
     const sz = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
     foot.pr = Math.max(4, Math.min(32, Math.max(sz.x, sz.z) * 0.5));
     const off = 3 + foot.pr * 0.15;
     foot.x = P.pos.x - Math.cos(P.yaw) * off; foot.z = P.pos.z + Math.sin(P.yaw) * off;
     for (let k = 0; k < 12 && World.siteSolid(S, foot.x, foot.z); k++) { foot.x -= Math.cos(P.yaw) * 2; foot.z += Math.sin(P.yaw) * 2; }
     foot.y = World.meshHeight(foot.x, foot.z);
-    const [cx, cz] = World.siteWorld(S, 0, 180);
+    foot.A = null; const [cx, cz] = World.siteWorld(S, 0, 180);
     foot.yaw = Math.atan2(-(cx - foot.x), -(cz - foot.z)); foot.pitch = 0; foot.ox = P.pos.x; foot.oz = P.pos.z; foot.S = S; foot.on = true; foot.near = null;
     P.throttle = 0; cockpit = false; laser.act = false;
     say('You climb down into the snow. It is very quiet out here.', 'SYSTEM', 3);
   }
+  function enterFootAp(A, quiet) {
+    const sz = planeDims(); foot.pr = Math.max(4, Math.min(32, Math.max(sz.span, sz.len) * 0.5));
+    const off = 2 + Math.min(sz.span * 0.5, 14);
+    foot.x = P.pos.x - Math.cos(P.yaw) * off; foot.z = P.pos.z + Math.sin(P.yaw) * off;
+    for (let k = 0; k < 16 && apSolid(A, foot.x, foot.z); k++) { foot.x += Math.sin(P.yaw) * 1.5; foot.z += Math.cos(P.yaw) * 1.5; }
+    foot.A = A; foot.S = null; foot.y = footY(); foot.on = true; foot.near = null; foot.pitch = -0.05; foot.ox = P.pos.x; foot.oz = P.pos.z;
+    foot.yaw = Math.atan2(-(P.pos.x - foot.x), -(P.pos.z - foot.z));
+    P.throttle = 0; cockpit = false; laser.act = false;
+    if (!quiet) say(inHangar(A, foot.x, foot.z, 0) ? 'You climb down onto the hangar floor.' : 'You climb down onto the apron. The wind smells of fuel and snow.', 'SYSTEM', 3);
+  }
+  function footY() { const A = foot.A; let y = World.meshHeight(foot.x, foot.z); if (A && inHangar(A, foot.x, foot.z, 0.5)) y = Math.max(y, A.ap.h + 0.12); else if (A) y = Math.max(y, A.ap.h + 0.2); return y; }
   function exitFoot() {
     foot.on = false; foot.near = null; foot.room = null; Snd.hum(false); dockLock = true; look.y = 0; look.p = 0; footLight.intensity = 0; flakes.visible = true;
     say('You climb back aboard and pull the door shut.', 'SYSTEM', 2.5);
   }
   function footKey() {
+    if (foot.drive) { say('Climb out of the snowcat first (E).', 'SYSTEM', 2); return; }
     if (foot.on) { if (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < foot.pr + 6) exitFoot(); else say('Walk back to the aircraft first.', 'SYSTEM', 2); }
     else if (canStepOut()) enterFoot();
-    else if (mode === 'flying' && World.siteNear(P.pos.x, P.pos.z, 1200)) say(P.onGround ? 'Stop the aircraft first.' : 'Land first. There is a strip beside it.', 'SYSTEM', 2);
+    else if (mode === 'flying' && (World.siteNear(P.pos.x, P.pos.z, 1200) || airCtxHere())) say(P.onGround ? 'Stop the aircraft first.' : 'Land first. There is a strip beside it.', 'SYSTEM', 2);
   }
   function updateFoot(dt) {
-    if (!foot.on) return;
+    if (!foot.on || foot.menu) return;
+    if (foot.drive && (mode !== 'flying' || !P.onGround)) { foot.drive = false; Snd.diesel(false); }
+    if (foot.drive) { updateCat(dt); return; }
     if (mode !== 'flying' || !P.onGround) { foot.on = false; foot.near = null; foot.room = null; Snd.hum(false); footLight.intensity = 0; flakes.visible = true; return; }
     const run = keys.ShiftLeft || keys.ShiftRight, sp = run ? 6 : 3;
     const fIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), sIn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
@@ -3049,12 +3162,15 @@
         const nx = foot.x + ax, nz = foot.z + az;
         if (Math.hypot(nx - foot.ox, nz - foot.oz) > 560) continue;
         if (foot.S && World.siteSolid(foot.S, nx, nz)) continue;
+        if (foot.A && apSolid(foot.A, nx, nz)) continue;
+        if (foot.A) { const ox = foot.x, oz = foot.z; foot.x = nx; foot.z = nz; const ny = footY(); if (ny - foot.y > Math.hypot(ax, az) * 1.4 + 0.15) { foot.x = ox; foot.z = oz; continue; } foot.y = ny; foot.bob += sp * dt * 2.4; break; }
         const ny = World.meshHeight(nx, nz); if (ny - foot.y > Math.hypot(ax, az) * 1.4 + 0.02) continue;
         foot.x = nx; foot.z = nz; foot.y = ny; foot.bob += sp * dt * 2.4; break;
       }
       foot.step -= sp * dt; if (foot.step <= 0) { foot.step = run ? 1.7 : 1.3; Snd.step(); }
     }
     foot.near = null; const S = foot.S;
+    if (foot.A) { updateFootAp(dt); return; }
     if (S) { let bd = 2.6; for (const q of SITE_SPOTS[S.kind] || []) { const [wx, wz] = World.siteWorld(S, q.x, q.z), d = Math.hypot(wx - foot.x, wz - foot.z); if (d < bd) { bd = d; foot.near = q; } } }
     if (S && S.kind === 'radar' && Math.hypot(foot.x - S.x, foot.z - S.z) < 900) { foot.tap = (foot.tap || 0) - dt; if (foot.tap <= 0) { foot.tn = ((foot.tn || 0) + 1) % 14; foot.tap = foot.tn < 10 ? 0.1 : 1.2; if (foot.tn < 10) Snd.click(); } }
     Snd.hum(!!S && S.kind === 'fair' && !!S.fx.lit && Math.hypot(foot.x - S.x, foot.z - S.z) < 450);
@@ -3062,7 +3178,195 @@
     if (rm) { footLight.position.set(rm.x, rm.y, rm.z); footLight.color.setHex(rm.R.col); footLight.intensity = 9 * rm.R.k * (S.kind === 'chapel' && !S.fx.lit ? 0.6 : 1); } else footLight.intensity = 0;
     flakes.visible = !rm;
   }
+  function updateFootAp(dt) {
+    const A = foot.A, hg = A.hg, [lx, lz] = apL(A.ap, foot.x, foot.z);
+    let bd = 2.4; for (const q of hg.spots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; foot.near = q; } }
+    if (A.ap.own) homeFootTick(dt, lx, lz);
+    const ins = inHangar(A, foot.x, foot.z, 0.3); foot.room = ins ? A : null;
+    if (ins) { const own = A.ap.own, [wx, wz] = apW(A.ap, hg.x + (own ? -8 : 0), hg.z + (own ? 7 : 0)); footLight.position.set(wx, A.ap.h + (own ? 3.4 : hg.S.hW - 1.5), wz); footLight.color.setHex(own ? 0xffc27a : 0xffd49a); footLight.distance = own ? 30 : Math.max(hg.S.w, hg.S.d) * 1.1; footLight.intensity = own ? 8 : 5.5; }
+    else { footLight.intensity = 0; footLight.distance = 22; }
+    flakes.visible = !ins;
+  }
+  const HG_TXT = {
+    kettle: ['The kettle takes its time. You warm your hands on the mug and watch the snow drift past the door.', 'Coffee, black, in a mug that says WORLD\'S OKAYEST PILOT. Someone left it for whoever came next.', 'Tea, strong. The little window above the sink is all frost ferns.'],
+    radio: ['Dance music from the forties, very faint, from somewhere south. You leave it on low.', 'A weather report for the coast: snow, then more snow, then a word the announcer does not finish.', 'A man reading out names and runway numbers, slowly, like a prayer. Then static.', 'Only static, and under it something like a choir. You turn the dial back.'],
+    bed: ['You lie down for a minute and listen to the stove tick. The roof creaks under the snow. It is a good sound.', 'Ten minutes with your boots on. You dream of a sun that is a little too close.']
+  };
+  function footActAp(q) {
+    const A = foot.A, ap = A.ap;
+    if (q.id === 'board' || q.id === 'desk') { Snd.click(); foot.menu = true; menuTab = 'jobs'; menuHJ = q.id === 'board'; mode = 'docked'; unlockPtr(); lastDock = ap; openMenu(ap, q.id === 'board' ? '' : '<i style="opacity:.75">The dispatch desk. Repairs, the shop and the hangar list are all here.</i>'); return; }
+    if (homeAct(q)) return;
+    const t = HG_TXT[q.id]; if (!t) return;
+    if (q.id === 'radio') Snd.click(); else if (q.id === 'kettle') Snd.ping();
+    say(t[foot.cyc++ % t.length], 'HANGAR', 6);
+  }
+  /* ================= Lantern Field: die eigene Piste, die eigene Halle ================= */
+  const home = { ap: null, g: null, field: null, depth: null, berm: null, NX: 0, NZ: 6, cat: null, c: null, decorG: null, items: {}, spots: [], dirty: true, meshT: 0, saveT: 0, avgT: 0, prev: null, spray: null, sp: [], warnT: 0 };
+  const HOME_POS = { rug: [-8.5, 7.0, 0], sofa: [-8.5, 8.8, 0], stove: [-5.3, 10.6, 0], lights: [0, 0, 0], wall: [-8.5, 12.72, 0], plant: [-15.8, 6.4, 0], shelf: [-5.4, 12.6, 0], pet: [-6.6, 8.4, 0], flag: [0, 3, 0], jukebox: [0.2, 12.0, 0], paint: null };
+  const HOME_SPOT = { rug: [-10.4, 5.8], sofa: [-6.9, 7.4], stove: [-4.3, 9.4], lights: [-16.2, -7], wall: [-8.5, 11.4], plant: [-14.4, 5.4], shelf: [-5.8, 11.7], pet: [-5.6, 7.6], flag: [0, 1.4], jukebox: [0.2, 10.7], paint: [-16.2, -1] };
+  function homeSave() {
+    if (!save.home) save.home = { decor: {}, own: {}, snow: null, berm: null, t: Date.now(), cat: null, armed: 1, visits: 0 };
+    return save.home;
+  }
+  const homeAp = () => home.ap || (home.ap = World.AIRPORTS.find((a) => a.own) || null);
+  // Die veränderlichen Teile (Schnee, Raupe, Deko) hängen an der Flughafengruppe; wird sie neu gebaut, hängen wir sie neu an
+  function homeAttach() {
+    const ap = homeAp(); if (!ap) return null;
+    const g = World.airportGroup(ap.id); if (!g || !g.userData.hangar) return null;
+    if (g.userData.homeOK) return g;
+    g.userData.homeOK = true; home.g = g; const inner = g.children[0], hg = g.userData.hangar, H = homeSave();
+    home.NX = Math.round(ap.len / 5);
+    if (!home.depth) {
+      home.depth = new Float32Array(home.NX * home.NZ); home.berm = [new Float32Array(home.NX), new Float32Array(home.NX)];
+      if (H.snow && H.snow.length === home.depth.length) { home.depth.set(H.snow); if (H.berm) { home.berm[0].set(H.berm[0]); home.berm[1].set(H.berm[1]); } }
+      else for (let i = 0; i < home.depth.length; i++) home.depth[i] = 0.62 + 0.25 * Math.sin(i * 0.37) * Math.sin(i * 0.11);
+      const hrs = Math.max(0, (Date.now() - (H.t || Date.now())) / 3.6e6); if (hrs > 0.02) homeSnow(Math.min(hrs, 3) * 2400 * 0.35);   // Neuschnee seit dem letzten Besuch: etwa ein Drittel Meter pro Stunde
+      H.t = Date.now();
+    }
+    home.field = Hangars.snowField(ap.len, ap.wid, home.NX, home.NZ); home.field.mesh.position.y = 0.2; inner.add(home.field.mesh); home.dirty = true;
+    home.cat = Hangars.snowcat(); inner.add(home.cat);
+    if (!home.c) { const cs = H.cat; home.c = cs ? { x: cs[0], z: cs[1], yaw: cs[2], v: 0 } : { x: hg.x - hg.S.w / 2 - hg.S.doorW / 2 - 4.5, z: hg.z - hg.S.d / 2 + 2, yaw: 0, v: 0 }; }
+    // Schneegischt hinter dem Räumschild
+    const pg = new THREE.BufferGeometry(), pn = 90; pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pn * 3).fill(-999), 3));
+    home.spray = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xf4f8fc, size: 0.45, map: (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const g = cv.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.6, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(cv); })(), transparent: true, opacity: 0.95, depthWrite: false })); home.spray.frustumCulled = false; inner.add(home.spray);
+    home.sp = []; for (let i = 0; i < pn; i++) home.sp.push({ x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, t: 0 });
+    home.decorG = new THREE.Group(); home.decorG.position.set(hg.x, 0, hg.z); inner.add(home.decorG); home.items = {};
+    for (const k in Hangars.DECOR) homeDecor(k);
+    home.spots = Object.keys(HOME_SPOT).map((k) => ({ slot: k, x: hg.x + HOME_SPOT[k][0], z: hg.z + HOME_SPOT[k][1], get label() { return homeLabel(k); } }));
+    homeCatPose(0);
+    return g;
+  }
+  function homeSnow(sec) {   // Schneefall: ungleichmäßig, Rand etwas mehr
+    if (!home.depth) return; const NX = home.NX, NZ = home.NZ, r = sec / 2400;
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, v = 0.75 + 0.35 * Math.sin(i * 0.23 + j) * Math.cos(i * 0.07) + (j === 0 || j === NZ - 1 ? 0.2 : 0); home.depth[k] = Math.min(1, home.depth[k] + r * v); }
+    home.dirty = true;
+  }
+  function homeCell(lx, lz) { const ap = home.ap; if (!home.depth || Math.abs(lx) >= ap.len / 2 || Math.abs(lz) >= ap.wid / 2) return -1; const i = Math.floor((lx + ap.len / 2) / ap.len * home.NX), j = Math.floor((lz + ap.wid / 2) / ap.wid * home.NZ); return j * home.NX + i; }
+  function homeDepthAt(x, z) { const ap = homeAp(); if (!ap || !home.depth) return 0; const [lx, lz] = apL(ap, x, z), k = homeCell(lx, lz); return k < 0 ? 0 : home.depth[k]; }
+  const decorOf = (slot) => { const H = homeSave(), D = Hangars.DECOR[slot], id = H.decor[slot]; return D.opts.find((o) => o[0] === id) || D.opts[0]; };
+  const decorOwned = (slot, o) => !o[2] || !!homeSave().own[slot + ':' + o[0]];
+  function homeDecor(slot, id) {
+    const g = home.g; if (!g) return; const hg = g.userData.hangar, o = id ? Hangars.DECOR[slot].opts.find((q) => q[0] === id) : decorOf(slot);
+    if (slot === 'paint') { const c = Hangars.PAINT[o[0]] || 0x9a7a58, m = Hangars.paintMat(); m.color.setHex(c); m.emissive.setHex(c).multiply(new THREE.Color(1, 0.82, 0.58)).multiplyScalar(0.16); return; }
+    if (home.items[slot]) { home.decorG.remove(home.items[slot]); home.items[slot].traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }
+    const b = Hangars.decorItem(slot, o[0], hg.S), p = HOME_POS[slot]; b.group.position.set(p[0], 0, p[1]); b.group.rotation.y = p[2]; home.decorG.add(b.group); home.items[slot] = b.group;
+    // Kollision der Deko: Rechtecke in Pistenkoordinaten in die Hindernisliste der Gruppe
+    g.userData.solids = (g.userData.solids || []).filter((r) => r.slot !== slot);
+    for (const r of b.solids) { const q = [r[0] + p[0] + hg.x, r[1] + p[0] + hg.x, r[2] + p[1] + hg.z, r[3] + p[1] + hg.z]; q.slot = slot; g.userData.solids.push(q); }
+    if (foot.A && foot.A.g === g) foot.A.sol = g.userData.solids;
+  }
+  function homeLabel(slot) {
+    const D = Hangars.DECOR[slot], o = (home.prev && home.prev.slot === slot ? D.opts.find((q) => q[0] === home.prev.id) : null) || decorOf(slot);
+    const own = decorOwned(slot, o);
+    return 'change the ' + D.label + ' (' + o[1] + (own ? '' : ' · ● ' + o[2] + ' · R: buy') + ')';
+  }
+  function homeCycle(slot) {
+    const D = Hangars.DECOR[slot], cur = home.prev && home.prev.slot === slot ? home.prev.id : decorOf(slot)[0];
+    const i = D.opts.findIndex((q) => q[0] === cur), nx = D.opts[(i + 1) % D.opts.length];
+    if (decorOwned(slot, nx)) { homeSave().decor[slot] = nx[0]; home.prev = null; persist(); homeDecor(slot); Snd.click(); }
+    else { home.prev = { slot, id: nx[0] }; homeDecor(slot, nx[0]); Snd.click(); }
+  }
+  function homeBuy() {
+    const pv = home.prev; if (!pv || !foot.A || !foot.A.ap.own) return;
+    const o = Hangars.DECOR[pv.slot].opts.find((q) => q[0] === pv.id); if (!o) return;
+    if (save.coins < o[2]) { say('Not enough coins for the ' + o[1] + '.', 'SYSTEM', 2.5); return; }
+    save.coins -= o[2]; const H = homeSave(); H.own[pv.slot + ':' + o[0]] = 1; H.decor[pv.slot] = o[0]; home.prev = null; persist(); updateCoins(); Snd.coin();
+    say(['It arrives on the next mail flight, wrapped in newspaper.', 'You carry it in yourself. It looks like it was always here.', 'A good choice. The hangar feels a little more like yours.'][Math.floor(Math.random() * 3)], 'HOME', 3.5);
+  }
+  function homeRevert() { if (!home.prev) return; const s = home.prev.slot; home.prev = null; homeDecor(s); }
+  // Schneeraupe: Lage, Schild, Rundumleuchte
+  function homeCatPose(dt) {
+    const c = home.c, cat = home.cat, ap = home.ap; if (!cat || !c) return;
+    const [wx, wz] = apW(ap, c.x, c.z), y = Math.max(0, World.meshHeight(wx, wz) - ap.h) + 0.2;
+    cat.position.set(c.x, y, c.z); cat.rotation.y = c.yaw;
+    const bl = cat.userData.blade; if (bl) bl.position.y += ((c.v > 0.3 ? 0.02 : 0.45) - bl.position.y) * Math.min(1, dt * 4);
+    const on = foot.drive && (T % 0.9) < 0.45; for (const q of cat.userData.beacon) q.visible = on;
+    c.y = y;
+  }
+  function catBlocked(x, z, yaw) {
+    const ap = home.ap, A = foot.A, hg = A.hg;
+    if (Math.abs(x) > ap.len / 2 + 90 || z < -ap.wid / 2 - 70 || z > hg.z + hg.S.d / 2 + 50) return true;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    for (const [f, r] of [[-2.3, -1.5], [-2.3, 1.5], [0, -1.6], [0, 1.6], [2.3, -1.5], [2.3, 1.5], [3.2, -1.8], [3.2, 1.8], [3.2, 0]]) {
+      const px = x + fx * f + rx * r, pz = z + fz * f + rz * r;
+      for (const q of A.sol) if (px > q[0] && px < q[1] && pz > q[2] && pz < q[3]) return true;
+    }
+    const [plx, plz] = apL(ap, P.pos.x, P.pos.z), D = planeDims(); if (Math.hypot(plx - x, plz - z) < Math.max(D.span, D.len) * 0.42 + 2) return true;
+    return false;
+  }
+  function enterCat() { foot.drive = true; home.c.v = 0; foot.yaw = home.c.yaw + home.ap.ang; foot.pitch = -0.12; Snd.diesel(true, 0.1); say('The diesel coughs, catches, settles into a steady knock. W/S: drive · A/D: steer · E: climb out.', 'HOME', 4); }
+  function exitCat() {
+    const c = home.c, ap = home.ap, rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
+    let ok = false; for (const s of [-1, 1]) { const lx = c.x - rx * 2.8 * s, lz = c.z - rz * 2.8 * s, [wx, wz] = apW(ap, lx, lz); if (!apSolid(foot.A, wx, wz)) { foot.x = wx; foot.z = wz; ok = true; break; } }
+    if (!ok) { say('No room to climb out here.', 'SYSTEM', 2); return; }
+    foot.drive = false; c.v = 0; foot.y = footY(); Snd.diesel(false); homeSave().cat = [c.x, c.z, c.yaw]; persist();
+  }
+  function updateCat(dt) {
+    const c = home.c, ap = home.ap; if (!c || !home.cat) { foot.drive = false; return; }
+    const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    const tgt = thr > 0 ? 9 : thr < 0 ? -3.5 : 0; c.v += Math.max(-7 * dt, Math.min(3.2 * dt, tgt - c.v));
+    const dy = turn * (0.55 + Math.min(1, Math.abs(c.v) / 5) * 0.35) * dt * (c.v < -0.2 ? -1 : 1); 
+    const fx = -Math.sin(c.yaw + dy), fz = -Math.cos(c.yaw + dy), nx = c.x + fx * c.v * dt, nz = c.z + fz * c.v * dt;
+    if (!catBlocked(nx, nz, c.yaw + dy) || catBlocked(c.x, c.z, c.yaw)) { c.x = nx; c.z = nz; c.yaw += dy; foot.yaw += dy; }
+    else { if (Math.abs(c.v) > 2.5) Snd.knock(); c.v = 0; }
+    homeCatPose(dt);
+    // Räumen: der Schild schiebt den Schnee zur nächsten Pistenkante
+    if (c.v > 0.3 && home.depth) {
+      const bx = c.x + fx * 3.3, bz = c.z + fz * 3.3, rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw); let tot = 0;
+      for (let k = -2; k <= 2; k++) { const px = bx + rx * k * 0.85, pz = bz + rz * k * 0.85, ci = homeCell(px, pz); if (ci < 0) continue;
+        const rm = home.depth[ci] * Math.min(1, dt * c.v * 1.3); if (rm <= 0.0005) continue; home.depth[ci] -= rm; tot += rm;
+        const i = ci % home.NX, sd = pz < 0 ? 0 : 1; home.berm[sd][i] = Math.min(2.2, home.berm[sd][i] + rm * 0.32); }
+      if (tot > 0) { home.dirty = true; Snd.scrape(tot * 6); const n = Math.min(6, Math.ceil(tot * 40)); for (let q = 0; q < n; q++) { const p = home.sp.find((s) => s.t <= 0); if (!p) break; const side = Math.random() < 0.5 ? -1 : 1; p.x = bx + rx * side * 1.8; p.z = bz + rz * side * 1.8; p.y = c.y + 0.5; p.vx = rx * side * (2 + Math.random() * 3) + fx * c.v * 0.6; p.vz = rz * side * (2 + Math.random() * 3) + fz * c.v * 0.6; p.vy = 2 + Math.random() * 3; p.t = 0.8 + Math.random() * 0.5; } }
+    }
+    // Sicht aus der Kabine (Fahrersitz links)
+    const ex = c.x - 0.25 * Math.cos(c.yaw) + 0.5 * Math.sin(c.yaw), ez = c.z + 0.25 * Math.sin(c.yaw) + 0.5 * Math.cos(c.yaw), [wx, wz] = apW(ap, ex, ez);
+    foot.x = wx; foot.z = wz; foot.y = ap.h + c.y + 2.35 - 1.66 + Math.sin(T * 40) * 0.012 * Math.min(1, Math.abs(c.v)); foot.bob = 0;
+    Snd.diesel(true, Math.min(1, Math.abs(c.v) / 9 * 0.8 + (thr ? 0.25 : 0)));
+    footLight.intensity = 0; flakes.visible = true; foot.room = null; foot.near = null;
+  }
+  // Läuft jeden Frame, solange die Piste geladen ist
+  function homeTick(dt) {
+    const ap = homeAp(); if (!ap) return;
+    const d = Math.hypot(P.pos.x - ap.x, P.pos.z - ap.z); if (d > 6000) return;
+    if (!homeAttach()) return;
+    const H = homeSave(); homeSnow(dt * 0.9); H.t = Date.now();
+    home.meshT -= dt; if (home.dirty && home.meshT <= 0 && d < 3500) { home.field.set(home.depth, home.berm); home.dirty = false; home.meshT = 0.12; }
+    // Gischt
+    if (home.spray) { const a = home.spray.geometry.attributes.position; for (let i = 0; i < home.sp.length; i++) { const p = home.sp[i]; if (p.t > 0) { p.t -= dt; p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < 0.2) p.t = 0; } a.setXYZ(i, p.x, p.t > 0 ? p.y : -999, p.z); } a.needsUpdate = true; }
+    if (!foot.drive) homeCatPose(dt);
+    home.saveT -= dt; if (home.saveT <= 0) { home.saveT = 10; H.snow = Array.from(home.depth, (v) => Math.round(v * 100) / 100); H.berm = home.berm.map((b) => Array.from(b, (v) => Math.round(v * 100) / 100)); persist(); }
+    home.avgT -= dt; if (home.avgT <= 0) { home.avgT = 1; let s2 = 0; for (const v of home.depth) s2 += v; const avg = s2 / home.depth.length;
+      if (avg > 0.3) H.armed = 1; else if (H.armed && avg < 0.06) { H.armed = 0; save.coins += 20; updateCoins(); Snd.coin(); persist(); say('The whole strip is clear, the berms are tidy. Lantern Field is open. +20 coins from the post office for keeping a field open.', 'HOME', 6); } }
+    // Tiefer Schnee: das Flugzeug kommt nicht auf Startgeschwindigkeit
+    if (mode === 'flying' && P.onGround && !foot.on && !spec().heli) {
+      const dp = homeDepthAt(P.pos.x, P.pos.z);
+      if (dp > 0.22) { const cap = 26 - dp * 18; if (P.speed > cap) { P.speed = cap; const hv = Math.hypot(P.vel.x, P.vel.z); if (hv > cap) { P.vel.x *= cap / hv; P.vel.z *= cap / hv; } }
+        if (P.throttle > 0.5 && performance.now() > home.warnT) { home.warnT = performance.now() + 12000; say('The snow on the strip is too deep to get airborne. Park, step out, and clear a lane with the snowcat by the hangar.', 'HOME', 5); } }
+    }
+  }
+  function homeFootTick(dt, lx, lz) {
+    if (!home.spots.length) return;
+    let bd = foot.near ? Math.hypot(foot.near.x - lx, foot.near.z - lz) : 2.4, best = foot.near;
+    for (const q of home.spots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; best = q; } }
+    const c = home.c; if (c) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < 4.2 && d < bd + 1.5) best = { id: 'cat', x: c.x, z: c.z, label: 'climb into the snowcat' }; }
+    foot.near = best;
+    if (home.prev && (!best || best.slot !== home.prev.slot)) homeRevert();
+  }
+  function homeAct(q) {
+    if (q.slot) { homeCycle(q.slot); return true; }
+    if (q.id === 'cat') { enterCat(); return true; }
+    if (q.id === 'catalogue') { Snd.click(); say('The mail-order catalogue, dog-eared. Everything in the hangar can be changed: walk to a corner and press E to try something else, R to order it. Coins: ' + save.coins + '.', 'HOME', 7); return true; }
+    return false;
+  }
+  function landAtHome(ap) {
+    if (foot.on) { foot.on = false; foot.drive = false; Snd.hum(false); Snd.diesel(false); } if (walk.on) exitWalk(true);
+    World.update(ap.x, ap.z, T, true); mode = 'flying'; placeAtAirport(ap); dockLock = true;
+    say('Lantern Field. Home.', 'SYSTEM', 2.5);
+  }
   function footAct() {
+    if (foot.menu) return;
+    if (foot.drive) { exitCat(); return; }
+    if (foot.A) { if (foot.near) footActAp(foot.near); return; }
     const q = foot.near, S = foot.S; if (!q || !S) return;
     const m = mission;
     if (m && m.visit && !m.visit.done && m.visit.S === S && m.visit.act === q.id) {
@@ -3375,7 +3679,8 @@
         : walk.ladder ? 'W / S: climb ' + (walk.ldir > 0 ? 'up / down' : 'down / up') : walk.near ? (walk.near.type === 'pilot' ? 'E / T: ' + walk.near.label.toLowerCase() : 'E: ' + walk.near.label + ' · T: take the controls') : 'WASD: walk · Shift: run · T: take the controls';
       if (!P.onGround && !s) hint = 'AUTOPILOT ' + Math.round(auto.alt) + ' M · ' + hint;
     } else if (mode === 'flying' && canDismount() && P.onGround && !hint) hint = 'T: leave the controls and walk around';
-    if (foot.on) hint = (foot.near ? 'E: ' + foot.near.label + ' · ' : '') + 'WASD: walk · Shift: run · ' + (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < foot.pr + 6 ? 'O: climb aboard' : 'walk back to the aircraft to board');
+    if (foot.on && foot.drive) hint = 'W/S: drive · A/D: steer · mouse: look · E: climb out';
+    else if (foot.on) hint = (foot.near ? 'E: ' + foot.near.label + ' · ' : '') + 'WASD: walk · Shift: run · ' + (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < foot.pr + 6 ? 'O: climb aboard' : 'walk back to the aircraft to board');
     else if (canStepOut()) hint = (hint ? hint + ' · ' : '') + 'O: step outside';
     $('hint').textContent = hint;
     $('dot').style.display = foot.on || (walk.on && (!walk.sit || walk.sit.type === 'gun')) ? 'block' : 'none';
@@ -3516,8 +3821,9 @@
       let danger = 0;
       if (mapAim && (!showMap || mode !== 'flying')) { mapAim = false; $('bigmapWrap').classList.remove('aim'); }
       updateWalk(dt); updateFoot(dt);
-      if (mode === 'flying') { updateFlight(dt); updateGear(dt); }
+      if (mode === 'flying') { updateFlight(dt); updateGear(dt); hangarCollide(); }
       else if (mode === 'docked') { P.pos.y = P.pos.y; for (const p of model.props) p.rotation.z += 2 * dt; }
+      homeTick(dt);
       if (mode !== 'dead' || true) applyPlane();
       if (model.rotors) { const rf = mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }
       if (model.turret && mode === 'flying') aimDir(new THREE.Vector3());
@@ -3560,7 +3866,7 @@
       const dc = dayCycle(), dk = dc.k;
       _c1.copy(NIGHT.fogB).lerp(DAY.fogB, dk);
       scene.fog.color.copy(NIGHT.fog).lerp(DAY.fog, dk).lerp(new THREE.Color(0x2a1a1e), dangerSm * 0.55).lerp(_c1, bm.fog * 0.5).lerp(new THREE.Color(0x141820), stormK * 0.8);
-      World.setSnow(dk); hemi.color.copy(NIGHT.hemiS).lerp(DAY.hemiS, dk); hemi.groundColor.copy(NIGHT.hemiG).lerp(DAY.hemiG, dk); hemi.intensity = 1.0 + dk * 0.3;
+      World.setSnow(dk); hangarGlow(dk); hemi.color.copy(NIGHT.hemiS).lerp(DAY.hemiS, dk); hemi.groundColor.copy(NIGHT.hemiG).lerp(DAY.hemiG, dk); hemi.intensity = 1.0 + dk * 0.3;
       sun.color.copy(NIGHT.sun).lerp(DAY.sun, dk); sun.intensity = 0.5 + dk * 0.06;
       skyMat.uniforms.glow.value.copy(NIGHT.glow).lerp(DAY.glow, dk);
       flakes.material.color.setHex(0xeef1ff).lerp(_c2.setHex(0xfff4e6), dk);
@@ -3644,6 +3950,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, home, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, homeCycle, homeBuy, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

@@ -672,6 +672,18 @@ const Snd = (function () {
       else if (!on && this._hum) { const h = this._hum; h.g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.8); h.o.stop(ctx.currentTime + 1); this._hum = null; }
     },
     ping() { if (!ctx) return; const t = ctx.currentTime; tone(98, t, 1.8, 0.09, 'sine', true); },
+    diesel(on, rpm) {   // Schneeraupe: tuckernder Diesel, Drehzahl 0..1
+      if (!ctx) return;
+      if (on && !this._dsl) {
+        const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain(), am = ctx.createGain();
+        o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = 38; o2.frequency.value = 19; lfo.type = 'square'; lfo.frequency.value = 9; lg.gain.value = 0.5; am.gain.value = 0.55;
+        f.type = 'lowpass'; f.frequency.value = 260; f.Q.value = 2; g.gain.value = 0; g.gain.linearRampToValueAtTime(0.07, ctx.currentTime + 0.6);
+        lfo.connect(lg); lg.connect(am.gain); o.connect(f); o2.connect(f); f.connect(am); am.connect(g); g.connect(master); o.start(); o2.start(); lfo.start();
+        this._dsl = { o, o2, lfo, f, g };
+      } else if (!on && this._dsl) { const d = this._dsl, t = ctx.currentTime; d.g.gain.linearRampToValueAtTime(0, t + 0.6); for (const x of [d.o, d.o2, d.lfo]) x.stop(t + 0.7); this._dsl = null; }
+      if (on && this._dsl) { const d = this._dsl, t = ctx.currentTime, r = Math.max(0, Math.min(1, rpm || 0)); d.o.frequency.setTargetAtTime(38 + r * 34, t, 0.3); d.o2.frequency.setTargetAtTime(19 + r * 17, t, 0.3); d.lfo.frequency.setTargetAtTime(9 + r * 13, t, 0.3); d.f.frequency.setTargetAtTime(240 + r * 420, t, 0.3); d.g.gain.setTargetAtTime(0.06 + r * 0.05, t, 0.3); }
+    },
+    scrape(v) { if (!ctx || v <= 0) return; burst(0.18, 0.05 * Math.min(1, v), 2200, 700, 'bandpass'); },
     hit() { burst(0.25, 0.35, 900, 120, 'lowpass'); },
     breath() {
       if (!ctx) return; const t = ctx.currentTime, src = noiseSource(true), f = ctx.createBiquadFilter(), g = ctx.createGain();

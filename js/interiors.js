@@ -1264,5 +1264,5 @@ const Interiors = (function () {
     g.visible = false; return g;
   }
   const WPN = { mg: { cd: 0.075, dmg: 11, spread: 7 }, g25: { cd: 0.05, dmg: 10, spread: 9 }, g40: { cd: 0.55, dmg: 55, shell: true, rad: 12 }, g105: { cd: 2.2, dmg: 260, shell: true, rad: 32 } };
-  return { has, build, dash, WPN, glassMat, setLights };
+  return { has, build, dash, WPN, glassMat, setLights, wornTex, projUV };
 })();
