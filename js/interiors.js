@@ -545,8 +545,9 @@ const Interiors = (function () {
     const IR = 0.97, sec = (z) => { const r = rAt(z) * IR; return [r, r, r, 0]; }, yk = (z) => -rAt(z) * IR + 2.2;
     const ENV = 0xa9a59a, FRAME = 0x7d8489, CELL = 0xbdb3a1, CAT = 0x6b5a44, DARK = 0x23272b, METAL = 0x7d8489, LAMP = 0xffd890, WOOD = 0x6b4d33, CREAM = 0xd9cdb0, RED = 0x7a2f2a, CAR = 0x5d6368, BRASS = 0xb08d4a, GRN = 0x2f7a4c;
     const DK = -17.6;
+    const PAN = 0x4a3324, RUG = 0x5e2420, GOLD = 0xc9a45a, LEAF = 0x3c5a32;
     // Hülle von innen mit Promenadenfenstern, Türen zu den Seitenständen, Leiterluken
-    const W = [...both(-23.2, -20.8, -1.13, -0.78), [-60.8, -59.2, -1.56, -1.46], [-32.9, -30.7, 1.46, 1.56]];
+    const W = [...both(-23.2, -20.8, -1.13, -0.78), [-60.8, -59.2, -1.56, -1.46], [-32.9, -30.7, 1.46, 1.56], ...both(10.75, 11.9, -1.12, -0.86), ...both(32.35, 33.65, -1.1, -0.83)];
     for (let k = 0; k < 17; k++) { const z0 = -40.6 + k * 2.1; W.push(...both(z0, z0 + 1.5, -1.13, -0.92)); }
     b.tube(sec, brk(-96, 92, 4, edgesZ(W).concat([-80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80])), abrk(36, edgesA(W)), holes(W), ENV);
     b.glass(sec, brk(-96, 92, 4, edgesZ(W).concat([-80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80])), abrk(36, edgesA(W)), holes(W.filter((w) => w[0] > -41 && w[1] < -4 && w[1] - w[0] < 1.6)));   // Promenadenfenster
@@ -607,9 +608,35 @@ const Interiors = (function () {
     const D0 = -42, D1 = -4, DC = -13.5;
     b.box(18.1, 0.1, D1 - D0, WOOD, 0, DK - 0.05, (D0 + D1) / 2); b.box(27, 0.1, D1 - D0, CREAM, 0, DC + 0.05, (D0 + D1) / 2);
     for (const z of [D0, D1]) for (let y = DK; y < DC - 0.01; y += 0.5) { const yy = y + 0.25, hwz = Math.sqrt(Math.max(0, (rAt(z) * IR) ** 2 - yy * yy)); if (yy < -15.4) { b.box(hwz - 0.75, 0.5, 0.08, CREAM, -(hwz + 0.75) / 2, yy, z); b.box(hwz - 0.75, 0.5, 0.08, CREAM, (hwz + 0.75) / 2, yy, z); } else b.box(2 * hwz, 0.5, 0.08, CREAM, 0, yy, z); }
+    const CABW = 16 / 6, DOOR = 0.85, SIGNS = [];
+    const sign = (text, x, y, z, ry, w) => SIGNS.push([text, x, y, z, ry, w || 1.2]);
     for (const sx of [-1, 1]) {
-      b.box(2.85, DC - DK, 16, CREAM, sx * 2.175, (DK + DC) / 2, -22);
-      for (let z = -29.2; z < -14; z += 2.6) { b.box(0.04, 2.0, 0.8, 0x7a5a3a, sx * 0.74, DK + 1.0, z); b.box(0.04, 2.0, 0.8, 0x7a5a3a, sx * 3.61, DK + 1.0, z); }
+      const HT = DC - DK, YM = (DK + DC) / 2;
+      b.box(0.06, HT, 16, CREAM, sx * 3.6, YM, -22);   // Außenwand zur Promenade
+      for (const z of [-30, -14]) b.box(2.85, HT, 0.06, CREAM, sx * 2.175, YM, z);
+      for (let k = 0; k < 6; k++) {
+        const c0 = -30 + k * CABW, c1 = c0 + CABW, dz = c0 + 0.75, n = (sx < 0 ? 1 : 7) + k;
+        if (k) b.box(2.85, HT, 0.06, CREAM, sx * 2.175, YM, c0);
+        // Innenwand zum Mittelgang mit Tür; Türblatt steht halb offen nach innen
+        const a = c0, bz = dz - DOOR / 2, cz = dz + DOOR / 2;
+        b.box(0.06, HT, bz - a, CREAM, sx * 0.75, YM, (a + bz) / 2); b.box(0.06, HT, c1 - cz, CREAM, sx * 0.75, YM, (cz + c1) / 2);
+        b.box(0.06, HT - 2.05, DOOR, CREAM, sx * 0.75, DK + 2.05 + (HT - 2.05) / 2, dz);
+        b.box(0.04, 2.0, DOOR - 0.05, 0x7a5a3a, sx * (0.78 + 0.36), DK + 1.0, cz - 0.04 + 0.0, 0, sx * -1.2, 0);
+        for (const zz of [bz, cz]) b.box(0.1, 2.05, 0.07, 0x4a3324, sx * 0.75, DK + 1.02, zz);
+        // Etagenbett an der hinteren Trennwand
+        for (const yy of [0.42, 1.5]) { b.box(2.1, 0.1, 0.78, WOOD, sx * 2.35, DK + yy, c1 - 0.45); b.box(2.0, 0.12, 0.72, [0x5a3f36, 0x3d4a5a, 0x4f5636, 0x6a5a3a][(k + (yy > 1 ? 1 : 0)) % 4], sx * 2.35, DK + yy + 0.1, c1 - 0.45); b.box(0.45, 0.08, 0.5, 0xd8d0c0, sx * 3.15, DK + yy + 0.2, c1 - 0.45); }
+        for (const xx of [1.3, 3.4]) b.box(0.06, 1.85, 0.06, WOOD, sx * xx, DK + 0.92, c1 - 0.86);
+        // Waschtisch mit Spiegel, Klapptisch, Garderobenhaken, Deckenlampe
+        b.box(0.45, 0.85, 0.5, PAN, sx * 3.3, DK + 0.42, c0 + 0.55); b.cyl(0.16, 0.12, 0.08, 10, 0xe8e0c8, sx * 3.3, DK + 0.88, c0 + 0.55); b.box(0.02, 0.5, 0.4, 0xc8d0d4, sx * 3.56, DK + 1.45, c0 + 0.55, 0, 0, 0, { basic: true });
+        b.box(0.5, 0.04, 0.6, WOOD, sx * 3.3, DK + 0.75, c0 + 1.35); b.box(0.05, 0.7, 0.05, DARK, sx * 3.3, DK + 0.38, c0 + 1.35);
+        for (const zz of [c0 + 0.3, c0 + 0.5]) b.box(0.08, 0.04, 0.04, GOLD, sx * 1.35, DK + 1.7, zz);
+        b.box(0.28, 0.03, 0.28, LAMP, sx * 2.2, DC - 0.03, c0 + 1.0, 0, 0, 0, { basic: true });
+        b.zone(sx > 0 ? 0.85 : -3.5, sx > 0 ? 3.5 : -0.85, c0 + 0.1, c1 - 0.9, DK, DK, 3.4);
+        b.zone(sx > 0 ? 0.6 : -0.95, sx > 0 ? 0.95 : -0.6, bz + 0.05, cz - 0.05, DK, DK, 2.0);
+        b.spot({ type: 'seat', x: sx * 2.2, y: DK, z: c1 - 0.95, eye: [sx * 1.35, DK + 1.0, c1 - 0.45], yaw: -sx * PI / 2, label: 'Lie down in the berth' });
+        sign('CABIN ' + n, sx * 0.71, DK + 2.3, dz, sx * -PI / 2, 0.8);
+        b.box(0.05, 0.06, 0.06, GOLD, sx * 0.71, DK + 1.0, cz - 0.1);
+      }
     }
     for (let z = D0 + 2; z < D1; z += 3) for (const x of [-6.5, -2, 2, 6.5]) b.box(0.4, 0.04, 0.4, LAMP, x, DC - 0.02, z, 0, 0, 0, { basic: true });
     for (const [x, z] of [[-4.6, -38.5], [4.6, -38.5], [-4.6, -33.6], [4.6, -33.6]]) {
@@ -663,14 +690,17 @@ const Interiors = (function () {
       b.zone(-1.6, 1.6, LZ1, -28.4, TY, TY, 6, { show: ['env'] });
       b.spot({ type: 'gun', wpn: 'mg', mesh: b.gun('twin'), x: 0, y: TY, z: -30.0, eye: [0, TY + 2.1, -31.4], yaw: 0, yawR: PI, p0: -0.35, p1: 1.35, show: ['env'], label: 'Man the dorsal gun' }); }
     // --- Ausstattung: Passagierdeck ---
-    const PAN = 0x4a3324, RUG = 0x5e2420, GOLD = 0xc9a45a, LEAF = 0x3c5a32;
     b.box(1.2, 0.02, D1 - D0 - 0.6, RUG, 0, DK + 0.01, (D0 + D1) / 2);   // Läufer im Mittelgang
     for (const [x0, x1, z0, z1] of [[-6.6, 6.6, -40.8, -31.2], [-6.6, 6.6, -12.9, -5.2]]) { b.box(x1 - x0, 0.02, z1 - z0, RUG, (x0 + x1) / 2, DK + 0.012, (z0 + z1) / 2); b.box(x1 - x0 - 0.5, 0.022, z1 - z0 - 0.5, 0x7a3a2c, (x0 + x1) / 2, DK + 0.014, (z0 + z1) / 2); }
     for (const sx of [-1, 1]) {
-      for (const x of [sx * 0.735, sx * 3.615]) {   // Wandvertäfelung, Handlauf, Leuchten an den Kabinenblöcken
+      { const x = sx * 3.635;   // Wandvertäfelung, Handlauf und Leuchten zur Promenade
         b.box(0.02, 0.95, 16, PAN, x, DK + 0.475, -22); b.box(0.035, 0.05, 16, GOLD, x, DK + 0.98, -22); b.box(0.02, 0.08, 16, PAN, x, DC - 0.6, -22);
-        for (let z = -29.2; z < -14; z += 2.6) { b.box(0.06, 0.06, 0.06, GOLD, x + (x > 0 ? 0 : 0) + Math.sign(x) * (Math.abs(x) < 1 ? -0.04 : 0.04), DK + 1.0, z + 0.3); b.box(0.05, 0.12, 0.2, GOLD, x + Math.sign(x) * (Math.abs(x) < 1 ? -0.035 : 0.035), DK + 2.15, z); }
-        for (let z = -27.9; z < -14; z += 2.6) { b.box(0.07, 0.2, 0.14, GOLD, x + Math.sign(x) * (Math.abs(x) < 1 ? -0.05 : 0.05), DK + 1.75, z); b.box(0.09, 0.14, 0.1, LAMP, x + Math.sign(x) * (Math.abs(x) < 1 ? -0.1 : 0.1), DK + 1.9, z, 0, 0, 0, { basic: true }); }
+        for (let z = -28.7; z < -14; z += 2.6) { b.box(0.07, 0.2, 0.14, GOLD, x + sx * 0.05, DK + 1.75, z); b.box(0.09, 0.14, 0.1, LAMP, x + sx * 0.1, DK + 1.9, z, 0, 0, 0, { basic: true }); }
+      }
+      for (let k = 0; k < 6; k++) {   // Mittelgang: Vertäfelung zwischen den Kabinentüren, Leuchte neben jeder Tür
+        const c0 = -30 + k * CABW, dz = c0 + 0.75, x = sx * 0.715;
+        for (const [za, zb] of [[c0, dz - DOOR / 2 - 0.05], [dz + DOOR / 2 + 0.05, c0 + CABW]]) if (zb - za > 0.05) { b.box(0.02, 0.95, zb - za, PAN, x, DK + 0.475, (za + zb) / 2); b.box(0.035, 0.05, zb - za, GOLD, x, DK + 0.98, (za + zb) / 2); }
+        b.box(0.07, 0.2, 0.14, GOLD, x - sx * 0.03, DK + 1.75, dz + 1.25); b.box(0.09, 0.14, 0.1, LAMP, x - sx * 0.08, DK + 1.9, dz + 1.25, 0, 0, 0, { basic: true });
       }
       // Geländer an den Promenadenfenstern
       for (const [z0, z1] of [[-41.4, -22.9], [-21.1, -4.6]]) { b.beam([sx * 8.7, DK + 1.0, z0], [sx * 8.7, DK + 1.0, z1], 0.05, BRASS); b.beam([sx * 8.7, DK + 0.5, z0], [sx * 8.7, DK + 0.5, z1], 0.03, BRASS); for (let z = z0; z <= z1 + 0.01; z += (z1 - z0) / 6) b.beam([sx * 8.7, DK, z], [sx * 8.7, DK + 1.0, z], 0.035, BRASS); }
@@ -701,14 +731,143 @@ const Interiors = (function () {
     // --- Messe der Mannschaft ---
     { const y = yk(28); b.box(0.6, 0.9, 0.6, DARK, -3.8, y + 0.45, 29.4); b.cyl(0.12, 0.12, 0.22, 8, 0xb0b4b6, -3.8, y + 1.0, 29.4); b.box(1.2, 0.8, 0.03, 0x6b5a44, 0, y + 1.55, 29.94); for (let k = 0; k < 5; k++) b.box(0.18, 0.24, 0.01, 0xe8e0c8, -0.45 + k * 0.22, y + 1.55 + (k % 2) * 0.1, 29.92, 0, 0, (k - 2) * 0.08, { basic: true });
       for (const sx of [-1, 1]) b.beam([sx * 3.9, y + CH - 0.2, 26.2], [sx * 3.9, y + CH - 0.25, 29.8], 0.06, 0x8a6a4a); }
+    // --- Mittschiffs zwischen Passagierdeck und Mannschaft: Kombüse, Vorräte, Waschraum, Kapitänskajüte ---
+    { const M0 = -4, M1 = 10.6, CHM = 2.6, WALLC = 0x8e8a7e, y0 = yk(M0), y1 = yk(12);
+      b.slab(-44, yk(-44), -42, yk(-42), -0.7, 0.7, CAT); b.slab(30, yk(30), 32, yk(32), -0.7, 0.7, CAT);
+      b.slab(M0, y0, 12, y1, -4.75, 4.75, CAT); b.slab(M0, y0 + CHM, M1, yk(M1) + CHM, -4.75, 4.75, WALLC);
+      const ym = (z) => yk(z), rooms = [   // [Seite, z0, z1, Tür-z, Name]
+        [-1, M0 + 0.6, 3.4, 2.6, 'GALLEY'], [-1, 3.4, M1, 4.3, 'STORES'], [1, M0 + 0.6, 2.6, -2.4, 'WASHROOM'], [1, 2.6, M1, 3.5, 'CAPTAIN']];
+      for (const [sx, z0, z1, dz, name] of rooms) {
+        const yA = ym(z0), yB = ym(z1), yc = (yA + yB) / 2;
+        b.box(0.06, CHM, z1 - z0, WALLC, sx * 4.75, yc + CHM / 2, (z0 + z1) / 2);
+        for (const z of [z0, z1]) b.box(4.0, CHM, 0.06, WALLC, sx * 2.75, ym(z) + CHM / 2, z);
+        const bz = dz - 0.45, cz = dz + 0.45;
+        b.box(0.06, CHM, bz - z0, WALLC, sx * 0.75, yc + CHM / 2, (z0 + bz) / 2); b.box(0.06, CHM, z1 - cz, WALLC, sx * 0.75, yc + CHM / 2, (cz + z1) / 2); b.box(0.06, CHM - 2.05, 0.9, WALLC, sx * 0.75, ym(dz) + 2.05 + (CHM - 2.05) / 2, dz);
+        b.box(0.3, 0.03, 0.3, LAMP, sx * 2.7, ym((z0 + z1) / 2) + CHM - 0.03, (z0 + z1) / 2, 0, 0, 0, { basic: true });
+        b.zone(sx > 0 ? 0.85 : -4.65, sx > 0 ? 4.65 : -0.85, z0 + 0.12, z1 - 0.12, ym(z0 + 0.12), ym(z1 - 0.12), CHM - 0.05);
+        b.zone(sx > 0 ? 0.6 : -0.95, sx > 0 ? 0.95 : -0.6, bz + 0.05, cz - 0.05, ym(bz), ym(cz), 2.0);
+        sign(name, sx * 0.71, ym(dz) + 2.3, dz, sx * -PI / 2, 1.0);
+      }
+      const y = ym(0);
+      // Kombüse: Herd, Spülstein, Arbeitstisch, Töpfe, Durchreiche zum Speisesaal
+      b.box(0.65, 0.9, 2.2, DARK, -4.35, y + 0.45, -1.4); for (let k = 0; k < 4; k++) b.cyl(0.14, 0.14, 0.03, 10, 0x3a3a3a, -4.35 + (k % 2) * 0.28 - 0.14, y + 0.92, -2.0 + Math.floor(k / 2) * 0.5 + (k > 1 ? 0.3 : 0));
+      b.box(0.05, 0.9, 0.5, 0x8a3a2a, -4.0, y + 0.45, -0.1, 0, 0, 0, { em: 0.9 });   // Glut im Ofenfenster
+      b.box(0.65, 0.9, 1.6, 0xb8b4aa, -4.35, y + 0.45, 1.3); b.box(0.5, 0.2, 0.7, 0x8a9298, -4.35, y + 0.85, 1.3);
+      for (const yy of [1.5, 2.0]) b.box(0.35, 0.04, 3.8, WOOD, -4.55, y + yy, 0);
+      for (let k = 0; k < 7; k++) b.cyl(0.1 + (k % 3) * 0.03, 0.1, 0.18, 8, k % 2 ? 0x8a9298 : 0xb08d4a, -4.55, y + 1.62 + (k % 2) * 0.5, -1.6 + k * 0.5);
+      b.box(1.2, 0.06, 2.0, WOOD, -2.6, y + 0.85, 0.4); for (const [dx, dz] of [[-0.5, -0.9], [0.5, -0.9], [-0.5, 0.9], [0.5, 0.9]]) b.box(0.06, 0.85, 0.06, WOOD, -2.6 + dx, y + 0.42, 0.4 + dz);
+      b.box(1.0, 0.6, 0.06, 0x4a3324, -2.6, y + 1.3, M0 + 0.63); b.box(0.9, 0.5, 0.02, 0x2a2218, -2.6, y + 1.3, M0 + 0.67, 0, 0, 0, { basic: true });   // Durchreiche
+      // Vorräte: Regale mit Kisten, Säcke, Wasserfässer
+      for (let k = 0; k < 3; k++) { const z = 4.4 + k * 2.0; for (const yy of [0.05, 0.9, 1.75]) { b.box(0.9, 0.05, 1.6, WOOD, -4.2, y + yy, z + 0.5); b.box(0.7, 0.6, 0.6, k % 2 ? 0x8a7a5a : 0x6b5a44, -4.25, y + yy + 0.33, z + 0.2); b.box(0.6, 0.45, 0.55, 0x7a6a4a, -4.2, y + yy + 0.26, z + 0.85); } }
+      for (let k = 0; k < 3; k++) b.cyl(0.38, 0.38, 1.0, 10, 0x5a4a38, -1.8, y + 0.5, 5.2 + k * 1.6); for (let k = 0; k < 4; k++) b.sph(0.32, 0x8a8070, -2.8, y + 0.25, 8.6 + (k % 2) * 0.6, 1, 0.7, 1.3);
+      // Waschraum: Becken mit Spiegeln, zwei Kabinen
+      for (let k = 0; k < 3; k++) { const z = -2.8 + k * 0.9 + 0.6; b.box(0.5, 0.8, 0.6, 0xd8d4cb, 4.4, y + 0.4, z); b.cyl(0.2, 0.15, 0.1, 10, 0xe8e8e0, 4.4, y + 0.85, z); b.box(0.02, 0.5, 0.5, 0xc8d0d4, 4.72, y + 1.45, z, 0, 0, 0, { basic: true }); }
+      for (const z of [0.6, 1.6]) b.box(1.6, 2.0, 0.05, 0xb8b4aa, 3.9, y + 1.0, z); b.box(0.05, 2.0, 0.7, 0xb8b4aa, 3.1, y + 1.0, 1.1, 0, 0.6, 0);
+      b.box(0.45, 0.45, 0.6, 0xe8e8e0, 4.4, y + 0.22, 1.1); b.box(1.2, 0.02, 2.8, 0x6a7a80, 2.4, y + 0.01, -1.6);
+      // Kapitänskajüte: Koje, Schreibtisch mit Logbuch, Karte, Schrank, Teppich
+      b.box(1.0, 0.45, 2.1, WOOD, 4.15, y + 0.22, 8.9); b.box(0.92, 0.15, 2.0, 0x3d4a5a, 4.15, y + 0.5, 8.9); b.box(0.6, 0.1, 0.35, 0xd8d0c0, 4.15, y + 0.62, 9.7);
+      b.box(0.7, 0.05, 1.5, WOOD, 4.25, y + 0.78, 4.6); b.box(0.6, 0.75, 0.5, WOOD, 4.25, y + 0.38, 4.1); b.box(0.35, 0.04, 0.5, 0x6b2a20, 4.2, y + 0.82, 4.8); b.box(0.12, 0.25, 0.12, BRASS, 4.4, y + 0.93, 5.1); b.box(0.16, 0.08, 0.16, LAMP, 4.4, y + 1.08, 5.1, 0, 0, 0, { basic: true });
+      b.seat(3.5, y, 4.6, -PI / 2, 0x5a4636, "Sit at the captain's desk", { h: 0.45, noHead: true });
+      b.box(0.03, 1.0, 1.6, 0xd8cfb0, 4.71, y + 1.6, 4.6, 0, 0, 0, { basic: true }); b.box(0.04, 1.1, 1.7, 0x4a3324, 4.73, y + 1.6, 4.6);
+      b.box(0.6, 2.0, 1.0, PAN, 1.2, y + 1.0, 9.9); b.box(2.2, 0.02, 2.6, RUG, 3.2, y + 0.012, 6.5);
+      b.spot({ type: 'seat', x: 3.6, y, z: 8.9, eye: [4.15, y + 0.85, 9.6], yaw: PI, label: "Lie down in the captain's bunk" });
+    }
+    // --- Laufgänge und Motorgondeln: zwei je Seite, vorn per Leiter, hinten ebenerdig ---
+    const CARS = [];
+    { const CR = 1.85, GW = 0x9a9e9f, GFL = 0x5a5f65;
+      const carShell = (xc, yc, z0, z1, hole) => {   // Zylinder von innen, Enden geschlossen, Fenster vorn
+        const v = [], NA = 16, zs = brk(z0, z1, 0.8, []), P = (z, a) => [xc + CR * Math.cos(a), yc + CR * Math.sin(a), z];
+        for (let i = 0; i < zs.length - 1; i++) for (let j = 0; j < NA; j++) {
+          const a0 = A0 + (A1 - A0) * j / NA, a1 = A0 + (A1 - A0) * (j + 1) / NA, m = P((zs[i] + zs[i + 1]) / 2, (a0 + a1) / 2);
+          if (hole(m[0], m[1], m[2])) continue;
+          const a = P(zs[i], a0), bq = P(zs[i], a1), c = P(zs[i + 1], a0), d = P(zs[i + 1], a1); v.push(...a, ...c, ...bq, ...bq, ...c, ...d);
+        }
+        b.raw(v, GW);
+        b.geo(new THREE.RingGeometry(0.75, CR, 16), GW, {}, xc, yc, z0); b.geo(new THREE.CircleGeometry(CR, 16), GW, {}, xc, yc, z1);
+        b.geo(new THREE.CircleGeometry(0.75, 12), 0x24303a, { op: 0.35 }, xc, yc, z0 - 0.01);
+        b.geo(new THREE.TorusGeometry(0.75, 0.05, 4, 16), METAL, {}, xc, yc, z0 + 0.02);
+      };
+      const engine = (xe, yf, z0, z1, h) => {   // Motorblock mit Zylinderreihe, Auspuff, Schwungrad
+        b.box(1.0, h, z1 - z0, 0x3a3f44, xe, yf + h / 2, (z0 + z1) / 2);
+        for (let z = z0 + 0.35; z < z1 - 0.2; z += 0.55) { b.cyl(0.14, 0.14, 0.35, 8, 0x5d646b, xe, yf + h + 0.17, z); b.box(0.06, 0.06, 0.2, BRASS, xe - 0.2, yf + h + 0.1, z); }
+        b.cylZ(0.08, z1 - z0 + 0.6, 8, 0x5a4a3a, xe + 0.35, yf + h + 0.1, (z0 + z1) / 2 + 0.3);
+        b.geo(new THREE.TorusGeometry(0.4, 0.07, 4, 14), 0x5d646b, {}, xe, yf + 0.55, z1 + 0.05);
+        b.box(0.6, 0.4, 0.3, 0x2b2f33, xe, yf + 0.3, z1 + 0.25);
+      };
+      const gang = (sx, z0, z1, yF, xEnd, name, zEnd, open) => {   // geschlossener Laufgang vom Kiel nach außen
+        const x0 = 0.75, xa = sx * x0, xb = sx * xEnd, xm = (xa + xb) / 2, L = Math.abs(xb - xa), H = 2.3;
+        b.box(L, 0.08, z1 - z0, GFL, xm, yF - 0.04, (z0 + z1) / 2, 0, 0, 0, { tex: 'floor' });
+        b.box(L, 0.06, z1 - z0 + 0.1, GW, xm, yF + H, (z0 + z1) / 2);
+        for (const z of [z0 - 0.03, z1 + 0.03]) b.box(L, H, 0.06, GW, xm, yF + H / 2, z);
+        if (!open) b.box(0.06, H, z1 - z0, GW, xb + sx * 0.03, yF + H / 2, (z0 + z1) / 2);
+        for (let x = x0 + 1.5; x < xEnd - 0.5; x += 3) { b.box(0.32, 0.04, 0.32, LAMP, sx * x, yF + H - 0.03, (z0 + z1) / 2, 0, 0, 0, { basic: true }); for (const z of [z0 + 0.04, z1 - 0.04]) b.beam([sx * x, yF + 0.9, z], [sx * (x + 1.5), yF + 0.9, z], 0.04, METAL); }
+        for (let x = x0 + 3; x < xEnd - 1; x += 3.4) b.gquad([sx * x, yF + 1.0, z1 + 0.06], [sx * (x + 0.9), yF + 1.0, z1 + 0.06], [sx * x, yF + 1.7, z1 + 0.06], [sx * (x + 0.9), yF + 1.7, z1 + 0.06]);
+        sign(name, sx * 0.71, yF + 2.25, (z0 + z1) / 2, sx * -PI / 2, 1.0);
+        const xz = zEnd || xEnd; b.zone(sx > 0 ? 0.6 : -xz, sx > 0 ? xz : -0.6, z0 + 0.05, z1 - 0.05, yF, yF, H - 0.05, { noEng: true });
+      };
+      for (const sx of [-1, 1]) {
+        // vordere Gondel (z 8): Laufgang unter der Gondel, Leiter hinauf
+        { const X = sx * 18.5, Y = -13, Z0 = 4.6, Z1 = 10.8, yF = Y - 0.9, yG = yk(11.3), inb = -sx;
+          gang(sx, 10.75, 11.9, yG, 18.05, sx < 0 ? 'ENGINE CAR 1' : 'ENGINE CAR 2');
+          carShell(X, Y, Z0, Z1, (x, y, z) => z > 9.5 && y < Y - 1.0 && (x - X) * inb > 0.2 && (x - X) * inb < 1.3);
+          b.box(3.2, 0.08, 9.5 - Z0, GFL, X, yF - 0.04, (Z0 + 9.5) / 2, 0, 0, 0, { tex: 'floor' }); b.box(1.6, 0.08, Z1 - 9.5, GFL, X - inb * 0.75, yF - 0.04, (9.5 + Z1) / 2);
+          engine(X - inb * 0.75, yF, 6.6, 10.3, 1.05);
+          for (const dx of [-0.3, 0.3]) b.beam([X + inb * 0.75 + dx, yG, 10.9], [X + inb * 0.75 + dx, yF + 1.0, 9.9], 0.05, METAL);
+          for (let yy = yG + 0.3; yy < yF; yy += 0.35) { const t = (yy - yG) / (yF - yG); b.box(0.6, 0.04, 0.04, METAL, X + inb * 0.75, yy, 10.9 - t); }
+          for (const dx of [-0.42, 0.42]) b.box(0.04, yF - yG - 2.3, 1.1, GW, X + inb * 0.75 + dx, (yG + 2.3 + yF) / 2, 10.4);
+          b.zone(Math.min(X + inb * 0.45, X + inb * 1.05), Math.max(X + inb * 0.45, X + inb * 1.05), 9.9, 10.9, yF, yG, 2.2, { noEng: true });
+          b.zone(X - 1.3, X + 1.3, Z0 + 0.3, 6.4, yF, yF, 2.5, { noEng: true });
+          b.zone(Math.min(X + inb * 0.05, X + inb * 1.3), Math.max(X + inb * 0.05, X + inb * 1.3), 6.4, Z1 - 0.25, yF, yF, 2.5, { noEng: true });
+          CARS.push([X, Y, 8]);
+          // Maschinentelegraf, Instrumente, Hocker
+          b.box(0.3, 1.0, 0.3, BRASS, X + inb * 1.0, yF + 0.5, Z0 + 0.5); b.cyl(0.17, 0.17, 0.05, 10, 0xe8e0c8, X + inb * 1.0, yF + 1.03, Z0 + 0.5, 0, 0, 0, { basic: true });
+          for (let k = 0; k < 3; k++) b.cyl(0.09, 0.09, 0.03, 10, k % 2 ? 0xe8e0c8 : 0xf0c060, X - inb * (0.2 + k * 0.35), yF + 1.5, Z0 + 0.04, PI / 2, 0, 0, { basic: true });
+          for (const z of [5.6, 8.4]) b.box(0.3, 0.06, 0.3, LAMP, X, Y + CR - 0.12, z, 0, 0, 0, { basic: true });
+          b.seat(X + inb * 0.75, yF, 5.8, 0, 0x5a4636, 'Sit at the engine telegraph', { h: 0.5, noHead: true, noArm: true });
+        }
+        // hintere Gondel (z 34): ebenerdiger Laufgang von der Seite
+        { const X = sx * 16.5, Y = -15, Z0 = 30.6, Z1 = 36.8, yF = yk(33), inb = -sx;
+          gang(sx, 32.35, 33.65, yF, 14.75, sx < 0 ? 'ENGINE CAR 3' : 'ENGINE CAR 4', 15.7, true);
+          carShell(X, Y, Z0, Z1, (x, y, z) => z > 32.35 && z < 33.65 && y < yF + 2.3 && (x - X) * inb > 0.6);
+          b.box(2.5, 0.08, Z1 - Z0, GFL, X, yF - 0.04, (Z0 + Z1) / 2, 0, 0, 0, { tex: 'floor' });
+          engine(X - inb * 0.6, yF, 33.9, 36.4, 0.9);
+          b.zone(X - 1.0, X + 1.0, Z0 + 0.3, 32.3, yF, yF, 2.6, { noEng: true });
+          b.zone(Math.min(X + inb * 0.0, X + inb * 1.05), Math.max(X + inb * 0.0, X + inb * 1.05), 32.3, Z1 - 0.25, yF, yF, 2.6, { noEng: true });
+          CARS.push([X, Y, 34]);
+          b.box(0.3, 1.0, 0.3, BRASS, X + inb * 0.8, yF + 0.5, Z0 + 0.5); b.cyl(0.17, 0.17, 0.05, 10, 0xe8e0c8, X + inb * 0.8, yF + 1.03, Z0 + 0.5, 0, 0, 0, { basic: true });
+          for (const z of [31.8, 34.8]) b.box(0.3, 0.06, 0.3, LAMP, X, Y + CR - 0.12, z, 0, 0, 0, { basic: true });
+          b.seat(X - inb * 0.3, yF, 31.6, 0, 0x5a4636, 'Sit with the mechanic', { h: 0.5, noHead: true, noArm: true });
+        }
+      }
+    }
+    // --- Wegweiser ---
+    sign('UP TO KEEL', 1.1, GF + 2.85, -61.36, PI, 1.1);
+    sign('CONTROL CAR', 0, yk(-62) + 2.4, -62, PI, 1.1); sign('CONTROL CAR', 0, yk(-57.6) + 2.4, -57.6, 0, 1.1);
+    sign('PASSENGER DECK', 0, DK + 2.5, D0 - 0.12, PI, 1.4); sign('KEEL · CONTROL CAR', 0, DK + 2.5, D0 + 0.12, 0, 1.6);
+    sign('KEEL · CREW · ENGINES', 0, DK + 2.5, D1 - 0.12, PI, 1.7); sign('PASSENGER DECK', 0, DK + 2.5, D1 + 0.12, 0, 1.4);
+    sign('CREW QUARTERS', 0, yk(12) + 2.32, 11.94, PI, 1.2); sign('DORSAL GUN', 1.1, DK + 2.7, -32.75, PI, 1.0);
+    sign('TAIL GUN', 0, yk(89) + 2.3, 89, PI, 0.9);
+    for (const sx of [-1, 1]) sign('GUN STATION', sx * 8.38, DK + 2.5, -22, -sx * PI / 2, 1.1);
+    for (const [text, x, y, z, ry, w] of SIGNS) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+      g.fillStyle = '#1d1a16'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#b08d4a'; g.lineWidth = 4; g.strokeRect(5, 5, 246, 54);
+      let fs = 30; g.font = 'bold ' + fs + 'px Georgia, serif'; const mw = g.measureText(text).width; if (mw > 220) { fs = Math.floor(fs * 220 / mw); g.font = 'bold ' + fs + 'px Georgia, serif'; }
+      g.fillStyle = '#e8dcc0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 34);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      const m = new THREE.MeshBasicMaterial({ map: t, fog: false }); DM.push(m);
+      const me = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), m); me.position.set(x, y, z); me.rotation.y = ry; b.dyn.add(me);
+    }
     const r = b.done();
     const hide = (c, o) => {
       if (anc(o, 'fig')) return 'fig';
       if (anc(o, 'keep')) return null;
       if (inBox(c, -3, 3, -24.6, -18.4, -77, -58)) return 'car';
+      for (const q of CARS) if (inBox(c, q[0] - 1.2, q[0] + 1.2, q[1] - 1.2, q[1] + 1.2, q[2] - 1.6, q[2] + 1.6)) return 'eng';
       if (Math.abs(c.z) <= 101 && Math.hypot(c.x, c.y) <= rAt(Math.max(-100, Math.min(100, c.z))) + 1.2) return 'env';
       return null;
     };
+    for (const zn of r.zones) if (!zn.noEng) zn.show = (zn.show || []).concat('eng');
+    for (const sp of r.spots) if (!CARS.some((q) => Math.hypot(sp.x - q[0], sp.z - q[2]) < 4.5)) sp.show = (sp.show || []).concat('eng');
     return Object.assign(r, { pilot, start: { x: 0, y: GF, z: -71.2, yaw: PI }, hide });
   }
 

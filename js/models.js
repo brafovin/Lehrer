@@ -1140,12 +1140,15 @@ const Models = (function () {
     for (const sx of [-1, 1]) for (let z = -40; z <= -6; z += 2.1) g.add(box(0.2, 0.9, 1.3, warm, sx * 11.0, -16.9, z, 0, 0, sx * 0.98));
     // Motorgondeln mit Druckpropellern
     const props = [];
+    // groß genug zum Hineingehen; ein geschlossener Laufgang führt vom Kiel hinüber
     for (const sx of [-1, 1]) for (const [z, y, x] of [[8, -13, 18.5], [34, -15, 16.5]]) {
-      g.add(lathe([[0.5, -4.5], [1.5, -3.5], [1.8, -0.5], [1.5, 2.6], [0.6, 4.2]], 8, car.clone(), sx * x, y, z));
-      g.add(strut(new THREE.Vector3(sx * x, y + 1.2, z - 1), new THREE.Vector3(sx * (x - 4.5), y + 6.5, z - 2), 0.32, dark));
-      g.add(strut(new THREE.Vector3(sx * x, y + 1.2, z + 2), new THREE.Vector3(sx * (x - 4.5), y + 6.5, z + 3), 0.32, dark));
-      const p = propeller(4, 3.4, dark, 0.5); p.position.set(sx * x, y, z + 4.6); g.add(p); props.push(p);
-      g.add(box(0.3, 0.3, 0.3, bas(0xff3a2a, { fog: false }), sx * x, y - 1.8, z));
+      g.add(lathe([[0.65, -5.2], [1.95, -4.0], [2.34, -0.6], [1.95, 3.0], [0.78, 4.8]], 10, car.clone(), sx * x, y, z));
+      g.add(strut(new THREE.Vector3(sx * x, y + 1.6, z - 1), new THREE.Vector3(sx * (x - 4.5), y + 6.5, z - 2), 0.32, dark));
+      g.add(strut(new THREE.Vector3(sx * x, y + 1.6, z + 2), new THREE.Vector3(sx * (x - 4.5), y + 6.5, z + 3), 0.32, dark));
+      const p = propeller(4, 3.4, dark, 0.5); p.position.set(sx * x, y, z + 5.3); g.add(p); props.push(p);
+      g.add(box(0.3, 0.3, 0.3, bas(0xff3a2a, { fog: false }), sx * x, y - 2.4, z));
+      if (z < 20) { g.add(box(9.6, 2.4, 1.25, car, sx * 13.3, -16.3, 11.3)); g.add(box(0.95, 2.2, 1.25, car, sx * 17.75, -14.6, 10.4)); }
+      else g.add(box(6.6, 2.4, 1.4, car, sx * 11.6, -15.2, 33));
     }
     g.add(box(0.6, 0.6, 0.6, bas(0xff3030, { fog: false }), -20.6, 0, -40)); g.add(box(0.6, 0.6, 0.6, bas(0x30ff60, { fog: false }), 20.6, 0, -40));
     g.add(box(0.8, 0.8, 0.8, bas(0xffffff, { fog: false }), 0, 0, 100.4));
