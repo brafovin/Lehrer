@@ -1300,7 +1300,10 @@ const Models = (function () {
     let rwL = null, rwR = null, mawG = null;
     const asph = lam(0x2e3239, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     const flat = (w, d, mat, x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.set(-Math.PI / 2, 0, ry || 0); m.position.set(x, 0.18, z); inner.add(m); return m; };
-    if (strip) {
+    if (strip && ap.own && ap.site && ap.site.surf >= 1) {
+      const rw = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd), new THREE.MeshLambertMaterial({ map: runwayTexture(), color: ap.site.surf >= 2 ? 0x9aa0a8 : 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      rw.rotation.x = -Math.PI / 2; rw.position.y = 0.19; inner.add(rw);
+    } else if (strip) {
       // festgefahrene Schneepiste, nur mit Markierungen am Rand
       flat(L, Wd, lam(0xb7b6b1, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 0);
       flat(L * 0.96, Wd * 0.45, lam(0x9d9b96, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0, 0);
@@ -1458,18 +1461,20 @@ const Models = (function () {
     if (!maw && typeof Hangars !== 'undefined') {
       // eigene Piste: alle gekauften Hallen; sonst die eine Halle des Flughafens
       const specs = ap.own ? Hangars.homeLayout(ap, L, Wd) : [Hangars.specFor(ap, L, Wd, size)], halls = [];
-      let hsol = [], hgl = [];
+      let hsol = [], hgl = [], hfl = [];
       for (const hs of specs) {
         const H = Hangars.build(hs.S); H.group.position.set(hs.x, 0, hs.z); inner.add(H.group);
-        const off = (r) => [r[0] + hs.x, r[1] + hs.x, r[2] + hs.z, r[3] + hs.z];
+        const off = (r) => { const q = [r[0] + hs.x, r[1] + hs.x, r[2] + hs.z, r[3] + hs.z]; if (r.yb !== undefined) { q.yb = r.yb; q.yt = r.yt; } return q; };
         halls.push({ key: hs.key || 'main', x: hs.x, z: hs.z, S: hs.S, H, group: H.group, spots: H.spots.map((o) => Object.assign({}, o, { x: o.x + hs.x, z: o.z + hs.z })), lamps: H.lamps.map((l) => [l[0] + hs.x, l[1], l[2] + hs.z]),
-          inside: off(H.inside), park: off(H.park), door: [H.door[0] + hs.x, H.door[1] + hs.x], doorZ: hs.z - hs.S.d / 2, doorH: H.doorH, glass: H.glass });
+          inside: off(H.inside), park: off(H.park), door: [H.door[0] + hs.x, H.door[1] + hs.x], doorZ: hs.z - hs.S.d / 2, doorH: H.doorH, glass: H.glass, pd: H.pd });
+        for (const f of H.floors || []) { const sh = f.ax === 'x' ? hs.x : hs.z; hfl.push({ r: off(f.r), y0: f.y0, y1: f.y1, ax: f.ax, a: f.a + sh, b: f.b + sh }); }
         hsol = hsol.concat(H.solids.map(off)); hgl = hgl.concat(H.group.userData.glows || []);
       }
       const dr = Hangars.dressAirport(ap, L, Wd, size, halls[0], halls); inner.add(dr.group);
       for (const o of dr.spots) halls[0].spots.push(o);
+      if (ap.own) { const hx = Hangars.homeSite(ap, L, Wd, halls); inner.add(hx.group); for (const o of hx.spots) halls[0].spots.push(o); for (const f of hx.ticks) extraTick.push(f); sol.push(...hx.solids); g.userData.site = hx; hgl.push(...(hx.group.userData.glows || [])); }
       g.userData.hangar = halls[0]; g.userData.halls = halls;
-      g.userData.solids = sol.concat(hsol, dr.solids);
+      g.userData.solids = sol.concat(hsol, dr.solids); g.userData.floors = hfl;
       g.userData.hglows = hgl.concat(dr.group.userData.glows || []);
     } else g.userData.solids = sol;
     g.userData.mimic = ap.mimic;

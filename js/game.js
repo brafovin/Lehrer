@@ -146,7 +146,7 @@
   const CYCLE = 4200, NIGHT_LEN = 3600, RAMP = 90;
   let dayOverride = null;
   function dayCycle() {
-    const t = dayOverride !== null ? dayOverride : (Date.now() / 1000) % CYCLE;
+    const t = dayOverride !== null ? dayOverride : ((Date.now() / 1000 + (save.dayShift || 0)) % CYCLE + CYCLE) % CYCLE;
     const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
     return { t, k: sm(NIGHT_LEN, NIGHT_LEN + RAMP, t) * (1 - sm(CYCLE - RAMP, CYCLE, t)) };
   }
@@ -240,6 +240,9 @@
     e.camgun = !!b.camGunUpg && lvl(key, 'camgun') > 0;
     e.speer = !!b.speerUpg && lvl(key, 'speer') > 0;
     e.flares = FLARES[key] || 4;
+    const tu = (save.tune && save.tune[key]) || {};
+    if (tu.race) { e.maxSpeed *= 1.05; e.cruise *= 1.05; if (e.maxFwd) e.maxFwd *= 1.05; e.accel *= 1.06; }
+    if (tu.flr) e.flares += 4;
     return (effCache[key] = e);
   }
   function invOf(key) { return save.inv[key] || (save.inv[key] = {}); }
@@ -259,7 +262,7 @@
     refill();
     P.maxHp = eff(key).maxHp; P.hp = Math.min(save.hp[key] === undefined ? P.maxHp : save.hp[key], P.maxHp);
     $('planeName').textContent = spec().name;
-    walk.on = false; fp = false;
+    walk.on = false; fp = false; paintPlane(model.group, key);
     if (Interiors.has(key)) { const m = model; setTimeout(() => { if (model === m) ensureInner(); }, 300); }
   }
   function refill() {
@@ -487,10 +490,12 @@
       if (e.code === 'Escape') devMenu(false);
       return;
     }
+    if (walk.on && e.code === 'Space' && !walk.ladder && !walk.jy) { walk.jv = 4.2; walk.jy = 0.001; }
     if (walk.on && ['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV'].includes(e.code)) return;
+    if (ui.open) { uiKey(e.code); return; }
     if (plan.open) { planKey(e.code); return; }
     if (e.code === 'KeyO' && started) footKey();
-    if (foot.on) { if (e.code === 'KeyE') footAct(); if (['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV', 'KeyT', 'KeyE', 'KeyH'].includes(e.code)) return; }
+    if (foot.on) { if (e.code === 'KeyE') footAct(); if (e.code === 'Space') footJump(); if (e.code === 'KeyV' && foot.drive) { foot.tp = !foot.tp; foot.pitch = foot.tp ? -0.25 : -0.12; } if (['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV', 'KeyT', 'KeyE', 'KeyH'].includes(e.code)) return; }
     if (e.code === 'KeyT' && mode === 'flying') { if (walk.on) exitWalk(); else if (canDismount()) enterWalk(); else if (Interiors.has(P.key)) say('Slow down to leave the controls.', 'SYSTEM', 2); }
     if (e.code === 'KeyE' && walk.on) interact();
     if (e.code === 'KeyC') cockpit = !cockpit;
@@ -527,7 +532,7 @@
   addEventListener('mousemove', (e) => {
     if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
     if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
-    if (foot.on && plan.open) return;
+    if (foot.on && (plan.open || ui.open)) return;
     if (foot.on) { foot.yaw -= (e.movementX || 0) * 0.0026; foot.pitch = Math.max(-1.35, Math.min(1.35, foot.pitch - (e.movementY || 0) * 0.0026 * (invertY ? -1 : 1))); return; }
     if (walk.on) {
       const mx = (e.movementX || 0) * 0.0026, my = (e.movementY || 0) * 0.0026 * (invertY ? -1 : 1), s = walk.sit;
@@ -1155,7 +1160,7 @@
     el.classList.toggle('hv', hv); document.body.classList.toggle('hv', hv);
     const prevKey = hvKey || P.key;
     if (hv) hangarShow(prevKey);
-    let h = '<div class="panel"><div class="top"><h2>' + ap.name.toUpperCase() + '</h2><div class="topInfo"><span style="color:#f1d36a">● ' + save.coins + '</span><span>' + spec().name + '</span><span>HULL ' + Math.round(P.hp) + '/' + P.maxHp +
+    let h = '<div class="panel"><div class="top"><h2>' + ap.name.toUpperCase() + '</h2><div class="topInfo"><span style="color:#f1d36a;white-space:nowrap">● ' + save.coins + '</span><span>' + spec().name + '</span><span>HULL ' + Math.round(P.hp) + '/' + P.maxHp +
       '</span></div></div>';
     if (menuNote) h += '<div class="card sel"><div>' + menuNote + '</div></div>';
     const tb = (id, n) => '<button data-a="tab" data-v="' + id + '" class="' + (menuTab === id ? 'on' : '') + '">' + n + '</button>';
@@ -2903,6 +2908,7 @@
     if (quiet) return;
     fp = true; look.y = 0; look.p = 0;
     if (P.onGround) dockLock = true;
+    if (P.onGround && P.pos && homeAp()) { const A = apCtx(homeAp()), hg = A && inHangar(A, P.pos.x, P.pos.z, 0); if (hg && hg.S.display && !(hg.S.zep && spec().airship && false)) { fade.style.opacity = 1; setTimeout(() => { toRunway(false); fade.style.opacity = 0; say('Out of the collection and onto the runway. The ' + spec().name + ' is ready.', 'HOME', 4); }, 600); return; } }
     say(P.onGround ? 'You take the controls.' : 'You take the controls. Autopilot off.', 'SYSTEM', 2);
   }
   // Bodenhöhe der Zone an (x, z); Leitern zählen hier nicht
@@ -2995,7 +3001,8 @@
       }
       walk.near = null; return;
     }
-    const run = keys.ShiftLeft || keys.ShiftRight, sp = run ? 5.2 : 2.8;
+    const run = keys.ShiftLeft || keys.ShiftRight, sp = run ? 7.2 : 2.8;
+    if (walk.jv || walk.jy > 0) { walk.jv = (walk.jv || 0) - 13 * dt; walk.jy = Math.max(0, (walk.jy || 0) + walk.jv * dt); if (walk.jy <= 0) { walk.jv = 0; walk.jy = 0; } }
     if (walk.ladder) {   // klettern
       const L = walk.ladder, len = Math.abs(L.y1 - L.y0), mv = ((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)) * walk.ldir * 2.6 * dt / len;
       walk.lt += mv;
@@ -3012,15 +3019,11 @@
     if (fIn || sIn) {
       const n = Math.hypot(fIn, sIn), c = Math.cos(walk.yaw), si = Math.sin(walk.yaw);
       const dx = (-si * fIn + c * sIn) / n * sp * dt, dz = (-c * fIn - si * sIn) / n * sp * dt;
-      const tries = [[dx, dz], [dx, 0], [0, dz]];
-      let moved = false;
-      for (const [ax, az] of tries) {
-        if (!ax && !az) continue;
-        const nx = walk.x + ax, nz = walk.z + az, zn = zoneAt(nx, nz, walk.y);
-        const ld = ladderAt(nx, nz, walk.y, zn ? -0.05 : 0.35);
-        if (zn && !ld && !doorShut(nx, nz)) { walk.x = nx; walk.z = nz; walk.y = zoneY(zn, nz); walk.zone = zn; moved = true; break; }
-        if (ld) { walk.ladder = ld.zn; walk.lt = ld.t; walk.ldir = ld.t > 0.5 ? -1 : 1; moved = true; break; }
-      }
+      let moved = false, hit = null;
+      slideMove(dx, dz, (ax, az) => { const nx = walk.x + ax, nz = walk.z + az, zn = zoneAt(nx, nz, walk.y), ld = ladderAt(nx, nz, walk.y, zn ? -0.05 : 0.35);
+        if (zn && !ld && !doorShut(nx, nz)) { hit = { zn, nx, nz }; return true; } if (ld && !walk.jy) { hit = { ld }; return true; } return false; });
+      if (hit && hit.zn) { walk.x = hit.nx; walk.z = hit.nz; walk.y = zoneY(hit.zn, hit.nz); walk.zone = hit.zn; moved = true; }
+      else if (hit && hit.ld) { const ld = hit.ld; walk.ladder = ld.zn; walk.lt = ld.t; walk.ldir = ld.t > 0.5 ? -1 : 1; moved = true; }
       if (moved) walk.bob += sp * dt * 3.2;
     }
     walk.near = nearSpot();
@@ -3063,11 +3066,30 @@
   const apL = (ap, x, z) => { const dx = x - ap.x, dz = z - ap.z, c = Math.cos(ap.ang), s = Math.sin(ap.ang); return [dx * c - dz * s, dx * s + dz * c]; };
   const apW = (ap, lx, lz) => { const c = Math.cos(ap.ang), s = Math.sin(ap.ang); return [ap.x + lx * c + lz * s, ap.z - lx * s + lz * c]; };
   function apCtx(ap) { const g = ap && !ap.gone && World.airportGroup(ap.id); return g && g.userData.hangar ? { ap, g, hg: g.userData.hangar, halls: g.userData.halls || [g.userData.hangar], get sol() { return g.userData.solids; } } : null; }
-  function apSolid(A, x, z) { const [lx, lz] = apL(A.ap, x, z); for (const r of A.sol) if (lx > r[0] - 0.25 && lx < r[1] + 0.25 && lz > r[2] - 0.25 && lz < r[3] + 0.25) return true; return A.ap.own && doorBlock(A, lx, lz); }
+  // Hindernis auf Höhe yr (über dem Platz): Geländer und Möbel oben gelten nur auf ihrer Höhe; Möbel am Boden sind von den Laufstegen aus kein Hindernis
+  function solSkip(A, r, yr) {
+    if (r.yb !== undefined) return yr + 1.7 < r.yb || yr > r.yt - 0.05;
+    if (yr < 2.6) return false;
+    if (r.lo === undefined) { r.lo = false; const cx = (r[0] + r[1]) / 2, cz = (r[2] + r[3]) / 2; if (r[1] - r[0] < 8 && r[3] - r[2] < 8) for (const h of A.halls) { const q = h.inside; if (cx > q[0] && cx < q[1] && cz > q[2] && cz < q[3]) { r.lo = true; break; } } }
+    return r.lo && yr > 3.2;
+  }
+  function apSolid(A, x, z, yr) { const [lx, lz] = apL(A.ap, x, z); yr = yr === undefined ? 0.12 : yr;
+    for (const r of A.sol) if (lx > r[0] - 0.25 && lx < r[1] + 0.25 && lz > r[2] - 0.25 && lz < r[3] + 0.25 && !solSkip(A, r, yr)) return true;
+    return !!A.ap.own && yr < 2.4 && doorBlock(A, lx, lz); }
+  // begehbare Böden (Laufstege, Treppen, Empore): der höchste, auf den man von yr aus treten kann
+  function floorAt(A, lx, lz, yr) {
+    let best = -1e9; const F = A.g.userData.floors; if (!F) return best;
+    for (const f of F) { const r = f.r; if (lx < r[0] || lx > r[1] || lz < r[2] || lz > r[3]) continue;
+      const c = f.ax === 'x' ? lx : lz, t = f.b === f.a ? 0 : Math.max(0, Math.min(1, (c - f.a) / (f.b - f.a))), y = f.y0 + (f.y1 - f.y0) * t;
+      if (y <= yr + 0.65 && y > best) best = y; }
+    return best;
+  }
   // in welcher Halle (oder keiner) liegt der Punkt
   function inHangar(A, x, z, m) { const [lx, lz] = apL(A.ap, x, z); m = m || 0; for (const hg of A.halls) { const r = hg.inside; if (lx > r[0] - m && lx < r[1] + m && lz > r[2] - m && lz < r[3] + m) return hg; } return null; }
   // geschlossene Glastore sind fest (zu Fuß, mit der Raupe)
-  function doorBlock(A, lx, lz) { for (const hg of A.halls) { const gd = hg.glass; if (!gd || gd.k > 0.75) continue; const zz = hg.doorZ - (hg.S.zep ? 1.0 : 0.32); if (Math.abs(lx - hg.x) < hg.S.doorW / 2 + 0.2 && Math.abs(lz - zz) < 0.6) return true; } return false; }
+  function doorBlock(A, lx, lz) { for (const hg of A.halls) { const gd = hg.glass, zz = hg.doorZ - (hg.S.zep ? 1.0 : 0.32);
+      if (gd && gd.k < 0.85 && Math.abs(lx - hg.x) < hg.S.doorW / 2 + 0.2 && Math.abs(lz - zz) < 0.6) return true;
+      const pd = hg.pd; if (pd && pd.k < 0.6 && Math.abs(lx - (hg.x + pd.x)) < 0.75 && Math.abs(lz - hg.doorZ) < 0.45) return true; } return false; }
   const airCtxHere = () => { const n = World.nearestAirport(P.pos.x, P.pos.z, 900); return n && !n.ap.mimic && n.d < (n.ap.fo || 1200) ? apCtx(n.ap) : null; };
   function planeDims() {   // Spannweite, Länge, Höhe des aktuellen Modells (ohne Drehung gemessen)
     if (model.dims) return model.dims;
@@ -3146,12 +3168,27 @@
     const off = 2 + Math.min(sz.span * 0.5, 14);
     foot.x = P.pos.x - Math.cos(P.yaw) * off; foot.z = P.pos.z + Math.sin(P.yaw) * off;
     for (let k = 0; k < 16 && apSolid(A, foot.x, foot.z); k++) { foot.x += Math.sin(P.yaw) * 1.5; foot.z += Math.cos(P.yaw) * 1.5; }
-    foot.A = A; foot.S = null; foot.y = footY(); foot.on = true; foot.near = null; foot.pitch = -0.05; foot.ox = P.pos.x; foot.oz = P.pos.z;
+    foot.A = A; foot.S = null; foot.y = A.ap.h; foot.vy = 0; foot.air = false; foot.y = footY(); foot.on = true; foot.near = null; foot.pitch = -0.05; foot.ox = P.pos.x; foot.oz = P.pos.z;
     foot.yaw = Math.atan2(-(P.pos.x - foot.x), -(P.pos.z - foot.z));
     P.throttle = 0; cockpit = false; laser.act = false;
     if (!quiet) say(inHangar(A, foot.x, foot.z, 0) ? 'You climb down onto the hangar floor.' : 'You climb down onto the apron. The wind smells of fuel and snow.', 'SYSTEM', 3);
   }
-  function footY() { const A = foot.A; let y = World.meshHeight(foot.x, foot.z); if (A && inHangar(A, foot.x, foot.z, 0.5)) y = Math.max(y, A.ap.h + 0.12); else if (A) y = Math.max(y, A.ap.h + 0.2); return y; }
+  function footY(x, z, yAt) { const A = foot.A; x = x === undefined ? foot.x : x; z = z === undefined ? foot.z : z; yAt = yAt === undefined ? foot.y : yAt;
+    let y = World.meshHeight(x, z); if (!A) return y;
+    y = Math.max(y, A.ap.h + (inHangar(A, x, z, 0.5) ? 0.12 : 0.2));
+    const [lx, lz] = apL(A.ap, x, z), f = floorAt(A, lx, lz, yAt - A.ap.h); if (f > -1e8) y = Math.max(y, A.ap.h + f);
+    return y; }
+  // ein Schritt: erst geradeaus, dann leicht gedreht (gleitet an schrägen und geraden Wänden entlang), zuletzt entlang der Hallenachsen
+  const SLIDE = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.35, -1.35];
+  function slideMove(dx, dz, ok, ang) {
+    const L = Math.hypot(dx, dz); if (L < 1e-6) return null; let best = null;
+    for (const a of SLIDE) { const c = Math.cos(a), sn = Math.sin(a), k = Math.cos(a), mx = (dx * c - dz * sn) * k, mz = (dx * sn + dz * c) * k; if (ok(mx, mz)) return [mx, mz]; }
+    if (ang !== undefined) { const c = Math.cos(ang), sn = Math.sin(ang), u = dx * c - dz * sn, v = dx * sn + dz * c;   // lokale Achsen
+      for (const [a, b] of [[u, 0], [0, v]]) { if (Math.abs(a) + Math.abs(b) < L * 0.2) continue; const mx = a * c + b * sn, mz = -a * sn + b * c; if (ok(mx, mz)) return [mx, mz]; } }
+    for (const [mx, mz] of [[dx, 0], [0, dz]]) if (Math.abs(mx) + Math.abs(mz) > L * 0.2 && ok(mx, mz)) return [mx, mz];
+    return best;
+  }
+  function footJump() { if (foot.on && !foot.drive && !foot.air && !foot.sitting && !plan.open && !ui.open && !foot.menu) { foot.vy = 4.7; foot.air = true; foot.jt = T; } }
   function exitFoot() {
     foot.on = false; foot.near = null; foot.room = null; Snd.hum(false); dockLock = true; look.y = 0; look.p = 0; footLight.intensity = 0; flakes.visible = true;
     say('You climb back aboard and pull the door shut.', 'SYSTEM', 2.5);
@@ -3159,32 +3196,40 @@
   function footKey() {
     if (foot.drive) { say('Climb out of the snowcat first (E).', 'SYSTEM', 2); return; }
     if (foot.on) { if (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < foot.pr + 6) exitFoot(); else say('Walk back to the aircraft first.', 'SYSTEM', 2); }
+    else if (walk.on && mode === 'flying' && P.onGround && P.speed < 1.5 && airCtxHere()) { exitWalk(true); enterFoot(); }
     else if (canStepOut()) enterFoot();
     else if (mode === 'flying' && (World.siteNear(P.pos.x, P.pos.z, 1200) || airCtxHere())) say(P.onGround ? 'Stop the aircraft first.' : 'Land first. There is a strip beside it.', 'SYSTEM', 2);
   }
   function updateFoot(dt) {
     if (!foot.on || foot.menu) return;
     if (plan.open) { if (mode !== 'flying') closePlanner(); else { planTick(dt); return; } }
-    if (foot.drive && (mode !== 'flying' || !P.onGround)) { foot.drive = false; Snd.diesel(false); }
+    if (ui.open) { if (mode !== 'flying') uiClose(); else { uiTick(dt); return; } }
+    if (foot.drive && (mode !== 'flying' || !P.onGround)) { foot.drive = false; Snd.diesel(false); vehLight.intensity = 0; }
     if (foot.drive) { updateCat(dt); return; }
     if (mode !== 'flying' || !P.onGround) { foot.on = false; foot.near = null; foot.room = null; Snd.hum(false); footLight.intensity = 0; flakes.visible = true; return; }
-    const run = keys.ShiftLeft || keys.ShiftRight, sp = run ? 6 : 3;
+    if (foot.sitting) { if (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.Space) standUp(); else { foot.near = { id: 'stand', x: 0, z: 0, label: 'get up' }; if (foot.A) { const [lx, lz] = apL(foot.A.ap, foot.x, foot.z); updateFootAp(dt); foot.near = { id: 'stand', x: lx, z: lz, label: 'get up' }; } return; } }
+    const run = keys.ShiftLeft || keys.ShiftRight, sp = run ? 9.5 : 3;
     const fIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), sIn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    const A = foot.A, ah = A ? A.ap.h : 0;
     if (fIn || sIn) {
-      const n = Math.hypot(fIn, sIn), c = Math.cos(foot.yaw), si = Math.sin(foot.yaw);
-      const dx = (-si * fIn + c * sIn) / n * sp * dt, dz = (-c * fIn - si * sIn) / n * sp * dt;
-      for (const [ax, az] of [[dx, dz], [dx, 0], [0, dz]]) {
-        if (!ax && !az) continue;
-        const nx = foot.x + ax, nz = foot.z + az;
-        if (Math.hypot(nx - foot.ox, nz - foot.oz) > 560) continue;
-        if (foot.S && World.siteSolid(foot.S, nx, nz)) continue;
-        if (foot.A && apSolid(foot.A, nx, nz)) continue;
-        if (foot.A) { const ox = foot.x, oz = foot.z; foot.x = nx; foot.z = nz; const ny = footY(); if (ny - foot.y > Math.hypot(ax, az) * 1.4 + 0.15) { foot.x = ox; foot.z = oz; continue; } foot.y = ny; foot.bob += sp * dt * 2.4; break; }
-        const ny = World.meshHeight(nx, nz); if (ny - foot.y > Math.hypot(ax, az) * 1.4 + 0.02) continue;
-        foot.x = nx; foot.z = nz; foot.y = ny; foot.bob += sp * dt * 2.4; break;
-      }
-      foot.step -= sp * dt; if (foot.step <= 0) { foot.step = run ? 1.7 : 1.3; Snd.step(); }
+      const n = Math.hypot(fIn, sIn), c = Math.cos(foot.yaw), si = Math.sin(foot.yaw), spd = sp * (foot.air ? 0.85 : 1);
+      const dx = (-si * fIn + c * sIn) / n * spd * dt, dz = (-c * fIn - si * sIn) / n * spd * dt;
+      const stuck = A && apSolid(A, foot.x, foot.z, foot.y - ah);   // steckt man schon fest (Teleport, Umbau), darf man hinaus
+      const ok = (ax, az) => { const nx = foot.x + ax, nz = foot.z + az, L = Math.hypot(ax, az);
+        if (Math.hypot(nx - foot.ox, nz - foot.oz) > 560) return false;
+        if (foot.S && World.siteSolid(foot.S, nx, nz)) return false;
+        if (A) { if (!stuck && apSolid(A, nx, nz, foot.y - ah)) return false; const ny = footY(nx, nz); return ny - foot.y <= (foot.air ? 0.05 : L * 1.4 + 0.42); }
+        const ny = World.meshHeight(nx, nz); return ny - foot.y <= L * 1.4 + (foot.air ? 0.05 : 0.02) || ny - foot.y < 0.05; };
+      const mv = slideMove(dx, dz, ok, A ? A.ap.ang : undefined);
+      if (mv) { foot.x += mv[0]; foot.z += mv[1]; if (!foot.air) foot.bob += sp * dt * 2.4 * Math.hypot(mv[0], mv[1]) / Math.hypot(dx, dz); }
+      if (!foot.air) { foot.step -= sp * dt; if (foot.step <= 0) { foot.step = run ? 2.2 : 1.3; Snd.step(); } }
     }
+    // senkrecht: Sprung, Fallen von Kanten, Treppen
+    { const g = footY(foot.x, foot.z, foot.y + (foot.air ? 0 : 0.0));
+      if (foot.air || g < foot.y - 0.55) { if (!foot.air) { foot.air = true; foot.vy = 0; }
+        foot.vy -= 13 * dt; foot.y += foot.vy * dt; const g2 = footY(foot.x, foot.z, foot.y + 0.3);
+        if (foot.y <= g2) { if (foot.vy < -7) { Snd.knock(); foot.bob += 1; } foot.y = g2; foot.vy = 0; foot.air = false; Snd.step(); } }
+      else foot.y = g; }
     foot.near = null; const S = foot.S;
     if (foot.A) { updateFootAp(dt); return; }
     if (S) { let bd = 2.6; for (const q of SITE_SPOTS[S.kind] || []) { const [wx, wz] = World.siteWorld(S, q.x, q.z), d = Math.hypot(wx - foot.x, wz - foot.z); if (d < bd) { bd = d; foot.near = q; } } }
@@ -3218,18 +3263,29 @@
     say(t[foot.cyc++ % t.length], 'HANGAR', 6);
   }
   /* ================= Lantern Field: die eigene Piste, die eigene Halle ================= */
-  const home = { ap: null, g: null, field: null, depth: null, berm: null, NX: 0, NZ: 6, cat: null, c: null, decorG: null, items: {}, dspots: [], dispSig: '', dispLeft: [], dispG: [], dirty: true, meshT: 0, saveT: 0, avgT: 0, prev: null, spray: null, sp: [], warnT: 0, clr: 0, lb: null, bar: null };
+  const home = { dw: {}, dpos: {}, ap: null, g: null, field: null, depth: null, berm: null, NX: 0, NZ: 6, cat: null, c: null, decorG: null, items: {}, dspots: [], dispSig: '', dispLeft: [], dispG: [], dirty: true, meshT: 0, saveT: 0, avgT: 0, prev: null, spray: null, sp: [], warnT: 0, clr: 0, lb: null, bar: null };
   // Lage der Deko: Abstand von der hinteren linken Ecke der Haupthalle (die Wohnecke wächst nicht mit); c = von der Hallenmitte aus
-  const HOME_POS = { rug: [8.5, -6.0, 0], sofa: [8.5, -4.2, 0], stove: [11.7, -2.4, 0], lights: [0, 0, 0, 1], wall: [8.5, -0.28, 0], plant: [1.2, -6.6, 0], shelf: [11.6, -0.4, 0], pet: [10.4, -4.6, 0], flag: [0, 3, 0, 1], jukebox: [17.2, -1.0, 0], paint: null };
-  const HOME_LOOK = { rug: [8.5, -6, 0.2], sofa: [8.5, -4.2, 0.6], stove: [11.7, -2.4, 0.8], lights: [8.5, -8, 6.5], wall: [8.5, -0.3, 1.9], plant: [1.2, -6.6, 1.0], shelf: [11.6, -0.4, 1.8], pet: [10.4, -4.6, 0.4], flag: [8, -9, 7.5], jukebox: [17.2, -1.0, 0.9], paint: [4, -0.3, 3.0] };
+  const HOME_POS = { rug: [8.5, -6.0, 0], sofa: [8.5, -4.2, 0], stove: [11.7, -2.4, 0], lights: [0, 0, 0, 1], wall: [8.5, -0.28, 0], plant: [1.2, -6.6, 0], shelf: [11.6, -0.4, 0], pet: [10.4, -4.6, 0], flag: [0, 3, 0, 1], jukebox: [17.2, -1.0, 0], paint: null, clock: [4.2, -0.22, 0], scope: [15.4, -7.4, -0.6] };
+  // Blickziel [x, z, Höhe, Abstand der Kamera]
+  const HOME_LOOK = { rug: [8.5, -6, 0.2, 4.2], sofa: [8.5, -4.2, 0.6, 3.6], stove: [11.7, -2.4, 0.8, 3.2], lights: [8.5, -8, 6.5, 12], wall: [8.5, -0.3, 1.9, 4.4], plant: [1.2, -6.6, 1.0, 3.4], shelf: [11.6, -0.4, 1.8, 3.4], pet: [10.4, -4.6, 0.4, 2.6], flag: [8, -9, 7.5, 13], jukebox: [17.2, -1.0, 0.9, 3.2], paint: [6, -0.3, 2.4, 9], clock: [4.2, -0.3, 2.3, 3.0], scope: [15.4, -7.4, 1.4, 3.4] };
   // Preise des Ausbaus
-  const HOME_UP = { main: [0, 350, 800], glass: 120, s: 150, m: 320, l: 650, z: 900 };
+  const HOME_UP = { main: [0, 350, 800], s: 150, m: 320, l: 650, z: 900, lounge: 300, tuning: 400 };
+  const DOOR_STYLES = [['steel', 'steel folding doors', 0], ['wood', 'timber folding doors', 70], ['glass', 'glass folding doors', 120], ['iron', 'iron roller shutter', 90]];
+  const SITE_UP = { len: [0, 200, 380], surf: [0, 400, 650], rw2: 450, tower: 500, beacon: 80, appr: 150, fire: 40 };
   const HALL_NAME = { main: 'Main hangar', s: 'Small display hall', m: 'Medium display hall', l: 'Large display hall', z: 'Airship shed' };
   function homeSave() {
     if (!save.home) save.home = { decor: {}, own: {}, snow: null, berm: null, t: Date.now(), cat: null, armed: 1, visits: 0 };
-    const H = save.home; H.main = H.main || 0; H.halls = H.halls || {}; return H;
+    const H = save.home; H.main = H.main || 0; H.halls = H.halls || {};
+    if (H.mainMax === undefined) H.mainMax = H.main;
+    H.hide = H.hide || {}; H.doorOwn = H.doorOwn || { steel: 1 }; H.doors = H.doors || {};
+    if (H.glass && !H.doorOwn.glass) { H.doorOwn.glass = 1; for (const k of ['main', 's', 'm', 'l']) H.doors[k] = H.doors[k] || 'glass'; }
+    if (!H.site) H.site = {}; { const d = { len: 760, surf: 0, rw2: 0, tower: 0, beacon: 0, appr: 0, fire: 0 }; for (const k in d) if (H.site[k] === undefined) H.site[k] = d[k]; H.site.off = H.site.off || {}; }
+    H.veh = H.veh || { own: { cat: 1 }, cur: 'cat', up: {} }; H.living = H.living || 'corner';
+    return H;
   }
-  function homeCfgSync() { const H = homeSave(), c = Hangars.homeCfg; c.main = H.main; c.halls = Object.assign({}, H.halls); c.glass = H.glass ? 1 : 0; }
+  function homeCfgSync() { const H = homeSave(), c = Hangars.homeCfg; c.main = H.main; c.halls = Object.assign({}, H.halls); c.hide = Object.assign({}, H.hide); c.doors = Object.assign({}, H.doors);
+    c.lounge = H.lounge ? 1 : 0; c.living = H.lounge && H.main === 2 ? H.living : 'corner'; c.tuning = H.tuning ? 1 : 0;
+    const ap = World.AIRPORTS.find((a) => a.own); if (ap) { const st = H.site, off = st.off || {}; ap.site = Object.assign({}, st); for (const k in off) if (off[k]) ap.site[k] = 0; ap.len = st.len; } }
   const homeAp = () => home.ap || (home.ap = World.AIRPORTS.find((a) => a.own) || null);
   // Die veränderlichen Teile (Schnee, Raupe, Deko, Ausstellung) hängen an der Flughafengruppe; wird sie neu gebaut, hängen wir sie neu an
   function homeAttach() {
@@ -3246,8 +3302,8 @@
       H.t = Date.now();
     }
     home.field = Hangars.snowField(ap.len, ap.wid, home.NX, home.NZ); home.field.mesh.position.y = 0.2; inner.add(home.field.mesh); home.dirty = true;
-    home.cat = Hangars.snowcat(); inner.add(home.cat);
-    const catHome = () => ({ x: hg.x - hg.S.doorW / 2 - 3, z: hg.doorZ - 9, yaw: 0, v: 0 });
+    home.cat = Hangars.vehicle(H.veh.cur || 'cat'); inner.add(home.cat); home.inner = inner;
+    const catHome = home.catHome = () => ({ x: hg.x - hg.S.doorW / 2 - 3, z: hg.doorZ - 9, yaw: 0, v: 0 });
     if (!home.c) { const cs = H.cat; home.c = cs ? { x: cs[0], z: cs[1], yaw: cs[2], v: 0 } : catHome(); }
     for (const h of g.userData.halls) { const r = h.inside; if (home.c.x > r[0] - 4 && home.c.x < r[1] + 4 && home.c.z > r[2] - 1 && home.c.z < r[3] + 4 && !foot.drive) { home.c = catHome(); H.cat = null; break; } }
     // Schneegischt hinter dem Räumschild
@@ -3275,11 +3331,16 @@
     const g = home.g; if (!g) return; const hg = g.userData.hangar, S = hg.S, o = id ? Hangars.DECOR[slot].opts.find((q) => q[0] === id) : decorOf(slot);
     if (slot === 'paint') { const c = Hangars.PAINT[o[0]] || 0x9a7a58, m = Hangars.paintMat(); m.color.setHex(c); m.emissive.setHex(c).multiply(new THREE.Color(1, 0.82, 0.58)).multiplyScalar(0.16); return; }
     if (home.items[slot]) { home.decorG.remove(home.items[slot]); home.items[slot].traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }
-    const b = Hangars.decorItem(slot, o[0], S), p = HOME_POS[slot], px = p[3] ? p[0] : -S.w / 2 + p[0], pz = p[3] ? p[1] : S.d / 2 + p[1];
-    b.group.position.set(px, 0, pz); b.group.rotation.y = p[2]; home.decorG.add(b.group); home.items[slot] = b.group;
+    g.userData.solids = (g.userData.solids || []).filter((r) => r.slot !== slot); delete home.items[slot];
+    let px, pz, py = 0, ry;
+    if (Hangars.DECOR[slot].floor) { const fs = Hangars.floorSlots(S).find((q) => q.key === slot); if (!fs) return; px = fs.x; pz = fs.z; ry = fs.ry; }
+    else { const p = HOME_POS[slot], LA = S.LA || { x: -S.w / 2, z: S.d / 2, y: 0 }; px = p[3] ? p[0] : LA.x + p[0]; pz = p[3] ? p[1] : LA.z + p[1]; py = p[3] ? 0 : LA.y; ry = p[2]; }
+    const b = Hangars.decorItem(slot, o[0], S);
+    b.group.position.set(px, py, pz); b.group.rotation.y = ry; home.decorG.add(b.group); home.items[slot] = b.group;
     // Kollision der Deko: Rechtecke in Pistenkoordinaten in die Hindernisliste der Gruppe
-    g.userData.solids = (g.userData.solids || []).filter((r) => r.slot !== slot);
-    for (const r of b.solids) { const q = [r[0] + px + hg.x, r[1] + px + hg.x, r[2] + pz + hg.z, r[3] + pz + hg.z]; q.slot = slot; g.userData.solids.push(q); }
+    const c = Math.cos(ry), sn = Math.sin(ry);
+    for (const r of b.solids) { let a = 1e9, bb = -1e9, cc = 1e9, dd = -1e9; for (const [x, z] of [[r[0], r[2]], [r[1], r[2]], [r[0], r[3]], [r[1], r[3]]]) { const wx = x * c + z * sn, wz = -x * sn + z * c; a = Math.min(a, wx); bb = Math.max(bb, wx); cc = Math.min(cc, wz); dd = Math.max(dd, wz); }
+      const q = [a + px + hg.x, bb + px + hg.x, cc + pz + hg.z, dd + pz + hg.z]; q.slot = slot; if (py > 0.05) { q.yb = py; q.yt = py + 2.6; } g.userData.solids.push(q); }
   }
   function homeRevert() { if (!home.prev) return; const s = home.prev.slot; home.prev = null; homeDecor(s); }
   /* ----- Ausstellung: alle anderen eigenen Flugzeuge stehen in den Ausstellungshallen ----- */
@@ -3292,10 +3353,10 @@
   function homeDisplay() {
     const g = home.g, ap = home.ap; if (!g) return;
     const halls = g.userData.halls.filter((h) => h.S.display), keys = Object.keys(save.owned).filter((k) => save.owned[k] && PLANES[k] && k !== P.key).sort();
-    const sig = keys.join(',') + '|' + halls.map((h) => h.key).join(',') + '|' + (spec().airship ? 1 : 0); if (sig === home.dispSig) return; home.dispSig = sig;
+    const sig = keys.map((k) => k + ((save.tune && save.tune[k] && save.tune[k].paint) || '')).join(',') + '|' + halls.map((h) => h.key).join(',') + '|' + (spec().airship ? 1 : 0); if (sig === home.dispSig) return; home.dispSig = sig;
     for (const o of home.dispG) { o.parent && o.parent.remove(o); o.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); } home.dispG = [];
     g.userData.solids = g.userData.solids.filter((r) => !r.ex); home.dspots = []; home.dispLeft = [];
-    const items = keys.map((k) => { const m = BUILD[k](); return { k, m, D: dimsOf(k, m), gy: m.gearY }; }).sort((a, b) => b.D.span - a.D.span);
+    const items = keys.map((k) => { const m = BUILD[k](); paintPlane(m.group, k); return { k, m, D: dimsOf(k, m), gy: m.gearY }; }).sort((a, b) => b.D.span - a.D.span);
     // Packen: freie Rechtecke je Halle (von vorn nach hinten), das kleinste passende gewinnt; das Luftschiff steht mittig im Schuppen
     const fr = new Map(), outs = new Map(halls.map((h) => [h, []]));
     for (const h of halls) { const S = h.S; if (S.zep) { const hw = S.w / 2, cb = 28.2; fr.set(h, [[-hw + 4, -cb, -S.d / 2 + 18, S.d / 2 - 24], [cb, hw - 4, -S.d / 2 + 18, S.d / 2 - 24]]); }
@@ -3316,7 +3377,8 @@
     for (const q of st) {
       if (!q.out.length) continue; const hg = q.h;
       for (const o of q.out) { const mg = Hangars.mergeModel(o.it.m.group, true); mg.position.set(o.x, o.it.gy + 0.12, o.z - o.it.D.cz); hg.group.add(mg); home.dispG.push(mg); }
-      const ex = Hangars.exhibit(q.out.map((o) => ({ x: o.x, z: o.z, span: o.it.D.span, len: o.it.D.len, name: PLANES[o.it.k].name, key: o.it.k }))); hg.group.add(ex.group); home.dispG.push(ex.group);
+      for (const o of q.out) home.dpos[o.it.k] = [hg.x + o.x, hg.z + o.z - o.it.D.cz];
+      const ex = Hangars.exhibit(q.out.map((o) => ({ x: o.x, z: o.z, span: o.it.D.span, len: o.it.D.len, name: PLANES[o.it.k].name, key: o.it.k, walk: Interiors.has(o.it.k) }))); hg.group.add(ex.group); home.dispG.push(ex.group);
       for (const r of ex.solids) { const qq = [r[0] + hg.x, r[1] + hg.x, r[2] + hg.z, r[3] + hg.z]; qq.ex = 1; g.userData.solids.push(qq); }
       for (const sp of ex.spots) home.dspots.push(Object.assign({}, sp, { x: sp.x + hg.x, z: sp.z + hg.z }));
     }
@@ -3334,22 +3396,69 @@
     foot.ox = P.pos.x; foot.oz = P.pos.z; home.dispSig = '';
     return 'The ' + spec().name + ' is waiting ' + where;
   }
+  // in der Halle abgestellt oder ausgestiegen: Motor aus, Ruhe
+  function engineQuiet() {
+    if (foot.on) return true; if (!P.onGround || P.throttle > 0.02 || P.speed > 0.6) return false;
+    const A = airCtxHere(); return !!(A && inHangar(A, P.pos.x, P.pos.z, 2));
+  }
+  // in der Halle drehen: Nase zum Tor, mittig, hinten Platz
+  function noseOut(A, hg) {
+    const D = planeDims(), S = hg.S, lz = D.len + 3.6 < S.d ? hg.z - S.d / 2 + D.len / 2 + 2.6 : hg.z, [wx, wz] = apW(A.ap, hg.x, lz);
+    P.pos.x = wx; P.pos.z = wz; P.yaw = A.ap.ang; P.pitch = 0; P.roll = 0; P.vel.set(0, 0, 0); P.speed = 0; applyPlane(); camQuat.copy(P.quat); hcPrev.copy(P.pos);
+  }
+  // auf die Startbahn, Nase in Startrichtung; mit Innenraum gleich an Bord, sonst im Cockpit
+  function toRunway(aboard) {
+    const ap = homeAp(); if (foot.on) { foot.on = false; foot.drive = false; foot.near = null; foot.room = null; Snd.diesel(false); Snd.hum(false); footLight.intensity = 0; flakes.visible = true; }
+    if (walk.on) exitWalk(true); if (plan.open) closePlanner(); if (ui.open) uiClose();
+    placeAtAirport(ap); hcPrev.copy(P.pos); dockLock = true; look.y = 0; look.p = 0;
+    if (aboard && Interiors.has(P.key) && ensureInner()) enterWalk(); else { fp = true; cockpit = false; }
+    persist();
+  }
+  // ein anderes eigenes Flugzeug heranholen (Tafel in der Halle)
+  function callPlane(k) {
+    if (!save.owned[k] || !PLANES[k]) return; const ap = homeAp(), A = apCtx(ap);
+    fade.style.opacity = 1; Snd.click();
+    setTimeout(() => {
+      if (k !== P.key) { setPlane(k); applyPlane(); }
+      const D = planeDims(), m = A.hg, fit = !PLANES[k].airship && D.span < m.S.doorW - 0.4 && D.h < m.doorH - 0.3 && D.len + 3.6 < m.S.d;
+      if (fit) { noseOut(A, m); P.throttle = 0; foot.ox = P.pos.x; foot.oz = P.pos.z; home.dispSig = '';
+        if (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < Math.max(D.span, D.len) * 0.5) { const sp = m.spots.find((q) => q.id === 'fleet'); if (sp) { const [x, z] = apW(ap, sp.x, sp.z); foot.x = x; foot.z = z; } }
+        say('The ' + spec().name + ' is towed in from the collection and turned nose to the door. She is ready.', 'HOME', 5); }
+      else { toRunway(true); say('The ' + spec().name + ' is too big for the main hangar. The ground crew has her waiting on the runway, and you are already aboard.', 'HOME', 6); }
+      home.dispSig = ''; fade.style.opacity = 0;
+    }, 650);
+  }
+  // aus der Ausstellung: starten oder an Bord gehen
+  function exhibitAct(q) {
+    const k = q.key; if (!PLANES[k]) return; fade.style.opacity = 1; Snd.click();
+    setTimeout(() => {
+      setPlane(k); applyPlane(); home.dispSig = '';
+      if (q.id === 'xfly') { toRunway(false); say('The ' + spec().name + ' is rolled out of the collection and lined up. The engines are warm. She is all yours.', 'HOME', 5); }
+      else { const dp = home.dpos[k], ap = homeAp();
+        if (dp) { const [wx, wz] = apW(ap, dp[0], dp[1]); P.pos.set(wx, ap.h + model.gearY, wz); P.yaw = ap.ang; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true; applyPlane(); camQuat.copy(P.quat); hcPrev.copy(P.pos); }
+        foot.on = false; foot.near = null; foot.room = null; footLight.intensity = 0; flakes.visible = true; home.inDisp = true;
+        if (ensureInner()) { enterWalk(); say('You climb aboard the ' + spec().name + '. It smells of old leather and cold metal. Take the controls and she goes out to the runway; O steps you back down.', 'THE COLLECTION', 6); } }
+      fade.style.opacity = 0;
+    }, 650);
+  }
   /* ----- Ausbau der Anlage ----- */
   const fade = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:40'; document.body.appendChild(d); return d; })();
   function homeRebuild() {
     const ap = homeAp(); homeCfgSync();
+    if (home.depth && Math.round(ap.len / 5) !== home.NX) { home.depth = null; const H = homeSave(); H.snow = null; H.berm = null; }
     const g = World.rebuildAirport(ap.id); home.g = null; home.field = null; homeAttach();
     if (foot.A && foot.A.ap === ap) { foot.A = apCtx(ap); if (apSolid(foot.A, foot.x, foot.z)) { const sp = foot.A.hg.spots.find((q) => q.id === (plan.tab === 1 ? 'layout' : 'planner')); if (sp) { const [x, z] = apW(ap, sp.x, sp.z); foot.x = x; foot.z = z; } } foot.y = footY(); }
     return g;
   }
   function homeBuyItem(key) {
     const H = homeSave(); let price, what;
-    if (key === 'main') { if (H.main >= 2) return; price = HOME_UP.main[H.main + 1]; what = 'The main hangar grows to ' + ['', 'medium', 'large'][H.main + 1] + '.'; }
-    else if (key === 'glass') { if (H.glass) return; price = HOME_UP.glass; what = 'Glass doors on every hall at Lantern Field. They fold up when someone comes.'; }
+    if (key === 'main') { if (H.mainMax >= 2) return; price = HOME_UP.main[H.mainMax + 1]; what = 'The main hangar grows to ' + ['', 'medium', 'large'][H.mainMax + 1] + '.'; }
+    else if (key === 'lounge') { if (H.lounge) return; if (H.main !== 2) { say('The lounge needs the large main hangar.', 'HOME', 3); Snd.knock(); return; } price = HOME_UP.lounge; what = 'A deck goes up along the back wall, six metres over the floor.'; }
+    else if (key === 'tuning') { if (H.tuning) return; price = HOME_UP.tuning; what = 'A pegboard, spray guns, an old terminal: the tuning shop is open, by the front left wall.'; }
     else { if (H.halls[key]) return; price = HOME_UP[key]; what = HALL_NAME[key] + ' built.'; }
     if (save.coins < price) { say('Not enough coins (' + price + ').', 'SYSTEM', 2.5); Snd.knock(); return; }
     save.coins -= price; updateCoins(); Snd.coin();
-    if (key === 'main') H.main++; else if (key === 'glass') H.glass = 1; else H.halls[key] = 1;
+    if (key === 'main') { H.mainMax++; H.main = H.mainMax; } else if (key === 'lounge' || key === 'tuning') H[key] = 1; else { H.halls[key] = 1; delete H.hide[key]; }
     persist(); fade.style.opacity = 1;
     setTimeout(() => { homeRebuild(); plan.dirty = true; fade.style.opacity = 0; say(what + ' ' + ['The builders worked through three nights and left a thermos behind.', 'It smells of fresh paint and cold steel.', 'The crew drove off before dawn. The new steel still ticks in the cold.'][Math.floor(Math.random() * 3)], 'HOME', 6); }, 650);
   }
@@ -3375,10 +3484,127 @@
       say('REWARD · ' + r.name + '. ' + (it ? 'New for the hangar: ' + it[1][1] + '. It is waiting in the hangar planner at Lantern Field.' : ''), 'REWARD', 7); break;
     }
   }
+  /* ----- Tafeln: Flugzeuge, Schlüsselkasten, Tuning, Lageplan ----- */
+  const ui = { open: false, el: null, o: null, row: 0, cam: null, tg: new THREE.Vector3(), cv: new THREE.Vector3() };
+  function uiBuild() { const d = document.createElement('div'); d.style.cssText = 'position:fixed;right:3.5vw;top:9vh;width:min(660px,48vw);z-index:30;display:none;pointer-events:none;background:linear-gradient(#24302a,#1c2621);border:12px solid #5a3e26;border-radius:5px;box-shadow:0 2vh 5vh rgba(0,0,0,.6),inset 0 0 40px rgba(0,0,0,.4);font:15px Courier New,monospace;color:#e8e4d4;padding:16px 20px 14px'; document.body.appendChild(d); ui.el = d; }
+  function uiOpen(o) { if (!ui.el) uiBuild(); ui.o = o; ui.open = true; ui.row = 0; ui.cam = null; ui.el.style.display = 'block'; ui.el.style.left = o.left ? '3.5vw' : ''; ui.el.style.right = o.left ? '' : '3.5vw'; foot.near = null; Snd.click(); uiDraw(); }
+  function uiClose() { ui.open = false; ui.cam = null; if (ui.el) ui.el.style.display = 'none'; const o = ui.o; ui.o = null; if (o && o.close) o.close(); Snd.click(); }
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  function uiDraw() {
+    const o = ui.o; if (!o) return; const rows = o.rows(); ui.row = Math.max(0, Math.min(ui.row, rows.length - 1));
+    const per = o.per || 9, top = Math.max(0, Math.min(rows.length - per, ui.row - Math.floor(per / 2)));
+    let h = '<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font:bold 21px Courier New,monospace;letter-spacing:.14em;color:#f4ecd0;white-space:nowrap">' + esc(o.title) + '</span><span style="color:#f1d36a;white-space:nowrap">● ' + save.coins + '</span></div>';
+    h += '<div style="opacity:.62;margin:3px 0 10px;font-size:13px">' + (o.sub ? o.sub() : '') + '</div>';
+    if (top > 0) h += '<div style="opacity:.4;text-align:center;font-size:12px">▲</div>';
+    rows.slice(top, top + per).forEach((r, j) => { const i = top + j, sel = i === ui.row;
+      h += '<div style="padding:5px 8px;margin:2px 0;border-left:3px solid ' + (sel ? '#f1d36a' : 'transparent') + ';' + (sel ? 'background:rgba(241,211,106,.13)' : '') + '"><div style="display:flex;justify-content:space-between;gap:12px"><span style="white-space:nowrap;' + (sel ? 'font-weight:bold;color:#fff6d0' : '') + (r.dim ? ';opacity:.5' : '') + '">' + (r.side && sel ? '◀ ' : '') + esc(r.label) + (r.side && sel ? ' ▶' : '') + '</span><span style="white-space:nowrap;font-size:13px;color:' + (r.rc || '#b8d8a0') + '">' + esc(r.right || '') + '</span></div>' + (r.sub && (sel || o.subs) ? '<div style="opacity:.6;font-size:12.5px;margin-top:2px">' + esc(r.sub) + '</div>' : '') + '</div>'; });
+    if (top + per < rows.length) h += '<div style="opacity:.4;text-align:center;font-size:12px">▼</div>';
+    h += '<div style="opacity:.5;margin-top:10px;font-size:12.5px">' + (o.help || 'W/S choose · E select · Q close') + '</div>'; ui.el.innerHTML = h; }
+  function uiKey(code) { const o = ui.o, rows = o.rows(), n = rows.length, r = rows[ui.row];
+    if (code === 'Escape' || code === 'KeyQ' || code === 'KeyO' || code === 'Tab') { uiClose(); return; }
+    if (code === 'KeyW' || code === 'ArrowUp') { ui.row = (ui.row + n - 1) % n; Snd.click(); }
+    else if (code === 'KeyS' || code === 'ArrowDown') { ui.row = (ui.row + 1) % n; Snd.click(); }
+    else if ((code === 'KeyA' || code === 'ArrowLeft' || code === 'KeyD' || code === 'ArrowRight') && r && r.side) r.side(code === 'KeyA' || code === 'ArrowLeft' ? -1 : 1);
+    else if ((code === 'KeyE' || code === 'Enter' || code === 'Space' || code === 'KeyR') && r && r.act) r.act();
+    if (ui.open && ui.o === o) uiDraw(); }
+  function uiTick(dt) { const o = ui.o; if (!o) return; if (o.tick) o.tick(dt);
+    const L = o.look && o.look(ui.row); if (!L) { ui.cam = null; return; }
+    if (!ui.cam) { ui.cam = new THREE.Vector3(foot.x, foot.y + 1.66, foot.z); ui.tg.set(foot.x - Math.sin(foot.yaw) * 5, foot.y + 1.4, foot.z - Math.cos(foot.yaw) * 5); }
+    const k = Math.min(1, dt * (o.camK || 2.2)); ui.cv.set(L[0], L[1], L[2]); ui.cam.lerp(ui.cv, k); ui.cv.set(L[3], L[4], L[5]); ui.tg.lerp(ui.cv, k); }
+  const buy = (price, what) => { if (save.coins < price) { say('Not enough coins (' + price + ') for ' + what + '.', 'SYSTEM', 2.5); Snd.knock(); return false; } save.coins -= price; updateCoins(); Snd.coin(); persist(); return true; };
+  // Flugzeugtafel in der Haupthalle
+  function openFleet() {
+    const ap = homeAp(), A = apCtx(ap);
+    const where = (k) => { if (k === P.key) { const hg = inHangar(A, P.pos.x, P.pos.z, 1); return hg ? 'HERE · ' + (hg.key === 'main' ? 'main hangar' : HALL_NAME[hg.key].toLowerCase()) : 'out on the field'; }
+      const dp = home.dpos[k]; if (dp) { const h = A.halls.find((q) => { const r = q.inside; return dp[0] > r[0] && dp[0] < r[1] && dp[1] > r[2] && dp[1] < r[3]; }); return h ? 'on display · ' + HALL_NAME[h.key].toLowerCase() : 'on display'; } return 'in the back store'; };
+    uiOpen({ title: 'AIRCRAFT', left: false, sub: () => 'Chalk on the board. Pick one and the crew brings her in, nose to the door.',
+      rows: () => { const out = []; const own = Object.keys(PLANES).filter((k) => save.owned[k]);
+        for (const k of own) { const cur = k === P.key, big = PLANES[k].airship || !(() => { const D = dimsCache[k], m = A.hg; return !D || (D.span < m.S.doorW - 0.4 && D.h < m.doorH - 0.3 && D.len + 3.6 < m.S.d); })();
+          out.push({ label: PLANES[k].name, right: where(k), rc: cur ? '#f1d36a' : '#b8d8a0', sub: cur ? 'The one you are flying.' : big ? 'Too big for this hall: she will wait on the runway, and you go aboard.' : 'E: bring her in.', act: () => { if (cur) return; uiClose(); callPlane(k); } }); }
+        if (P.onGround && inHangar(A, P.pos.x, P.pos.z, 1)) out.push({ label: 'Turn the ' + spec().name + ' round', right: Math.cos(P.yaw - ap.ang) > 0.9 ? 'nose to the door' : 'facing the wall', sub: 'The tug swings her round so she can roll straight out.', act: () => { const hg = inHangar(A, P.pos.x, P.pos.z, 1); noseOut(A, hg); Snd.knock(); say('The tug swings her round, nose to the door.', 'HOME', 3); } });
+        return out; } });
+  }
+  // Schlüsselkasten: Fahrzeuge kaufen, wählen, verbessern
+  function openGarage() {
+    const H = homeSave();
+    uiOpen({ title: 'KEY BOX', sub: () => 'One set of keys on the hook at a time. The others wait in the shed.',
+      look: () => { const c = home.c, ap = home.ap; if (!c) return null; const [wx, wz] = apW(ap, c.x, c.z), [cx, cz] = apW(ap, c.x + 7, c.z - 8); return [cx, ap.h + 4.2, cz, wx, ap.h + 1.0, wz]; },
+      rows: () => { const out = [], cur = H.veh.cur || 'cat';
+        for (const k in VEH) { const V = VEH[k], own = !!H.veh.own[k];
+          out.push({ label: V.name + (k === cur ? '  (keys on the hook)' : ''), right: own ? (k === cur ? 'IN USE' : 'owned') : '● ' + V.price, rc: k === cur ? '#f1d36a' : own ? '#b8d8a0' : '#e8c080', sub: V.desc + ' Top ' + Math.round(V.v * 3.6) + ' km/h.',
+            act: () => { if (!own) { if (!buy(V.price, 'the ' + V.name.toLowerCase())) return; H.veh.own[k] = 1; say('The ' + V.name.toLowerCase() + ' comes on the back of the supply sledge. Someone has already filled the tank.', 'HOME', 4); }
+              if (H.veh.cur !== k) { H.veh.cur = k; homeVehSwap(); persist(); Snd.click(); } } }); }
+        const V = VEH[cur], u = H.veh.up[cur] = H.veh.up[cur] || {};
+        for (const [id, nm, pr] of VUP) { if (id === 'blade' && !V.blade) continue; const lv = u[id] || 0, max = pr.length;
+          out.push({ label: '· ' + nm + ' ' + '■'.repeat(lv) + '□'.repeat(max - lv), right: lv >= max ? 'max' : '● ' + pr[lv], sub: { eng: 'More power: faster, quicker off the mark.', grip: 'Better grip: tighter turns, harder braking, less wallowing in snow.', light: 'Brighter, longer headlights.', blade: 'Wider blade wings: more of the strip in one pass.' }[id] + ' (' + V.name + ')',
+            act: () => { if (lv >= max) return; if (!buy(pr[lv], nm.toLowerCase())) return; u[id] = lv + 1; persist(); if (id === 'blade') homeCatPose(0); say(nm + ' fitted on the ' + V.name.toLowerCase() + '.', 'HOME', 2.5); } }); }
+        return out; } });
+  }
+  // Tuning-Laden in der Haupthalle: Lack, Extras, Werkstatt
+  const PAINTS = [['factory', 'factory finish', 0, null], ['arctic', 'arctic white', 60, 0xe8ecf0], ['night', 'night black', 60, 0x24272d], ['olive', 'olive drab', 60, 0x5a6440], ['crimson', 'crimson', 70, 0x8a2420], ['sand', 'desert sand', 60, 0xb8a070], ['ocean', 'ocean blue', 70, 0x2a4a6e], ['ember', 'ember orange', 80, 0xc8602a]];
+  function paintPlane(grp, key) {
+    const id = save.tune && save.tune[key] && save.tune[key].paint, P2 = PAINTS.find((q) => q[0] === id); if (!P2 || !P2[3]) return;
+    const col = new THREE.Color(P2[3]), cache = new Map();
+    grp.traverse((o) => { if (!o.isMesh || o.userData.inner || !o.material || Array.isArray(o.material)) return; const m = o.material; if (!m.color || m.transparent || m.isMeshBasicMaterial || m.isSpriteMaterial) return;
+      const L = m.color.r * 0.3 + m.color.g * 0.59 + m.color.b * 0.11; if (L < 0.16) return;
+      let q = cache.get(m); if (!q) { q = m.clone(); q.color = m.color.clone().lerp(col, 0.72); cache.set(m, q); } o.material = q; });
+  }
+  function openTuning() {
+    const tu = () => { save.tune = save.tune || {}; return save.tune[P.key] = save.tune[P.key] || {}; }; let pv = null;
+    const ap = homeAp();
+    const apply = () => { const t = tu(); const old = t.paint; if (pv !== null) t.paint = pv; setPlane(P.key); applyPlane(); camQuat.copy(P.quat); if (pv !== null) t.paint = old; };
+    uiOpen({ title: 'TUNING · ' + spec().name.toUpperCase(), left: true, sub: () => 'For the aircraft in the hangar. Paint is applied overnight. It is always done by morning.',
+      look: () => { const [wx, wz] = [P.pos.x, P.pos.z], D = planeDims(), yw = P.yaw, r = Math.max(D.span, D.len) * 0.75 + 4; return [wx - Math.sin(yw + 0.9) * r, P.pos.y + D.h * 0.6 + 2, wz - Math.cos(yw + 0.9) * r, wx, P.pos.y + D.h * 0.2, wz]; },
+      close: () => { if (pv !== null) { pv = null; apply(); } },
+      rows: () => { const t = tu(), own = save.paintOwn = save.paintOwn || { factory: 1 }, cur = pv !== null ? pv : (t.paint || 'factory'), P2 = PAINTS.find((q) => q[0] === cur);
+        return [
+          { label: 'Paint: ' + P2[1], right: own[cur] ? (cur === (t.paint || 'factory') ? 'on her now' : 'E: apply') : '● ' + P2[2] + '  E: buy', side: (d) => { const i = PAINTS.findIndex((q) => q[0] === cur); pv = PAINTS[(i + d + PAINTS.length) % PAINTS.length][0]; apply(); Snd.click(); uiDraw(); },
+            sub: 'A/D: hold a colour card up to her. Bought colours work on every aircraft.', act: () => { if (!own[cur]) { if (!buy(P2[2], 'the ' + P2[1] + ' paint')) return; own[cur] = 1; } t.paint = cur === 'factory' ? undefined : cur; pv = null; persist(); apply(); home.dispSig = ''; say('Painted ' + P2[1] + '. The paint shop smells of solvent and coffee.', 'TUNING', 3); } },
+          { label: 'Racing tune', right: t.race ? 'fitted' : '● 220', sub: 'Polished ports, a richer mixture: about 5% more top speed.', act: () => { if (t.race || !buy(220, 'the racing tune')) return; t.race = 1; delete effCache[P.key]; persist(); say('Tuned. She sounds a little angrier.', 'TUNING', 3); } },
+          { label: 'Extra flare racks', right: t.flr ? 'fitted' : '● 120', sub: 'Four more flares on every sortie.', act: () => { if (t.flr || !buy(120, 'the flare racks')) return; t.flr = 1; delete effCache[P.key]; P.flares = spec().flares; persist(); say('Four more flares in the racks.', 'TUNING', 3); } },
+          { label: 'Winter kit', right: t.winter ? 'fitted' : '● 150', sub: 'Skis on the gear and heated leading edges: she can take off through deeper snow.', act: () => { if (t.winter || !buy(150, 'the winter kit')) return; t.winter = 1; persist(); say('Skis fitted. The snow will not hold her down so easily.', 'TUNING', 3); } },
+          { label: 'Workshop: engine, armour, weapons', right: 'open', sub: 'The full list of upgrades and the loadout.', act: () => { uiClose(); Snd.click(); foot.menu = true; menuTab = 'shop'; menuHJ = false; mode = 'docked'; unlockPtr(); lastDock = ap; openMenu(ap, '<i style="opacity:.75">The tuning shop workbench. More to come here.</i>'); } }
+        ]; } });
+  }
+  // Lageplan draußen: Vogelperspektive, Hallen, Tore, Piste, Ausbau
+  function openSite() {
+    const H = homeSave(), ap = homeAp(), zD = ap.wid / 2 + 33, ST = H.site, sel = {};
+    const hallPos = (k) => { if (k === 'main') { const m = Hangars.HOME_MAIN[H.main]; return [-760 * 0.18, zD + m.d / 2, Math.max(70, m.w * 1.3)]; } const h = Hangars.HOME_HALLS[k]; return [760 * h.fx, zD + h.d / 2, Math.max(80, h.d * 0.9)]; };
+    const rebuild = (msg) => { persist(); fade.style.opacity = 1; setTimeout(() => { homeRebuild(); homeFixPlane(); fade.style.opacity = 0; if (msg) say(msg, 'HOME', 4); uiDraw(); }, 650); };
+    const onoff = (k) => ({ side: () => { ST.off[k] = !ST.off[k]; rebuild(); Snd.click(); } });
+    const look = (i) => { const r = ui.o.rows()[i], f = (r && r.f) || [0, 60, 200]; const [tx, tz] = apW(ap, f[0], f[1]), [cx, cz] = apW(ap, f[0], f[1] - f[2] * 0.85); return [cx, ap.h + f[2], cz, tx, ap.h, tz]; };
+    uiOpen({ title: 'SITE PLAN', bird: true, left: true, per: 10, camK: 1.8, look, help: 'W/S choose · A/D switch · E build / buy · Q close',
+      sub: () => 'Looking down on the field. Changes are built overnight by a crew nobody ever sees.',
+      rows: () => { const out = [], M = ['small', 'medium', 'large'];
+        out.push({ label: 'Main hangar: ' + M[H.main], right: H.mainMax < 2 ? '● ' + HOME_UP.main[H.mainMax + 1] + ' grow' : 'all sizes', f: hallPos('main'), sub: 'A/D: switch between the sizes you have built (smaller works too) · E: build the next size.',
+          side: (d) => { const n = Math.max(0, Math.min(H.mainMax, H.main + d)); if (n === H.main) return; H.main = n; rebuild('The main hangar is ' + M[n] + ' again. The crew moved everything over in the night.'); },
+          act: () => { if (H.mainMax >= 2) return; homeBuyItem('main'); setTimeout(() => { homeFixPlane(); uiDraw(); }, 800); } });
+        for (const k of ['s', 'm', 'l', 'z']) { const b = !!H.halls[k], hid = !!H.hide[k];
+          out.push({ label: HALL_NAME[k], right: !b ? '● ' + HOME_UP[k] : hid ? 'hidden' : 'standing', rc: !b ? '#e8c080' : hid ? '#8a9a8a' : '#b8d8a0', f: hallPos(k), sub: b ? 'A/D: show or hide it (nothing is lost). ' + (k === 'z' ? 'The Leviathan moors inside.' : 'Shows the aircraft you are not flying.') : (k === 'z' ? 'A shed big enough for the airship.' : 'A display hall for the collection.'),
+            side: b ? () => { H.hide[k] = !hid; rebuild(hid ? HALL_NAME[k] + ' is back.' : HALL_NAME[k] + ' is gone from the field. The aircraft inside wait in the store.'); } : null,
+            act: () => { if (!b) { homeBuyItem(k); setTimeout(uiDraw, 800); } else { H.hide[k] = !hid; rebuild(); } } }); }
+        for (const k of ['main', 's', 'm', 'l', 'z']) { if (k !== 'main' && (!H.halls[k] || H.hide[k])) continue; const curS = H.doors[k] || (k === 'z' ? 'iron' : 'steel'), pk = sel[k] || curS, D = DOOR_STYLES.find((q) => q[0] === pk);
+          out.push({ label: 'Doors · ' + (k === 'main' ? 'main' : k === 'z' ? 'airship shed' : { s: 'small', m: 'medium', l: 'large' }[k] + ' hall') + ': ' + D[1].replace(' folding doors', '').replace('iron roller shutter', 'iron shutter'), right: pk === curS ? 'fitted' : H.doorOwn[pk] ? 'E: fit' : '● ' + D[2] + '  E: buy', f: (() => { const p = hallPos(k); return [p[0], zD - 4, Math.max(40, p[2] * 0.55)]; })(),
+            side: (d) => { const i = DOOR_STYLES.findIndex((q) => q[0] === pk); sel[k] = DOOR_STYLES[(i + d + DOOR_STYLES.length) % DOOR_STYLES.length][0]; Snd.click(); uiDraw(); },
+            sub: 'A/D: choose · steel, timber, glass or an iron roller shutter.', act: () => { if (pk === curS) return; if (!H.doorOwn[pk]) { if (!buy(D[2], 'the ' + D[1])) return; H.doorOwn[pk] = 1; } H.doors[k] = pk; delete sel[k]; rebuild('New doors hung. They run smoothly, as if someone greased them twice.'); } }); }
+        const li = SITE_UP.len.findIndex((q, i) => [760, 880, 1000][i] === ST.len);
+        out.push({ label: 'Runway length: ' + ST.len + ' m', right: li < 2 ? '● ' + SITE_UP.len[li + 1] + ' → ' + [760, 880, 1000][li + 1] + ' m' : 'longest', f: [0, 0, 620], sub: 'A longer strip for heavy aircraft. The snow grows with it.', act: () => { if (li >= 2 || !buy(SITE_UP.len[li + 1], 'the extension')) return; ST.len = [760, 880, 1000][li + 1]; rebuild('The strip is ' + ST.len + ' m now. New marker cones run out into the dark.'); } });
+        const SU = ['packed snow', 'asphalt', 'asphalt, heated'];
+        out.push({ label: 'Surface: ' + SU[ST.surf] + (ST.surf >= 2 && ST.off.surf ? ' (heating off)' : ''), right: ST.surf < 2 ? '● ' + SITE_UP.surf[ST.surf + 1] + ' → ' + SU[ST.surf + 1] : 'best', f: [0, 0, 420], sub: ST.surf < 1 ? 'Asphalt first; heating can only go under asphalt.' : ST.surf < 2 ? 'Heating coils under the asphalt: no more snow on the strip.' : 'A/D: heating on or off.', side: ST.surf >= 2 ? () => { ST.off.surf = !ST.off.surf; persist(); homeCfgSync(); home.heatT = 0; Snd.click(); uiDraw(); } : null,
+          act: () => { if (ST.surf >= 2 || !buy(SITE_UP.surf[ST.surf + 1], 'the new surface')) return; ST.surf++; rebuild(ST.surf === 1 ? 'Asphalt, black and steaming in the cold. It will still need ploughing.' : 'The heating hums under the strip. The snow melts as it lands.'); } });
+        const ext = [['rw2', 'Crosswind runway', 'A second strip across the wind, north-east of the field.', [330, -60, 520]], ['tower', 'Control tower', 'While you are away the tower takes the odd call and the landing fees: about 10 coins an hour (up to a day).', [236, zD + 14, 140]], ['beacon', 'Rotating beacon', 'Green and white, sweeping the dark. You can see home from far away.', [ST.tower ? 236 : 212, zD + 8, 80]], ['appr', 'Approach lights', 'Rows of lights and a running strobe at both ends of the strip.', [-ST.len / 2 - 110, 0, 260]], ['fire', 'Fire pit', 'Stones, logs and a fire beside the main hangar.', (() => { const p = hallPos('main'); return [p[0] - 40, zD + 8, 70]; })()]];
+        for (const [k, nm, d, f] of ext) { const b = !!ST[k];
+          out.push(Object.assign({ label: nm + (b && ST.off[k] ? ' (off)' : ''), right: b ? (ST.off[k] ? 'A/D: on' : 'built') : '● ' + SITE_UP[k], rc: b ? '#b8d8a0' : '#e8c080', f, sub: d + (b ? ' A/D: on or off.' : ''), act: () => { if (b || !buy(SITE_UP[k], nm.toLowerCase())) return; ST[k] = 1; if (k === 'tower') H.towerT = Date.now(); rebuild(nm + ' built.'); } }, b ? onoff(k) : {})); }
+        return out; } });
+  }
+  // nach einem Umbau: steht das Flugzeug jetzt in einer Wand, kommt es auf die Bahn
+  function homeFixPlane() { const ap = homeAp(), A = apCtx(ap); if (!A || mode !== 'flying' || !P.onGround) return; const D = planeDims(); if (hangarBad(A, P.pos.x, P.pos.z, D) && !['closed', 'display'].includes(hangarBad(A, P.pos.x, P.pos.z, D))) { placeAtAirport(ap); hcPrev.copy(P.pos); say('The ' + spec().name + ' did not fit the new hangar. The crew has her waiting on the runway.', 'HOME', 4); } }
   /* ----- Hangar-Planer: ein Klemmbrett in der Hand, die Halle bleibt rechts im Blick ----- */
-  const plan = { open: false, tab: 0, row: 0, el: null, cv: null, ctx: null, dirty: true };
-  const PLAN_TABS = ['DECOR', 'SITE PLAN', 'REWARDS'], PLAN_SITE = ['main', 'glass', 's', 'm', 'l', 'z'];
-  function planRows() { return plan.tab === 0 ? Object.keys(Hangars.DECOR) : plan.tab === 1 ? PLAN_SITE : REWARDS.map((r) => r.id); }
+  const plan = { open: false, tab: 0, row: 0, el: null, cv: null, ctx: null, dirty: true, cam: null, cv3: new THREE.Vector3(), tg: new THREE.Vector3() };
+  const PLAN_TABS = ['DECOR', 'HANGAR', 'REWARDS'], PLAN_HALL = ['lounge', 'living', 'tuning'];
+  function planRows() {
+    if (plan.tab === 0) { const S = home.g && home.g.userData.hangar.S, n = S ? Hangars.floorSlots(S).length : 0; return Object.keys(Hangars.DECOR).filter((k) => !Hangars.DECOR[k].floor || +k.slice(1) < n); }
+    return plan.tab === 1 ? PLAN_HALL : REWARDS.map((r) => r.id); }
   function planBuild() {
     const wr = document.createElement('div'); wr.style.cssText = 'position:fixed;left:3vw;top:7vh;height:84vh;aspect-ratio:3/4;z-index:30;display:none;pointer-events:none;transform:perspective(1400px) rotateY(14deg) rotateZ(-1.2deg);transform-origin:left center;background:#6a4a2e;border-radius:12px;padding:1.6vh;box-shadow:0 2vh 5vh rgba(0,0,0,.6),inset 0 0 0 2px rgba(255,255,255,.08);transition:opacity .25s';
     const clip = document.createElement('div'); clip.style.cssText = 'position:absolute;left:35%;top:-1.4vh;width:30%;height:3.6vh;background:linear-gradient(#c8c8c0,#8a8a82);border-radius:6px 6px 3px 3px;box-shadow:0 .4vh .8vh rgba(0,0,0,.5)';
@@ -3388,13 +3614,15 @@
   function openPlanner(tab) {
     if (!plan.cv) planBuild(); plan.open = true; plan.tab = tab; plan.row = 0; plan.dirty = true; plan.el.style.display = 'block'; Snd.click(); foot.near = null;
   }
-  function closePlanner() { homeRevert(); plan.open = false; if (plan.el) plan.el.style.display = 'none'; Snd.click(); }
+  function closePlanner() { homeRevert(); plan.open = false; plan.cam = null; if (plan.el) plan.el.style.display = 'none'; Snd.click(); }
   function planKey(code) {
     const rows = planRows(), n = rows.length;
     if (code === 'KeyE' || code === 'Escape' || code === 'KeyO') { closePlanner(); return; }
     if (code === 'KeyQ' || code === 'Tab') { homeRevert(); plan.tab = (plan.tab + 1) % 3; plan.row = 0; plan.dirty = true; Snd.click(); return; }
     const dg = /^Digit([1-3])$/.exec(code); if (dg) { homeRevert(); plan.tab = +dg[1] - 1; plan.row = 0; plan.dirty = true; Snd.click(); return; }
     if (code === 'KeyW' || code === 'ArrowUp' || code === 'KeyS' || code === 'ArrowDown') { homeRevert(); plan.row = (plan.row + (code === 'KeyW' || code === 'ArrowUp' ? n - 1 : 1)) % n; plan.dirty = true; Snd.click(); return; }
+    if (plan.tab === 1 && (code === 'KeyA' || code === 'ArrowLeft' || code === 'KeyD' || code === 'ArrowRight') && rows[plan.row] === 'living') { const H = homeSave(); if (!H.lounge || H.main !== 2) { say('The living area can move up to the lounge once there is one.', 'HOME', 3); Snd.knock(); return; }
+      H.living = H.living === 'lounge' ? 'corner' : 'lounge'; persist(); fade.style.opacity = 1; setTimeout(() => { homeRebuild(); plan.dirty = true; fade.style.opacity = 0; say(H.living === 'lounge' ? 'Sofa, stove, bed and kettle are carried up the stairs. The living room looks out over the whole hangar now.' : 'Everything comes back down to the corner by the wall. Cosy again.', 'HOME', 4); }, 650); Snd.click(); return; }
     const slot = rows[plan.row];
     if (plan.tab === 0 && (code === 'KeyA' || code === 'ArrowLeft' || code === 'KeyD' || code === 'ArrowRight')) {
       const D = Hangars.DECOR[slot], cur = home.prev && home.prev.slot === slot ? home.prev.id : decorOf(slot)[0], i = D.opts.findIndex((q) => q[0] === cur);
@@ -3409,23 +3637,31 @@
         if (save.coins < o[2]) { say('Not enough coins for the ' + o[1] + '.', 'SYSTEM', 2.5); Snd.knock(); return; }
         save.coins -= o[2]; const H = homeSave(); H.own[pv.slot + ':' + o[0]] = 1; H.decor[pv.slot] = o[0]; home.prev = null; persist(); updateCoins(); Snd.coin(); plan.dirty = true;
         say(['It arrives on the next mail flight, wrapped in newspaper.', 'You carry it in yourself. It looks like it was always here.', 'A good choice. The hangar feels a little more like yours.'][Math.floor(Math.random() * 3)], 'HOME', 3.5); }
-      else if (plan.tab === 1) homeBuyItem(slot);
+      else if (plan.tab === 1) { if (slot === 'living') planKey('KeyD'); else homeBuyItem(slot); }
     }
   }
   // Blickziel für die gewählte Zeile (Pistenkoordinaten und Höhe)
   function planLook() {
     const g = home.g; if (!g) return null; const hg = g.userData.hangar, S = hg.S, slot = planRows()[plan.row];
-    if (plan.tab === 0) { const p = HOME_LOOK[slot]; return [hg.x - S.w / 2 + p[0], hg.z + S.d / 2 + p[1], p[2]]; }
-    if (plan.tab === 1) { const ap = home.ap, zD = ap.wid / 2 + 33;
-      if (slot === 'main' || slot === 'glass') return [hg.x, hg.doorZ, Math.min(10, S.hW * 0.6)];
-      const h = Hangars.HOME_HALLS[slot]; return [ap.len * h.fx, zD + Math.min(h.d / 2, 40), Math.min(18, (h.hW || 40) * 0.5)]; }
+    if (plan.tab === 0) { if (Hangars.DECOR[slot].floor) { const fs = Hangars.floorSlots(S).find((q) => q.key === slot); return fs ? [hg.x + fs.x, hg.z + fs.z, 1.0, 5.5] : null; }
+      const p = HOME_LOOK[slot], LA = S.LA || { x: -S.w / 2, z: S.d / 2, y: 0 }, cen = HOME_POS[slot] && HOME_POS[slot][3];
+      if (slot === 'lights' || slot === 'flag') return [hg.x + (slot === 'flag' ? 0 : LA.x + S.w / 2 * 0 + 8.5), hg.z + (slot === 'flag' ? 3 : LA.z - 8), (slot === 'flag' ? S.hW - 1.5 : S.hW - 2.5), Math.min(16, S.w * 0.35)];
+      return [hg.x + LA.x + p[0], hg.z + LA.z + p[1], p[2] + LA.y, p[3]]; }
+    if (plan.tab === 1) { const LA = S.LA || { x: -S.w / 2, z: S.d / 2, y: 0 };
+      if (slot === 'tuning') return [hg.x - S.w / 2 + 1.0, hg.z - S.d / 2 + 14.1, 1.6, 5];
+      return S.w >= 90 ? [hg.x + S.w / 2 - 15, hg.z + S.d / 2 - 6, 6.5, 16] : [hg.x, hg.z, S.hW * 0.5, S.w * 0.4]; }
     return null;
   }
+  // die Kamera fliegt zum bearbeiteten Stück: von der Hallenmitte her, ein Stück darüber; das Klemmbrett bleibt links
   function planTick(dt) {
-    const L = planLook();
-    if (L) { const ap = home.ap, [wx, wz] = apW(ap, L[0], L[1]), dx = wx - foot.x, dz = wz - foot.z, ty = Math.atan2(-dx, -dz), tp = Math.atan2(ap.h + L[2] - (foot.y + 1.66), Math.hypot(dx, dz));
-      let dy = ty - foot.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; const k = Math.min(1, dt * 3.5);
-      foot.yaw += (dy + 0.3) * k; foot.pitch += (Math.max(-0.9, Math.min(0.9, tp)) - foot.pitch) * k; }
+    const L = planLook(), ap = home.ap, k = Math.min(1, dt * 2.6);
+    if (!plan.cam) { plan.cam = new THREE.Vector3(foot.x, foot.y + 1.66, foot.z); plan.tg.set(foot.x - Math.sin(foot.yaw) * 4, foot.y + 1.66 + Math.sin(foot.pitch) * 4, foot.z - Math.cos(foot.yaw) * 4); }
+    if (L) { const hg = home.g.userData.hangar, [wx, wz] = apW(ap, L[0], L[1]), [cx, cz] = apW(ap, hg.x, hg.z - hg.S.d * 0.1);
+      let dx = cx - wx, dz = cz - wz; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+      const dist = L[3] || 4, ty = ap.h + L[2];
+      // leicht nach rechts versetzt, damit das Stück rechts vom Klemmbrett liegt
+      const rx = -dz, rz = dx, px = wx + dx * dist - rx * dist * 0.35, pz = wz + dz * dist - rz * dist * 0.35, py = ty + Math.max(0.8, dist * 0.32);
+      plan.cv3.set(px, py, pz); plan.cam.lerp(plan.cv3, k); plan.tg.lerp(plan.cv3.set(wx - rx * dist * 0.18, ty, wz - rz * dist * 0.18), k); }
     if (plan.dirty) planDraw();
   }
   function planPlace() {}
@@ -3450,21 +3686,18 @@
         y += 44; }
       y = H - 48; line('W/S choose · A/D try · R buy · Q page · E close', 92, '#6a5a44', '19px Courier New, monospace');
     } else if (plan.tab === 1) {
-      const Hs = homeSave(), D = planeDims();
-      for (let i = 0; i < rows.length; i++) { const k = rows[i]; sel(i, 98);
-        let title, state, price = 0, fits = '';
-        if (k === 'main') { const n = Hs.main, M = Hangars.HOME_MAIN; title = 'MAIN HANGAR · ' + ['small', 'medium', 'large'][n].toUpperCase() + ' (' + M[n].w + ' × ' + M[n].d + ' m)'; price = n < 2 ? HOME_UP.main[n + 1] : 0; state = n < 2 ? 'grow to ' + ['', 'medium', 'large'][n + 1] : 'fully grown';
-          const M2 = M[Math.min(2, n + 1)], ks = Object.keys(PLANES).filter((q) => !PLANES[q].airship && dimsCache[q] && dimsCache[q].span < M2.w * 0.8 - 0.4 && dimsCache[q].h < M2.hW - 1.5); fits = n < 2 ? 'then fits: ' + (ks.length ? ks.map((q) => PLANES[q].name.split(' ')[0]).join(', ') : 'larger aircraft') : 'every aircraft but the airship fits'; }
-        else if (k === 'glass') { title = 'GLASS DOORS'; price = Hs.glass ? 0 : HOME_UP.glass; state = Hs.glass ? 'fitted on every hall' : 'fold up when someone comes'; fits = 'see the collection lit up at night'; }
-        else { title = HALL_NAME[k].toUpperCase(); price = Hs.halls[k] ? 0 : HOME_UP[k]; state = Hs.halls[k] ? 'built' : 'not built'; fits = k === 'z' ? 'the Leviathan can moor inside' : 'shows the aircraft you are not flying'; }
-        line(title, 112, '#2a241c', (i === plan.row ? 'bold ' : '') + '22px Courier New, monospace'); y += 30;
-        line(state + ' · ' + fits, 112, '#6a5a44', '17px Courier New, monospace');
-        if (price) { const t = '● ' + price + (save.coins >= price ? '  R: BUILD' : ''); c.font = 'bold 18px Courier New, monospace'; const w = c.measureText(t).width + 14; y -= 30; chip(t, W - 50 - w, save.coins >= price ? '#3a5a3a' : '#7a6a52'); y += 30; }
-        else { c.font = 'bold 18px Courier New, monospace'; c.fillStyle = '#3a5a3a'; y -= 30; c.fillText('✓', W - 70, y); y += 30; }
-        y += 68; }
-      const others = Object.keys(save.owned).filter((k) => save.owned[k] && k !== P.key).length, shown = others - home.dispLeft.length, anyHall = Object.keys(Hs.halls).length > 0;
-      line('COLLECTION: ' + (!anyHall ? (others ? 'build a display hall to show your ' + others + ' other aircraft' : 'buy more aircraft to start a collection') : Math.max(0, shown) + ' on display' + (home.dispLeft.length ? ' · no room yet for ' + home.dispLeft.map((q) => PLANES[q].name.split(' ')[0]).join(', ') : '')), 92, '#2a241c', 'bold 18px Courier New, monospace');
-      y = H - 48; line('W/S choose · R build · Q page · E close', 92, '#6a5a44', '19px Courier New, monospace');
+      const Hs = homeSave(), big = Hs.main === 2;
+      for (let i = 0; i < rows.length; i++) { const k = rows[i]; sel(i, 98); let title, state, price = 0, ok = false;
+        if (k === 'lounge') { title = 'RAISED LOUNGE'; ok = !!Hs.lounge; price = ok ? 0 : HOME_UP.lounge; state = ok ? 'built over the back wall · sofas, bar, plants' : big ? 'a deck six metres up, with a glass rail' : 'needs the large main hangar (outside site plan)'; }
+        else if (k === 'living') { title = 'LIVING AREA: ' + (Hs.living === 'lounge' && Hs.lounge && big ? 'UP IN THE LOUNGE' : 'BY THE BACK WALL'); state = Hs.lounge && big ? 'A/D move it · sofa, stove, bed, kettle, pets' : 'can move up once there is a lounge'; ok = true; }
+        else { title = 'AIRCRAFT TUNING SHOP'; ok = !!Hs.tuning; price = ok ? 0 : HOME_UP.tuning; state = ok ? 'by the front left wall · paint, loadout, tune' : 'paint schemes, loadout, tune-ups'; }
+        line(title, 112, '#2a241c', (i === plan.row ? 'bold ' : '') + '22px Courier New, monospace'); y += 30; line(state, 112, '#6a5a44', '17px Courier New, monospace');
+        y -= 30; if (price) { const can = save.coins >= price && (k !== 'lounge' || big), t = '● ' + price + (can ? '  R: BUILD' : ''); c.font = 'bold 18px Courier New, monospace'; const w = c.measureText(t).width + 14; chip(t, W - 50 - w, can ? '#3a5a3a' : '#7a6a52'); }
+        else if (k !== 'living') { c.font = 'bold 18px Courier New, monospace'; c.fillStyle = '#3a5a3a'; c.fillText('✓', W - 70, y); }
+        y += 98; }
+      line('Hangars, doors and the runway: the site plan outside.', 92, '#2a241c', 'bold 17px Courier New, monospace'); y += 30;
+      line('Vehicles: the key box by the big door.', 92, '#2a241c', 'bold 17px Courier New, monospace');
+      y = H - 48; line('W/S choose · R build · A/D move · Q page · E close', 92, '#6a5a44', '19px Courier New, monospace');
     } else {
       const got = REWARDS.filter((r) => save.rw[r.id]).length; line(got + ' of ' + REWARDS.length + ' earned', 112, '#6a5a44', 'bold 18px Courier New, monospace'); y += 36;
       for (let i = 0; i < REWARDS.length; i++) { const r = REWARDS[i], ok = !!save.rw[r.id], it = rewardItem(r.id), n = Math.min(r.goal, r.n()); sel(i, 74);
@@ -3475,20 +3708,33 @@
       y = H - 48; line('Rewards unlock pieces in the decor page · Q page · E close', 92, '#6a5a44', '18px Courier New, monospace');
     }
   }
+  /* ----- Bodenfahrzeuge ----- */
+  const VEH = {
+    cat: { name: 'Snowcat', price: 0, v: 13, acc: 4, turn: 0.9, blade: 7.8, bf: 3.3, eye: [-0.25, 2.35, 0.5], L: [-2.3, 3.2], W: 1.6, tp: 11, desc: 'Slow and sure. Its blade clears half the strip in one pass.' },
+    sled: { name: 'Snowmobile', price: 180, v: 27, acc: 9, turn: 1.6, blade: 0, eye: [0, 1.55, 0.35], L: [-1.0, 1.8], W: 0.62, tp: 6, desc: 'Light and quick. Floats over deep snow. No blade.' },
+    car: { name: 'Old 4x4', price: 260, v: 33, acc: 7, turn: 1.15, blade: 0, eye: [-0.35, 1.58, 0.45], L: [-2.1, 2.1], W: 0.95, tp: 8, desc: 'Fast on a clear strip, wallows in deep snow. A heater that works.' },
+    truck: { name: 'Plough truck', price: 450, v: 21, acc: 4.5, turn: 0.72, blade: 9.5, bf: 4.4, eye: [-0.5, 2.5, -1.6], L: [-3.1, 4.4], W: 1.3, tp: 13, desc: 'Six wheels and a wide blade. Clears the strip quicker than the cat.' }
+  };
+  const VUP = [['eng', 'Engine', [90, 170, 280]], ['grip', 'Tracks and tyres', [60, 120, 200]], ['light', 'Lights', [40, 90]], ['blade', 'Blade wings', [80, 160]]];
+  const vehLight = new THREE.SpotLight(0xfff0d0, 0, 70, 0.55, 0.6, 1); scene.add(vehLight); scene.add(vehLight.target);
+  function vStat() { const H = homeSave(), k = H.veh.cur || 'cat', V = VEH[k], u = H.veh.up[k] || {}, e = u.eng || 0, g = u.grip || 0, l = u.light || 0, b = u.blade || 0;
+    return { k, V, v: V.v * (1 + 0.16 * e), acc: V.acc * (1 + 0.2 * e), turn: V.turn * (1 + 0.15 * g), brake: 8 * (1 + 0.2 * g), blade: V.blade ? V.blade + 1.4 * b : 0, light: l, grip: g }; }
+  function homeVehSwap() { const H = homeSave(); if (!home.inner) return; if (home.cat) { home.inner.remove(home.cat); home.cat.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }
+    home.cat = Hangars.vehicle(H.veh.cur || 'cat'); home.inner.add(home.cat); home.c = home.catHome(); H.cat = null; homeCatPose(0); }
   // Schneeraupe: Lage, Schild, Rundumleuchte
   function homeCatPose(dt) {
     const c = home.c, cat = home.cat, ap = home.ap; if (!cat || !c) return;
     const [wx, wz] = apW(ap, c.x, c.z), y = Math.max(0, World.meshHeight(wx, wz) - ap.h) + 0.2;
     cat.position.set(c.x, y, c.z); cat.rotation.y = c.yaw;
-    const bl = cat.userData.blade; if (bl) bl.position.y += ((c.v > 0.3 ? 0.02 : 0.45) - bl.position.y) * Math.min(1, dt * 4);
-    const on = foot.drive && (T % 0.9) < 0.45; for (const q of cat.userData.beacon) q.visible = on;
+    const bl = cat.userData.blade; if (bl) { bl.position.y += ((c.v > 0.3 ? 0.02 : 0.45) - bl.position.y) * Math.min(1, dt * 4); const ws = 1 + 0.18 * ((homeSave().veh.up[homeSave().veh.cur] || {}).blade || 0); bl.scale.x = ws; }
+    const on = foot.drive && (T % 0.9) < 0.45; for (const q of cat.userData.beacon || []) q.visible = on;
     c.y = y;
   }
   function catBlocked(x, z, yaw) {
     const ap = home.ap, A = foot.A; let zmax = 0; for (const h of A.halls) zmax = Math.max(zmax, h.z + h.S.d / 2);
     if (Math.abs(x) > ap.len / 2 + 90 || z < -ap.wid / 2 - 70 || z > zmax + 50) return true;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    for (const [f, r] of [[-2.3, -1.5], [-2.3, 1.5], [0, -1.6], [0, 1.6], [2.3, -1.5], [2.3, 1.5], [3.2, -1.8], [3.2, 1.8], [3.2, 0]]) {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), V = vStat(), [lb, lf] = V.V.L, w = V.V.W, wb = V.blade ? w + 0.2 + 0.9 * (V.blade - V.V.blade) / 1.4 : w;
+    for (const [f, r] of [[lb, -w], [lb, w], [0, -w], [0, w], [lf * 0.7, -w], [lf * 0.7, w], [lf, -wb], [lf, wb], [lf, 0]]) {
       const px = x + fx * f + rx * r, pz = z + fz * f + rz * r;
       for (const q of A.sol) if (px > q[0] && px < q[1] && pz > q[2] && pz < q[3]) return true;
       if (doorBlock(A, px, pz)) return true;
@@ -3496,38 +3742,43 @@
     const [plx, plz] = apL(ap, P.pos.x, P.pos.z), D = planeDims(); if (Math.hypot(plx - x, plz - z) < Math.max(D.span, D.len) * 0.42 + 2) return true;
     return false;
   }
-  function enterCat() { foot.drive = true; home.c.v = 0; home.lb = null; foot.yaw = home.c.yaw + home.ap.ang; foot.pitch = -0.12; Snd.diesel(true, 0.1); say('The diesel coughs, catches, settles into a steady knock. One run down each half of the strip clears it. W/S: drive · A/D: steer · E: climb out.', 'HOME', 5); }
+  function enterCat() { const V = vStat(); foot.drive = true; home.c.v = 0; home.lb = null; foot.yaw = home.c.yaw + home.ap.ang; foot.pitch = -0.12; Snd.diesel(true, 0.1);
+    say((V.k === 'cat' ? 'The diesel coughs, catches, settles into a steady knock. One run down each half of the strip clears it.' : V.k === 'truck' ? 'The big diesel shakes the whole cab. The wide blade clears the strip in two runs.' : V.k === 'sled' ? 'The two-stroke screams into life. Hold on to your hat.' : 'The old engine turns over on the third try. The heater smells of dust and summer.') + ' W/S drive · A/D steer · V view · E climb out.', 'HOME', 5); }
   function exitCat() {
     const c = home.c, ap = home.ap, rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
     let ok = false; for (const s of [-1, 1]) { const lx = c.x - rx * 2.8 * s, lz = c.z - rz * 2.8 * s, [wx, wz] = apW(ap, lx, lz); if (!apSolid(foot.A, wx, wz)) { foot.x = wx; foot.z = wz; ok = true; break; } }
     if (!ok) { say('No room to climb out here.', 'SYSTEM', 2); return; }
-    foot.drive = false; c.v = 0; foot.y = footY(); Snd.diesel(false); homeSave().cat = [c.x, c.z, c.yaw]; persist();
+    foot.drive = false; c.v = 0; foot.y = ap.h; foot.vy = 0; foot.air = false; foot.y = footY(); Snd.diesel(false); vehLight.intensity = 0; homeSave().cat = [c.x, c.z, c.yaw]; persist();
   }
   function updateCat(dt) {
     const c = home.c, ap = home.ap; if (!c || !home.cat) { foot.drive = false; return; }
     const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-    const tgt = thr > 0 ? 13 : thr < 0 ? -4 : 0; c.v += Math.max(-8 * dt, Math.min(4 * dt, tgt - c.v));
-    const dy = turn * (0.6 + Math.min(1, Math.abs(c.v) / 5) * 0.3) * dt * (c.v < -0.2 ? -1 : 1);
+    const V = vStat(); let vmax = V.v;
+    if (V.k === 'car' && home.depth) { const dp = homeDepthAt(...apW(ap, c.x, c.z)); if (dp > 0.25) vmax *= Math.max(0.3, 1 - dp * (0.8 - V.grip * 0.18)); }
+    const tgt = thr > 0 ? vmax : thr < 0 ? -Math.min(6, vmax * 0.3) : 0; c.v += Math.max(-V.brake * dt, Math.min(V.acc * dt, tgt - c.v));
+    const dy = turn * V.turn * (0.66 + Math.min(1, Math.abs(c.v) / 5) * 0.34) * dt * (c.v < -0.2 ? -1 : 1) * (Math.abs(c.v) < 0.4 && V.k !== 'cat' ? Math.abs(c.v) / 0.4 : 1);
     const fx = -Math.sin(c.yaw + dy), fz = -Math.cos(c.yaw + dy), nx = c.x + fx * c.v * dt, nz = c.z + fz * c.v * dt;
     if (!catBlocked(nx, nz, c.yaw + dy) || catBlocked(c.x, c.z, c.yaw)) { c.x = nx; c.z = nz; c.yaw += dy; foot.yaw += dy; }
     else { if (Math.abs(c.v) > 2.5) Snd.knock(); c.v = 0; }
     homeCatPose(dt);
     // Räumen: Schild mit Flügeln räumt eine halbe Pistenbreite auf einmal; der Schnee geht zur nächsten Pistenkante
-    const bx = c.x + fx * 3.3, bz = c.z + fz * 3.3, lb = home.lb; home.lb = [bx, bz];
-    if (c.v > 0.3 && home.depth && lb && Math.hypot(bx - lb[0], bz - lb[1]) < 8) {
+    const bf = V.V.bf || 3, bx = c.x + fx * bf, bz = c.z + fz * bf, lb = home.lb; home.lb = [bx, bz];
+    if (V.blade && c.v > 0.3 && home.depth && lb && Math.hypot(bx - lb[0], bz - lb[1]) < 12) {
       const cw = ap.len / home.NX, ch = ap.wid / home.NZ, rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw); let tot = 0;
       const i0 = Math.floor((Math.min(lb[0], bx) - 1.5 + ap.len / 2) / cw), i1 = Math.floor((Math.max(lb[0], bx) + 1.5 + ap.len / 2) / cw);
       for (let i = Math.max(0, i0); i <= Math.min(home.NX - 1, i1); i++) for (let j = 0; j < home.NZ; j++) {
-        const zc = -ap.wid / 2 + (j + 0.5) * ch; if (Math.abs(zc - bz) > 7.8) continue; const k = j * home.NX + i, v = home.depth[k]; if (v < 0.02) continue;
+        const zc = -ap.wid / 2 + (j + 0.5) * ch; if (Math.abs(zc - bz) > V.blade) continue; const k = j * home.NX + i, v = home.depth[k]; if (v < 0.02) continue;
         home.depth[k] = v * 0.03; const rm = v * 0.97; tot += rm; home.berm[zc < 0 ? 0 : 1][i] = Math.min(2.4, home.berm[zc < 0 ? 0 : 1][i] + rm * 0.2);
       }
       if (tot > 0) { home.dirty = true; Snd.scrape(Math.min(1, tot * 1.5)); const n = Math.min(10, 2 + Math.ceil(tot * 6));
         for (let q = 0; q < n; q++) { const p = home.sp.find((s) => s.t <= 0); if (!p) break; const side = Math.random() < 0.5 ? -1 : 1, off = 2 + Math.random() * 2.6; p.x = bx + rx * side * off; p.z = bz + rz * side * off; p.y = c.y + 0.6; p.vx = rx * side * (3 + Math.random() * 5) + fx * c.v * 0.5; p.vz = rz * side * (3 + Math.random() * 5) + fz * c.v * 0.5; p.vy = 2.5 + Math.random() * 4; p.t = 0.9 + Math.random() * 0.6; } }
     }
-    // Sicht aus der Kabine (Fahrersitz links)
-    const ex = c.x - 0.25 * Math.cos(c.yaw) + 0.5 * Math.sin(c.yaw), ez = c.z + 0.25 * Math.sin(c.yaw) + 0.5 * Math.cos(c.yaw), [wx, wz] = apW(ap, ex, ez);
-    foot.x = wx; foot.z = wz; foot.y = ap.h + c.y + 2.35 - 1.66 + Math.sin(T * 40) * 0.012 * Math.min(1, Math.abs(c.v)); foot.bob = 0;
-    Snd.diesel(true, Math.min(1, Math.abs(c.v) / 13 * 0.8 + (thr ? 0.25 : 0)));
+    // Sicht vom Fahrersitz
+    const E = V.V.eye, ex = c.x + Math.cos(c.yaw) * E[0] + Math.sin(c.yaw) * E[2], ez = c.z - Math.sin(c.yaw) * E[0] + Math.cos(c.yaw) * E[2], [wx, wz] = apW(ap, ex, ez);
+    foot.x = wx; foot.z = wz; foot.y = ap.h + c.y + E[1] - 1.66 + Math.sin(T * 40) * 0.012 * Math.min(1, Math.abs(c.v)); foot.bob = 0;
+    Snd.diesel(true, Math.min(1, Math.abs(c.v) / vmax * 0.8 + (thr ? 0.25 : 0)) * (V.k === 'sled' ? 1.25 : 1));
+    // Scheinwerfer
+    { const [hx, hz] = apW(ap, c.x + fx * (V.V.L[1] - 0.2), c.z + fz * (V.V.L[1] - 0.2)), [tx, tz] = apW(ap, c.x + fx * 30, c.z + fz * 30); vehLight.position.set(hx, ap.h + c.y + 1.3, hz); vehLight.target.position.set(tx, ap.h + c.y - 1, tz); vehLight.intensity = [2.2, 4, 6.5][V.light]; vehLight.distance = [60, 95, 140][V.light]; }
     footLight.intensity = 0; flakes.visible = true; foot.room = null; foot.near = null;
   }
   // Fortschritt beim Räumen: Anteil der Zellen ohne nennenswerten Schnee
@@ -3542,41 +3793,114 @@
     const ap = homeAp(); if (!ap) return;
     const d = Math.hypot(P.pos.x - ap.x, P.pos.z - ap.z); if (d > 6000) { if (home.bar) homeBar(false); return; }
     if (!homeAttach()) return;
-    const H = homeSave(); homeSnow(dt * 0.9); H.t = Date.now();
+    const H = homeSave(), ST = H.site, heat = ST.surf >= 2 && !ST.off.surf;
+    if (heat) { if (!home.heatT) { home.heatT = 1; if (home.depth) { home.depth.fill(0); home.berm[0].fill(0); home.berm[1].fill(0); home.dirty = true; } } if (home.field) home.field.mesh.visible = false; }
+    else { home.heatT = 0; if (home.field) home.field.mesh.visible = true; homeSnow(dt * 0.9); }
+    H.t = Date.now();
+    if (ST.tower && !ST.off.tower) { const now = Date.now(); if (!H.towerT) H.towerT = now; const hrs = (now - H.towerT) / 3.6e6;
+      if (hrs > 0.1) { const c = Math.min(240, Math.floor(hrs * 10)); if (c > 0) { save.coins += c; updateCoins(); Snd.coin(); say('The tower log, while you were away: ' + Math.max(1, Math.round(hrs * 1.3)) + ' quiet calls. A mail plane, a lost glider, something that answered in a language nobody speaks. Nobody stayed. Landing fees in the tin: +' + c + ' coins.', 'TOWER', 8); } }
+      H.towerT = now; }
+    if (Snd.jukeOn) { const hg = home.g.userData.hangar, LA = hg.S.LA || { x: -hg.S.w / 2, z: hg.S.d / 2 }, [jx, jz] = apW(ap, hg.x + LA.x + 17.2, hg.z + LA.z - 1.0), dd = Math.hypot((foot.on ? foot.x : P.pos.x) - jx, (foot.on ? foot.z : P.pos.z) - jz); Snd.jukeVol(foot.on ? Math.max(0, 1 - dd / (inHangar(apCtx(ap), foot.x, foot.z, 0) ? 70 : 25)) : 0); if (dd > 400) Snd.juke(false); }
     home.meshT -= dt; if (home.dirty && home.meshT <= 0 && d < 3500) { home.field.set(home.depth, home.berm); home.dirty = false; home.meshT = 0.12; }
     if (d < 3000) homeDisplay();
     // Gischt
     if (home.spray) { const a = home.spray.geometry.attributes.position; for (let i = 0; i < home.sp.length; i++) { const p = home.sp[i]; if (p.t > 0) { p.t -= dt; p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < 0.2) p.t = 0; } a.setXYZ(i, p.x, p.t > 0 ? p.y : -999, p.z); } a.needsUpdate = true; }
     if (!foot.drive) homeCatPose(dt);
-    // Glastore: öffnen sich, wenn jemand kommt
+    // Tore: die Haupthalle öffnet für Flugzeuge (und die Raupe) von selbst, alle anderen am Schalter; Personaltüren gehen auf, wenn man davorsteht
     if (mode === 'flying') for (const hg of home.g.userData.halls) { const gd = hg.glass; if (!gd) continue;
-      const cx = hg.x, cz = hg.doorZ, hw = hg.S.doorW / 2; let want = false;
-      if (!foot.on) { const [a, b] = apL(ap, P.pos.x, P.pos.z); if (Math.abs(a - cx) < hw + 30 && b > cz - 80 && b < cz + hg.S.d && P.pos.y - ap.h < 90 && (P.speed > 0.4 || P.throttle > 0.04 || !P.onGround)) want = true; }
-      else if (!foot.drive) { const [a, b] = apL(ap, foot.x, foot.z); if (Math.abs(a - cx) < hw + 2 && Math.abs(b - cz) < 6) want = true; }
-      if (foot.drive && home.c && Math.abs(home.c.x - cx) < hw + 5 && Math.abs(home.c.z - cz) < 16) want = true;
-      const tg = want ? 1 : 0; if (gd.k !== tg) gd.set(gd.k + Math.sign(tg - gd.k) * Math.min(Math.abs(tg - gd.k), dt * (hg.S.zep ? 0.1 : 0.32))); }
+      const cx = hg.x, cz = hg.doorZ, hw = hg.S.doorW / 2; let want = !!home.dw[hg.key];
+      if (hg.key === 'main') { if (!foot.on && !walk.on) { const [a, b] = apL(ap, P.pos.x, P.pos.z); if (Math.abs(a - cx) < hw + 30 && b > cz - 80 && b < cz + hg.S.d && P.pos.y - ap.h < 90 && (P.speed > 0.4 || P.throttle > 0.04 || !P.onGround)) want = true; }
+        if (foot.drive && home.c && Math.abs(home.c.x - cx) < hw + 5 && Math.abs(home.c.z - cz) < 16) want = true; }
+      if (gd.k < 0) gd.set(want ? 1 : 0);
+      const tg = want ? 1 : 0; if (gd.k !== tg) { if (!gd.mv) { gd.mv = 1; Snd.click(); } gd.set(gd.k + Math.sign(tg - gd.k) * Math.min(Math.abs(tg - gd.k), dt * (hg.S.zep ? 0.09 : 0.3))); if (gd.k === tg) { gd.mv = 0; Snd.knock(); } }
+      const pd = hg.pd; if (pd) { let pw = false; if (foot.on && !foot.drive) { const [a, b] = apL(ap, foot.x, foot.z); if (Math.hypot(a - (hg.x + pd.x), b - cz) < 2.4 && foot.y - ap.h < 2) pw = true; }
+        if (pd.k < 0) pd.set(0); const t2 = pw ? 1 : 0; if (pd.k !== t2) { if (pw && pd.k === 0) Snd.click(); pd.set(pd.k + Math.sign(t2 - pd.k) * Math.min(Math.abs(t2 - pd.k), dt * 2.4)); } } }
+    // abgestellt mit der Nase zur Rückwand: der Schlepper dreht sie um
+    if (mode === 'flying' && !foot.on && !walk.on && P.onGround && P.speed < 0.3 && P.throttle < 0.02) { const A = apCtx(ap), hg = A && inHangar(A, P.pos.x, P.pos.z, 0);
+      if (hg && Math.cos(P.yaw - ap.ang) < 0.3) { home.turnT = (home.turnT || 0) + dt; if (home.turnT > 2.5) { home.turnT = 0; noseOut(A, hg); say('The tug hooks on and swings her round, nose to the door. Ready to roll straight out.', 'HOME', 4); } } else home.turnT = 0; }
     home.saveT -= dt; if (home.saveT <= 0) { home.saveT = 10; H.snow = Array.from(home.depth, (v) => Math.round(v * 100) / 100); H.berm = home.berm.map((b) => Array.from(b, (v) => Math.round(v * 100) / 100)); persist(); }
     home.avgT -= dt; if (home.avgT <= 0) { home.avgT = 0.5; let n = 0; for (const v of home.depth) if (v < 0.1) n++; home.clr = n / home.depth.length;
       if (home.clr < 0.6) H.armed = 1; else if (H.armed && home.clr >= 0.97) { H.armed = 0; save.st.plow++; save.coins += 20; updateCoins(); Snd.coin(); persist(); say('The whole strip is clear, the berms are tidy. Lantern Field is open. +20 coins from the post office for keeping a field open.', 'HOME', 6); } }
-    homeBar(d < 1500 && mode === 'flying' && (P.onGround || foot.on) && !plan.open);
+    homeBar(d < 1500 && mode === 'flying' && (P.onGround || foot.on) && !plan.open && !ui.open && !heat);
     // Tiefer Schnee: das Flugzeug kommt nicht auf Startgeschwindigkeit
     if (mode === 'flying' && P.onGround && !foot.on && !spec().heli) {
       const dp = homeDepthAt(P.pos.x, P.pos.z);
-      if (dp > 0.22) { const cap = 26 - dp * 18; if (P.speed > cap) { P.speed = cap; const hv = Math.hypot(P.vel.x, P.vel.z); if (hv > cap) { P.vel.x *= cap / hv; P.vel.z *= cap / hv; } }
+      const wk = save.tune && save.tune[P.key] && save.tune[P.key].winter;
+      if (dp > (wk ? 0.5 : 0.22)) { const cap = (wk ? 34 : 26) - dp * 18; if (P.speed > cap) { P.speed = cap; const hv = Math.hypot(P.vel.x, P.vel.z); if (hv > cap) { P.vel.x *= cap / hv; P.vel.z *= cap / hv; } }
         if (P.throttle > 0.5 && performance.now() > home.warnT) { home.warnT = performance.now() + 12000; say('The snow on the strip is too deep to get airborne. Park, step out, and clear the strip with the snowcat by the hangar: one run down each half.', 'HOME', 5); } }
     }
   }
   function homeFootTick(dt, lx, lz) {
     let bd = foot.near ? Math.hypot(foot.near.x - lx, foot.near.z - lz) : 2.4, best = foot.near;
     for (const q of home.dspots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; best = q; } }
-    const c = home.c; if (c) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < 4.2 && d < bd + 1.5) best = { id: 'cat', x: c.x, z: c.z, label: 'climb into the snowcat' }; }
+    if (best && best.id === 'pet') { const k = decorOf('pet')[0]; best.label = k === 'none' ? 'look at the empty basket' : { fish: 'feed the fish', parrot: 'give the parrot a seed', rabbit: 'give the rabbit a carrot', tortoise: 'give the tortoise a leaf', owl: 'look up at the owl', dog: 'pat the dog', husky: 'play with the pup', fox: 'stroke the fox', cat: 'stroke the cat' }[k]; }
+    if (best && best.id === 'juke') { const k = decorOf('jukebox')[0]; best.label = k === 'none' ? 'look at the empty corner' : (Snd.jukeOn ? 'stop the music' : k === 'juke' ? 'put a coin in the jukebox' : k === 'gram' ? 'wind the gramophone' : 'switch on the valve radio'); }
+    { const S = home.g && home.g.userData.hangar.S, sc = decorOf('scope')[0]; if (S && sc !== 'none' && sc !== 'airship') { const LA = S.LA || { x: -S.w / 2, z: S.d / 2 }, hg = home.g.userData.hangar, x = hg.x + LA.x + HOME_POS.scope[0] + 0.9, z = hg.z + LA.z + HOME_POS.scope[1] - 0.6, d = Math.hypot(x - lx, z - lz);
+      if (d < bd && d < 2.2 && Math.abs(foot.y - home.ap.h - (LA.y || 0)) < 2) { bd = d; best = { id: 'scopeX', x, z, label: sc === 'telescope' ? 'look through the telescope' : sc === 'globe' ? 'spin the globe' : 'look at the painting' }; } } }
+    const c = home.c; if (c) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < 4.2 && d < bd + 1.5) best = { id: 'cat', x: c.x, z: c.z, label: 'climb into the ' + VEH[homeSave().veh.cur || 'cat'].name.toLowerCase() }; }
     foot.near = best;
   }
+  // Lantern Field: was die Dinge zu Hause sagen (und wer sich um einen kümmert, ohne dass man ihn sieht)
+  const HOME_TXT = {
+    kettle: ['The pot on the stove is already warm. Two cups on the tray; one is still steaming. You did not make it. It is exactly how you take it.', 'Coffee. You drink it by the window. Outside there is one set of footprints in the snow, and they are yours.', 'You put the kettle on. When you turn round there is a biscuit on the saucer that was not there before.'],
+    stove: ['The stove is lit. You did not light it. The kindling is stacked the way your mother used to stack it.', 'You hold your hands to the iron. Warmth, all the way to the elbows.', 'The fire ticks and settles. Somewhere above the roof the wind changes its mind.'],
+    sofa: ['You sit. The blanket over the back is folded, corners matched. You never fold it.', 'The cushion is warm, as if someone got up a moment ago.', 'You sit and listen to the hangar breathe. It feels watched over, not watched.'],
+    lsofa: ['From up here the hangar looks like a ship in harbour. For a moment someone seems to stand by your aircraft, looking up at you. Then it is only the shadow of a strut.', 'You put your feet up on the rail. The lamps hum. The whole place is yours.'],
+    bar: ['Something warm in a glass. There is already a second glass poured, at the other end of the bar.', 'Cocoa with a drop of something. The tin of biscuits is full again.'],
+    fire: ['The fire is burning when you come out. Somebody laid it well, and kept it going.', 'Sparks go up and up and do not come down. You watch them a long time.', 'You sit on the log. The snow around the fire has melted in a ring, very round, very neat.'],
+    scope: ['Through the telescope: stars, and very high, something pale that drifts against the wind and is gone.', 'The old globe turns under your finger and stops, every time, at the same blank patch of north.', 'The painting on the easel has changed since you last looked. There is a small figure in it now, with wings, beside a hangar.']
+  };
+  const PET_TXT = {
+    cat: ['The cat stretches into your hand and purrs. It is warm, as if someone has been holding it.', 'The cat watches the door, then you, then the door. It purrs anyway.'],
+    dog: ['The old dog thumps its tail. Its water bowl is full. You do not remember filling it.', 'You scratch behind its ears. It sighs the sigh of a dog that knows it is home.'],
+    husky: ['The pup tries to eat your glove, then your other glove. Then it falls asleep on your boot.', 'It howls once at the roof, very seriously, and looks at you to see if you heard.'],
+    rabbit: ['You give the rabbit a carrot end. It chews with great dignity.', 'The rabbit lets you stroke one ear. Only one. It has rules.'],
+    fish: ['You sprinkle food on the water. The fish rise like little lanterns.', 'The fish come to the glass and hang there, all facing the same way, toward the door.'],
+    parrot: ['"Coffee\'s on," says the parrot, in a voice you have never heard. "Coffee\'s on."', 'The parrot takes a seed from your fingers very gently and says "good pilot" in your own voice.'],
+    fox: ['The fox noses your pocket for crackers. Finds one. Looks smug.', 'It curls up on the rug with its tail over its nose and watches you with one eye.'],
+    tortoise: ['The tortoise accepts a lettuce leaf. In about ten minutes it will have opinions about it.', 'Someone has painted a tiny star on its shell. Not you.'],
+    owl: ['The owl turns its head all the way round to look at you, then turns it back. Approval, probably.', 'It hoots once, softly, at the window. Something outside, very high, hoots back.'],
+    none: ['The basket is empty, the blanket in it freshly shaken out. Waiting.']
+  };
+  function homeSay(id) { const t = HOME_TXT[id]; if (t) say(t[foot.cyc++ % t.length], 'HOME', 6); }
+  function sitDown(id) {
+    const ap = homeAp(), g = home.g, hg = g.userData.hangar, S = hg.S, LA = S.LA || { x: -S.w / 2, z: S.d / 2, y: 0 }; let seat, look, sy = 0;
+    if (id === 'sofa') { seat = [hg.x + LA.x + 8.5, hg.z + LA.z - 4.0]; look = [seat[0], seat[1] - 4]; sy = LA.y || 0; }
+    else if (id === 'lsofa') { seat = [hg.x + S.w / 2 - 17.03, hg.z + S.d / 2 - 4.35]; look = [seat[0], seat[1] - 6]; sy = 6; }
+    else { const f = g.userData.site && g.userData.site.fireAt; if (!f) return; seat = [f[0] + 3.0, f[1]]; look = [f[0], f[1]]; }
+    const [wx, wz] = apW(ap, seat[0], seat[1]), [tx, tz] = apW(ap, look[0], look[1]);
+    foot.st = [foot.x, foot.z, foot.y]; foot.x = wx; foot.z = wz; foot.y = ap.h + sy + 0.12; foot.yaw = Math.atan2(-(tx - wx), -(tz - wz)); foot.pitch = id === 'lsofa' ? -0.32 : -0.1;
+    foot.sitting = id; foot.sitY = id === 'fire' ? -0.85 : -0.55; Snd.click(); homeSay(id); }
+  function standUp() { if (foot.st) { foot.x = foot.st[0]; foot.z = foot.st[1]; foot.y = foot.st[2]; foot.st = null; } foot.sitting = null; foot.sitY = 0; }
+  function sleepNow() {
+    fade.style.transition = 'opacity 1.6s'; fade.style.opacity = 1; Snd.juke(false);
+    setTimeout(() => { const t = ((Date.now() / 1000 + (save.dayShift || 0)) % CYCLE + CYCLE) % CYCLE; save.dayShift = (save.dayShift || 0) + ((NIGHT_LEN + 40 - t + CYCLE) % CYCLE); if (P.hp < P.maxHp) P.hp = P.maxHp; homeSnow(1800); persist();
+      fade.style.opacity = 0; setTimeout(() => { fade.style.transition = 'opacity .6s'; }, 1800);
+      say(['You sleep a long time. Once you think someone pulls the blanket up over your shoulder. In the morning there is a single white feather on the pillow.', 'You sleep without dreams. When you wake, grey light is coming through the frost on the door, and the stove has been fed.', 'You wake to the smell of coffee and the sound of nobody at all.'][Math.floor(Math.random() * 3)], 'MORNING', 8); }, 2200);
+  }
+  function petAct() { const k = decorOf('pet')[0], t = PET_TXT[k] || PET_TXT.none; say(t[foot.cyc++ % t.length], 'HOME', 5);
+    if (k === 'cat' || k === 'fox' || k === 'rabbit') Snd.purr(); else if (k === 'dog' || k === 'husky') Snd.woof(); else if (k === 'owl') Snd.hoot(); else if (k === 'fish') Snd.bubble(); else if (k === 'parrot') Snd.chirp(); else Snd.click(); }
+  function jukeAct() { const k = decorOf('jukebox')[0]; if (k === 'none') { say('An empty corner with a plug socket. A jukebox would fit here. The planner has one.', 'HOME', 3); return; }
+    if (Snd.jukeOn) { Snd.juke(false); say(k === 'radio' ? 'You switch the old set off. The valves tick as they cool.' : 'The record winds down.', 'HOME', 2.5); }
+    else { Snd.juke(true); say(k === 'juke' ? 'The jukebox lights up and a record drops. Swing, from a summer long gone.' : k === 'gram' ? 'You wind the gramophone and set the needle down. Crackle, then a clarinet.' : 'Dance music from the forties comes up out of the hiss.', 'HOME', 3); } }
   function homeAct(q) {
     if (q.id === 'cat') { enterCat(); return true; }
     if (q.id === 'planner') { openPlanner(0); return true; }
-    if (q.id === 'layout') { openPlanner(1); return true; }
+    if (q.id === 'layout') { openSite(); return true; }
+    if (q.id === 'garage') { openGarage(); return true; }
+    if (q.id === 'tuning') { openTuning(); return true; }
+    if (!homeAp() || foot.A.ap !== homeAp()) return false;
+    if (q.id === 'sofa' || q.id === 'lsofa' || q.id === 'fire') { sitDown(q.id); return true; }
+    if (q.id === 'bed') { sleepNow(); return true; }
+    if (q.id === 'pet') { petAct(); return true; }
+    if (q.id === 'juke') { jukeAct(); return true; }
+    if (q.id === 'stove' || q.id === 'bar' || q.id === 'kettle') { if (q.id === 'kettle') Snd.ping(); else Snd.click(); homeSay(q.id); return true; }
+    if (q.id === 'scopeX') { homeSay('scope'); return true; }
     if (q.id === 'plaque') { const p = PLANES[q.key]; Snd.click(); say(p.name + '. ' + p.desc, 'THE COLLECTION', 8); return true; }
+    if (q.id === 'xfly' || q.id === 'xboard') { exhibitAct(q); return true; }
+    if (q.id === 'bdoor') { const hg = home.g && home.g.userData.halls.find((h) => h.spots.includes(q)); if (!hg) return true; const k = hg.key, open = hg.glass && hg.glass.k > 0.5;
+      home.dw[k] = !open; if (k === 'main' && open) home.dw[k] = false; Snd.click(); say(open ? 'You press the red button. The doors grind shut.' : 'You press the green button. A bell rings, and the doors begin to move.', 'HOME', 2.5); return true; }
+    if (q.id === 'fleet') { openFleet(); return true; }
     return false;
   }
   function landAtHome(ap) {
@@ -3587,6 +3911,7 @@
   function footAct() {
     if (foot.menu) return;
     if (foot.drive) { exitCat(); return; }
+    if (foot.sitting) { standUp(); Snd.click(); return; }
     if (foot.A) { if (foot.near) footActAp(foot.near); return; }
     const q = foot.near, S = foot.S; if (!q || !S) return;
     const m = mission;
@@ -3655,13 +3980,17 @@
     if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
     if (foot.on) {
       laser.on = false; laser.act = false; model.group.visible = true; if (model.inner) innerShow('');
-      camera.position.set(foot.x, foot.y + 1.66 + Math.sin(foot.bob) * 0.04, foot.z);
-      camera.quaternion.setFromEuler(_ieu.set(foot.pitch, foot.yaw, 0, 'YXZ'));
+      if (plan.open && plan.cam) { camera.position.copy(plan.cam); camera.lookAt(plan.tg); }
+      else if (ui.open && ui.cam) { camera.position.copy(ui.cam); camera.lookAt(ui.tg); }
+      else if (foot.drive && foot.tp && home.c) { const c = home.c, ap = home.ap, [wx, wz] = apW(ap, c.x, c.z), V = VEH[homeSave().veh.cur] || VEH.cat, dist = V.tp, yw = foot.yaw, pt = Math.max(-0.6, Math.min(0.5, foot.pitch));
+        camera.position.set(wx + Math.sin(yw) * dist * Math.cos(pt), ap.h + c.y + V.tp * 0.42 - Math.sin(pt) * dist, wz + Math.cos(yw) * dist * Math.cos(pt)); _iv.set(wx, ap.h + c.y + V.tp * 0.18, wz); camera.lookAt(_iv); }
+      else { camera.position.set(foot.x, foot.y + 1.66 + Math.sin(foot.bob) * 0.04 + (foot.sitY || 0), foot.z);
+        camera.quaternion.setFromEuler(_ieu.set(foot.pitch, foot.yaw, 0, 'YXZ')); }
     } else if (walk.on && model.inner) {
       laser.on = false; laser.act = false; model.group.visible = true;
       const s = walk.sit; let yaw = walk.yaw, pit = walk.pitch;
       if (s) { _iv.fromArray(s.eye); if (s.type === 'gun') { yaw = s.yaw + walk.gy; pit = walk.gp; } else yaw = s.yaw + walk.yaw; }
-      else _iv.set(walk.x, walk.y + Math.min(walk.eyeH, (walk.zone ? walk.zone.h : 2) - 0.14) + Math.sin(walk.bob) * 0.035, walk.z);
+      else _iv.set(walk.x, walk.y + Math.min(walk.eyeH + (walk.jy || 0), (walk.zone ? walk.zone.h : 2) - 0.14) + Math.sin(walk.bob) * 0.035, walk.z);
       innerShow('in', s ? s.show : walk.zone && walk.zone.show, s && s.ext);
       camera.position.copy(_iv).applyQuaternion(P.quat).add(P.pos);
       camera.quaternion.copy(P.quat).multiply(_iq.setFromEuler(_ieu.set(pit, yaw, 0, 'YXZ')));
@@ -3900,7 +4229,7 @@
         : walk.ladder ? 'W / S: climb ' + (walk.ldir > 0 ? 'up / down' : 'down / up') : walk.near ? (walk.near.type === 'pilot' ? 'E / T: ' + walk.near.label.toLowerCase() : 'E: ' + walk.near.label + ' · T: take the controls') : 'WASD: walk · Shift: run · T: take the controls';
       if (!P.onGround && !s) hint = 'AUTOPILOT ' + Math.round(auto.alt) + ' M · ' + hint;
     } else if (mode === 'flying' && canDismount() && P.onGround && !hint) hint = 'T: leave the controls and walk around';
-    if (foot.on && plan.open) hint = '';
+    if (foot.on && (plan.open || ui.open)) hint = '';
     else if (foot.on && foot.drive) hint = 'W/S: drive · A/D: steer · mouse: look · E: climb out';
     else if (foot.on) hint = (foot.near ? 'E: ' + foot.near.label + ' · ' : '') + 'WASD: walk · Shift: run · ' + (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < foot.pr + 6 ? 'O: climb aboard' : 'walk back to the aircraft to board');
     else if (canStepOut()) hint = (hint ? hint + ' · ' : '') + 'O: step outside';
@@ -4116,9 +4445,10 @@
       { const qk = World.quarryK(P.pos.x, P.pos.z); if (qk > 0) scene.fog.far += (Math.max(scene.fog.far, 9500 * (1 - dk * 0.55)) - scene.fog.far) * qk; }
       { const far = 9000 + 6000 * World.quarryK(P.pos.x, P.pos.z); if (Math.abs(camera.far - far) > 50) { camera.far = far; camera.updateProjectionMatrix(); } }   // Sichtweite für den riesigen Steinbruch   // klare Luft über dem Steinbruch
       scene.fog.near = (150 - Math.max(fogK * 0.9, stormK * 0.6) * 135) * (1 - dk * 0.92);
+      if (ui.open && ui.o && ui.o.bird && ui.cam) { const hh = ui.cam.y - (homeAp() ? homeAp().h : 0); scene.fog.near = Math.max(scene.fog.near, hh * 0.9); scene.fog.far = Math.max(scene.fog.far, hh * 2.6 + 300); }   // Lageplan: klare Sicht von oben
       cnApplyDark();
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
-      Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying', danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
+      Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && !engineQuiet(), danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
       $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
       if (gearOn('radar')) { updateRadar(dt); drawRadar(); }
@@ -4172,6 +4502,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, home, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
