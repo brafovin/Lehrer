@@ -2083,9 +2083,9 @@ const Models = (function () {
     g.userData.tick = (t) => { const f = 1 + Math.sin(t * 7.1) * 0.12 + Math.sin(t * 13.3) * 0.08; flame.scale.set(70 * f, 90 * f, 1); core.scale.setScalar(22 * f); };
     return g;
   }
-  /* Der Crooner: hagere, übergroße Gestalt in zerrissenem Totenhemd. Schiefer Kopf, nasses Haar vor dem Gesicht,
+  /* Der Shrieker: hagere, übergroße Gestalt in zerrissenem Totenhemd. Schiefer Kopf, nasses Haar vor dem Gesicht,
      leere Augenhöhlen mit zwei Lichtpunkten, ein zu langer, offener Kiefer, Finger wie Äste. Etwa 11 m groß. */
-  function buildCrooner() {
+  function buildShrieker() {
     const g = new THREE.Group();
     let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
     const cloth = new THREE.MeshBasicMaterial({ color: 0x0b0a0c, side: THREE.DoubleSide, transparent: true, opacity: 0.94 });
@@ -2156,5 +2156,5 @@ const Models = (function () {
     };
     return g;
   }
-  return { buildRefinery, refineryHit, buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, buildCrooner, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  return { buildRefinery, refineryHit, buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, buildShrieker, RUNWAY_LEN, RUNWAY_W, glowSprite };
 })();

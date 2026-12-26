@@ -1161,11 +1161,78 @@ const Ending = (function () {
     o.drawImage(low, sx, sy, sw, sh, (ow - dw) / 2, (oh - dh) / 2, dw, dh);
   }
 
+  /* ===== Shrieker: der Pilotensitz im dunklen Wrack. Blut auf Lehne und Sitzfläche, die Gurte noch geschlossen, niemand darin ===== */
+  let seatC = null, drips = [], motes2 = [];
+  function seatBuild() {
+    seatC = mk(W, H); const c = seatC.getContext('2d'); c.imageSmoothingEnabled = false;
+    const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#07090d'); gr.addColorStop(1, '#0b0d11'); c.fillStyle = gr; c.fillRect(0, 0, W, H);
+    // Rumpfwände mit Spanten und Nieten
+    P(c, [0, 0, 70, 0, 92, 180, 0, 180], '#13171c'); P(c, [320, 0, 250, 0, 228, 180, 320, 180], '#12161b');
+    for (let i = 0; i < 4; i++) { L(c, 18 + i * 14, 0, 30 + i * 17, 180, '#0c0f13', 2); L(c, 302 - i * 14, 0, 290 - i * 17, 180, '#0b0e12', 2); }
+    for (let y = 8; y < 180; y += 12) { O(c, 60 + y * 0.12, y, 0.8, '#262c33'); O(c, 260 - y * 0.12, y, 0.8, '#252b32'); }
+    // zerbrochene Haube oben: kaltes Licht fällt herein
+    P(c, [70, 0, 250, 0, 236, 22, 84, 22], '#0f141a');
+    P(c, [120, 0, 205, 0, 188, 14, 132, 18], '#1a2330');
+    L(c, 140, 0, 152, 16, '#3a4656'); L(c, 175, 0, 166, 15, '#33404f'); L(c, 152, 16, 166, 15, '#2c3744');
+    // Sitzgestell
+    P(c, [112, 150, 208, 150, 214, 168, 106, 168], '#1a1d21'); L(c, 116, 168, 112, 180, '#202429', 3); L(c, 204, 168, 208, 180, '#202429', 3);
+    // Rückenlehne (abgewetztes Leder) mit Steppnähten
+    P(c, [122, 40, 198, 40, 204, 132, 116, 132], '#3a2a22');
+    P(c, [126, 44, 194, 44, 199, 128, 121, 128], '#45322a');
+    for (let x = 134; x <= 186; x += 13) L(c, x, 46, x + (x - 160) * 0.06, 126, '#2c1f19');
+    for (let y = 62; y < 128; y += 22) L(c, 124, y, 197, y, '#30231c');
+    P(c, [134, 20, 186, 20, 190, 42, 130, 42], '#3d2c24'); P(c, [138, 23, 182, 23, 185, 39, 135, 39], '#4a362d');   // Kopfstütze
+    // Sitzfläche in Aufsicht
+    P(c, [110, 128, 210, 128, 222, 152, 98, 152], '#34261f'); P(c, [116, 131, 204, 131, 213, 148, 107, 148], '#3f2e26');
+    // Gurte: geschlossen, als säße noch jemand darin
+    const strap = '#6b665a', strapD = '#4a463e';
+    P(c, [136, 40, 146, 40, 166, 132, 156, 134], strap); P(c, [184, 40, 174, 40, 154, 132, 164, 134], strap);
+    P(c, [118, 134, 152, 134, 152, 140, 118, 142], strapD); P(c, [202, 134, 168, 134, 168, 140, 202, 142], strapD);
+    P(c, [151, 128, 169, 128, 170, 142, 150, 142], '#8d8a82'); P(c, [154, 131, 166, 131, 166, 139, 154, 139], '#5d5b55');   // Gurtschloss
+    // Blut: große Lache auf der Lehne, Läufe nach unten, Pfütze auf der Sitzfläche, Spritzer ringsum
+    let sd = 4242; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const blood = ['#3b0303', '#560606', '#6e0a0a', '#7f0e0b'];
+    for (let i = 0; i < 70; i++) { const a = r() * 6.283, d = Math.pow(r(), 0.7) * 26; O(c, 160 + Math.cos(a) * d * 1.1, 78 + Math.sin(a) * d * 0.9, 2 + r() * 6, blood[Math.floor(r() * 3)]); }
+    for (let i = 0; i < 14; i++) { const x = 140 + r() * 40, y0 = 80 + r() * 20, len = 20 + r() * 40; c.fillStyle = blood[1 + Math.floor(r() * 2)]; c.fillRect(Math.round(x), y0, 1 + Math.round(r()), len); O(c, x + 0.5, y0 + len, 1.4, blood[2]); }
+    for (let i = 0; i < 40; i++) { const a = r() * 6.283, d = r(); O(c, 160 + Math.cos(a) * d * 40, 140 + Math.sin(a) * d * 6, 2 + r() * 5, blood[Math.floor(r() * 3)]); }
+    for (let i = 0; i < 90; i++) { const a = r() * 6.283, d = 30 + r() * 110; O(c, 160 + Math.cos(a) * d * 1.3, 80 + Math.sin(a) * d * 0.7, 0.5 + r() * 1.4, blood[Math.floor(r() * 4)]); }
+    for (let i = 0; i < 12; i++) { const x = 30 + r() * 260, y = 10 + r() * 60; c.fillStyle = blood[1]; c.fillRect(Math.round(x), Math.round(y), 1, 4 + Math.round(r() * 14)); }
+    for (let i = 0; i < 6; i++) O(c, 150 + r() * 20, 84 + r() * 16, 1, '#a2201a');   // nasser Glanz
+    // Instrumentenbrett im Vordergrund, Gläser gesprungen; die Radioskala glimmt noch
+    P(c, [0, 160, 320, 160, 320, 180, 0, 180], '#08090b');
+    for (let i = 0; i < 7; i++) { const x = 24 + i * 46; O(c, x, 172, 7, '#14171a'); O(c, x, 172, 5.5, '#0c0e10'); L(c, x - 4, 168, x + 3, 175, '#2a2f34'); }
+    c.fillStyle = '#2b1a08'; c.fillRect(250, 166, 26, 7);
+    drips = []; motes2 = [];
+  }
+  function renderSeat(t, dt) {
+    const c = lc; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.imageSmoothingEnabled = false;
+    c.drawImage(seatC, 0, 0);
+    // kaltes Licht durch die Haube, flackert unregelmäßig
+    const fl = 0.55 + 0.25 * Math.sin(t * 0.7) + (Math.random() < 0.04 ? -0.4 : 0);
+    c.globalCompositeOperation = 'lighter';
+    const g = c.createLinearGradient(160, 0, 160, 150); g.addColorStop(0, 'rgba(90,110,140,' + (0.22 * fl) + ')'); g.addColorStop(1, 'rgba(90,110,140,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(128, 0); c.lineTo(200, 0); c.lineTo(232, 155); c.lineTo(96, 155); c.closePath(); c.fill();
+    // Radioskala
+    c.fillStyle = 'rgba(255,170,60,' + (0.35 + 0.25 * Math.sin(t * 3.1) * Math.sin(t * 1.3)) + ')'; c.fillRect(251, 167, 24, 5);
+    c.globalCompositeOperation = 'source-over';
+    // Tropfen fallen von der Sitzkante
+    if (Math.random() < dt * 0.9) drips.push({ x: 128 + Math.random() * 64, y: 151, v: 0 });
+    for (const d of drips) { d.v += 220 * dt; d.y += d.v * dt; c.fillStyle = '#6e0a0a'; c.fillRect(Math.round(d.x), Math.round(d.y), 1, 2); }
+    drips = drips.filter((d) => d.y < 166);
+    // Schneestaub im Lichtkegel
+    if (Math.random() < dt * 8) motes2.push({ x: 130 + Math.random() * 70, y: -2, vx: (Math.random() - 0.5) * 4, vy: 6 + Math.random() * 6 });
+    for (const m of motes2) { m.x += m.vx * dt; m.y += m.vy * dt; c.fillStyle = 'rgba(210,220,235,' + (0.5 * fl) + ')'; c.fillRect(Math.round(m.x), Math.round(m.y), 1, 1); }
+    motes2 = motes2.filter((m) => m.y < 158);
+    // Vignette und langsames Einblenden aus dem Schwarz
+    const vg = c.createRadialGradient(160, 90, 40, 160, 90, 190); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.85)'); c.fillStyle = vg; c.fillRect(0, 0, W, H);
+    if (t < 3) { c.fillStyle = 'rgba(0,0,0,' + (1 - t / 3) + ')'; c.fillRect(0, 0, W, H); }
+    present(t);
+  }
   function loop(now) {
     if (!running) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const t = (now - t0) / 1000 + skip;
-    if (scene === 'angel') renderAngel(t, dt); else { step(dt, t); render(t); }
+    if (scene === 'angel') renderAngel(t, dt); else if (scene === 'seat') renderSeat(t, dt); else { step(dt, t); render(t); }
     raf = requestAnimationFrame(loop);
   }
   function resize() { if (!out) return; out.width = Math.round(innerWidth / 2); out.height = Math.round(innerHeight / 2); }
@@ -1178,7 +1245,7 @@ const Ending = (function () {
     plane = WRECKS[opts.plane] ? opts.plane : 'prop'; scene = opts.scene || 'wild'; creature = !!opts.creature; platformBg = !!opts.platform; bgKind = opts.bg || '';
     seed = 1 + Math.floor(Math.random() * 100000); lightsOut = []; skip = opts.skip || 0;
     low = mk(W, H); lc = low.getContext('2d');
-    if (scene === 'angel') { angelBg(); motes = []; feathers = []; } else { drawBg(); drawWreck(); }
+    if (scene === 'angel') { angelBg(); motes = []; feathers = []; } else if (scene === 'seat') seatBuild(); else { drawBg(); drawWreck(); }
     cap = new Float32Array(W); drift = new Float32Array(W); flakes = []; smoke = []; fire = [];
     for (let i = 0; i < 260; i++) flakes.push(flake(false));
     out = document.createElement('canvas'); out.id = 'endCanvas'; host.prepend(out); resize();

@@ -486,9 +486,9 @@ const Snd = (function () {
       setTimeout(gust, len * 1000);
     })();
   }
-  /* ===== Das Radio des Crooners: ein altes Tanzlied aus den Vierzigern, das kein Sender spielt =====
-     Eigene Melodie und eigene Akkordfolge im Stil der Zeit (Es-Dur, langsamer Swing, gesummte Baritonstimme) */
-  const RBPM = 68, RQ = 60 / RBPM;
+  /* ===== Das Radio des Shriekers: eine alte Tanzplatte aus den Zwanzigern, die kein Sender spielt =====
+     Eigene Melodie und Akkordfolge im Stil der Zeit: Foxtrott in Es-Dur, Klarinette, Banjo, Tuba, Besen. Kein Gesang. */
+  const RBPM = 112, RQ = 60 / RBPM;
   const RCHORD = {
     Eb6: [51, [63, 67, 70, 72]], Cm7: [48, [60, 63, 67, 70]], Fm7: [53, [63, 65, 68, 72]], Bb7: [46, [62, 65, 68, 70]],
     Edim: [52, [61, 64, 67, 70]], C7: [48, [60, 64, 67, 70]], F7: [53, [63, 65, 69, 72]], Eb7: [51, [61, 63, 67, 70]],
@@ -511,8 +511,8 @@ const Snd = (function () {
       b = b0; for (const [c, d] of ch) {
         const [root, tones] = RCHORD[c];
         for (let i = 0; i < d; i++) {
-          ev.push({ b: b + i, k: 'b', n: i % 2 ? root + 7 : root, d: 0.9 });
-          if (i % 2) ev.push({ b: b + i, k: 'c', ns: tones });
+          if (i % 2 === 0) ev.push({ b: b + i, k: 'b', n: (b + i) % 4 ? root + 7 : root, d: 0.8 });   // Tuba auf 1 und 3
+          ev.push({ b: b + i, k: 'c', ns: tones, acc: i % 2 });   // Banjo auf jeden Schlag, betont auf 2 und 4
         }
         b += d;
       }
@@ -540,24 +540,23 @@ const Snd = (function () {
     hs.connect(hf); hf.connect(hg); hg.connect(hp); hs.start(); rd.hiss = hg;
   }
   function rOsc(type, f, t, end) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); rd.warp.connect(o.detune); o.start(t); o.stop(end); return o; }
-  function rVoice(n, t, dur) {   // gesummte Baritonstimme, "ooh", mit Schleifer und spätem Vibrato
-    const f = mtof(n - 12), end = t + dur * RQ + 0.5, L = dur * RQ;
-    const o = rOsc('sawtooth', f * 0.965, t, end); o.frequency.setTargetAtTime(f, t, 0.07);
-    const o2 = rOsc('triangle', f * 0.5 * 1.003, t, end);
-    const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.1; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f * 0.014, t + Math.min(L, 1.1)); vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(end);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 0.14); g.gain.setValueAtTime(0.3, t + L - 0.05); g.gain.linearRampToValueAtTime(0, t + L + 0.35);
-    const mix = ctx.createGain(); mix.gain.value = 1; o.connect(mix); const o2g = ctx.createGain(); o2g.gain.value = 0.4; o2.connect(o2g); o2g.connect(mix);
-    for (const [ff, q, a] of [[330, 5, 1], [820, 7, 0.55], [2600, 9, 0.12]]) { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = q; const bg = ctx.createGain(); bg.gain.value = a; mix.connect(bp); bp.connect(bg); bg.connect(g); }
-    g.connect(rd.inp);
+  function rVoice(n, t, dur) {   // Klarinette: hohl (ungerade Obertöne), weicher Ansatz, flatterndes Vibrato
+    const f = mtof(n), L = dur * RQ, end = t + L + 0.3;
+    const o = rOsc('square', f * 0.985, t, end); o.frequency.setTargetAtTime(f, t, 0.03);
+    const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 6.2; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f * 0.009, t + Math.min(L, 0.5)); vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(end);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.linearRampToValueAtTime(2200, t + 0.06); lp.frequency.linearRampToValueAtTime(1500, t + L); lp.Q.value = 2;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11, t + 0.04); g.gain.setValueAtTime(0.1, t + Math.max(0.05, L - 0.06)); g.gain.linearRampToValueAtTime(0, t + L + 0.12);
+    o.connect(lp); lp.connect(g); g.connect(rd.inp);
   }
-  function rKeys(ns, t) {   // weicher Klavierakkord auf 2 und 4
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1); g.connect(rd.inp);
-    for (const n of ns) { const o = rOsc('triangle', mtof(n), t, t + 1.2); o.connect(g); }
+  function rKeys(ns, t, acc) {   // Banjo: kurz, hell, gezupft
+    const g = ctx.createGain(), v = acc ? 0.05 : 0.028; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 0.9; bp.connect(g); g.connect(rd.inp);
+    ns.forEach((n, i) => { const o = rOsc('sawtooth', mtof(n + 12), t + i * 0.008, t + 0.36); o.connect(bp); });
   }
-  function rBass(n, t, d) {
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d * RQ + 0.3); g.connect(rd.inp);
-    const o = rOsc('triangle', mtof(n), t, t + d * RQ + 0.35); o.connect(g);
-    const o2 = rOsc('sine', mtof(n + 12), t, t + 0.4), g2 = ctx.createGain(); g2.gain.setValueAtTime(0.06, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o2.connect(g2); g2.connect(rd.inp);
+  function rBass(n, t, d) {   // Tuba: rund, kurzer Atemstoß
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.2, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + d * RQ + 0.15); g.connect(rd.inp);
+    const o = rOsc('sawtooth', mtof(n - 12), t, t + d * RQ + 0.2), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520; o.connect(lp); lp.connect(g);
+    const o2 = rOsc('sine', mtof(n), t, t + d * RQ + 0.2); o2.connect(g);
   }
   function rBrush(t, v) { nb(t, 0.12 + v * 0.1, 0.02 * v, 'bandpass', 5200, 3600, 0.9, rd.inp); }
   function rTick(t) {
@@ -568,7 +567,7 @@ const Snd = (function () {
       const e = REV[rd.idx], at = rd.start + (rd.loop * RLEN + e.b) * RQ;
       if (at > horizon) break;
       if (at > t - 0.05) {
-        if (e.k === 'v') rVoice(e.n, at, e.d); else if (e.k === 'b') rBass(e.n, at, e.d); else if (e.k === 'c') rKeys(e.ns, at); else rBrush(at, e.d);
+        if (e.k === 'v') rVoice(e.n, at, e.d); else if (e.k === 'b') rBass(e.n, at, e.d); else if (e.k === 'c') rKeys(e.ns, at, e.acc); else rBrush(at, e.d);
       }
       rd.idx++; if (rd.idx >= REV.length) { rd.idx = 0; rd.loop++; }
     }
