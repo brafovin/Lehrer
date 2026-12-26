@@ -1176,26 +1176,47 @@ const Models = (function () {
         if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(geo.attributes.position.array); kill.push(o); });
       for (const o of kill) o.parent.remove(o);
       for (const [m, arrs] of by) { let n = 0; for (const a of arrs) n += a.length; const all = new Float32Array(n); let k = 0; for (const a of arrs) { all.set(a, k); k += a.length; }
-        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(all, 3)); geo.computeVertexNormals(); t.add(new THREE.Mesh(geo, m)); }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(all, 3)); geo.computeVertexNormals(); const me = new THREE.Mesh(geo, m); if (m.transparent) me.renderOrder = 3; t.add(me); }
       const empty = []; t.traverse((o) => { if (o !== t && o.isGroup && !o.children.length) empty.push(o); }); for (const o of empty) o.parent.remove(o);
       return t;
     };
     const crew = (x, y, z, ry) => { const f = gunnerFig(0, 0, 0, 0, 0x3e4436); f.scale.setScalar(1.75); f.position.set(x, y + 0.45, z); f.rotation.y = ry; f.userData.fig = true; return f; };
     const warmS = bas(0xffc070, { fog: false });
-    // Seitenstände: Gondel an der Flanke, oben Dach, nach außen offene Schießscharte mit Brüstung
+    // Seitenstände: geschlossene, tropfenförmige Schützengondel, die aus der Hülle herauswächst (Superellipsen-Querschnitt),
+    // rundum verglastes Fensterband nach außen, offene Schießluke in der Mitte, Rippenbänder, Kielkufe
+    const podGeo = (sx, k, zs, keep) => {
+      const sp = (v) => Math.sign(v) * Math.pow(Math.abs(v), 2 / 3), NS = 32, v = [];
+      const tz = (z) => z < -25 ? Math.sqrt(Math.max(0, 1 - ((-25 - z) / 4.4) ** 2)) : z > -19 ? Math.sqrt(Math.max(0, 1 - ((z + 19) / 3.9) ** 2)) : 1;
+      const pt = (z, j) => { const t = tz(z), th = -Math.PI + j * 2 * Math.PI / NS; return [sx * (13 + 2.5 * t) + sx * 4.1 * t * k * sp(Math.cos(th)), -14.6 - 0.4 * t + 2.7 * t * k * sp(Math.sin(th)), z]; };
+      for (let i = 0; i < zs.length - 1; i++) for (let j = 0; j < NS; j++) {
+        if (keep && !keep(zs[i], zs[i + 1], -Math.PI + j * 2 * Math.PI / NS, -Math.PI + (j + 1) * 2 * Math.PI / NS)) continue;
+        const a = pt(zs[i], j), b = pt(zs[i], j + 1), c = pt(zs[i + 1], j + 1), d = pt(zs[i + 1], j); v.push(...a, ...b, ...c, ...a, ...c, ...d);
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.computeVertexNormals(); return geo;
+    };
+    const PZ = [-29.4, -29.0, -28.3, -27.4, -26.3, -25.0, -24.6, -23.6, -22.6, -21.4, -20.4, -19.4, -19.0, -17.8, -16.6, -15.7, -15.1];
+    const TH0 = -Math.PI + 14 * Math.PI / 16, TH1 = -Math.PI + 19 * Math.PI / 16, inWin = (z0, z1, t0, t1) => z0 >= -24.61 && z1 <= -19.39 && t0 >= TH0 - 1e-6 && t1 <= TH1 + 1e-6;
+    const glassP = lam(0x9fb4bd, { transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+    const bar = (a, b, r, m) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 5), m); o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); return o; };
+    const pPt = (sx, z, th, k) => { const sp = (v) => Math.sign(v) * Math.pow(Math.abs(v), 2 / 3); return [sx * 15.5 + sx * 4.1 * k * sp(Math.cos(th)), -15.0 + 2.7 * k * sp(Math.sin(th)), z]; };
     for (const sx of [-1, 1]) {
-      const t = new THREE.Group(); t.userData.keep = true; const X0 = 11.6, X1 = 19.4, XM = sx * (X0 + X1) / 2, L = X1 - X0, yF = -17.17, yR = -13.4, H = yR - yF;
-      t.add(box(L, 0.16, 6.0, car, XM, yF - 0.08, -22));
-      t.add(box(L - 0.8, 0.8, 5.0, car, XM - sx * 0.3, yF - 0.55, -22)); for (const dz of [-1, 1]) t.add(box(L - 0.8, 0.12, 1.0, car, XM - sx * 0.3, yF - 0.45, -22 + dz * 2.75, dz * 0.65, 0, 0));
-      t.add(box(L + 0.4, 0.14, 6.5, car, XM + sx * 0.2, yR, -22)); t.add(box(4.2, 0.12, 6.5, car, sx * 12.9, yR + 0.8, -22, 0, 0, sx * 0.42));
-      for (const zz of [-25, -19]) { t.add(box(L, H, 0.12, car, XM, (yR + yF) / 2, zz)); const po = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 4, 12), gunL); po.position.set(sx * 15.6, yF + 1.9, zz); t.add(po); t.add(mesh(new THREE.CircleGeometry(0.3, 12), warmS, sx * 15.6, yF + 1.9, zz + (zz < -22 ? -0.07 : 0.07), 0, zz < -22 ? Math.PI : 0, 0)); }
-      t.add(box(0.14, 1.05, 6.0, car, sx * X1, yF + 0.52, -22)); t.add(box(0.14, 0.55, 6.0, car, sx * X1, yR - 0.27, -22));
-      for (const dz of [-2.45, 2.45]) t.add(box(0.16, H, 0.14, car, sx * X1, (yR + yF) / 2, -22 + dz));
-      t.add(box(0.34, 0.12, 4.9, pad, sx * (X1 - 0.05), yF + 1.08, -22));
-      for (const dz of [-0.9, 0.9]) t.add(box(0.5, 0.5, 0.4, ammo, sx * (X1 - 0.6), yF + 0.25, -22 + dz));
-      t.add(pintle(sx * (X1 - 0.75), yF, -22, -sx * Math.PI / 2, 0.95));
-      t.add(crew(sx * (X1 - 1.6), yF, -22, -sx * Math.PI / 2));
-      t.add(mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), warmS, sx * 15.6, yR - 0.15, -22));
+      const t = new THREE.Group(); t.userData.keep = true;
+      t.add(new THREE.Mesh(podGeo(sx, 1, PZ, (z0, z1, a, b) => !inWin(z0, z1, a, b)), car));
+      const glass = new THREE.Mesh(podGeo(sx, 1, PZ, (z0, z1, a, b) => inWin(z0, z1, a, b) && !(z0 >= -22.61 && z1 <= -21.39 && a >= TH0 - 1e-6 && b <= -Math.PI + 18 * Math.PI / 16 + 1e-6)), glassP); glass.renderOrder = 3; t.add(glass);
+      // Fensterrahmen: Sprossen an jeder Station, Ober- und Unterkante, Luke mit Rahmen
+      for (const z of [-24.6, -23.6, -22.6, -21.4, -20.4, -19.4]) for (let j = 14; j < 19; j++) t.add(bar(pPt(sx, z, -Math.PI + j * Math.PI / 16, 1.01), pPt(sx, z, -Math.PI + (j + 1) * Math.PI / 16, 1.01), z === -24.6 || z === -19.4 ? 0.09 : 0.05, gunM));
+      for (const th of [TH0, TH1, -Math.PI + 18 * Math.PI / 16]) t.add(bar(pPt(sx, -24.6, th, 1.01), pPt(sx, -19.4, th, 1.01), th === -Math.PI + 18 * Math.PI / 16 ? 0.035 : 0.08, gunM));
+      // Rippenbänder und Kielkufe
+      for (const zc of [-25.0, -19.0, -27.4, -16.6]) t.add(new THREE.Mesh(podGeo(sx, 1.025, [zc - 0.12, zc + 0.12]), frame));
+      t.add(box(0.28, 0.22, 9.0, frame, sx * 15.5, -17.75, -22)); for (const dz of [-4.7, 4.7]) t.add(box(0.2, 0.2, 1.2, frame, sx * 15.5, -17.55, -22 + dz, dz < 0 ? 0.3 : -0.3, 0, 0));
+      // Schießluke: Wetterklappe hochgeklappt
+      { const fl = box(0.06, 1.1, 1.25, car, 0, 0, 0); fl.position.set(...pPt(sx, -22, -Math.PI + 18.6 * Math.PI / 16, 1.07)); fl.rotation.z = sx * 0.9; t.add(fl); }
+      // Kennleuchte und Steigleitergriffe an der Flanke
+      t.add(mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), warmS, sx * 15.4, -13.2, -22));
+      for (let k = 0; k < 4; k++) t.add(box(0.06, 0.06, 0.4, frame, ...pPt(sx, -26.2, -Math.PI + (17.2 + k * 0.7) * Math.PI / 16, 1.0)));
+      for (const dz of [-0.9, 0.9]) t.add(box(0.5, 0.5, 0.4, ammo, sx * 17.6, -16.92, -22 + dz));
+      t.add(pintle(sx * 17.9, -17.17, -22, -sx * Math.PI / 2, 1.05));
+      t.add(crew(sx * 16.9, -17.17, -22, -sx * Math.PI / 2));
       g.add(bake(t));
     }
     // Rückenplattform: runde Bühne mit Reling, Windschutz aus Segeltuch, Luke, Zwillings-MG auf Säule

@@ -837,24 +837,30 @@ const Interiors = (function () {
     b.zone(-8.5, 8.5, -41.6, -30.3, DK, DK, 4.0); b.zone(-8.5, 8.5, -13.7, -4.4, DK, DK, 4.0);
     // Gänge zu den Seitenständen
     for (const sx of [-1, 1]) {
-      b.box(2.9, 0.1, 1.8, WOOD, sx * 10.35, DK - 0.05, -22); b.box(7.3, 0.1, 5.7, 0x4a4f55, sx * 15.4, -17.22, -22, 0, 0, 0, { tex: 'floor' });
+      b.box(2.9, 0.1, 1.8, WOOD, sx * 10.35, DK - 0.05, -22); b.box(6.9, 0.1, 5.6, 0x4a4f55, sx * 15.2, -17.22, -22, 0, 0, 0, { tex: 'floor' });
       b.zone(sx > 0 ? 8.4 : -11.8, sx > 0 ? 11.8 : -8.4, -22.8, -21.2, DK, DK, 3.0);
-      b.zone(sx > 0 ? 11.8 : -18.95, sx > 0 ? 18.95 : -11.8, -24.6, -19.4, -17.17, -17.17, 3.6);
+      b.zone(sx > 0 ? 11.8 : -18.3, sx > 0 ? 18.3 : -11.8, -24.5, -19.5, -17.17, -17.17, 3.6);
       // Seitenstand innen: Verkleidung, Polster, Munition, Ersatzläufe, Sprachrohr zur Führergondel, Feuerlöscher, Bank
       { const yF = -17.17, X1 = 19.4, GC2 = 0x5d6368;
-        for (const zz of [-24.88, -19.12]) b.box(7.4, 3.7, 0.04, GC2, sx * 15.5, yF + 1.86, zz);
-        b.box(7.6, 0.04, 5.8, GC2, sx * 15.5, -13.52, -22); b.box(0.04, 1.0, 4.9, GC2, sx * (X1 - 0.1), yF + 0.5, -22);
-        for (let k = 0; k < 4; k++) b.box(0.08, 0.1, 5.7, 0x3a3f44, sx * (12.6 + k * 2), -13.6, -22);
+        // Querschotten in Gondelform (Superellipse) und Innenverkleidung mit ausgespartem Fensterband
+        const sp = (v) => Math.sign(v) * Math.pow(Math.abs(v), 2 / 3), TH0 = -PI + 14 * PI / 16, TH1 = -PI + 19 * PI / 16;
+        const shp = new THREE.Shape(); for (let j = 0; j <= 40; j++) { const th = j / 40 * 2 * PI, px = 4.0 * sp(Math.cos(th)), py = 2.62 * sp(Math.sin(th)); j ? shp.lineTo(px, py) : shp.moveTo(px, py); }
+        for (const zz of [-24.86, -19.14]) b.geo(new THREE.ShapeGeometry(shp), GC2, {}, sx * 15.5, -15.0, zz);
+        { const v = [], NS = 32, P = (z, j) => { const th = -PI + j * 2 * PI / NS; return [sx * 15.5 + sx * 3.98 * sp(Math.cos(th)), -15.0 + 2.6 * sp(Math.sin(th)), z]; };
+          for (const [z0, z1] of [[-24.86, -19.14]]) for (let j = 0; j < NS; j++) { const t0 = -PI + j * 2 * PI / NS, t1 = t0 + 2 * PI / NS; if (t0 >= TH0 - 1e-6 && t1 <= TH1 + 1e-6) continue; const a = P(z0, j), bb = P(z0, j + 1), c = P(z1, j + 1), d = P(z1, j); v.push(...a, ...bb, ...c, ...a, ...c, ...d); }
+          const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); b.geo(geo, GC2, {}); }
+        for (const zz of [-23.6, -22.6, -21.4, -20.4]) for (const th of [-PI + 9 * PI / 16, -PI + 11 * PI / 16, -PI + 21 * PI / 16, -PI + 23 * PI / 16]) b.box(0.1, 0.1, 0.1, 0x3a3f44, sx * 15.5 + sx * 3.9 * sp(Math.cos(th)), -15.0 + 2.55 * sp(Math.sin(th)), zz);
+        for (const zz of [-23.6, -20.4]) b.box(0.08, 0.08, 0.08, 0x3a3f44, sx * 15.5, -12.45, zz);
         for (let k = 0; k < 3; k++) for (let q = 0; q < 2; q++) b.box(0.5, 0.36, 0.34, 0x4a5236, sx * (12.6 + k * 0.55), yF + 0.18 + q * 0.37, -24.55);
         for (let k = 0; k < 3; k++) b.box(0.5, 0.06, 0.06, 0xb08d4a, sx * (12.6 + k * 0.55), yF + 0.76, -24.4);
-        for (let k = 0; k < 3; k++) { b.cylX(0.04, 1.2, 6, 0x23272b, sx * 15.4, yF + 1.4 + k * 0.18, -24.75); } b.box(1.5, 0.05, 0.12, WOOD, sx * 15.4, yF + 1.28, -24.75);
-        b.cyl(0.05, 0.05, 1.8, 6, 0xb08d4a, sx * 13.2, yF + 2.6, -19.3); b.cyl(0.16, 0.05, 0.22, 8, 0xb08d4a, sx * 13.2, yF + 1.62, -19.3); b.box(0.2, 0.1, 0.02, 0xd8cfb0, sx * 13.2, yF + 1.95, -19.18, 0, 0, 0, { basic: true });
+        for (let k = 0; k < 3; k++) { b.cylX(0.04, 1.2, 6, 0x23272b, sx * 15.0, yF + 1.4 + k * 0.18, -24.72); } b.box(1.5, 0.05, 0.12, WOOD, sx * 15.0, yF + 1.28, -24.72);
+        b.cyl(0.05, 0.05, 1.3, 6, 0xb08d4a, sx * 13.6, yF + 2.35, -19.3); b.cyl(0.16, 0.05, 0.22, 8, 0xb08d4a, sx * 13.6, yF + 1.62, -19.3); b.box(0.2, 0.1, 0.02, 0xd8cfb0, sx * 13.6, yF + 1.95, -19.2, 0, 0, 0, { basic: true });
         b.cyl(0.11, 0.11, 0.55, 8, 0xb83a2a, sx * 12.4, yF + 0.6, -19.4); b.box(0.06, 0.06, 0.12, 0x23272b, sx * 12.4, yF + 0.93, -19.45);
         b.box(0.45, 0.45, 2.2, WOOD, sx * 12.15, yF + 0.22, -22.1); b.box(0.4, 0.06, 2.1, 0x6b2a20, sx * 12.15, yF + 0.47, -22.1);
         b.seat(sx * 12.35, yF, -21.4, -sx * PI / 2, 0x6b2a20, 'Rest on the gunners\' bench', { h: 0.45, noHead: true, noArm: true });
-        b.box(0.25, 0.04, 0.25, LAMP, sx * 15.4, -13.6, -22, 0, 0, 0, { basic: true }); b.box(0.2, 0.25, 0.2, 0x23272b, sx * 15.4, -13.75, -22);
-        signMesh(b, 'CEASE FIRE WHEN THE BELL RINGS', sx * 15.4, yF + 2.75, sx < 0 ? -19.16 : -24.84, sx < 0 ? PI : 0, 1.5, 'warn'); }
-      b.spot({ type: 'gun', wpn: 'mg', mesh: b.gun('para'), x: sx * 17.9, y: -17.17, z: -22, eye: [sx * 18.1, -15.5, -22], yaw: -sx * PI / 2, yawR: 1.0, p0: -0.75, p1: 0.55, show: ['env'], label: 'Man the ' + (sx < 0 ? 'left' : 'right') + ' gun station' });
+        b.box(0.25, 0.04, 0.25, LAMP, sx * 15.0, -12.7, -22, 0, 0, 0, { basic: true }); b.box(0.2, 0.25, 0.2, 0x23272b, sx * 15.0, -12.55, -22);
+        signMesh(b, 'CEASE FIRE WHEN THE BELL RINGS', sx * 15.0, yF + 2.6, sx < 0 ? -19.2 : -24.8, sx < 0 ? PI : 0, 1.5, 'warn'); }
+      b.spot({ type: 'gun', wpn: 'mg', mesh: b.gun('para'), x: sx * 17.6, y: -17.17, z: -22, eye: [sx * 17.7, -15.45, -22], yaw: -sx * PI / 2, yawR: 1.0, p0: -0.75, p1: 0.55, show: ['env'], label: 'Man the ' + (sx < 0 ? 'left' : 'right') + ' gun station' });
     }
     // Mannschaftsräume im Kiel
     const C0 = 12, C1 = 30, CH = 2.6;
