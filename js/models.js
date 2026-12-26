@@ -1151,19 +1151,78 @@ const Models = (function () {
       else g.add(box(6.6, 2.4, 1.4, car, sx * 11.6, -15.2, 33));
     }
     g.add(box(0.6, 0.6, 0.6, bas(0xff3030, { fog: false }), -20.6, 0, -40)); g.add(box(0.6, 0.6, 0.6, bas(0x30ff60, { fog: false }), 20.6, 0, -40));
-    g.add(box(0.8, 0.8, 0.8, bas(0xffffff, { fog: false }), 0, 0, 100.4));
-    // vier Schützenstände: zwei seitlich am Passagierdeck, einer im Heck, einer oben auf dem Rücken
-    const tur = (x, y, z, ry, up) => {
-      const t = new THREE.Group(); t.position.set(x, y, z); t.rotation.y = ry; t.userData.keep = true;
-      if (up) t.add(mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.8, 10), car, 0, 0, 0));
-      else t.add(box(3.4, 2.6, 3.2, car, 0, 0, 0));
-      t.add(box(0.3, 0.3, 3.4, dark, -0.45, up ? 1.3 : 0.4, -2.6)); t.add(box(0.3, 0.3, 3.4, dark, 0.45, up ? 1.3 : 0.4, -2.6));
-      t.add(gunnerFig(0, up ? 0.5 : -0.5, 0.2, 0, 0x4a4f55)); t.children[t.children.length - 1].scale.setScalar(1.6);
-      t.add(box(1.2, 0.5, 0.2, warm, 0, up ? 0.9 : 0.2, -1.7));
-      t.scale.setScalar(2); g.add(t); return t;
+    g.add(box(0.5, 0.5, 0.5, bas(0xffffff, { fog: false }), 0, -2.9, 104.8));
+    // vier Schützenstände wie bei den Marine-Zeppelinen: zwei Seitenstände am Passagierdeck, offener Heckstand, Plattform oben auf dem Rücken
+    const gunM = lam(0x1d2023), gunL = lam(0x4d5358), brass = lam(0xa8884a), canvas = lamD(0x8a7f68), pad = lam(0x3a2a20), ammo = lam(0x4a5236);
+    // doppeltes luftgekühltes MG (Lochmantel, Trommel, Spatengriffe, Ringkorn) auf Pivot; Läufe zeigen nach −Z
+    const mgTwin = () => {
+      const m = new THREE.Group();
+      for (const sx of [-0.15, 0.15]) {
+        m.add(cylZ(0.065, 0.065, 0.85, 8, gunL, sx, 0, -0.75)); for (let k = 0; k < 5; k++) m.add(cylZ(0.07, 0.07, 0.04, 8, gunM, sx, 0, -0.4 - k * 0.17));
+        m.add(cylZ(0.025, 0.025, 0.3, 6, gunM, sx, 0, -1.3)); m.add(cylZ(0.05, 0.03, 0.12, 6, gunM, sx, 0, -1.48));
+        m.add(box(0.11, 0.16, 0.5, gunM, sx, -0.01, -0.1)); m.add(wheel(0.14, 0.09, gunL, sx * 2.0, -0.02, -0.15));
+        m.add(box(0.03, 0.14, 0.03, gunM, sx, -0.12, 0.2)); m.add(box(0.05, 0.05, 0.12, gunM, sx, -0.08, 0.2));
+      }
+      m.add(box(0.5, 0.05, 0.12, gunL, 0, -0.09, -0.15)); m.add(box(0.06, 0.22, 0.1, gunL, 0, -0.2, -0.15));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.008, 4, 14), gunM); ring.position.set(0, 0.14, -0.35); m.add(ring); m.add(box(0.012, 0.1, 0.012, gunM, 0, 0.1, -0.35)); m.add(box(0.012, 0.09, 0.012, gunM, 0, 0.12, -1.15));
+      return m;
     };
-    tur(-15.2, -14.6, -22, Math.PI / 2, false); tur(15.2, -14.6, -22, -Math.PI / 2, false);
-    tur(0, 0, 103, Math.PI, false); tur(0, 21.4, -30, 0, true);
+    const pintle = (x, y, z, ry, h) => { const p = new THREE.Group(); p.position.set(x, y, z); p.add(mesh(new THREE.CylinderGeometry(0.06, 0.1, h, 8), gunM, 0, h / 2, 0)); p.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 8), gunL, 0, 0.02, 0)); const gm = mgTwin(); gm.position.y = h + 0.18; gm.rotation.set(-0.08, ry, 0, 'YXZ'); p.add(gm); return p; };
+    // Stand zu wenigen Meshes verschmelzen (je Material eins), Figuren bleiben eigenständig
+    const bake = (t) => {
+      t.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(t.matrixWorld).invert(), by = new Map(), kill = [], M = new THREE.Matrix4();
+      t.traverse((o) => { if (!o.isMesh) return; for (let q = o; q && q !== t; q = q.parent) if (q.userData.fig) return;
+        const geo = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()); geo.applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld));
+        if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(geo.attributes.position.array); kill.push(o); });
+      for (const o of kill) o.parent.remove(o);
+      for (const [m, arrs] of by) { let n = 0; for (const a of arrs) n += a.length; const all = new Float32Array(n); let k = 0; for (const a of arrs) { all.set(a, k); k += a.length; }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(all, 3)); geo.computeVertexNormals(); t.add(new THREE.Mesh(geo, m)); }
+      const empty = []; t.traverse((o) => { if (o !== t && o.isGroup && !o.children.length) empty.push(o); }); for (const o of empty) o.parent.remove(o);
+      return t;
+    };
+    const crew = (x, y, z, ry) => { const f = gunnerFig(0, 0, 0, 0, 0x3e4436); f.scale.setScalar(1.75); f.position.set(x, y + 0.45, z); f.rotation.y = ry; f.userData.fig = true; return f; };
+    const warmS = bas(0xffc070, { fog: false });
+    // Seitenstände: Gondel an der Flanke, oben Dach, nach außen offene Schießscharte mit Brüstung
+    for (const sx of [-1, 1]) {
+      const t = new THREE.Group(); t.userData.keep = true; const X0 = 11.6, X1 = 19.4, XM = sx * (X0 + X1) / 2, L = X1 - X0, yF = -17.17, yR = -13.4, H = yR - yF;
+      t.add(box(L, 0.16, 6.0, car, XM, yF - 0.08, -22));
+      t.add(box(L - 0.8, 0.8, 5.0, car, XM - sx * 0.3, yF - 0.55, -22)); for (const dz of [-1, 1]) t.add(box(L - 0.8, 0.12, 1.0, car, XM - sx * 0.3, yF - 0.45, -22 + dz * 2.75, dz * 0.65, 0, 0));
+      t.add(box(L + 0.4, 0.14, 6.5, car, XM + sx * 0.2, yR, -22)); t.add(box(4.2, 0.12, 6.5, car, sx * 12.9, yR + 0.8, -22, 0, 0, sx * 0.42));
+      for (const zz of [-25, -19]) { t.add(box(L, H, 0.12, car, XM, (yR + yF) / 2, zz)); const po = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 4, 12), gunL); po.position.set(sx * 15.6, yF + 1.9, zz); t.add(po); t.add(mesh(new THREE.CircleGeometry(0.3, 12), warmS, sx * 15.6, yF + 1.9, zz + (zz < -22 ? -0.07 : 0.07), 0, zz < -22 ? Math.PI : 0, 0)); }
+      t.add(box(0.14, 1.05, 6.0, car, sx * X1, yF + 0.52, -22)); t.add(box(0.14, 0.55, 6.0, car, sx * X1, yR - 0.27, -22));
+      for (const dz of [-2.45, 2.45]) t.add(box(0.16, H, 0.14, car, sx * X1, (yR + yF) / 2, -22 + dz));
+      t.add(box(0.34, 0.12, 4.9, pad, sx * (X1 - 0.05), yF + 1.08, -22));
+      for (const dz of [-0.9, 0.9]) t.add(box(0.5, 0.5, 0.4, ammo, sx * (X1 - 0.6), yF + 0.25, -22 + dz));
+      t.add(pintle(sx * (X1 - 0.75), yF, -22, -sx * Math.PI / 2, 0.95));
+      t.add(crew(sx * (X1 - 1.6), yF, -22, -sx * Math.PI / 2));
+      t.add(mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), warmS, sx * 15.6, yR - 0.15, -22));
+      g.add(bake(t));
+    }
+    // Rückenplattform: runde Bühne mit Reling, Windschutz aus Segeltuch, Luke, Zwillings-MG auf Säule
+    { const t = new THREE.Group(); t.userData.keep = true; const TY = 22.25, Z = -30, R = 3.0;
+      t.add(mesh(new THREE.CylinderGeometry(R + 0.1, R + 0.7, 1.8, 14), car, 0, TY - 0.95, Z)); t.add(mesh(new THREE.CylinderGeometry(R + 0.1, R + 0.1, 0.12, 14), frame, 0, TY - 0.06, Z));
+      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; t.add(box(0.07, 1.05, 0.07, gunL, Math.cos(a) * R, TY + 0.52, Z + Math.sin(a) * R)); }
+      for (const yy of [0.55, 1.05]) { const r = new THREE.Mesh(new THREE.TorusGeometry(R, 0.035, 4, 28), gunL); r.rotation.x = Math.PI / 2; r.position.set(0, TY + yy, Z); t.add(r); }
+      for (let k = -3; k <= 3; k++) { const a = -Math.PI / 2 + k * 0.3; t.add(box(0.9, 0.55, 0.04, canvas, Math.cos(a) * (R - 0.03), TY + 0.3, Z + Math.sin(a) * (R - 0.03), 0, -a + Math.PI / 2, 0)); }
+      for (const [w, d, x, z] of [[1.1, 0.1, 1.1, -31.85], [1.1, 0.1, 1.1, -30.75], [0.1, 1.1, 0.55, -31.3], [0.1, 1.1, 1.65, -31.3]]) t.add(box(w, 0.35, d, frame, x, TY + 0.17, z));
+      t.add(box(1.0, 0.06, 1.0, car, 1.1, TY + 0.75, -30.55, -1.2, 0, 0));
+      t.add(pintle(0, TY, -28.9, 0, 1.0));
+      for (const [x, z] of [[-1.6, -31.2], [-2.0, -29.6], [2.0, -28.8]]) t.add(box(0.5, 0.42, 0.36, ammo, x, TY + 0.21, z));
+      t.add(box(0.25, 0.3, 0.25, gunL, -1.2, TY + 0.15, -28.0)); t.add(mesh(new THREE.BoxGeometry(0.18, 0.12, 0.05), warmS, -1.2, TY + 0.36, -28.14));
+      t.add(crew(-0.6, TY, -29.9, 0));
+      g.add(bake(t)); }
+    // Heckstand: offene Wanne hinter dem Leitwerk, Brüstung mit Polster, MG nach hinten
+    { const t = new THREE.Group(); t.userData.keep = true; const yF = -1.6, Z0 = 99.4, Z1 = 105.4, W = 2.0;
+      t.add(lathe([[3.2, 95.6], [2.9, 97.8], [2.5, 99.6]], 12, car.clone(), 0, 0, 0)); t.add(mesh(new THREE.RingGeometry(0.95, 2.52, 12), car, 0, 0, 99.6));
+      t.add(box(2 * W, 0.14, Z1 - Z0, car, 0, yF - 0.07, (Z0 + Z1) / 2));
+      t.add(mesh(new THREE.CylinderGeometry(W, W, Z1 - Z0, 10, 1, true, -Math.PI / 2, Math.PI), car, 0, yF - 0.1, (Z0 + Z1) / 2, Math.PI / 2, 0, 0));
+      for (const sx of [-1, 1]) { t.add(box(0.12, 1.15, Z1 - Z0, car, sx * W, yF + 0.5, (Z0 + Z1) / 2)); t.add(box(0.3, 0.12, Z1 - Z0, pad, sx * (W - 0.05), yF + 1.08, (Z0 + Z1) / 2)); }
+      t.add(box(2 * W, 1.15, 0.12, car, 0, yF + 0.5, Z1)); t.add(box(2 * W, 0.12, 0.3, pad, 0, yF + 1.08, Z1 - 0.05));
+      { const bo = mesh(new THREE.SphereGeometry(W, 10, 6, 0, Math.PI, Math.PI / 2, Math.PI / 2), car, 0, yF - 0.1, Z1); bo.scale.set(1, 1, 0.6); t.add(bo); }
+      t.add(pintle(0, yF, 104.6, Math.PI, 1.0));
+      for (const sx of [-1, 1]) t.add(box(0.5, 0.42, 0.36, ammo, sx * 1.4, yF + 0.21, 103.0));
+      t.add(crew(0.7, yF, 103.6, Math.PI));
+      g.add(bake(t)); }
     return { group: g, props, propSpeed: 14, gearY: 23.8, afterburner: null, radius: 100, camDist: 215, camUp: 48, eye: [0, -20.5, -73.5] };
   }
 

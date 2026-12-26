@@ -2909,6 +2909,7 @@
       const b = walk.back; walk.x = b[0]; walk.y = b[1]; walk.z = b[2]; walk.zone = b[3]; walk.yaw = walk.sit.yaw + (walk.sit.type === 'gun' ? walk.gy : walk.yaw); walk.sit = null; return;
     }
     const s = walk.near; if (!s) return;
+    if (s.type === 'door') { if (s.open && walk.x > s.blk[0] && walk.x < s.blk[1] && walk.z > s.blk[2] && walk.z < s.blk[3]) return; s.open = !s.open; Snd.click(); return; }
     if (s.type === 'pilot') { exitWalk(); return; }
     walk.back = [walk.x, walk.y, walk.z, walk.zone]; walk.sit = s; walk.yaw = s.look || 0; walk.gy = 0; walk.gp = s.type === 'gun' ? Math.max(s.p0, Math.min(s.p1, 0)) : 0;
     if (s.type === 'gun' && s.mesh) s.mesh.visible = true;
@@ -2934,6 +2935,7 @@
     scene.add(m); bullets.push({ m, v, life: 1.5, dmg: W.dmg });
     Snd.cannon(); gunKick = Math.max(gunKick, 0.12);
   }
+  const doorShut = (x, z) => model.inner.data.spots.some((s) => s.type === 'door' && !s.open && Math.abs(s.y - walk.y) < 1.5 && x > s.blk[0] && x < s.blk[1] && z > s.blk[2] && z < s.blk[3]);
   function updateWalk(dt) {
     if (!walk.on) return;
     if (mode !== 'flying' || !model.inner) { exitWalk(true); return; }
@@ -2969,7 +2971,7 @@
         if (!ax && !az) continue;
         const nx = walk.x + ax, nz = walk.z + az, zn = zoneAt(nx, nz, walk.y);
         const ld = ladderAt(nx, nz, walk.y, zn ? -0.05 : 0.35);
-        if (zn && !ld) { walk.x = nx; walk.z = nz; walk.y = zoneY(zn, nz); walk.zone = zn; moved = true; break; }
+        if (zn && !ld && !doorShut(nx, nz)) { walk.x = nx; walk.z = nz; walk.y = zoneY(zn, nz); walk.zone = zn; moved = true; break; }
         if (ld) { walk.ladder = ld.zn; walk.lt = ld.t; walk.ldir = ld.t > 0.5 ? -1 : 1; moved = true; break; }
       }
       if (moved) walk.bob += sp * dt * 3.2;
