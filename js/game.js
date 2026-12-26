@@ -673,8 +673,8 @@
       }
     }
     // Abgelegene Orte: hinfliegen, auf der Piste landen, aussteigen (O), etwas holen oder bringen
-    if (!sp.airship && (sp.heli || sp.stall <= 50)) for (const v of ['logs', 'reels', 'candles', 'salvage', 'genpart']) {
-      const S = World.SITES.find((q) => q.kind === MV[v].site); if (!S || !cats.includes(MV[v].cat) || Math.hypot(S.x - ap.x, S.z - ap.z) > target * 1.9) continue;
+    if (sp.heli || sp.stall <= 50) for (const v of ['logs', 'reels', 'candles', 'salvage', 'genpart']) {
+      const S = World.SITES.find((q) => q.kind === MV[v].site); if (!S || !cats.includes(MV[v].cat) || Math.hypot(S.x - ap.x, S.z - ap.z) > target * 1.9 || (!S.strip && !sp.heli)) continue;
       if ((v === 'candles' || v === 'genpart') && save.sfx[S.kind]) continue;
       mk(v, closestAp(S.x, S.z, sp) || ap, { site: S, via: { x: S.x, z: S.z } });
     }
@@ -845,12 +845,12 @@
     berg: 'Icebergs. Older than every village on this coast. They do not care that the sun has gone out.'
   };
   const SITE_DISC = {
-    station: 'A weather station on a bare ridge. The anemometer still spins and the mast light still blinks. The last keeper left in a hurry and left the kettle on the stove. There is a strip beside it. You could land.',
-    array: 'Nine dishes in a snowfield, all turned to the same empty patch of sky. Every few minutes they move, together, very slightly. The bunker light is on. There is a strip beside it.',
+    station: 'A weather station on a bare ridge. The anemometer still spins and the mast light still blinks. The last keeper left in a hurry and left the kettle on the stove. There is a strip and a small parking apron. You could land.',
+    array: 'Nine dishes in a snowfield, all turned to the same empty patch of sky. Every few minutes they move, together, very slightly. Some of them are the size of a hill. The bunker light is on. There is a strip beside it.',
     chapel: 'A wooden chapel with nobody left to pray in it, and a churchyard with more names than the nearest village ever had. There is a strip beside it, swept by somebody.',
-    boneyard: 'Where aircraft came to be taken apart. Rows of them, wingless, sinking into the snow. The parts shed still has a light on. There is a strip.',
-    stones: 'A ring of standing stones around a frozen pool. Older than the villages, older than the roads. The snow does not settle on the tops of the stones. There is a strip beside it, which is the strangest thing of all.',
-    fair: 'A travelling fair that stopped travelling. The wheel, the carousel, the stalls, all frozen where they stood. There is a strip beside it.'
+    boneyard: 'Where aircraft came to be taken apart. Rows of them, wingless, sinking into the snow. Floodlights burn over the whole field, and the workshop still has its stove lit. There is a strip.',
+    stones: 'A ring of standing stones around a frozen pool. Older than the villages, older than the roads. Someone keeps the braziers lit. There is no strip. Only a helicopter or the airship can set down here.',
+    fair: 'A travelling fair that stopped travelling. The wheel, the carousel, the stalls, all frozen where they stood. A lamp burns in the showman\'s wagon. There is no strip. Only a helicopter or the airship can set down here.'
   };
   let discT = 2;
   function discover(id, title, text) {
@@ -2354,8 +2354,12 @@
   const dev = { open: false, job: null, t: 0, el: null, cd: null };
   function landAtSite(S) {
     if (!S) return; if (foot.on) { foot.on = false; Snd.hum(false); } if (walk.on) exitWalk(true);
-    const [x, z] = World.siteWorld(S, -250, 0), [x2, z2] = World.siteWorld(S, 1, 0);
+    const [x, z] = World.siteWorld(S, S.land[0], S.land[1]), [x2, z2] = World.siteWorld(S, 1, 0);
     P.yaw = Math.atan2(-(x2 - S.x), -(z2 - S.z)); P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true;
+    if (!S.strip && !spec().heli) {   // keine Piste: nur Hubschrauber und Luftschiff setzen hier auf
+      P.pos.set(x, S.h + 300, z); P.onGround = false; P.speed = spec().cruise; P.throttle = 0.7; P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); mode = 'flying';
+      World.update(x, z, T, true); say(S.name + ' has no strip. Only a helicopter or the airship can set down here.', 'SYSTEM', 4); return;
+    }
     P.pos.set(x, S.h + model.gearY, z); P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); mode = 'flying'; dockLock = true;
     World.update(x, z, T, true);
     say('Landed at ' + S.name + '. O: step outside.', 'DEV', 3);
@@ -2971,12 +2975,12 @@
   /* ================= Zu Fuß draußen: nur an den abgelegenen Orten ================= */
   const foot = { on: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bob: 0, S: null, near: null, ox: 0, oz: 0, step: 0, pr: 6, cyc: 0 };
   const SITE_SPOTS = {
-    station: [{ id: 'log', x: -20, z: 144.4, label: 'read the station log' }, { id: 'radio', x: 11, z: 158.3, label: 'switch on the radio' }],
-    array: [{ id: 'phones', x: 0, z: 85.9, label: 'put on the headphones' }],
-    chapel: [{ id: 'rope', x: -1.4, z: 175.1, label: 'pull the bell rope' }, { id: 'candle', x: 1.4, z: 175.1, label: 'light a candle' }],
-    boneyard: [{ id: 'shed', x: 120, z: 257.4, label: 'search the parts shed' }],
-    stones: [{ id: 'stone', x: 0, z: 187.1, label: 'lay a hand on the centre stone' }],
-    fair: [{ id: 'gen', x: 70, z: 233.8, label: 'pull the generator cord' }, { id: 'booth', x: -70, z: 209.3, label: 'look into the ticket booth' }]
+    station: [{ id: 'log', x: -25, z: 159.9, label: 'read the station log' }, { id: 'radio', x: -31.6, z: 157.4, label: 'switch on the radio' }],
+    array: [{ id: 'phones', x: 0, z: 100.9, label: 'put on the headphones' }],
+    chapel: [{ id: 'rope', x: -1.6, z: 182.6, label: 'pull the bell rope' }, { id: 'candle', x: 0, z: 196.2, label: 'light a candle' }],
+    boneyard: [{ id: 'shed', x: -153, z: 233, label: 'look over the workbench' }],
+    stones: [{ id: 'stone', x: 0, z: 208.1, label: 'lay a hand on the centre stone' }],
+    fair: [{ id: 'gen', x: 70, z: 233.8, label: 'pull the generator cord' }, { id: 'booth', x: -70, z: 209.4, label: 'look into the ticket booth' }, { id: 'diary', x: 130.5, z: 205.2, label: "read the showman's diary" }]
   };
   const SITE_TXT = {
     log: ['The last entry is in pencil: "Pressure falling." Then forty pages of the same two words, in a hand that gets steadier, not shakier.', 'Under the logbook, a photograph of three people in fur hats, squinting into a sun that was still there.'],
@@ -2987,6 +2991,7 @@
     shed: ['Magnetos, cylinder heads, a box of spark plugs wrapped in newspaper from before the dark. Someone kept this place in very good order for a very long time.', 'A ledger: every wreck in the field, its tail number, and what was taken from it. The last line reads: "Kept the rest. Felt wrong."'],
     stone: ['The stone is warm. Under the snow the frozen pool lights from below, pale blue, and the ring answers stone by stone. Then it is only a stone again, and very cold.'],
     gen: (S) => S.fx.lit ? 'The generator hums. You leave it running. Nobody else is coming, but you leave it running.' : 'The generator coughs twice and dies. The magneto is cracked clean through. Someone would have to fly a new one out here.',
+    diary: ['The last page: "Snowed in again. Fed the stove, oiled the horses on the carousel. Nobody came. Played the organ anyway, for the stones and the trees." The stove is still faintly warm.', 'Between the pages, a pressed flower and a ticket stub from a summer fair, years ago, in a town that had a sun.'],
     booth: ['The last ticket on the roll says ADMIT ONE. The date stamped on it is the last day the sun came up properly.']
   };
   const VISIT_DONE = {
@@ -2996,6 +3001,7 @@
     salvage: 'Two magnetos, a propeller hub and a crate of spark plugs. The aircraft sits lower on its wheels. Take it all to %.',
     genpart: 'The new magneto fits. One pull, and the generator catches. Halloway Fair lights up in the middle of nowhere, and the wheel begins to turn. Land at %.'
   };
+  const footLight = new THREE.PointLight(0xffc890, 0, 22, 1.1); scene.add(footLight);
   const canStepOut = () => mode === 'flying' && !walk.on && !foot.on && !eat && P.onGround && P.speed < 1.5 && !!World.siteNear(P.pos.x, P.pos.z, 1200);
   function enterFoot() {
     if (cn.active) { say('Not now. The radio is still playing.', 'SYSTEM', 3); return; }
@@ -3012,7 +3018,7 @@
     say('You climb down into the snow. It is very quiet out here.', 'SYSTEM', 3);
   }
   function exitFoot() {
-    foot.on = false; foot.near = null; Snd.hum(false); dockLock = true; look.y = 0; look.p = 0;
+    foot.on = false; foot.near = null; foot.room = null; Snd.hum(false); dockLock = true; look.y = 0; look.p = 0; footLight.intensity = 0; flakes.visible = true;
     say('You climb back aboard and pull the door shut.', 'SYSTEM', 2.5);
   }
   function footKey() {
@@ -3022,7 +3028,7 @@
   }
   function updateFoot(dt) {
     if (!foot.on) return;
-    if (mode !== 'flying' || !P.onGround) { foot.on = false; foot.near = null; Snd.hum(false); return; }
+    if (mode !== 'flying' || !P.onGround) { foot.on = false; foot.near = null; foot.room = null; Snd.hum(false); footLight.intensity = 0; flakes.visible = true; return; }
     const run = keys.ShiftLeft || keys.ShiftRight, sp = run ? 6 : 3;
     const fIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), sIn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     if (fIn || sIn) {
@@ -3041,6 +3047,9 @@
     foot.near = null; const S = foot.S;
     if (S) { let bd = 2.6; for (const q of SITE_SPOTS[S.kind] || []) { const [wx, wz] = World.siteWorld(S, q.x, q.z), d = Math.hypot(wx - foot.x, wz - foot.z); if (d < bd) { bd = d; foot.near = q; } } }
     Snd.hum(!!S && S.kind === 'fair' && !!S.fx.lit && Math.hypot(foot.x - S.x, foot.z - S.z) < 450);
+    const rm = S && World.siteRoom(S, foot.x, foot.z); foot.room = rm;
+    if (rm) { footLight.position.set(rm.x, rm.y, rm.z); footLight.color.setHex(rm.R.col); footLight.intensity = 9 * rm.R.k * (S.kind === 'chapel' && !S.fx.lit ? 0.6 : 1); } else footLight.intensity = 0;
+    flakes.visible = !rm;
   }
   function footAct() {
     const q = foot.near, S = foot.S; if (!q || !S) return;
@@ -3559,7 +3568,7 @@
       }
       if (foot.on) {   // zu Fuß: Handlampe, weicher Kegel aus Kopfhöhe
         const cd = camera.getWorldDirection(new THREE.Vector3());
-        lamp.intensity = 1.4 + (1 - dk) * 0.4; lamp.position.copy(camera.position).add(new THREE.Vector3(0.25, -0.3, 0));
+        lamp.intensity = foot.room ? 0.5 : 1.4 + (1 - dk) * 0.4; lamp.position.copy(camera.position).add(new THREE.Vector3(0.25, -0.3, 0));
         lamp.target.position.copy(camera.position).addScaledVector(cd, 30);
       }
       updateClock(dc);
@@ -3624,6 +3633,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { renderer, scene, foot, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
