@@ -1526,15 +1526,16 @@ const World = (function () {
     { kind: 'chapel', name: 'Saint Aud', strip: true, ext: [-490, 490, -50, 330] },
     { kind: 'boneyard', name: 'The Boneyard', strip: true, ext: [-580, 580, -50, 580] },
     { kind: 'stones', name: 'The Ring', strip: false, ext: [-170, 170, 40, 340], land: [0, 90] },
-    { kind: 'fair', name: 'Halloway Fair', strip: false, ext: [-210, 210, 50, 340], land: [0, 80] }
+    { kind: 'fair', name: 'Halloway Fair', strip: false, ext: [-210, 210, 50, 340], land: [0, 80] },
+    { kind: 'radar', name: 'Pale Choir', strip: true, ext: [-730, 730, -50, 490] }
   ];
   function siteLocal(S, x, z) { const dx = x - S.x, dz = z - S.z, c = Math.cos(S.ang), sn = Math.sin(S.ang); return [dx * c - dz * sn, dx * sn + dz * c]; }
   function siteWorld(S, lx, lz) { const c = Math.cos(S.ang), sn = Math.sin(S.ang); return [S.x + lx * c + lz * sn, S.z - lx * sn + lz * c]; }
   function siteRectD(S, x, z) { const [lx, lz] = siteLocal(S, x, z), e = S.ext, ex = Math.max(0, e[0] - lx, lx - e[1]), ez = Math.max(0, e[2] - lz, lz - e[3]); return Math.hypot(ex, ez); }
-  function siteClear(x, z) { let d = 1e9; for (const S of SITES) if (Math.abs(x - S.x) < 1100 && Math.abs(z - S.z) < 1100) d = Math.min(d, siteRectD(S, x, z)); return d; }
+  function siteClear(x, z) { let d = 1e9; for (const S of SITES) if (Math.abs(x - S.x) < 1300 && Math.abs(z - S.z) < 1300) d = Math.min(d, siteRectD(S, x, z)); return d; }
   function siteShape(h, x, z) {
     for (const S of SITES) {
-      if (Math.abs(x - S.x) > 1000 || Math.abs(z - S.z) > 1000) continue;
+      if (Math.abs(x - S.x) > 1300 || Math.abs(z - S.z) > 1300) continue;
       const d = siteRectD(S, x, z); if (d < 260) h += (S.h - h) * (1 - sstep(0, 260, d));
     }
     return h;
@@ -1721,6 +1722,33 @@ const World = (function () {
       B(2.4, 0.04, 1.4, 'tent2', cx - 0.5, 0.09, cz2 - 0.2, 0, false); G(0xffb070, 3, cx, 2.6, cz2);
       for (let k = 0; k < 12; k++) DR(-180 + r(k) * 360, 100 + r(k + 3) * 220, 6 + r(k + 5) * 10, r(k + 7) * 3, 0.9 + r(k + 9) * 0.7, 2 + r(k + 11) * 2);
       B(16, 0.05, 16, 'rut', 0, 0.05, 80, 0.1, false);
+    } else if (S.kind === 'radar') {
+      // Überhorizontradar: eine Stahlwand, 1400 m lang und 240 m hoch
+      P.push(['duga']); COL(1400, 240, 56, 0, 120, 438);
+      for (let k = 0; k < 15; k++) { const x = -700 + k * 100; G(0xff3a2a, 16, x, 242, 412, 'blink'); G(0xff3a2a, 10, x, 122, 409, 'blink'); }
+      for (let k = 0; k < 8; k++) { const x = -630 + k * 180; B(0.6, 16, 0.6, 'metal', x, 8, 380); B(3, 0.6, 1, 'dark', x, 16, 380, 0, false); G(0xfff2d8, 44, x, 15.4, 379, 'flood'); G(0xfff2d8, 12, x, 15.6, 378.6); }
+      for (let k = 0; k < 24; k++) DR(-690 + k * 60 + r(k) * 20, 400 + r(k + 3) * 8, 30 + r(k + 5) * 20, 0, 1.4 + r(k + 7), 3);
+      // Speiseleitungen vom Sendehaus zur Wand
+      for (const x of [-12, -6, 6, 12]) { for (let z = 312; z < 404; z += 12) B(0.3, 2.4, 0.3, 'metal', x, 1.2, z, 0, false); Cy(0.35, 0.35, 92, 8, 'metal', x, 2.6, 358, false, Math.PI / 2); Cy(0.4, 0.4, 92, 8, 'snow', x, 2.95, 358, false, Math.PI / 2); }
+      // Sendehaus: Leitstand, begehbar
+      room(0, 300, 26, 12, 4.2, 'conc', { door: -6, winF: [-10, 3, 9], winS: [-3, 3], wtag: 'win', ceil: 'conc', floor: 'metal', col: 0xd8e0ff, k: 1 });
+      for (let k = 0; k < 7; k++) { const x = -10.5 + k * 3.5; B(3.1, 1.0, 0.9, 'dark', x, 0.5, 305.4); B(3.1, 1.8, 0.3, 'dark', x, 1.9, 305.8); F(1.1, 0.6, x - 0.7, 1.9, 305.62, 0, k % 3 ? 'scr' : ''); F(1.0, 0.5, x + 0.8, 2.2, 305.62, 0, 'scr'); for (let q = 0; q < 4; q++) G([0xff5a3a, 0x7aff9a, 0xffd060][(q + k) % 3], 0.5, x - 1 + q * 0.6, 1.04, 305.0); }
+      B(5, 0.85, 3, 'wood', 0, 0.43, 300.5); B(4.6, 0.04, 2.6, 'white', 0, 0.88, 300.5, 0, false); for (let k = 0; k < 6; k++) B(0.25, 0.06, 0.25, k % 2 ? 'red' : 'dark', -1.8 + k * 0.7, 0.92, 300 + (k % 3) * 0.4, 0, false);
+      for (const s of [-1, 1]) for (let k = 0; k < 2; k++) B(0.55, 0.5, 0.55, 'dark', s * 3.2, 0.25, 299.6 + k * 1.8, 0, false);
+      B(6, 3, 0.06, 'white', -9, 2.4, 305.96, 0, false); P.push(['sign', -9, 3.6, 305.9, 'ALL STATIONS: KEEP TRANSMITTING', 5.6, 0.6]);
+      for (let k = 0; k < 3; k++) G(0xd8e0ff, 3, -8 + k * 8, 4, 300);
+      B(1.2, 2.4, 0.8, 'dark', 12.4, 1.2, 296); B(1.2, 2.4, 0.8, 'dark', 12.4, 1.2, 298); G(0xff5a3a, 0.8, 11.75, 2.2, 296); G(0x7aff9a, 0.8, 11.75, 2.2, 298);
+      // Unterkunft der Funker, klein und warm
+      room(30, 300, 10, 8, 3.2, 'w2', { door: -2, winF: [2.5], winS: [0], wtag: 'win' });
+      B(1.9, 0.5, 4, 'wood', 33.8, 0.45, 301.6); B(1.8, 0.18, 3.9, 'red', 33.8, 0.78, 301.6, 0, false); B(1.9, 0.5, 4, 'wood', 33.8, 1.75, 301.6, 0, false); B(1.8, 0.18, 3.9, 'tent2', 33.8, 2.05, 301.6, 0, false);
+      Cy(0.45, 0.5, 1.0, 8, 'dark', 26.2, 0.5, 303); B(0.15, 2.4, 0.15, 'dark', 26.2, 2.2, 303, 0, false); G(0xff8a3a, 3, 26.2, 0.55, 302.55); Cy(0.16, 0.2, 0.25, 8, 'metal', 26.2, 1.12, 303, false);
+      B(1.4, 0.75, 0.9, 'wood', 29.5, 0.38, 302.8); G(0xffd090, 2.2, 29.2, 1.0, 302.8); B(0.45, 0.45, 0.45, 'wood', 29.5, 0.22, 301.8, 0, false); B(2.6, 0.04, 1.6, 'red', 30, 0.09, 300, 0, false);
+      for (let k = 0; k < 3; k++) B(0.6, 0.8, 0.04, ['white', 'yellow', 'white'][k], 28 + k * 0.9, 1.9, 303.84, 0, false);
+      // Trafohof mit Zaun
+      for (let k = 0; k < 6; k++) { const x = -60 + (k % 3) * 7, z = 290 + Math.floor(k / 3) * 8; B(3.2, 3.4, 2.4, 'metal', x, 1.7, z); B(3.4, 0.4, 2.6, 'snow', x, 3.6, z, 0, false); for (let q = 0; q < 3; q++) Cy(0.2, 0.25, 1.4, 6, 'white', x - 1 + q, 4.2, z, false); }
+      for (let k = 0; k < 9; k++) { B(0.15, 2.2, 0.15, 'metal', -68 + k * 3.4, 1.1, 284, 0, false); B(0.15, 2.2, 0.15, 'metal', -68 + k * 3.4, 1.1, 304, 0, false); } B(27, 0.06, 0.06, 'metal', -54.4, 1.9, 284, 0, false); B(27, 0.06, 0.06, 'metal', -54.4, 1.9, 304, 0, false);
+      for (let k = 0; k < 12; k++) DR(-90 + r(k + 40) * 180, 270 + r(k + 43) * 60, 6 + r(k + 45) * 10, r(k + 47) * 3, 0.8 + r(k + 49) * 0.6, 2 + r(k + 51) * 2);
+      G(0xffc070, 7, -6 - 1.2, 3.2, 293.6); G(0xffc070, 6, 28 - 1.2, 2.6, 295.6);
     }
     return P;
   }
@@ -1775,6 +1803,34 @@ const World = (function () {
     const lamp = Models.glowSprite(0xfff0c0, 10); lamp.position.set(-1.4, 7.6, -2.9); g.add(lamp);
     return g;
   }
+  // Gitterwand aus Instanzen: Masten, Streben, Gurte und davor tausende Strahler
+  function buildDuga(m) {
+    const g = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1), steel = [], ant = [];
+    const H = 240, X0 = -700, N = 28, ZF = 410, zb = (y) => 470 - (470 - 416) * y / H;
+    const beam = (L, ax, ay, az, bx, by, bz, t) => L.push([ax, ay, az, bx, by, bz, t]);
+    for (let k = 0; k <= N; k++) {
+      const x = X0 + k * 50;
+      beam(steel, x, 0, ZF, x, H, ZF, 1.6); beam(steel, x, 0, zb(0), x, H, zb(H), 1.6);
+      for (let y = 20; y <= H; y += 20) { beam(steel, x, y, ZF, x, y, zb(y), 0.6); beam(steel, x, y - 20, ZF, x, y, zb(y), 0.45); }
+    }
+    for (let y = 20; y <= H; y += 20) { beam(steel, X0, y, ZF, -X0, y, ZF, 0.9); beam(steel, X0, y, zb(y), -X0, y, zb(y), 0.7); }
+    for (let k = 0; k < N; k++) for (let y = 0; y < H; y += 20) {
+      const x = X0 + k * 50; beam(steel, x, y, ZF, x + 50, y + 20, ZF, 0.4); beam(steel, x + 50, y, ZF, x, y + 20, ZF, 0.4);
+      beam(steel, x, y, zb(y), x + 50, y + 20, zb(y + 20), 0.35);
+    }
+    for (let c = 0; c < 112; c++) for (let y = 30; y < H; y += 20) {
+      const x = X0 + 6.25 + c * 12.5, z = ZF - 5;
+      beam(ant, x, y - 7, z, x, y + 7, z, 0.25); beam(ant, x - 4.5, y - 6, z, x + 4.5, y + 6, z, 0.18); beam(ant, x + 4.5, y - 6, z, x - 4.5, y + 6, z, 0.18); beam(ant, x, y, z, x, y, ZF, 0.2);
+    }
+    const mk = (L, mat) => {
+      const im = new THREE.InstancedMesh(box, mat, L.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), pp = new THREE.Vector3(), sc = new THREE.Vector3();
+      L.forEach(([ax, ay, az, bx, by, bz, t], i) => { d.set(bx - ax, by - ay, bz - az); const len = d.length(); q.setFromUnitVectors(up, d.normalize()); pp.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); sc.set(t, len, t); im.setMatrixAt(i, M.compose(pp, q, sc)); });
+      im.computeBoundingSphere(); im.userData.keep = true; g.add(im);
+    };
+    mk(steel, m.rust); mk(ant, m.metal);
+    for (let y = 20; y <= H; y += 20) { const sn = new THREE.Mesh(new THREE.BoxGeometry(1400, 0.35, 1.3), m.snow); sn.position.set(0, y + 0.6, ZF); g.add(sn); }
+    return g;
+  }
   function buildSite(S) {
     const m = siteMats(), g = new THREE.Group(); g.position.set(S.x, S.h, S.z); g.rotation.y = S.ang;
     const dyn = [], fx = S.fx, tagged = {};
@@ -1791,6 +1847,7 @@ const World = (function () {
       else if (p[0] === 'f') { const t = p[7], lit = t === 'candle' || t === 'fair' ? 'wdark' : t === 'blue' ? 'wblue' : t === 'scr' ? 'scr' : 'win'; o = new THREE.Mesh(new THREE.BoxGeometry(p[1], p[2], p[8]), m[lit]); o.position.set(p[3], p[4], p[5]); o.rotation.y = p[6]; o.userData.keep = true; tag(t, o); }
       else if (p[0] === 'hulk') { o = buildHulk(p[1], p[5], m); o.position.set(p[2], 0, p[3]); o.rotation.y = p[4]; }
       else if (p[0] === 'digger') { o = buildDigger(m); o.position.set(p[1], 0, p[2]); o.rotation.y = p[3]; }
+      else if (p[0] === 'duga') { o = buildDuga(m); }
       else if (p[0] === 'reel') { o = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 10), m.metal); o.rotation.z = Math.PI / 2; o.position.set(p[1], p[2], p[3]); o.userData.keep = true; dyn.push(o); (tagged.reel = tagged.reel || []).push(o); }
       else if (p[0] === 'dish') {
         const R = p[4]; o = new THREE.Group(); o.position.set(p[1], p[2], p[3]);
@@ -1865,7 +1922,7 @@ const World = (function () {
   function siteSolid(S, x, z) { const [lx, lz] = siteLocal(S, x, z); return siteBoxHit(S, lx, 0.8, lz, 0.3); }
   function siteHit(x, y, z) {
     for (const S of SITES) {
-      if (Math.abs(x - S.x) > 900 || Math.abs(z - S.z) > 900 || y > S.h + 150) continue;
+      if (Math.abs(x - S.x) > 900 || Math.abs(z - S.z) > 900 || y > S.h + (S.kind === 'radar' ? 260 : 150)) continue;
       const [lx, lz] = siteLocal(S, x, z); if (siteBoxHit(S, lx, y - S.h, lz, 0)) return 'site';
     }
     return null;

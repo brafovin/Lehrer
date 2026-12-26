@@ -597,6 +597,7 @@
     reels: { cat: 'small', tag: 'TAPE REELS', col: '#9fc8ff', name: 'The Listening Field', kind: 'visit', base: 26, site: 'array', act: 'phones' },
     candles: { cat: 'small', tag: 'CANDLES', col: '#ffd890', name: 'Candles for Saint Aud', kind: 'visit', base: 22, site: 'chapel', act: 'candle' },
     salvage: { cat: 'large', tag: 'SALVAGE', col: '#c8a888', name: 'Boneyard Salvage', kind: 'visit', base: 26, site: 'boneyard', act: 'shed' },
+    woodpecker: { cat: 'small', tag: 'TRANSMITTER', col: '#ff7a6a', name: 'Silence the Choir', kind: 'visit', base: 30, site: 'radar', act: 'console' },
     genpart: { cat: 'large', tag: 'MAGNETO', col: '#ff9a7a', name: 'Lights for Halloway', kind: 'visit', base: 28, site: 'fair', act: 'gen' },
     bury: { cat: 'bomb', tag: 'WAR ECHO', col: '#e07070', name: 'Bury the Trenches', kind: 'strike', base: 22, targets: 6 }
   };
@@ -673,7 +674,7 @@
       }
     }
     // Abgelegene Orte: hinfliegen, auf der Piste landen, aussteigen (O), etwas holen oder bringen
-    if (sp.heli || sp.stall <= 50) for (const v of ['logs', 'reels', 'candles', 'salvage', 'genpart']) {
+    if (sp.heli || sp.stall <= 50) for (const v of ['logs', 'reels', 'candles', 'salvage', 'genpart', 'woodpecker']) {
       const S = World.SITES.find((q) => q.kind === MV[v].site); if (!S || !cats.includes(MV[v].cat) || Math.hypot(S.x - ap.x, S.z - ap.z) > target * 1.9 || (!S.strip && !sp.heli)) continue;
       if ((v === 'candles' || v === 'genpart') && save.sfx[S.kind]) continue;
       mk(v, closestAp(S.x, S.z, sp) || ap, { site: S, via: { x: S.x, z: S.z } });
@@ -708,6 +709,7 @@
       case 'reels': return ['Tape reels from the Listening Field.', 'Somebody in ' + d + ' wants to know what the dishes heard. Land on the strip, step out (O), take the reels from the bunker.'];
       case 'candles': return ['Two hundred candles for Saint Aud.', 'The chapel has been dark for years. Somebody in town wants it lit again, just once. Land beside it, step out (O), light them, then land at ' + d + '.'];
       case 'salvage': return ['Spare parts from the Boneyard.', 'Magnetos and plugs from the parts shed. Nothing new is made any more. Land on the strip, step out (O), load up, then fly to ' + d + '.'];
+      case 'woodpecker': return ['Every radio in the north taps at night.', 'Ten taps a second, from the steel wall they call the Pale Choir. Nobody has worked there in years. Land on the strip, step out (O), switch the transmitter off at the console, then fly to ' + d + '.'];
       case 'genpart': return ['A new magneto for Halloway Fair.', 'An old showman in ' + d + ' asked for it. He will never go back, he says. He just wants to know the lights are on. Land, step out (O), fit it.'];
       case 'bury': return ['A trench line has surfaced near ' + S.name + '.', 'From a war nobody won. Bomb it back into the ground, then land at ' + d + '.'];
     }
@@ -850,6 +852,7 @@
     chapel: 'A wooden chapel with nobody left to pray in it, and a churchyard with more names than the nearest village ever had. There is a strip beside it, swept by somebody.',
     boneyard: 'Where aircraft came to be taken apart. Rows of them, wingless, sinking into the snow. Floodlights burn over the whole field, and the workshop still has its stove lit. There is a strip.',
     stones: 'A ring of standing stones around a frozen pool. Older than the villages, older than the roads. Someone keeps the braziers lit. There is no strip. Only a helicopter or the airship can set down here.',
+    radar: 'A wall of steel, nearly a kilometre and a half long and higher than any tower in the north. Thousands of antennas, all facing the same dark horizon. It was built to hear something coming from very far away. The lights in the control house are on. There is a strip.',
     fair: 'A travelling fair that stopped travelling. The wheel, the carousel, the stalls, all frozen where they stood. A lamp burns in the showman\'s wagon. There is no strip. Only a helicopter or the airship can set down here.'
   };
   let discT = 2;
@@ -903,6 +906,7 @@
     reels: ['They thread the first reel and turn the volume all the way up. Nothing. Then they turn it up further.', 'The reels are locked in a drawer. The key is kept by someone who does not sleep well.'],
     candles: ['From the tower, on a clear night, somebody swears they can see a light where Saint Aud stands.', 'The old woman who asked for the candles says nothing at all. She holds your hand for a while.'],
     salvage: ['The mechanics unpack the crate like it is Christmas.', 'Two aircraft that were grounded will fly again by the end of the week.'],
+    woodpecker: ['That night the radios are quiet. People in town sit up late, listening to the quiet.', 'The radio operator thanks you, then admits she misses the tapping a little. It was company.'],
     genpart: ['The old showman listens to your story twice, and then once more.', '"The wheel is turning?" he asks. You nod. He goes outside and stands in the snow for a long time.'],
     bury: ['The trenches are under the snow again. The snow is good at that.', 'Something in the ground stopped singing.']
   };
@@ -2980,6 +2984,7 @@
     chapel: [{ id: 'rope', x: -1.6, z: 182.6, label: 'pull the bell rope' }, { id: 'candle', x: 0, z: 196.2, label: 'light a candle' }],
     boneyard: [{ id: 'shed', x: -153, z: 233, label: 'look over the workbench' }],
     stones: [{ id: 'stone', x: 0, z: 208.1, label: 'lay a hand on the centre stone' }],
+    radar: [{ id: 'console', x: 0, z: 304.3, label: 'look at the transmitter console' }, { id: 'kettle', x: 29.5, z: 302.1, label: 'read the operator\'s notebook' }],
     fair: [{ id: 'gen', x: 70, z: 233.8, label: 'pull the generator cord' }, { id: 'booth', x: -70, z: 209.4, label: 'look into the ticket booth' }, { id: 'diary', x: 130.5, z: 205.2, label: "read the showman's diary" }]
   };
   const SITE_TXT = {
@@ -2992,6 +2997,8 @@
     stone: ['The stone is warm. Under the snow the frozen pool lights from below, pale blue, and the ring answers stone by stone. Then it is only a stone again, and very cold.'],
     gen: (S) => S.fx.lit ? 'The generator hums. You leave it running. Nobody else is coming, but you leave it running.' : 'The generator coughs twice and dies. The magneto is cracked clean through. Someone would have to fly a new one out here.',
     diary: ['The last page: "Snowed in again. Fed the stove, oiled the horses on the carousel. Nobody came. Played the organ anyway, for the stones and the trees." The stove is still faintly warm.', 'Between the pages, a pressed flower and a ticket stub from a summer fair, years ago, in a town that had a sun.'],
+    console: ['The dials still move. Output: full. Direction: north, over the pole, to a place where nothing has answered for years. Someone has scratched into the metal: IF WE STOP, IT WILL KNOW WE ARE GONE.', 'A paper tape spools out of the printer, very slowly. Every line is the same: NOTHING DETECTED. NOTHING DETECTED. NOTHING DETECTED.'],
+    kettle: ['"Day 312. The others went south. I stay because someone should be listening. The tapping helps me sleep." The kettle beside it is still half full.', 'A card game was left mid-hand on the table. Four players. Only one chair has been moved since.'],
     booth: ['The last ticket on the roll says ADMIT ONE. The date stamped on it is the last day the sun came up properly.']
   };
   const VISIT_DONE = {
@@ -2999,6 +3006,7 @@
     reels: 'Nine reels of tape, labelled by hand. Nobody has listened to the last three. Take them to %.',
     candles: 'You set out two hundred candles and light them one by one. Saint Aud glows across the snow for the first time in years. Land at %.',
     salvage: 'Two magnetos, a propeller hub and a crate of spark plugs. The aircraft sits lower on its wheels. Take it all to %.',
+    woodpecker: 'You turn the big key and throw the breakers one by one. The hum dies away down the whole length of the wall. For the first time in years, the north is quiet. Fly to %.',
     genpart: 'The new magneto fits. One pull, and the generator catches. Halloway Fair lights up in the middle of nowhere, and the wheel begins to turn. Land at %.'
   };
   const footLight = new THREE.PointLight(0xffc890, 0, 22, 1.1); scene.add(footLight);
@@ -3046,6 +3054,7 @@
     }
     foot.near = null; const S = foot.S;
     if (S) { let bd = 2.6; for (const q of SITE_SPOTS[S.kind] || []) { const [wx, wz] = World.siteWorld(S, q.x, q.z), d = Math.hypot(wx - foot.x, wz - foot.z); if (d < bd) { bd = d; foot.near = q; } } }
+    if (S && S.kind === 'radar' && Math.hypot(foot.x - S.x, foot.z - S.z) < 900) { foot.tap = (foot.tap || 0) - dt; if (foot.tap <= 0) { foot.tn = ((foot.tn || 0) + 1) % 14; foot.tap = foot.tn < 10 ? 0.1 : 1.2; if (foot.tn < 10) Snd.click(); } }
     Snd.hum(!!S && S.kind === 'fair' && !!S.fx.lit && Math.hypot(foot.x - S.x, foot.z - S.z) < 450);
     const rm = S && World.siteRoom(S, foot.x, foot.z); foot.room = rm;
     if (rm) { footLight.position.set(rm.x, rm.y, rm.z); footLight.color.setHex(rm.R.col); footLight.intensity = 9 * rm.R.k * (S.kind === 'chapel' && !S.fx.lit ? 0.6 : 1); } else footLight.intensity = 0;
