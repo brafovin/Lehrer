@@ -494,7 +494,7 @@
     if (e.code === 'KeyY') { invertY = !invertY; say('Controls ' + (invertY ? 'inverted' : 'normal'), 'SYSTEM', 2); }
     if (e.code === 'KeyL' && started && (mode === 'flying' || mode === 'docked')) { lightsOn = !lightsOn; Interiors.setLights(lightsOn); say(lightsOn ? 'Onboard lights on.' : 'Onboard lights off. Only the glass between you and the dark.', 'SYSTEM', 2.5); }
     if (e.code === 'KeyN' && started) say('Music ' + (Snd.toggleMusic() ? 'on' : 'off'), 'SYSTEM', 2);
-    if (e.code === 'KeyG' && started) { const w = $('fullmapWrap'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) { drawFull(); fullT = 0; } }
+    if (e.code === 'KeyG' && started) { const w = $('fullmapWrap'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) { drawFull(); fullT = 0; unlockPtr(); } else if (mode === 'flying' && !paused && !document.pointerLockElement) { lookBlock = performance.now() + 300; lockPtr(); } }
     if (e.code === 'KeyM' && started) {
       showMap = !showMap; $('bigmapWrap').classList.toggle('hidden', !showMap);
       // Marschflugkörper: bei offener Karte ist die Maus frei, um ein Ziel anzuklicken
@@ -546,7 +546,7 @@
     else if (d > 0) { if (P.throttle <= 0.001) brakeT = 0.4; P.throttle = Math.max(0, P.throttle - 0.06); }
   }, { passive: false });
   let mapAim = false;
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused && !mapAim && !dev.open) togglePause(); });
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused && !mapAim && !dev.open && $('fullmapWrap').classList.contains('hidden')) togglePause(); });
   $('bigmap').addEventListener('mousedown', (e) => {
     if (!mapAim || mode !== 'flying') return;
     e.preventDefault(); e.stopPropagation();
@@ -2315,7 +2315,7 @@
     spot(World.Q.x, World.Q.z, '#d8d0c0', 'QUARRY', 5);
     spot(World.LIGHTHOUSE.x, World.LIGHTHOUSE.z, '#ffe9a8', 'LIGHTHOUSE', 3, true);
     spot(World.MEGA.x, World.MEGA.z, '#ff5a3a', '???', 5);
-    for (const S of World.SITES) if (save.disc['site:' + S.kind] || (mission && mission.visit && mission.visit.S === S)) spot(S.x, S.z, '#cfe0c8', S.name.toUpperCase(), 3);
+    for (const S of World.SITES) spot(S.x, S.z, '#3aa0ff', S.name.toUpperCase(), 5, S.x > World.BORDER * 0.6);   // neue Orte: blauer Punkt
     drawRoute(c, tf, s, true);
     c.save(); { const [x, y] = tf(P.pos.x, P.pos.z); c.translate(x, y); c.rotate(-P.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); } c.restore();
   }
@@ -2360,6 +2360,24 @@
     World.update(x, z, T, true);
     say('Landed at ' + S.name + '. O: step outside.', 'DEV', 3);
   }
+  // Weltkarte (G): Klick teleportiert. Ein Klick nahe einem blauen Ort setzt direkt auf dessen Piste
+  function mapTeleport(e) {
+    if (mode !== 'flying') { say('Take off first, then pick a place on the map.', 'SYSTEM', 2.5); return; }
+    const cv = $('fullmap'), r = cv.getBoundingClientRect(), R = World.BORDER * 1.04;
+    const x = (e.clientX - r.left) / r.width * 2 * R - R, z = (e.clientY - r.top) / r.height * 2 * R - R;
+    const site = World.siteNear(x, z, 2200);
+    $('fullmapWrap').classList.add('hidden'); lookBlock = performance.now() + 300; lockPtr();
+    if (site) { landAtSite(site); return; }
+    const B = World.BORDER - 3000, tx = Math.max(-B, Math.min(B, x)), tz = Math.max(-B, Math.min(B, z));
+    if (foot.on) { foot.on = false; Snd.hum(false); } if (walk.on) exitWalk(true);
+    if (cn.active) cnEnd('reset');
+    World.update(tx, tz, T, true);
+    const sp = spec(); P.pos.set(tx, World.surfaceAt(tx, tz) + 400, tz); P.pitch = 0; P.roll = 0; P.onGround = false;
+    P.speed = sp.heli ? 0 : sp.cruise; P.throttle = sp.heli ? P.throttle : Math.max(P.throttle, 0.7); P.vel.set(0, 0, 0);
+    P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); if (sp.airship) auto.alt = P.pos.y;
+    say('Teleported. 400 m above the ground.', 'SYSTEM', 2.5);
+  }
+  $('fullmap').addEventListener('click', mapTeleport);
   function devMenu(open) {
     if (!dev.el) {
       dev.el = document.createElement('div'); dev.el.id = 'devMenu'; document.body.appendChild(dev.el);
