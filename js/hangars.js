@@ -1074,17 +1074,21 @@ const Hangars = (function () {
   function exhibit(items) {
     const b = Builder();
     for (const it of items) {
-      const z0 = it.z - it.len / 2 - 1.6, fw = Math.max(1.0, Math.min(3.2, it.span * 0.07));
-      for (const [x, z] of [[it.x - it.span / 2 - 1.2, z0], [it.x + it.span / 2 + 1.2, z0], [it.x - it.span / 2 - 1.2, it.z + it.len / 2 + 1.2], [it.x + it.span / 2 + 1.2, it.z + it.len / 2 + 1.2]]) { b.box(0.9, 0.012, 0.12, 0xd9b02a, x, 0.13, z, 0, 0, 0, { em: 0.35 }); b.box(0.12, 0.012, 0.9, 0xd9b02a, x, 0.13, z, 0, 0, 0, { em: 0.35 }); }
-      b.solid(it.x - fw, it.x + fw, it.z - it.len * 0.42, it.z + it.len * 0.45);
-      if (it.span > 6) for (const s of [-1, 1]) b.solid(it.x + s * it.span * 0.18 - 0.5, it.x + s * it.span * 0.18 + 0.5, it.z - it.len * 0.12, it.z + it.len * 0.05);   // Fahrwerk
-      b.spot({ id: 'xfly', key: it.key, x: it.x, z: z0 - 0.6, label: 'take the ' + it.name + ' out to the runway' });
-      if (it.walk) b.spot({ id: 'xboard', key: it.key, x: it.x + Math.min(it.span / 2, 5) - 0.2, z: z0 - 0.9, label: 'step aboard the ' + it.name });
+      // lokal gedacht (Nase nach -z), dann um die Mitte gedreht (r = Vierteldrehungen)
+      const r = it.r || 0, th = r * PI / 2, c = Math.cos(th), s = Math.sin(th);
+      const T = (lx, lz) => [it.x + lx * c + lz * s, it.z - lx * s + lz * c];
+      const sol = (x0, x1, z0, z1) => { const p = [T(x0, z0), T(x1, z0), T(x0, z1), T(x1, z1)]; b.solid(Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))); };
+      const z0 = -it.len / 2 - 1.6, fw = Math.max(1.0, Math.min(3.2, it.span * 0.07));
+      for (const [lx, lz] of [[-it.span / 2 - 0.6, z0 + 0.4], [it.span / 2 + 0.6, z0 + 0.4], [-it.span / 2 - 0.6, it.len / 2 + 0.6], [it.span / 2 + 0.6, it.len / 2 + 0.6]]) { const [x, z] = T(lx, lz); b.box(0.9, 0.012, 0.12, 0xd9b02a, x, 0.13, z, 0, 0, 0, { em: 0.35 }); b.box(0.12, 0.012, 0.9, 0xd9b02a, x, 0.13, z, 0, 0, 0, { em: 0.35 }); }
+      sol(-fw, fw, -it.len * 0.42, it.len * 0.45);
+      if (it.span > 6) for (const sg of [-1, 1]) sol(sg * it.span * 0.18 - 0.5, sg * it.span * 0.18 + 0.5, -it.len * 0.12, it.len * 0.05);   // Fahrwerk
+      { const [x, z] = T(0, z0 - 0.6); b.spot({ id: 'xfly', key: it.key, x, z, label: 'take the ' + it.name + ' out to the runway' }); }
+      if (it.walk) { const [x, z] = T(Math.min(it.span / 2, 5) - 0.2, z0 - 0.9); b.spot({ id: 'xboard', key: it.key, x, z, label: 'step aboard the ' + it.name }); }
       // Schild vorn links: Name und Beiname
-      const sx = it.x - Math.min(it.span / 2, 5) + 0.2, sz = z0 - 0.9;
+      const [sx, sz] = T(-Math.min(it.span / 2, 5) + 0.2, z0 - 0.9);
       b.box(0.08, 0.9, 0.08, 0x2a2a2a, sx, 0.55, sz); b.box(0.5, 0.05, 0.35, 0x2a2a2a, sx, 0.1, sz);
-      const me = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.5), textMat(it.name, '#e8dcc0', '#1e2a36', 'Georgia, serif', 256, 98)); me.position.set(sx, 1.08, sz - 0.05); me.rotation.set(-0.5, PI, 0); b.add(me);
-      b.spot({ id: 'plaque', key: it.key, x: sx, z: sz - 1.0, label: 'read the plaque: ' + it.name });
+      const me = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.5), textMat(it.name, '#e8dcc0', '#1e2a36', 'Georgia, serif', 256, 98)), [px, pz] = T(-Math.min(it.span / 2, 5) + 0.2, z0 - 0.95); me.position.set(px, 1.08, pz); me.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), th).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, PI, 0))); b.add(me);
+      { const [x, z] = T(-Math.min(it.span / 2, 5) + 0.2, z0 - 1.9); b.spot({ id: 'plaque', key: it.key, x, z, label: 'read the plaque: ' + it.name }); }
     }
     b.done(); return b;
   }

@@ -2446,9 +2446,9 @@ const Models = (function () {
       g.traverse((o) => { if (o.isMesh && !o.isSprite && o.material && !Array.isArray(o.material)) list.push(o); });
       const ast = UM.astral(0x3aff8a, 0.32), ast2 = UM.astral(0x8affc8, 0.22), bb = new THREE.Box3(), c = new THREE.Vector3();
       for (const o of list) { bb.setFromObject(o); bb.getCenter(c); if (c.z > 0.4 || Math.abs(c.x) > 4.5) o.material = Math.abs(c.x) > 6.5 ? ast2 : ast; else if (!isGlass(o.material) && o.material.color) { const q = o.material.clone(); q.color = new THREE.Color(lumOf(o.material) > 0.25 ? 0x24302a : 0x121815); if (q.emissive) q.emissive = new THREE.Color(0x06301a); o.material = q; } }
-      const wisp = flames(g, [[-8.4, 0, 0.2], [8.4, 0, 0.2], [0, 2.2, 5.5], [0, 0.3, -7.4]], 0x4aff90, 4);
+      const wisp = flames(g, [[-8.4, 0, 0.2], [8.4, 0, 0.2], [0, 2.2, 5.5], [0, 0.3, -7.4]], 0x4aff90, 1.8);
       put(g, cylZ(0.35, 0.45, 1.4, 8, UM.glow(0x4aff90, 0.6), 0, -0.6, -5.4));
-      const trail = flames(g, [[0, 0.4, 7.5], [0, 0.4, 9.5], [0, 0.5, 11.5]], 0x2aff7a, 5);
+      const trail = flames(g, [[0, 0.4, 7.5], [0, 0.4, 9.5], [0, 0.5, 11.5]], 0x2aff7a, 2.4);
       m.ultFx = { anim: (t, st) => { flick(wisp, t, 1); flick(trail, t, st.mode ? 2.2 : 0.6); } };
     },
     /* Courier: Sky King. Tarnlack, durchscheinende blaue Teile (Leitwerk, Flügelspitzen), sichtbare Marschflugkörper, Raketenkästen und Lenkbomben */

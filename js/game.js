@@ -4045,7 +4045,7 @@
   function bayRect(S, span, len) { const bw = Math.min(S.doorW, Math.max(20, span + 4)), bl = Math.max(16, len + 5.5); return [-bw / 2, bw / 2, -S.d / 2 + 0.5, -S.d / 2 + 0.5 + bl]; }
   // Platz der Flugzeuge: Startbucht (groß genug für jedes eigene, das hineinpasst) und die Stellplätze
   // reservierte Stellplätze der Flugzeuge, die in die Halle gehören, auch wenn sie gerade nicht dastehen
-  function parkRes() { const H = homeSave(), L = layOf(), out = []; L.pk = L.pk || {}; for (const k in L.pk) { if (!((H.park || []).includes(k) || k === P.key) || !save.owned[k] || !PLANES[k]) continue; const D = dimsFor(k); if (!D) continue; const p = L.pk[k]; out.push([p[0], p[0] + D.span + 2.4, p[1], p[1] + D.len + 3.2]); } return out; }
+  function parkRes() { const H = homeSave(), L = pkOf(), out = []; for (const k in L.pk) { if (!((H.park || []).includes(k) || k === P.key) || !save.owned[k] || !PLANES[k] || !dimsFor(k)) continue; if (ed.hold && ed.hold.kind === 'plane' && ed.hold.id === k) continue; out.push(pkRect(k, L.pk[k])); } return out; }
   function planeRects() {
     const S = home.g.userData.hangar.S, cd = !spec().airship && fitsMain(P.key) ? dimsFor(P.key) : null;
     const b = bayRect(S, cd ? cd.span : 16, cd ? cd.len : 12); b[2] = -S.d / 2; b[3] = Math.min(b[3], S.d / 2 - 12.5); const out = [b];
@@ -4055,6 +4055,7 @@
   const furnRects = (skip) => { const out = []; layOf().f.forEach((f, i) => { if (i === skip || (ed.hold && ed.hold.kind === 'furn' && ed.hold.idx === i)) return; const r = rRot(furnLocal(f[0]).r, f[1], f[2], f[3]); r.i = i; out.push(r); }); return out; };
   function placeCtx(kind, id, skip) { return { obst: homeObst(), planes: planeRects(), zr: kind === 'zone' ? zoneRects(id) : [], zs: kind === 'zone' ? [] : (home.zsol || []), fr: furnRects(kind === 'furn' ? skip : -1), wr: wallRects() }; }
   function placeTest(c, kind, id, x, z, r) {
+    if (kind === 'plane') { const o = pkObst(); for (const q of home.park ? home.park.slots : []) if (q.k !== id) { const rr = q.r.slice(); rr.t = 'plane'; o.push(rr); } { const q = pkOf().pk[P.key]; if (q && P.key !== id && fitsMain(P.key)) { const rr = pkRect(P.key, q); rr.t = 'plane'; o.push(rr); } } return pkTest(id, [x, z, r], o); }
     const S = home.g.userData.hangar.S, w = S.w, d = S.d, R = rRot(kind === 'zone' ? zLocal(id) : furnLocal(id).r, x, z, r), m = kind === 'zone' ? -0.01 : 0.32;
     if (kind === 'furn' && furnLocal(id).wall) { for (const o of c.obst) if (rHit(R, o, 0.05)) return o.t; for (const o of c.planes) if (rHit(R, o, 0.1)) return 'plane'; return ''; }
     if (R[0] < -w / 2 + m || R[1] > w / 2 - m || R[2] < -d / 2 + 2.5 || R[3] > d / 2 - m) return 'wall';
@@ -4144,31 +4145,61 @@
     const ok = out.filter((q) => q[1] - q[0] >= min && q[3] - q[2] >= min);
     return ok.filter((a, i) => !ok.some((b, j) => j !== i && b[0] <= a[0] && b[1] >= a[1] && b[2] <= a[2] && b[3] >= a[3] && (j < i || b[0] !== a[0] || b[1] !== a[1] || b[2] !== a[2] || b[3] !== a[3])));
   }
-  // Haupthalle als privater Hangar: vorn Stellplatz 1 (Startbucht, Nase zum Tor), dahinter weitere Stellplätze um Bereiche und Möbel herum; wer einmal steht, bleibt stehen
+  /* ----- Flugzeuge in der Haupthalle: jedes hat einen Platz (Mitte x, z und Drehung r), den man im Hangar-Editor wie ein Möbel verschiebt ----- */
+  const PKM = [1.2, 1.6];   // Rand um Spannweite und Länge
+  function pkOf() { const L = layOf(); L.pk = L.pk || {};
+    if (!L.pk2) { for (const k in L.pk) { const p = L.pk[k], D = PLANES[k] && dimsFor(k); if (!D || p.length > 2) continue; L.pk[k] = [p[0] + (D.span + 2.4) / 2, p[1] + 1.6 + D.len / 2, 0]; } L.pk2 = 1; }
+    return L; }
+  function pkRect(k, p) { const D = dimsFor(k), sw = (p[2] % 2 ? D.len : D.span) + PKM[0], sd = (p[2] % 2 ? D.span : D.len) + PKM[1]; return [p[0] - sw / 2, p[0] + sw / 2, p[1] - sd / 2, p[1] + sd / 2]; }
+  function pkBounds() { const S = home.g.userData.hangar.S, ins = S.w >= 50 ? 1.5 : 0.8; return [-S.w / 2 + ins, S.w / 2 - ins, -S.d / 2 + 1.5, S.d / 2 - 0.6]; }
+  function pkBay() { const S = home.g.userData.hangar.S, cd = !spec().airship && fitsMain(P.key) ? dimsFor(P.key) : null; return bayRect(S, cd ? cd.span : 16, cd ? cd.len : 12); }
+  // feste Hindernisse für Flugzeuge: Startbucht, Einbauten, Bereiche, Möbel, Wände
+  function pkObst() { const b = pkBay(); return [[b[0] - 1, b[1] + 1, -999, b[3] + 1]].concat(homeObst().filter((q) => q.t !== 'door'), zoneRects(null).map((q) => Object.assign(q.slice(), { t: 'zone' })), furnRects(-1).map((q) => Object.assign(q.slice(), { t: 'furn' })), wallRects().map((q) => Object.assign(q.slice(), { t: 'wallb' }))); }
+  function pkTest(k, p, obst) { const r = pkRect(k, p), B = pkBounds(); if (r[0] < B[0] || r[1] > B[1] || r[2] < B[2] || r[3] > B[3]) return 'wall';
+    for (const o of obst) if (rHit(r, o, 0)) return o.t === 'zone' || o.t === 'furn' || o.t === 'wallb' || o.t === 'plane' ? o.t : o.t === undefined ? 'plane' : 'fix'; return ''; }
+  // freier Platz: so weit hinten und so dicht an eine Wand wie möglich, damit keine Lücken bleiben
+  function pkAuto(k, obst) { const B = pkBounds(), D = dimsFor(k); let best = null;
+    for (const r of [0, 1, 3]) { const sw = (r % 2 ? D.len : D.span) + PKM[0], sd = (r % 2 ? D.span : D.len) + PKM[1];
+      for (let z = B[3] - sd / 2; z >= B[2] + sd / 2 - 1e-6; z -= 1) for (let x = B[0] + sw / 2; x <= B[1] - sw / 2 + 1e-6; x += 1) {
+        const sc = (B[3] - (z + sd / 2)) + Math.min(x - sw / 2 - B[0], B[1] - x - sw / 2) * 0.35 + (r ? 4 : 0); if (best && sc >= best.sc) continue;
+        if (!pkTest(k, [x, z, r], obst)) best = { sc, p: [Math.round(x * 2) / 2, Math.round(z * 2) / 2, r] }; } }
+    return best ? best.p : null; }
   function parkLayout() {
-    const g = home.g, hg = g.userData.hangar, S = hg.S, H = homeSave(), w = S.w, d = S.d, L0 = -w / 2, BK = d / 2 - 0.6; H.park = H.park || []; const L = layOf();
-    const cd = !spec().airship && fitsMain(P.key) ? dimsFor(P.key) : null, bay = bayRect(S, cd ? cd.span : 16, cd ? cd.len : 12);
-    const ins = w >= 50 ? 5 : 2; let fr = [[L0 + ins, w / 2 - ins, -d / 2 + 1.5, BK]];
-    const obs = [[bay[0] - 1.5, bay[1] + 1.5, -d / 2, bay[3] + 1.5]].concat(homeObst().filter((q) => q.t !== 'door'), zoneRects(null), furnRects(-1), wallRects());
-    for (const o of obs) fr = freeSub(fr, [o[0] - 0.4, o[1] + 0.4, o[2] - 0.4, o[3] + 0.4], 6);
-    { const q = L.pk && L.pk[P.key], D = q && fitsMain(P.key) && dimsFor(P.key); if (D) fr = freeSub(fr, [q[0], q[0] + D.span + 2.4, q[1], q[1] + D.len + 3.2], 6); }   // Platz des Flugzeugs, das gerade unterwegs ist
-    const slots = [], left = [], order = H.park.filter((k) => k !== P.key && save.owned[k] && PLANES[k] && fitsMain(k)).sort((a, b) => { const A = dimsFor(a), B = dimsFor(b); return B.span * B.len - A.span * A.len; });
-    const inside = (r) => fr.some((f) => f[0] <= r[0] + 1e-6 && f[1] >= r[1] - 1e-6 && f[2] <= r[2] + 1e-6 && f[3] >= r[3] - 1e-6);
-    const place = (k, D, r) => { slots.push({ k, D, n: 0, r, x: (r[0] + r[1]) / 2, z: r[2] + 1.6 + D.len / 2 }); fr = freeSub(fr, r, 4); L.pk[k] = [r[0], r[2]]; };
-    const rest = [];
-    for (const k of order) { const D = dimsFor(k), fw = D.span + 2.4, fd = D.len + 3.2, p = L.pk[k]; if (p) { const r = [p[0], p[0] + fw, p[1], p[1] + fd]; if (inside(r)) { place(k, D, r); continue; } } rest.push(k); }
-    for (const k of rest) { const D = dimsFor(k), fw = D.span + 2.4, fd = D.len + 3.2; let best = null;
-      for (const f of fr) { const rw = f[1] - f[0], rd = f[3] - f[2]; if (fw > rw || fd > rd) continue; const sc = Math.min(rw - fw, rd - fd) + (f[2] + d / 2) * 0.01; if (!best || sc < best.sc) best = { f, sc }; }
-      if (!best) { left.push(k); continue; } const f = best.f, x0 = (f[0] + f[1]) / 2 > 0 ? f[1] - fw : f[0]; place(k, D, [x0, x0 + fw, f[2], f[2] + fd]); }
-    for (const k in L.pk) if (!slots.find((q) => q.k === k) && !((H.park.includes(k) || k === P.key) && save.owned[k] && PLANES[k] && fitsMain(k))) delete L.pk[k];
+    const H = homeSave(); H.park = H.park || []; const L = pkOf(), bay = pkBay(), obst = pkObst(), hold = ed.hold && ed.hold.kind === 'plane' ? ed.hold.id : null;
+    { const q = L.pk[P.key]; if (q && fitsMain(P.key) && !pkTest(P.key, q, obst)) { const r = pkRect(P.key, q); r.t = 'plane'; obst.push(r); } else if (q) delete L.pk[P.key]; }   // Platz des Flugzeugs, das gerade unterwegs ist
+    const slots = [], left = [], want = H.park.filter((k) => k !== P.key && k !== hold && save.owned[k] && PLANES[k] && fitsMain(k)), queue = [];
+    const place = (k, p) => { const D = dimsFor(k), r = pkRect(k, p); slots.push({ k, D, n: 0, r, rot: p[2], x: p[0], z: p[1] }); L.pk[k] = p; const o = r.slice(); o.t = 'plane'; obst.push(o); };
+    for (const k of want) { const p = L.pk[k]; if (p && !pkTest(k, p, obst)) place(k, p); else queue.push(k); }
+    queue.sort((a, b) => { const A = dimsFor(a), B2 = dimsFor(b); return B2.span * B2.len - A.span * A.len; });
+    for (const k of queue) { const p = pkAuto(k, obst); if (p) place(k, p); else { left.push(k); delete L.pk[k]; } }
+    for (const k in L.pk) if (k !== P.key && k !== hold && !slots.find((q) => q.k === k)) delete L.pk[k];
     slots.sort((a, b) => (a.r[2] - b.r[2]) || (a.r[0] - b.r[0])).forEach((q, i) => { q.n = i + 2; });   // nummeriert von vorn nach hinten
-    return { bay, slots, left, free: fr };
+    return { bay, slots, left, free: [] };
+  }
+  // alle Flugzeuge der Haupthalle neu und dicht stellen (größte zuerst)
+  function pkTidy() { const L = pkOf(); for (const k in L.pk) delete L.pk[k]; home.dispSig = ''; homeDisplay(); persist(); }
+  // Ausstellungshallen: dicht packen, von hinten nach vorn, quer gedreht wenn das Platz spart
+  function packHalls(items, halls) {
+    const area = new Map(), used = new Map(), out = new Map(halls.map((h) => [h, []])), left = [];
+    for (const h of halls) { const S = h.S; used.set(h, []); if (S.zep) { const hw = S.w / 2, cb = 28.2; area.set(h, [[-hw + 3, -cb, -S.d / 2 + 18, S.d / 2 - 24], [cb, hw - 3, -S.d / 2 + 18, S.d / 2 - 24]]); } else area.set(h, [[-S.w / 2 + 2, S.w / 2 - 2, -S.d / 2 + 2, S.d / 2 - 2]]); }
+    for (const it of items) {
+      if (PLANES[it.k].airship) { const h = halls.find((q) => q.S.zep); if (h) out.get(h).push({ it, x: 0, z: -h.S.d / 2 + 6.6 + it.D.len / 2, r: 0 }); else left.push(it.k); continue; }
+      let best = null;
+      halls.forEach((h, hi) => { if (it.D.span > h.S.doorW - 0.4 || it.D.h > h.doorH - 0.3) return;
+        for (const r of [0, 1]) { const sw = (r ? it.D.len : it.D.span) + 1.4, sd = (r ? it.D.span : it.D.len) + 3.4;
+          for (const A of area.get(h)) for (let z = A[3] - sd / 2; z >= A[2] + sd / 2 - 1e-6; z -= 1) for (let x = A[0] + sw / 2; x <= A[1] - sw / 2 + 1e-6; x += 1) {
+            const sc = hi * 1000 + (A[3] - z - sd / 2) + Math.min(x - sw / 2 - A[0], A[1] - x - sw / 2) * 0.3 + r * 3; if (best && sc >= best.sc) continue;
+            const R0 = [x - sw / 2, x + sw / 2, z - sd / 2, z + sd / 2]; if (used.get(h).some((q) => rHit(R0, q, 0))) continue; best = { sc, h, x, z, r, R0 }; } } });
+      if (!best) { left.push(it.k); continue; }
+      used.get(best.h).push(best.R0); out.get(best.h).push({ it, x: best.x, z: best.z + (best.r ? 0 : 0.9), r: best.r });
+    }
+    return { out, left };
   }
   function homeDisplay() {
     const g = home.g, ap = home.ap; if (!g) return;
     const H = homeSave(); H.park = H.park || [];
     const halls = g.userData.halls.filter((h) => h.S.display), all = Object.keys(save.owned).filter((k) => save.owned[k] && PLANES[k] && k !== P.key).sort();
-    const sig = all.map((k) => k + ((save.tune && save.tune[k] && save.tune[k].paint) || '')).join(',') + '|' + halls.map((h) => h.key).join(',') + '|' + (spec().airship ? 1 : 0) + '|' + P.key + '|' + H.park.join(',') + '|' + g.userData.hangar.S.w + '|' + (home.layV || 0); if (sig === home.dispSig) return; home.dispSig = sig;
+    const sig = all.map((k) => k + ((save.tune && save.tune[k] && save.tune[k].paint) || '')).join(',') + '|' + halls.map((h) => h.key).join(',') + '|' + (spec().airship ? 1 : 0) + '|' + P.key + '|' + H.park.join(',') + '|' + g.userData.hangar.S.w + '|' + (home.layV || 0) + '|' + (ed.hold && ed.hold.kind === 'plane' ? ed.hold.id : '') + '|' + JSON.stringify(pkOf().pk); if (sig === home.dispSig) return; home.dispSig = sig;
     { const S0 = g.userData.hangar.S, cd = !spec().airship && fitsMain(P.key) ? dimsFor(P.key) : null, b0 = bayRect(S0, cd ? cd.span : 0, cd ? cd.len : 0); b0[3] = Math.min(b0[3], S0.d / 2 - 12.5);
       const L = layOf(); let n = 0; for (let i = L.f.length - 1; i >= 0; i--) { const f = L.f[i]; if (ed.hold && ed.hold.kind === 'furn' && ed.hold.idx === i) continue; if (rHit(rRot(furnLocal(f[0]).r, f[1], f[2], f[3]), b0, 0)) { L.f.splice(i, 1); n++; } }
       let zm = 0; for (const id of ZONE_IDS) { const p = L.z[id]; if (!p || (id === 'living' && onDeck())) continue; if (rHit(rRot(zLocal(id), p[0], p[1], p[2]), b0, 0)) { delete L.z[id]; zm++; } }
@@ -4179,32 +4210,17 @@
     for (const o of home.dispG) { o.parent && o.parent.remove(o); o.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); } home.dispG = [];
     g.userData.solids = g.userData.solids.filter((r) => !r.ex); home.dspots = []; home.dispLeft = []; home.dpos = {};
     const items = keys.map((k) => { const m = mkPlane(k); paintPlane(m.group, k); return { k, m, D: dimsOf(k, m), gy: m.gearY }; }).sort((a, b) => b.D.span - a.D.span);
-    // Packen: freie Rechtecke je Halle (von vorn nach hinten), das kleinste passende gewinnt; das Luftschiff steht mittig im Schuppen
-    const fr = new Map(), outs = new Map(halls.map((h) => [h, []]));
-    for (const h of halls) { const S = h.S; if (S.zep) { const hw = S.w / 2, cb = 28.2; fr.set(h, [[-hw + 4, -cb, -S.d / 2 + 18, S.d / 2 - 24], [cb, hw - 4, -S.d / 2 + 18, S.d / 2 - 24]]); }
-      else fr.set(h, [[-S.w / 2 + 2.5, S.w / 2 - 2.5, -S.d / 2 + 2.5, S.d / 2 - 2.5]]); }
-    for (const it of items) {
-      const fw = it.D.span + 2.8, fd = it.D.len + 5.0;
-      if (PLANES[it.k].airship) { const h = halls.find((q) => q.S.zep); if (h) outs.get(h).push({ it, x: 0, z: -h.S.d / 2 + 6.6 + it.D.len / 2 }); else home.dispLeft.push(it.k); continue; }
-      let best = null;
-      for (const h of halls) { if (it.D.span > h.S.doorW - 0.4 || it.D.h > h.doorH - 0.3) continue;
-        for (const r of fr.get(h)) { const rw = r[1] - r[0], rd = r[3] - r[2]; if (fw > rw || fd > rd) continue; const waste = rw * rd - fw * fd; if (!best || waste < best.waste) best = { h, r, waste }; } }
-      if (!best) { home.dispLeft.push(it.k); continue; }
-      const L = fr.get(best.h), r = best.r; L.splice(L.indexOf(r), 1);
-      if (r[1] - (r[0] + fw) > 8) L.push([r[0] + fw, r[1], r[2], r[2] + fd]);
-      if (r[3] - (r[2] + fd) > 8) L.push([r[0], r[1], r[2] + fd, r[3]]);
-      outs.get(best.h).push({ it, x: r[0] + fw / 2, z: r[2] + 3.6 + it.D.len / 2 });
-    }
+    const pk = packHalls(items, halls), outs = pk.out; home.dispLeft = pk.left;
     const st = halls.map((h) => ({ h, out: outs.get(h) }));
     // die geparkten in der Haupthalle: Nase zum Tor, mit Bodenmarkierung und Nummer
-    { const hg = g.userData.halls[0], out = pl.slots.map((q) => { const m = mkPlane(q.k); paintPlane(m.group, q.k); return { it: { k: q.k, m, D: q.D, gy: m.gearY }, x: q.x, z: q.z, q }; });
+    { const hg = g.userData.halls[0], out = pl.slots.map((q) => { const m = mkPlane(q.k); paintPlane(m.group, q.k); return { it: { k: q.k, m, D: q.D, gy: m.gearY }, x: q.x, z: q.z, r: q.rot, q }; });
       home.parkR = pl.slots.map((q) => q.r);
       if (out.length) st.push({ h: hg, out, park: true }); else home.parkR = []; }
     for (const q of st) {
       if (!q.out.length) continue; const hg = q.h;
-      for (const o of q.out) { const mg = Hangars.mergeModel(o.it.m.group, true); mg.position.set(o.x, o.it.gy + 0.12, o.z - o.it.D.cz); hg.group.add(mg); home.dispG.push(mg); }
-      for (const o of q.out) if (!q.park) home.dpos[o.it.k] = [hg.x + o.x, hg.z + o.z - o.it.D.cz];
-      const ex = Hangars.exhibit(q.out.map((o) => ({ x: o.x, z: o.z, span: o.it.D.span, len: o.it.D.len, name: PLANES[o.it.k].name, key: o.it.k, walk: hasInner(o.it.k) }))); hg.group.add(ex.group); home.dispG.push(ex.group);
+      for (const o of q.out) { const th = (o.r || 0) * Math.PI / 2, ox = o.x - o.it.D.cz * Math.sin(th), oz = o.z - o.it.D.cz * Math.cos(th); o.ox = ox; o.oz = oz; const mg = Hangars.mergeModel(o.it.m.group, true); mg.position.set(ox, o.it.gy + 0.12, oz); mg.rotation.y = th; hg.group.add(mg); home.dispG.push(mg); }
+      for (const o of q.out) if (!q.park) home.dpos[o.it.k] = [hg.x + o.ox, hg.z + o.oz, (o.r || 0) * Math.PI / 2];
+      const ex = Hangars.exhibit(q.out.map((o) => ({ x: o.x, z: o.z, r: o.r || 0, span: o.it.D.span, len: o.it.D.len, name: PLANES[o.it.k].name, key: o.it.k, walk: hasInner(o.it.k) }))); hg.group.add(ex.group); home.dispG.push(ex.group);
       if (q.park) { const mk = Hangars.Builder(); for (const o of q.out) { const r = o.q.r, Y = 0x6ad0b0; for (const [a, b2, c, e] of [[r[0], r[1], r[2], r[2] + 0.25], [r[0], r[1], r[3] - 0.25, r[3]], [r[0], r[0] + 0.25, r[2], r[3]], [r[1] - 0.25, r[1], r[2], r[3]]]) mk.box(b2 - a, 0.012, e - c, Y, (a + b2) / 2, 0.128, (c + e) / 2, 0, 0, 0, { em: 0.5 });
           for (let i = 0; i < o.q.n; i++) mk.box(0.5, 0.014, 1.6, 0xe8f0ec, r[0] + 1.2 + i * 0.9, 0.13, r[2] + 1.4, 0, 0, 0, { em: 0.5 }); }
         { const b0 = pl.bay; for (const [a, b2, c, e] of [[b0[0], b0[1], b0[3] - 0.25, b0[3]], [b0[0], b0[0] + 0.25, b0[2], b0[3]], [b0[1] - 0.25, b0[1], b0[2], b0[3]]]) mk.box(b2 - a, 0.012, e - c, 0xd9b02a, (a + b2) / 2, 0.128, (c + e) / 2, 0, 0, 0, { em: 0.5 }); mk.box(0.5, 0.014, 1.6, 0xe8f0ec, b0[0] + 1.2, 0.13, b0[3] - 1.6, 0, 0, 0, { em: 0.5 }); }
@@ -4276,7 +4292,7 @@
       setPlane(k); applyPlane(); home.dispSig = '';
       if (q.id === 'xfly') { toRunway(false); say('The ' + spec().name + ' is rolled out of the collection and lined up. The engines are warm. She is all yours.', 'HOME', 5); }
       else { const dp = home.dpos[k], ap = homeAp();
-        if (dp) { const [wx, wz] = apW(ap, dp[0], dp[1]); P.pos.set(wx, ap.h + model.gearY, wz); P.yaw = ap.ang; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true; applyPlane(); camQuat.copy(P.quat); hcPrev.copy(P.pos); }
+        if (dp) { const [wx, wz] = apW(ap, dp[0], dp[1]); P.pos.set(wx, ap.h + model.gearY, wz); P.yaw = ap.ang + (dp[2] || 0); P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true; applyPlane(); camQuat.copy(P.quat); hcPrev.copy(P.pos); }
         foot.on = false; foot.near = null; foot.room = null; footLight.intensity = 0; flakes.visible = true; home.inDisp = true;
         if (hasInner(k) && ensureInner()) { enterWalk(); say('You climb aboard the ' + spec().name + '. It smells of old leather and cold metal. Take the controls and she goes out to the runway; O steps you back down.', 'THE COLLECTION', 6); } }
       fade.style.opacity = 0;
@@ -4460,7 +4476,7 @@
           { label: 'Extra flare racks', right: t.flr ? 'fitted' : '● 120', sub: 'Four more flares on every sortie.', act: () => { if (t.flr || !buy(120, 'the flare racks')) return; t.flr = 1; delete effCache[P.key]; P.flares = spec().flares; persist(); say('Four more flares in the racks.', 'TUNING', 3); } },
           { label: 'Winter kit', right: t.winter ? 'fitted' : '● 150', sub: 'Skis on the gear and heated leading edges: she can take off through deeper snow.', act: () => { if (t.winter || !buy(150, 'the winter kit')) return; t.winter = 1; persist(); say('Skis fitted. The snow will not hold her down so easily.', 'TUNING', 3); } },
           (() => { const U2 = ULT[P.key]; if (!U2) return null; const k = P.key, o = ultRec(k), n = ultMods(k).length, full = ultLookOn(k), sig = U2.mods.filter((q) => q.sig).map((q) => q.name);
-            const after = (msg) => { delete effCache[k]; persist(); apply(); P.maxHp = spec().maxHp; P.hp = P.maxHp; save.hp[k] = P.hp; refill(); home.dispSig = ''; say(msg + (ultLookOn(k) && !full ? ' She does not look like herself any more: ' + U2.name + '.' : ''), 'TUNING', 4); };
+            const after = (msg) => { delete effCache[k]; persist(); apply(); P.maxHp = spec().maxHp; P.hp = P.maxHp; save.hp[k] = P.hp; refill(); home.dispSig = ''; setTimeout(uiDraw, 0); say(msg + (ultLookOn(k) && !full ? ' She does not look like herself any more: ' + U2.name + '.' : ''), 'TUNING', 4); };
             const out = [{ label: 'PACKAGE ' + U2.name.toUpperCase() + ' · ' + n + '/' + U2.mods.length + ' mods', rc: full ? '#c8b0ff' : '#e8c080', right: full ? 'full look' : 'look: ' + (U2.look < 99 ? U2.look + ' mods or ' : '') + sig.join(' / '),
               sub: 'Buy the mods one by one. Each one can be taken off for free and fitted again. With ' + (U2.look < 99 ? U2.look + ' mods, or with ' : '') + sig.join(' or ') + ', she gets the full ' + U2.name + ' look.', act: () => {} }];
             for (const q of U2.mods) { const own = !!o.m[q.id], on = own && !o.off2[q.id];
@@ -4886,12 +4902,14 @@
   function edRows() { return []; }
   function edTake(kind, id) {
     if (ed.hold) edCancel(); if (ed.tool) { ed.tool = null; edWGhost(); }
+    if (kind === 'plane') { if (!fitsMain(id)) { say('The ' + PLANES[id].name + ' does not fit through the main hangar door.', 'HANGAR', 3); Snd.knock(); return; } const p = pkOf().pk[id]; ed.hold = { kind, id, r: p ? p[2] : 0, idx: -1, from: p ? p.slice() : null }; Snd.click(); home.dispSig = ''; homeDisplay(); edGhost(); edMarks(); return; }
     if (kind === 'zone') { const p = zoneRaw(id); if (p && p.deck) { say('The living quarters are up on the lounge deck. Bring them down in the pad shop.', 'HANGAR', 4); Snd.knock(); return; } ed.hold = { kind, id, r: p ? p.r : 0, idx: -1, from: p ? [p.x, p.z, p.r] : null, zw: p ? zoneWallsTake(id) : null }; }
     else { const n = invN(id), pl = layOf().f.filter((q) => q[0] === id).length;
       if (pl >= n) { say('All of them are already out in the hangar.', 'HANGAR', 2.5); Snd.knock(); return; } ed.hold = { kind, id, r: 0, idx: -1 }; }
     Snd.click(); homeLayBuild(); edGhost(); edMarks(); }
   function edPickAt(x, z) {
     const L = layOf(), e = wallEdgeAt(x, z); if (e && e.d < 0.4) { const t = wallMap()[e.k]; if (t) return { kind: 'wall', id: t, e, R: wallRect(e.o, e.i, e.j), r: 0 }; } for (let i = L.f.length - 1; i >= 0; i--) { const f = L.f[i], r = rRot(furnLocal(f[0]).r, f[1], f[2], f[3]); if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return { kind: 'furn', idx: i, id: f[0], r: f[3], R: r }; }
+    for (const q of home.park ? home.park.slots : []) { const r = q.r; if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return { kind: 'plane', id: q.k, r: q.rot, R: r }; }
     for (const id of ZONE_IDS) { const p = zoneRaw(id); if (!p || p.deck) continue; const r = rRot(zLocal(id), p.x, p.z, p.r); if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return { kind: 'zone', id, r: p.r, R: r }; }
     return null; }
   function edCur() {
@@ -4905,8 +4923,10 @@
     const q = edPickAt(ed.cur[0], ed.cur[1]); if (!q) return;
     if (q.kind === 'wall') { const L = layOf(); L.w = L.w.filter((w) => wKey(w[0], w[1], w[2]) !== q.e.k); homeWallBuild(); persist(); home.dispSig = ''; homeDisplay(); edMarks(); ed.tool = q.id; edWGhost(); ed.hov = ''; ed.hq = null; edHL(null); Snd.click(); ed.msg = WALL_T[q.id] + ' picked up: click a grid line to build it again.'; ed.msgT = 4; return; }
     if (q.kind === 'zone') { edTake('zone', q.id); return; }
+    if (q.kind === 'plane') { edTake('plane', q.id); return; }
     ed.hold = { kind: 'furn', id: q.id, r: q.r, idx: q.idx }; Snd.click(); homeLayBuild(); edGhost(); edMarks(); }
   function edSnap() {
+    if (ed.hold.kind === 'plane') { ed.wall = true; return [Math.round(ed.cur[0] * 2) / 2, Math.round(ed.cur[1] * 2) / 2]; }
     if (ed.hold.kind === 'furn' && furnLocal(ed.hold.id).wall) { const w = wallSnap(ed.hold.id, ed.cur[0], ed.cur[1]); ed.wall = !!w; if (w) { ed.hold.r = w[2]; return [w[0], w[1]]; } return [ed.cur[0], ed.cur[1]]; }
     ed.wall = true;
     if (ed.hold.kind === 'zone') return zSnap(ed.hold.id, ed.cur[0], ed.cur[1], ed.hold.r);
@@ -4917,10 +4937,12 @@
     return [x, z]; }
   function edPlace() { const h = ed.hold, [x, z] = edSnap(), why = !ed.wall ? 'nowall' : placeTest(placeCtx(h.kind, h.id, h.idx), h.kind, h.id, x, z, h.r);
     if (why) { Snd.knock(); ed.msg = 'Not there: ' + ED_WHY[why] + '.'; ed.msgT = 3; return; }
+    if (h.kind === 'plane') { const H = homeSave(); H.park = H.park || []; pkOf().pk[h.id] = [x, z, h.r]; if (!H.park.includes(h.id)) H.park.push(h.id); ed.hold = null; edGhost(); persist(); Snd.knock(); home.dispSig = ''; homeDisplay(); edMarks(); ed.msg = 'The ' + PLANES[h.id].name + ' is towed into place.'; ed.msgT = 3; return; }
     const L = layOf(); if (h.kind === 'zone') { L.z[h.id] = [x, z, h.r]; if (h.zw) zoneWallsPut(x, z, h.r, h.zw); else { const n = wallStarter(h.id, { x, z, r: h.r }, true); if (n) home.evict = (home.evict || 0) + n; } } else if (h.idx >= 0) L.f[h.idx] = [h.id, x, z, h.r]; else L.f.push([h.id, x, z, h.r]);
     ed.hold = null; edGhost(); homeLayBuild(); persist(); Snd.knock(); homeDisplay(); edMarks(); ed.msg = ''; }
-  function edCancel() { if (!ed.hold) return; const h = ed.hold; ed.hold = null; if (h.kind === 'zone' && h.zw && h.from) zoneWallsPut(h.from[0], h.from[1], h.from[2], h.zw); edGhost(); homeLayBuild(); homeDisplay(); edMarks(); }
+  function edCancel() { if (!ed.hold) return; const h = ed.hold; ed.hold = null; if (h.kind === 'plane') { home.dispSig = ''; edGhost(); homeDisplay(); edMarks(); return; } if (h.kind === 'zone' && h.zw && h.from) zoneWallsPut(h.from[0], h.from[1], h.from[2], h.zw); edGhost(); homeLayBuild(); homeDisplay(); edMarks(); }
   function edStore() { const h = ed.hold, L = layOf();
+    { const t = h && h.kind === 'plane' ? h.id : !h && ed.hq && ed.hq.kind === 'plane' ? ed.hq.id : null; if (t) { const H = homeSave(); H.park = (H.park || []).filter((k) => k !== t); delete pkOf().pk[t]; ed.hold = null; ed.hq = null; ed.hov = ''; edHL(null); edGhost(); persist(); Snd.click(); home.dispSig = ''; homeDisplay(); edMarks(); ed.msg = 'The ' + PLANES[t].name + ' goes to the collection halls.'; ed.msgT = 3; return; } }
     if (!h && ed.tool) { edRight(); return; }
     if (!h) { edCur(); const q = edPickAt(ed.cur[0], ed.cur[1]); if (q && q.kind === 'wall') { L.w = L.w.filter((w) => wKey(w[0], w[1], w[2]) !== q.e.k); homeWallBuild(); persist(); home.dispSig = ''; homeDisplay(); edMarks(); ed.hov = ''; ed.hq = null; edHL(null); Snd.click(); ed.msg = WALL_T[q.id] + ' taken down.'; ed.msgT = 3; return; } if (q && q.kind === 'zone' && edCanStore('zone', q.id)) { zoneWallsTake(q.id); layOf().z[q.id] = null; homeLayBuild(); persist(); Snd.click(); homeDisplay(); edMarks(); ed.hq = null; ed.hov = ''; edHL(null); ed.msg = Hangars.ZONES[q.id].name + ' is in the store.'; ed.msgT = 3; return; }
       if (q && q.kind === 'furn') { L.f.splice(q.idx, 1); homeLayBuild(); persist(); Snd.click(); homeDisplay(); edMarks(); ed.msg = edName('furn', q.id) + ' carried back to the store.'; ed.msgT = 3; } return; }
@@ -4931,6 +4953,10 @@
   function edGhost() {
     if (ed.ghost) { ed.ghost.parent && ed.ghost.parent.remove(ed.ghost); ed.ghost.traverse((q) => { if (q.geometry) q.geometry.dispose(); if (q.material && q.material.userData && q.material.userData.gh) q.material.dispose(); }); ed.ghost = null; ed.gfoot = null; }
     const h = ed.hold; if (!h || !home.decorG) return; ed.ok = null;
+    if (h.kind === 'plane') { const m = mkPlane(h.id), D = dimsFor(h.id), G = new THREE.Group(), cache = new Map(); m.group.position.set(0, m.gearY + 0.12, -D.cz); G.add(m.group);
+      m.group.traverse((o) => { if (o.userData.inner) { o.visible = false; return; } if (o.isMesh && o.material && !Array.isArray(o.material)) { let q = cache.get(o.material); if (!q) { q = o.material.clone(); q.transparent = true; q.opacity = 0.55; q.depthWrite = false; q.userData = { gh: 1 }; cache.set(o.material, q); } o.material = q; } });
+      const fm = new THREE.Mesh(new THREE.PlaneGeometry(D.span + PKM[0], D.len + PKM[1]), new THREE.MeshBasicMaterial({ color: 0x3aff8a, transparent: true, opacity: 0.34, depthWrite: false, depthTest: false })); fm.material.userData = { gh: 1 }; fm.rotation.x = -Math.PI / 2; fm.position.y = 0.22; fm.renderOrder = 6; G.add(fm);
+      ed.gfoot = fm; ed.ghost = G; home.decorG.add(G); return; }
     const b = h.kind === 'zone' ? Hangars.zoneItem(h.id, home.g.userData.hangar.S, {}) : itemB(h.id), G = new THREE.Group(), cache = new Map();
     b.group.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material)) { let m = cache.get(o.material); if (!m) { m = o.material.clone(); m.transparent = true; m.opacity = 0.7; m.depthWrite = false; m.userData = { gh: 1 }; cache.set(o.material, m); } o.material = m; } });
     G.add(b.group); const loc = h.kind === 'zone' ? zLocal(h.id) : furnLocal(h.id).r;
@@ -4965,8 +4991,8 @@
     if (ed.hold && ed.ghost) { const [x, z] = edSnap(), why = !ed.wall ? 'nowall' : placeTest(placeCtx(ed.hold.kind, ed.hold.id, ed.hold.idx), ed.hold.kind, ed.hold.id, x, z, ed.hold.r);
       ed.ghost.position.set(x, 0, z); ed.ghost.rotation.y = ed.hold.r * Math.PI / 2; ed.gfoot.material.color.setHex(why ? 0xff4a3a : 0x3aff8a); if (why !== ed.ok) { ed.ok = why; uiDraw(); } }
     const q = ed.hold || ed.tool ? null : edPickAt(ed.cur[0], ed.cur[1]), key = q ? q.kind + ':' + (q.kind === 'furn' ? q.idx : q.kind === 'wall' ? q.e.k : q.id) : ''; if (key !== ed.hov) { ed.hov = key; edHL(q); ed.hq = q; uiDraw(); } }
-  const edName = (kind, id) => kind === 'wall' ? WALL_T[id] : kind === 'zone' ? Hangars.ZONES[id].name : capF(FURN_BY[id][1]);
-  const edSellVal = (kind, id) => Math.floor((kind === 'zone' ? Hangars.ZONES[id].price || 0 : FURN_BY[id][2]) / 2);
+  const edName = (kind, id) => kind === 'plane' ? 'the ' + PLANES[id].name : kind === 'wall' ? WALL_T[id] : kind === 'zone' ? Hangars.ZONES[id].name : capF(FURN_BY[id][1]);
+  const edSellVal = (kind, id) => kind === 'plane' ? 0 : Math.floor((kind === 'zone' ? Hangars.ZONES[id].price || 0 : FURN_BY[id][2]) / 2);
   const edCanSell = (kind, id) => kind === 'furn' || id === 'office' || id === 'gym' || id === 'bar';
   const edCanStore = () => true;
   // was gerade gemeint ist: das Stück in der Hand, sonst das unter der Maus
@@ -4974,6 +5000,7 @@
   function edSell() {
     const t = edTarget(); if (!t) { if (ed.tool) { edRight(); return; } ed.msg = 'Click a piece in the hangar first, then sell it.'; ed.msgT = 3; Snd.knock(); return; }
     if (t.kind === 'wall') { edStore(); return; }
+    if (t.kind === 'plane') { ed.msg = 'Aircraft are not sold in the hangar. X sends her to the collection.'; ed.msgT = 3; Snd.knock(); return; }
     if (!edCanSell(t.kind, t.id)) { ed.msg = 'The ' + edName(t.kind, t.id).toLowerCase() + ' cannot be sold, only put in the store (X).'; ed.msgT = 3; Snd.knock(); return; }
     const key = t.kind + ':' + t.id + ':' + t.idx, val = edSellVal(t.kind, t.id);
     if (ed.conf !== key || performance.now() > ed.confT) { ed.conf = key; ed.confT = performance.now() + 4000; ed.msg = 'Sell the ' + edName(t.kind, t.id).toLowerCase() + ' for ● ' + val + '? Click Sell again (or Del) to confirm.'; ed.msgT = 4; Snd.click(); return; }
@@ -4991,11 +5018,13 @@
     else if (b === 'shop') openShop('all');
     else if (b === 'inv') openInv();
     else if (b.startsWith('tool:')) edSetTool(b.slice(5));
+    else if (b.startsWith('pl:')) edTake('plane', b.slice(3));
+    else if (b === 'ptidy') { if (ed.hold) edCancel(); pkTidy(); edMarks(); const pl = home.park; ed.msg = 'The crew packs the aircraft tight against the back wall' + (pl && pl.left.length ? '. No room left for the ' + pl.left.map((k) => PLANES[k].name).join(', ') + ': collection.' : '.'); ed.msgT = 4; Snd.knock(); }
   }
   function edExtra() {
     const h = ed.hold, b = 'margin-top:10px;padding:10px 12px;border-radius:9px;font-size:13px;line-height:1.4;';
     const btn = (k, t, c, dis) => '<span ' + (dis ? '' : 'data-b="' + k + '" ') + 'style="display:inline-block;cursor:' + (dis ? 'default' : 'pointer') + ';margin:6px 6px 0 0;padding:6px 10px;border-radius:7px;font-size:12.5px;' + (dis ? 'opacity:.35;border:1px solid rgba(255,255,255,.25)' : c === 1 ? 'background:#6af0c0;color:#071311;font-weight:bold' : c === 2 ? 'background:rgba(224,90,70,.2);border:1px solid #e07a6a;color:#ffb0a4' : 'border:1px solid rgba(106,240,192,.5)') + '">' + t + '</span>';
-    const card = (t, inner) => { const key = t.kind === 'zone' ? 'z:' + t.id : t.kind === 'wall' ? 'w:' + t.id : thumbKey(t.id), sz = t.kind === 'zone' ? [Hangars.ZONES[t.id].w, Hangars.ZONES[t.id].d] : t.kind === 'wall' ? [WG, 0.14] : (() => { const q = furnLocal(t.id).r; return [q[1] - q[0], q[3] - q[2]]; })();
+    const card = (t, inner) => { if (t.kind === 'plane') { const D = dimsFor(t.id); return '<div>' + inner + '<div style="opacity:.55;font-size:12px">' + D.span.toFixed(1) + ' × ' + D.len.toFixed(1) + ' m · R turns her</div></div>'; } const key = t.kind === 'zone' ? 'z:' + t.id : t.kind === 'wall' ? 'w:' + t.id : thumbKey(t.id), sz = t.kind === 'zone' ? [Hangars.ZONES[t.id].w, Hangars.ZONES[t.id].d] : t.kind === 'wall' ? [WG, 0.14] : (() => { const q = furnLocal(t.id).r; return [q[1] - q[0], q[3] - q[2]]; })();
       return '<div style="display:flex;gap:10px;align-items:flex-start"><img src="' + pvThumb(key) + '" style="width:92px;height:69px;flex:none;border-radius:6px;background:#0c1d19;object-fit:cover' + (PV.thumbs[key] ? '' : ';opacity:.15') + '"><div style="min-width:0">' + inner + '<div style="opacity:.55;font-size:12px">' + sz[0].toFixed(1) + ' × ' + sz[1].toFixed(1) + ' m</div></div></div>'; };
     const tile = (k, nm, key, sub) => { const on = ed.tool === k; return '<div data-b="tool:' + k + '" style="cursor:pointer;flex:1;min-width:0;text-align:center;padding:5px 4px;border-radius:9px;' + (on ? 'background:rgba(106,240,192,.22);border:2px solid #6af0c0' : 'background:rgba(0,0,0,.25);border:2px solid rgba(106,240,192,.15)') + '">'
       + (key ? '<img data-th="' + key + '" src="' + pvThumb(key) + '" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;display:block;background:#0c1d19' + (PV.thumbs[key] ? '' : ';opacity:.15') + '">' : '<div style="aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;font-size:28px;color:#ff8a7a;background:#0c1d19;border-radius:6px">✕</div>')
@@ -5006,13 +5035,18 @@
       + '<div style="margin-top:8px;opacity:.85">' + (wt ? (wt === 'erase' ? 'Click or drag over walls to take them down.' : 'Click a grid line to build. Hold and drag for a whole row. Right click takes one down.') + (ed.ok && ed.ok !== 'same' && ed.ok !== 'nothing' && ed.ok !== 'wall' && wt !== 'erase' ? '<br><span style="color:#ff8a7a">Not here: ' + esc(ED_WHY[ed.ok] || '') + '.</span>' : '') + '<br>' + btn('tool:' + wt, 'Done building · Q') : 'Pick a wall to build rooms and corridors. Each piece is 4 m long: the living quarters take three on the long side and two on the short side.')
       + ' <span style="opacity:.7">Closed on all four sides, a room gets a roof and a lamp. The roof is hidden while you edit.</span></div>'
       + '<div style="margin-top:5px;font-size:12.5px;color:#ffd27a">Walls: ' + nw + ' · rooms with a roof: ' + (home.rooms || 0) + '</div></div>';
+    { const pl = home.park || { slots: [] }, inH = pl.slots.map((q) => q.k), coll = Object.keys(save.owned).filter((k) => save.owned[k] && PLANES[k] && k !== P.key && !inH.includes(k) && !(h && h.kind === 'plane' && h.id === k));
+      t += '<div style="' + b + 'background:rgba(0,0,0,.2);border:1px solid rgba(106,240,192,.25)"><b style="letter-spacing:.12em;color:#6af0c0">AIRCRAFT</b> <span style="opacity:.7">' + (inH.length + 1) + ' in the main hangar · bay 1 is the one you fly</span>'
+        + '<div style="margin-top:6px;opacity:.85">Click a parked aircraft to pick her up, move her like furniture, R turns her. X sends her to the collection.</div>'
+        + '<div>' + btn('ptidy', 'Tidy up: pack them tight') + '</div>'
+        + (coll.length ? '<div style="margin-top:6px;opacity:.75">In the collection, click to bring her in:</div><div>' + coll.map((k) => btn('pl:' + k, (fitsMain(k) ? '' : '✕ ') + PLANES[k].name, 0, !fitsMain(k))).join('') + '</div>' : '') + '</div>'; }
     if (h) { const nm = edName(h.kind, h.id), sv = edCanSell(h.kind, h.id), so = edCanStore(h.kind, h.id);
       t += '<div style="' + b + 'background:rgba(255,210,122,.1);border:1px solid rgba(255,210,122,.45)">' + card(h, '<b style="color:#ffd27a">In your hands: ' + esc(nm) + '</b><br>' + (ed.ok ? '<span style="color:#ff8a7a">Not here: ' + esc(ED_WHY[ed.ok]) + '.</span>' : '<span style="color:#6af0c0">It fits here.</span>') + '<br>')
         + '<div>' + btn('put', 'Put it down · click / E', 1, !!ed.ok) + btn('turn', 'Turn · R / right click') + btn('cancel', 'Cancel · Q') + '</div>'
         + '<div style="margin-top:4px">' + btn('store', 'Back to the store · X', 0, !so) + btn('sell', (ed.conf && ed.conf.startsWith(h.kind + ':' + h.id) ? 'Click again to sell' : 'Sell') + ' · +● ' + edSellVal(h.kind, h.id) + ' · Del', 2, !sv) + '</div></div>'; }
     else if (ed.hq && ed.hq.kind === 'wall') { const q = ed.hq; t += '<div style="' + b + 'background:rgba(138,255,255,.07);border:1px solid rgba(138,255,255,.35)">' + card(q, '<b>' + esc(WALL_T[q.id]) + '</b><br><span style="opacity:.75">Click: pick it up and build it somewhere else. X or Del: take it down.</span><br>') + '</div>'; }
     else if (ed.hq) { const q = ed.hq, nm = edName(q.kind, q.id);
-      t += '<div style="' + b + 'background:rgba(138,255,255,.07);border:1px solid rgba(138,255,255,.35)">' + card(q, '<b>' + esc(nm) + '</b><br><span style="opacity:.75">Click to pick it up. Then you can move, turn, store or sell it. Or right now: X back to the store, Del sell.</span><br>') + '</div>'; }
+      t += '<div style="' + b + 'background:rgba(138,255,255,.07);border:1px solid rgba(138,255,255,.35)">' + card(q, '<b>' + esc(capF(nm)) + '</b><br><span style="opacity:.75">' + (q.kind === 'plane' ? 'Click to pick her up and move her. X: to the collection.' : 'Click to pick it up. Then you can move, turn, store or sell it. Or right now: X back to the store, Del sell.') + '</span><br>') + '</div>'; }
     else if (!wt) t += '<div style="' + b + 'opacity:.75;border:1px dashed rgba(106,240,192,.3)">Click an area, a wall or a piece of furniture in the hangar to pick it up. New things come out of the <b>inventory</b>.</div>';
     if (ed.msg) t += '<div style="' + b + 'color:#ffd27a;background:rgba(0,0,0,.25)">' + esc(ed.msg) + '</div>';
     const H = homeSave(), Lf = layOf().f.length; let inv = 0; for (const k in H.inv) inv += H.inv[k];
