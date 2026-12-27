@@ -523,7 +523,9 @@
     if (e.code === 'KeyB' && mode === 'flying') { if (gsCam()) fireGs(2); else if (!dropCrate()) dropBomb(); }
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
-  addEventListener('mousedown', (e) => { if (e.button === 0) keys.Mouse0 = true; });
+  addEventListener('mousedown', (e) => { if (ed.on && ui.open) { ed.mx = e.clientX; ed.my = e.clientY; if (e.button === 0) edClick(); else if (e.button === 2 && ed.hold) { ed.hold.r = (ed.hold.r + 1) % 4; Snd.click(); } uiDraw(); return; } if (e.button === 0) keys.Mouse0 = true; });
+  addEventListener('contextmenu', (e) => { if (ui.open) e.preventDefault(); });
+  canvas.addEventListener('click', () => { if (started && mode === 'flying' && foot.on && !paused && !ui.open && !plan.open && !foot.menu && !document.pointerLockElement) { lookBlock = performance.now() + 300; lockPtr(); } });
   addEventListener('mouseup', (e) => { if (e.button === 0) keys.Mouse0 = false; });
   // Maus: um das Flugzeug umsehen (Pointer-Lock), Mausrad: Gas / Bremse
   const look = { y: 0, p: 0 };
@@ -531,6 +533,7 @@
   function lockPtr() { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
   function unlockPtr() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
   addEventListener('mousemove', (e) => {
+    if (ed.on) { ed.mx = e.clientX; ed.my = e.clientY; }
     if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
     if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
     if (foot.on && (plan.open || ui.open)) return;
@@ -550,13 +553,14 @@
   addEventListener('wheel', (e) => {
     // Strg ist die Bremse: Strg + Rad darf im Flug nicht die ganze Seite zoomen
     if (e.ctrlKey && started && (mode === 'flying' || mode === 'dead')) e.preventDefault();
-    if (mode !== 'flying' || paused || walk.on) return;
+    if (ui.open) { if (ed.on) edZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); e.preventDefault(); return; }
+    if (mode !== 'flying' || paused || walk.on || foot.on) return;
     const d = Math.sign(e.deltaY);
     if (d < 0) P.throttle = Math.min(1, P.throttle + 0.06);
     else if (d > 0) { if (P.throttle <= 0.001) brakeT = 0.4; P.throttle = Math.max(0, P.throttle - 0.06); }
   }, { passive: false });
   let mapAim = false;
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused && !mapAim && !dev.open && $('fullmapWrap').classList.contains('hidden')) togglePause(); });
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused && !ui.open && !mapAim && !dev.open && $('fullmapWrap').classList.contains('hidden')) togglePause(); });
   $('bigmap').addEventListener('mousedown', (e) => {
     if (!mapAim || mode !== 'flying') return;
     e.preventDefault(); e.stopPropagation();
@@ -3247,8 +3251,8 @@
     let bd = 2.4; for (const h of A.halls) for (const q of h.spots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; foot.near = q; } }
     if (A.ap.own) homeFootTick(dt, lx, lz);
     const hg = inHangar(A, foot.x, foot.z, 0.3), ins = !!hg; foot.room = ins ? A : null;
-    if (ins) { const own = A.ap.own && hg === A.hg, near = own && lx < hg.x - hg.S.w / 2 + 22 && lz > hg.z + hg.S.d / 2 - 16;
-      const [wx, wz] = apW(A.ap, near ? hg.x - hg.S.w / 2 + 8.5 : hg.x, near ? hg.z + hg.S.d / 2 - 6 : hg.z); footLight.position.set(wx, A.ap.h + (near ? 3.4 : Math.min(hg.S.hW - 1.5, 14)), wz); footLight.color.setHex(near ? 0xffc27a : 0xffd49a); footLight.distance = near ? 30 : Math.min(110, Math.max(hg.S.w, hg.S.d) * 1.1); footLight.intensity = near ? 8 : 5.5; }
+    if (ins) { const own = A.ap.own && hg === A.hg && home.g, Lz = own ? zonePos('living') : null, near = !!Lz && Math.hypot(lx - hg.x - Lz.x, lz - hg.z - Lz.z) < 12;
+      const [wx, wz] = apW(A.ap, near ? hg.x + Lz.x : hg.x, near ? hg.z + Lz.z : hg.z); footLight.position.set(wx, A.ap.h + (near ? 3.4 + Lz.y : Math.min(hg.S.hW - 1.5, 14)), wz); footLight.color.setHex(near ? 0xffc27a : 0xffd49a); footLight.distance = near ? 30 : Math.min(110, Math.max(hg.S.w, hg.S.d) * 1.1); footLight.intensity = near ? 8 : 5.5; }
     else { footLight.intensity = 0; footLight.distance = 22; }
     flakes.visible = !ins;
   }
@@ -3259,7 +3263,7 @@
   };
   function footActAp(q) {
     const A = foot.A, ap = A.ap;
-    if (q.id === 'board' || q.id === 'desk') { Snd.click(); foot.menu = true; menuTab = 'jobs'; menuHJ = q.id === 'board'; mode = 'docked'; unlockPtr(); lastDock = ap; openMenu(ap, q.id === 'board' ? '' : '<i style="opacity:.75">The dispatch desk. Repairs, the shop and the hangar list are all here.</i>'); return; }
+    if (q.id === 'board' || q.id === 'desk' || q.id === 'office') { Snd.click(); foot.menu = true; menuTab = 'jobs'; menuHJ = q.id === 'board'; mode = 'docked'; unlockPtr(); lastDock = ap; openMenu(ap, q.id === 'board' ? '' : '<i style="opacity:.75">The dispatch desk. Repairs, the shop and the hangar list are all here.</i>'); return; }
     if (homeAct(q)) return;
     const t = HG_TXT[q.id]; if (!t) return;
     if (q.id === 'radio') Snd.click(); else if (q.id === 'kettle') Snd.ping();
@@ -3314,6 +3318,7 @@
     home.spray = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xf4f8fc, size: 0.5, map: (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const g = cv.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.6, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(cv); })(), transparent: true, opacity: 0.95, depthWrite: false })); home.spray.frustumCulled = false; inner.add(home.spray);
     home.sp = []; for (let i = 0; i < pn; i++) home.sp.push({ x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, t: 0 });
     home.decorG = new THREE.Group(); home.decorG.position.set(hg.x, 0, hg.z); inner.add(home.decorG); home.items = {};
+    layFix(); homeLayBuild(false);
     for (const k in Hangars.DECOR) homeDecor(k);
     home.dispSig = ''; home.dspots = [];
     homeCatPose(0);
@@ -3336,8 +3341,7 @@
     if (home.items[slot]) { home.decorG.remove(home.items[slot]); home.items[slot].traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }
     g.userData.solids = (g.userData.solids || []).filter((r) => r.slot !== slot); delete home.items[slot];
     let px, pz, py = 0, ry;
-    if (Hangars.DECOR[slot].floor) { const fs = Hangars.floorSlots(S).find((q) => q.key === slot); if (!fs) return; px = fs.x; pz = fs.z; ry = fs.ry; }
-    else { const p = HOME_POS[slot], LA = S.LA || { x: -S.w / 2, z: S.d / 2, y: 0 }; px = p[3] ? p[0] : LA.x + p[0]; pz = p[3] ? p[1] : LA.z + p[1]; py = p[3] ? 0 : LA.y; ry = p[2]; }
+    { const p = HOME_POS[slot]; if (p[3]) { px = p[0]; pz = p[1]; ry = p[2]; } else { const Lz = zonePos('living'); if (!Lz) return; [px, pz] = livXf(p[0], p[1]); py = Lz.y; ry = p[2] + Lz.r * Math.PI / 2; } }
     const b = Hangars.decorItem(slot, o[0], S);
     b.group.position.set(px, py, pz); b.group.rotation.y = ry; home.decorG.add(b.group); home.items[slot] = b.group;
     // Kollision der Deko: Rechtecke in Pistenkoordinaten in die Hindernisliste der Gruppe
@@ -3346,6 +3350,125 @@
       const q = [a + px + hg.x, bb + px + hg.x, cc + pz + hg.z, dd + pz + hg.z]; q.slot = slot; if (py > 0.05) { q.yb = py; q.yt = py + 2.6; } g.userData.solids.push(q); }
   }
   function homeRevert() { if (!home.prev) return; const s = home.prev.slot; home.prev = null; homeDecor(s); }
+  /* ----- Bereiche und Möbel: ein Layout je Hallengröße (Hallenkoordinaten, r = Vierteldrehungen) ----- */
+  const ZONE_IDS = ['living', 'work', 'tuning', 'office', 'gym', 'bar'], ZONE_FIX = { living: 1, work: 1 };
+  const zoneOwned = (id) => { const H = homeSave(); return !!ZONE_FIX[id] || (id === 'tuning' ? !!H.tuning : !!(H.zown && H.zown[id])); };
+  const qxf = (px, pz, r, lx, lz) => { const a = r * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return [px + lx * c + lz * s, pz - lx * s + lz * c]; };
+  const rRot = (q, px, pz, r) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, z] of [[q[0], q[2]], [q[1], q[2]], [q[0], q[3]], [q[1], q[3]]]) { const [X, Z] = qxf(px, pz, r, x, z); a = Math.min(a, X); b = Math.max(b, X); c = Math.min(c, Z); d = Math.max(d, Z); } return [a, b, c, d]; };
+  const rHit = (a, b, m) => { m = m || 0; return a[0] < b[1] + m && a[1] > b[0] - m && a[2] < b[3] + m && a[3] > b[2] - m; };
+  const zLocal = (id) => { const Z = Hangars.ZONES[id]; return [-Z.w / 2, Z.w / 2, -Z.d / 2, Z.d / 2]; };
+  const FURN_BY = {}; for (const f of Hangars.FURN) FURN_BY[f[0]] = f;
+  const furnBox = {};
+  function furnLocal(id) {
+    if (furnBox[id]) return furnBox[id]; const b = Hangars.furnItem(id), bx = new THREE.Box3(); b.group.updateMatrixWorld(true);
+    b.group.traverse((o) => { if (o.isMesh && o.geometry) { o.geometry.computeBoundingBox(); bx.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+    const out = { r: [Math.min(-0.3, bx.min.x - 0.05), Math.max(0.3, bx.max.x + 0.05), Math.min(-0.3, bx.min.z - 0.05), Math.max(0.3, bx.max.z + 0.05)], sol: b.solids.length > 0, rug: /^rug/.test(id) };
+    b.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); return (furnBox[id] = out);
+  }
+  function layOf() {
+    const H = homeSave(); H.lay = H.lay || {}; H.zown = H.zown || {};
+    if (!H.inv) { H.inv = {}; const n = (id) => { if (id && id !== 'none' && FURN_BY[id]) H.inv[id] = (H.inv[id] || 0) + 1; };
+      for (let i = 0; i < 14; i++) n(Hangars.FLOOR_DEF[i]); for (const k in H.own) { const m = /^f\d+:(\w+)$/.exec(k); if (m) n(m[1]); } }
+    let L = H.lay[H.main]; if (!L) L = H.lay[H.main] = { z: {}, f: [], pk: {}, fresh: 1 };
+    L.pk = L.pk || {}; return L;
+  }
+  const onDeck = () => { const H = homeSave(), S = home.g.userData.hangar.S; return !!(H.lounge && H.main === 2 && H.living === 'lounge' && S.w >= 90); };
+  function zoneRaw(id) {
+    if (ed.hold && ed.hold.kind === 'zone' && ed.hold.id === id) return null;
+    const S = home.g.userData.hangar.S, Z = Hangars.ZONES[id];
+    if (id === 'living' && onDeck()) return { x: S.w / 2 - 28 + 0.3 + Z.w / 2, z: S.d / 2 - Z.d / 2, y: 6, r: 0, deck: 1 };
+    if (!zoneOwned(id)) return null; const p = layOf().z[id]; return p ? { x: p[0], z: p[1], y: 0, r: p[2] } : null;
+  }
+  function zonePos(id) {
+    if (ed.hold && ed.hold.kind === 'zone' && ed.hold.id === id) return null;
+    if (zoneOwned(id) && !(id === 'living' && onDeck())) { const L = layOf(), p = L.z[id]; if (p === undefined || (!p && ZONE_FIX[id])) L.z[id] = zoneAuto(id) || (ZONE_FIX[id] ? zoneDef(id) : null); }
+    return zoneRaw(id);
+  }
+  // Lage im Wohnbereich: Abstand von seiner hinteren linken Ecke (wie früher von der Hallenecke)
+  function livXf(ox, oz) { const Lz = zonePos('living'), Z = Hangars.ZONES.living; if (!Lz) return [0, 0]; return qxf(Lz.x, Lz.z, Lz.r, -Z.w / 2 + ox, Z.d / 2 + oz); }
+  function zoneDef(id) { const S = home.g.userData.hangar.S, w = S.w, d = S.d, Z = Hangars.ZONES[id];
+    if (id === 'living') return [-w / 2 + Z.w / 2, d / 2 - Z.d / 2, 0];
+    if (id === 'work') return [w / 2 - Z.d / 2, -d / 2 + 2.65 + Z.w / 2, 1];
+    if (id === 'tuning') return [-w / 2 + Z.d / 2, -d / 2 + 12.8 + Z.w / 2, 3];
+    return null; }
+  // fest Eingebautes: Pult, Planungstafel, Treppe, Empore, Torschwelle
+  function homeObst() {
+    const S = home.g.userData.hangar.S, w = S.w, d = S.d, L0 = -w / 2, F0 = -d / 2, out = [], st = (r, t) => { r.t = t; out.push(r); };
+    st([L0, L0 + 2.9, F0 + 3.4, F0 + 6.6], 'fix'); st([L0, L0 + 2.6, F0 + 7.6, F0 + 12.4], 'fix');
+    st([w / 2 - 2.3, w / 2, F0 + 16.4, F0 + 18 + (S.gh || 4) / 0.62 + 0.2], 'fix');
+    if (S.lounge && w >= 90) { const x0 = w / 2 - 28, z0 = d / 2 - 12; st([x0 - 0.4, w / 2, z0 - 0.4, d / 2], 'fix'); st([x0, x0 + 2.5, z0 - 6 / 0.62 - 1.2, z0], 'fix'); }
+    st([L0, w / 2, F0, F0 + 2.5], 'door');
+    return out;
+  }
+  function bayRect(S, span, len) { const bw = Math.min(S.doorW, Math.max(20, span + 4)), bl = Math.max(16, len + 5.5); return [-bw / 2, bw / 2, -S.d / 2 + 0.5, -S.d / 2 + 0.5 + bl]; }
+  // Platz der Flugzeuge: Startbucht (groß genug für jedes eigene, das hineinpasst) und die Stellplätze
+  function planeRects() {
+    const S = home.g.userData.hangar.S, cd = !spec().airship && fitsMain(P.key) ? dimsFor(P.key) : null;
+    const b = bayRect(S, cd ? cd.span : 0, cd ? cd.len : 0); b[2] = -S.d / 2; b[3] = Math.min(b[3], S.d / 2 - 12.5); const out = [b];
+    for (const r of home.parkR || []) out.push(r); return out;
+  }
+  const zoneRects = (skip) => { const out = []; for (const id of ZONE_IDS) { if (id === skip) continue; const p = zoneRaw(id); if (p && !p.deck) { const r = rRot(zLocal(id), p.x, p.z, p.r); r.id = id; out.push(r); } } return out; };
+  const furnRects = (skip) => { const out = []; layOf().f.forEach((f, i) => { if (i === skip || (ed.hold && ed.hold.kind === 'furn' && ed.hold.idx === i)) return; const r = rRot(furnLocal(f[0]).r, f[1], f[2], f[3]); r.i = i; out.push(r); }); return out; };
+  function placeCtx(kind, id, skip) { return { obst: homeObst(), planes: planeRects(), zr: kind === 'zone' ? zoneRects(id) : [], zs: kind === 'zone' ? [] : (home.zsol || []), fr: furnRects(kind === 'furn' ? skip : -1) }; }
+  function placeTest(c, kind, id, x, z, r) {
+    const S = home.g.userData.hangar.S, w = S.w, d = S.d, R = rRot(kind === 'zone' ? zLocal(id) : furnLocal(id).r, x, z, r), m = kind === 'zone' ? -0.01 : 0.32;
+    if (R[0] < -w / 2 + m || R[1] > w / 2 - m || R[2] < -d / 2 + 2.5 || R[3] > d / 2 - m) return 'wall';
+    for (const o of c.obst) if (rHit(R, o, 0.05)) return o.t;
+    for (const o of c.planes) if (rHit(R, o, 0.1)) return 'plane';
+    for (const o of c.zr) if (rHit(R, o, 0.15)) return 'zone';
+    for (const o of c.zs) if (rHit(R, o, 0.05)) return 'zone';
+    for (const o of c.fr) if (rHit(R, o, kind === 'zone' ? 0.05 : 0.02)) return 'furn';
+    return '';
+  }
+  // freier Platz für einen Bereich: am liebsten mit der Rückwand an einer Hallenwand
+  function zoneAuto(id) {
+    const S = home.g.userData.hangar.S, w = S.w, d = S.d, Z = Hangars.ZONES[id], c = placeCtx('zone', id), df = zoneDef(id);
+    if (df && !placeTest(c, 'zone', id, df[0], df[1], df[2])) return df;
+    let best = null;
+    for (const r of [0, 1, 3]) { const hw = (r % 2 ? Z.d : Z.w) / 2, hd = (r % 2 ? Z.w : Z.d) / 2, xs = [], zs = [];
+      for (let x = -w / 2 + hw; x <= w / 2 - hw + 1e-6; x += 1) xs.push(x); xs.push(w / 2 - hw);
+      for (let z = d / 2 - hd; z >= -d / 2 + 2.5 + hd - 1e-6; z -= 1) zs.push(z);
+      for (const z of zs) for (const x of xs) { const back = r === 0 ? d / 2 - (z + hd) : r === 1 ? w / 2 - (x + hw) : (x - hw) + w / 2, sc = back * 3 + (d / 2 - z) * 0.05;
+        if (best && sc >= best.sc) continue; if (!placeTest(c, 'zone', id, x, z, r)) best = { sc, p: [x, z, r] }; } }
+    return best ? best.p : null;
+  }
+  // nach einem Umbau: was jetzt in festen Einbauten oder außerhalb steht, wird neu gestellt bzw. kommt ins Lager
+  function layFix() {
+    const L = layOf(); let moved = 0;
+    for (const id of ZONE_IDS) { const p = L.z[id]; if (!p || !zoneOwned(id) || (id === 'living' && onDeck())) continue; const c = placeCtx('zone', id); c.planes = []; c.fr = [];
+      if (placeTest(c, 'zone', id, p[0], p[1], p[2])) { L.z[id] = undefined; delete L.z[id]; zonePos(id); moved++; } }
+    return moved;
+  }
+  const HOME_TXT2 = {
+    gym: ['Twenty presses, slow. The bar is ice cold until the tenth. Somebody has chalked a tally on the wall beside yours.', 'You hit the bag until your knuckles are warm. The chain creaks long after you stop.', 'A few lifts, a long stretch. Outside the wind leans on the doors and gives up.'],
+    pool: ['You break. The balls scatter and one rolls all the way back to you. Nobody is there to take a shot.', 'A long, slow frame against yourself. You lose, narrowly.', 'The cue ball stops a finger from the pocket and stays there, as if it is listening.'],
+    darts: ['Treble twenty, single one, the wall. Two out of three.', 'Three darts, close together. When you go to pull them out there is a fourth one, dead centre.'],
+    arcade: ['The machine plays a little tune and asks for your initials. The high score is already three letters you do not recognise.', 'You fly a little green spaceship until it hits a little green rock. You feel the loss personally.'],
+    tv: ['Snow on every channel. On one of them, for a moment, the snow looks like a runway at night.', 'An old film. Somebody lands a biplane in a field and everyone cheers. You switch it off before it ends.'],
+    office: []
+  };
+  function homeLayBuild(dec) {
+    const g = home.g; if (!g) return; const hg = g.userData.hangar, S = hg.S, H = homeSave(), L = layOf();
+    for (const id of ZONE_IDS) zonePos(id);
+    if (home.layG) { home.layG.parent && home.layG.parent.remove(home.layG); home.layG.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }
+    const G = home.layG = new THREE.Group(); home.decorG.add(G);
+    g.userData.solids = g.userData.solids.filter((r) => !r.lay); home.zspots = []; home.zsol = []; home.layV = (home.layV || 0) + 1;
+    const put = (b, px, py, pz, r, zone, id) => {
+      b.group.position.set(px, py, pz); b.group.rotation.y = r * Math.PI / 2; G.add(b.group);
+      const sol = b.solids.slice(); if (!zone && !sol.length && !furnLocal(id).rug) { const q = furnLocal(id).r; sol.push([q[0] + 0.05, q[1] - 0.05, q[2] + 0.05, q[3] - 0.05]); }
+      for (const s2 of sol) { const q = rRot(s2, px, pz, r); if (zone) home.zsol.push(q.slice()); const W = [q[0] + hg.x, q[1] + hg.x, q[2] + hg.z, q[3] + hg.z]; W.lay = 1;
+        if (py > 0.05) { W.yb = py + (s2.yb !== undefined ? s2.yb : 0); W.yt = py + (s2.yt !== undefined ? s2.yt : 2.6); } else if (s2.yb !== undefined) { W.yb = s2.yb; W.yt = s2.yt; } g.userData.solids.push(W); }
+      for (const sp of b.spots) { const [x, z] = qxf(px, pz, r, sp.x, sp.z), o = Object.assign({}, sp, { x: x + hg.x, z: z + hg.z, sy: py });
+        if (sp.seat) { const a = qxf(px, pz, r, sp.seat[0], sp.seat[1]), l = qxf(px, pz, r, sp.look[0], sp.look[1]); o.seat = [a[0] + hg.x, a[1] + hg.z]; o.look = [l[0] + hg.x, l[1] + hg.z]; } home.zspots.push(o); } };
+    for (const id of ZONE_IDS) { const p = zonePos(id); if (p) put(Hangars.zoneItem(id, S, { walls: !p.deck }), p.x, p.y, p.z, p.r, true, id); }
+    if (L.fresh) { delete L.fresh; const used = {}; const c = placeCtx('furn', null, -1);
+      for (const fs of Hangars.floorSlots(S)) { const i = +fs.key.slice(1), id = H.decor['f' + i] || Hangars.FLOOR_DEF[i]; if (!id || id === 'none' || !FURN_BY[id] || (used[id] || 0) >= (H.inv[id] || 0)) continue;
+        const r = ((Math.round(fs.ry / (Math.PI / 2)) % 4) + 4) % 4; if (!placeTest(c, 'furn', id, fs.x, fs.z, r)) { L.f.push([id, fs.x, fs.z, r]); used[id] = (used[id] || 0) + 1; c.fr = furnRects(-1); } } }
+    L.f.forEach((f, i) => { if (ed.hold && ed.hold.kind === 'furn' && ed.hold.idx === i) return; put(Hangars.furnItem(f[0]), f[1], 0, f[2], f[3], false, f[0]); });
+    if (dec !== false) for (const k in Hangars.DECOR) if (HOME_POS[k] && !HOME_POS[k][3]) homeDecor(k);
+    home.dispSig = '';
+  }
+  const homeSpot = (id) => (home.zspots || []).find((q) => q.id === id);
   /* ----- Ausstellung: alle anderen eigenen Flugzeuge stehen in den Ausstellungshallen ----- */
   const dimsCache = {};
   function dimsOf(key, mdl) {
@@ -3354,25 +3477,31 @@
     const sz = b.getSize(new THREE.Vector3()); return (dimsCache[key] = { span: sz.x, len: sz.z, h: b.max.y - b.min.y, cz: (b.min.z + b.max.z) / 2 });
   }
   // Haupthalle als privater Hangar: vorn Stellplatz 1 (Startbucht, Nase zum Tor), dahinter weitere Stellplätze, so viele hineinpassen
+  // freie Rechtecke: Hindernis herausschneiden (alle größten freien Rechtecke bleiben erhalten)
+  function freeSub(list, o, min) {
+    const out = [];
+    for (const f of list) { if (o[0] >= f[1] || o[1] <= f[0] || o[2] >= f[3] || o[3] <= f[2]) { out.push(f); continue; }
+      if (o[0] > f[0]) out.push([f[0], o[0], f[2], f[3]]); if (o[1] < f[1]) out.push([o[1], f[1], f[2], f[3]]);
+      if (o[2] > f[2]) out.push([f[0], f[1], f[2], o[2]]); if (o[3] < f[3]) out.push([f[0], f[1], o[3], f[3]]); }
+    const ok = out.filter((q) => q[1] - q[0] >= min && q[3] - q[2] >= min);
+    return ok.filter((a, i) => !ok.some((b, j) => j !== i && b[0] <= a[0] && b[1] >= a[1] && b[2] <= a[2] && b[3] >= a[3] && (j < i || b[0] !== a[0] || b[1] !== a[1] || b[2] !== a[2] || b[3] !== a[3])));
+  }
+  // Haupthalle als privater Hangar: vorn Stellplatz 1 (Startbucht, Nase zum Tor), dahinter weitere Stellplätze um Bereiche und Möbel herum; wer einmal steht, bleibt stehen
   function parkLayout() {
-    const g = home.g, hg = g.userData.hangar, S = hg.S, H = homeSave(), w = S.w, d = S.d, L0 = -w / 2, BK = d / 2 - 0.6; H.park = H.park || [];
-    const cd = !spec().airship && fitsMain(P.key) ? dimsFor(P.key) : null, bayL = Math.max(16, (cd ? cd.len : 12) + 5.5), bayW = Math.min(S.doorW, Math.max(20, (cd ? cd.span : 16) + 4));
-    const bay = [-bayW / 2, bayW / 2, -d / 2 + 0.5, -d / 2 + 0.5 + bayL], zf = bay[3] + 1.5, big = w >= 50, xl = L0 + (big ? 7 : 2), xr = w / 2 - (big ? 7 : 2);
-    const fr = [];
-    if (big) { const livD = S.LA && S.LA.y ? 0 : 19, livW = 25, xrB = S.lounge ? w / 2 - 30 : xr;
-      if (BK - livD - zf > 6) fr.push([xl, xr, zf, BK - livD - 1]);
-      if (livD) fr.push([L0 + livW + 1, xrB, Math.max(zf, BK - livD - 1), BK - 5]);
-      // neben der Startbucht (die Gasse zum Tor bleibt frei)
-      if (bay[0] - 1.5 - xl > 8) fr.push([xl, bay[0] - 1.5, -d / 2 + 1.5, zf]);
-      if (xr - bay[1] - 1.5 > 8) fr.push([bay[1] + 1.5, xr, -d / 2 + 1.5, zf]); }
+    const g = home.g, hg = g.userData.hangar, S = hg.S, H = homeSave(), w = S.w, d = S.d, L0 = -w / 2, BK = d / 2 - 0.6; H.park = H.park || []; const L = layOf();
+    const cd = !spec().airship && fitsMain(P.key) ? dimsFor(P.key) : null, bay = bayRect(S, cd ? cd.span : 16, cd ? cd.len : 12);
+    const ins = w >= 50 ? 5 : 2; let fr = [[L0 + ins, w / 2 - ins, -d / 2 + 1.5, BK]];
+    const obs = [[bay[0] - 1.5, bay[1] + 1.5, -d / 2, bay[3] + 1.5]].concat(homeObst().filter((q) => q.t !== 'door'), zoneRects(null), furnRects(-1));
+    for (const o of obs) fr = freeSub(fr, [o[0] - 0.4, o[1] + 0.4, o[2] - 0.4, o[3] + 0.4], 6);
     const slots = [], left = [], order = H.park.filter((k) => k !== P.key && save.owned[k] && PLANES[k] && fitsMain(k)).sort((a, b) => { const A = dimsFor(a), B = dimsFor(b); return B.span * B.len - A.span * A.len; });
-    for (const k of order) { const D = dimsFor(k), fw = D.span + 2.4, fd = D.len + 3.2;
-      let best = null; for (const r of fr) { const rw = r[1] - r[0], rd = r[3] - r[2]; if (fw > rw || fd > rd) continue; const waste = rw * rd - fw * fd; if (!best || waste < best.waste) best = { r, waste }; }
-      if (!best) { left.push(k); continue; } const r = best.r; fr.splice(fr.indexOf(r), 1);
-      const cx = (r[0] + r[1]) / 2 > 0 ? r[1] - fw : r[0];   // von den Wänden her füllen, die Mitte bleibt frei
-      if (cx === r[0]) { if (r[1] - (r[0] + fw) > 6) fr.push([r[0] + fw, r[1], r[2], r[2] + fd]); } else if (r[1] - fw - r[0] > 6) fr.push([r[0], r[1] - fw, r[2], r[2] + fd]);
-      if (r[3] - (r[2] + fd) > 6) fr.push([r[0], r[1], r[2] + fd, r[3]]);
-      slots.push({ k, D, n: 0, r: [cx, cx + fw, r[2], r[2] + fd], x: cx + fw / 2, z: r[2] + 1.6 + D.len / 2 }); }
+    const inside = (r) => fr.some((f) => f[0] <= r[0] + 1e-6 && f[1] >= r[1] - 1e-6 && f[2] <= r[2] + 1e-6 && f[3] >= r[3] - 1e-6);
+    const place = (k, D, r) => { slots.push({ k, D, n: 0, r, x: (r[0] + r[1]) / 2, z: r[2] + 1.6 + D.len / 2 }); fr = freeSub(fr, r, 4); L.pk[k] = [r[0], r[2]]; };
+    const rest = [];
+    for (const k of order) { const D = dimsFor(k), fw = D.span + 2.4, fd = D.len + 3.2, p = L.pk[k]; if (p) { const r = [p[0], p[0] + fw, p[1], p[1] + fd]; if (inside(r)) { place(k, D, r); continue; } } rest.push(k); }
+    for (const k of rest) { const D = dimsFor(k), fw = D.span + 2.4, fd = D.len + 3.2; let best = null;
+      for (const f of fr) { const rw = f[1] - f[0], rd = f[3] - f[2]; if (fw > rw || fd > rd) continue; const sc = Math.min(rw - fw, rd - fd) + (f[2] + d / 2) * 0.01; if (!best || sc < best.sc) best = { f, sc }; }
+      if (!best) { left.push(k); continue; } const f = best.f, x0 = (f[0] + f[1]) / 2 > 0 ? f[1] - fw : f[0]; place(k, D, [x0, x0 + fw, f[2], f[2] + fd]); }
+    for (const k in L.pk) if (!slots.find((q) => q.k === k)) delete L.pk[k];
     slots.sort((a, b) => (a.r[2] - b.r[2]) || (a.r[0] - b.r[0])).forEach((q, i) => { q.n = i + 2; });   // nummeriert von vorn nach hinten
     return { bay, slots, left, free: fr };
   }
@@ -3380,7 +3509,12 @@
     const g = home.g, ap = home.ap; if (!g) return;
     const H = homeSave(); H.park = H.park || [];
     const halls = g.userData.halls.filter((h) => h.S.display), all = Object.keys(save.owned).filter((k) => save.owned[k] && PLANES[k] && k !== P.key).sort();
-    const sig = all.map((k) => k + ((save.tune && save.tune[k] && save.tune[k].paint) || '')).join(',') + '|' + halls.map((h) => h.key).join(',') + '|' + (spec().airship ? 1 : 0) + '|' + P.key + '|' + H.park.join(',') + '|' + g.userData.hangar.S.w; if (sig === home.dispSig) return; home.dispSig = sig;
+    const sig = all.map((k) => k + ((save.tune && save.tune[k] && save.tune[k].paint) || '')).join(',') + '|' + halls.map((h) => h.key).join(',') + '|' + (spec().airship ? 1 : 0) + '|' + P.key + '|' + H.park.join(',') + '|' + g.userData.hangar.S.w + '|' + (home.layV || 0); if (sig === home.dispSig) return; home.dispSig = sig;
+    { const S0 = g.userData.hangar.S, cd = !spec().airship && fitsMain(P.key) ? dimsFor(P.key) : null, b0 = bayRect(S0, cd ? cd.span : 0, cd ? cd.len : 0); b0[3] = Math.min(b0[3], S0.d / 2 - 12.5);
+      const L = layOf(); let n = 0; for (let i = L.f.length - 1; i >= 0; i--) { const f = L.f[i]; if (ed.hold && ed.hold.kind === 'furn' && ed.hold.idx === i) continue; if (rHit(rRot(furnLocal(f[0]).r, f[1], f[2], f[3]), b0, 0)) { L.f.splice(i, 1); n++; } }
+      let zm = 0; for (const id of ZONE_IDS) { const p = L.z[id]; if (!p || (id === 'living' && onDeck())) continue; if (rHit(rRot(zLocal(id), p[0], p[1], p[2]), b0, 0)) { delete L.z[id]; zm++; } }
+      if (zm) { homeLayBuild(); home.dispSig = sig + 'x'; say('An area stood where the aircraft goes. The crew moved it overnight; check the hangar editor.', 'HANGAR', 4); persist(); }
+      if (n) { homeLayBuild(); home.dispSig = sig + 'x'; say(n + (n > 1 ? ' pieces' : ' piece') + ' of furniture stood where the aircraft goes. The crew carried ' + (n > 1 ? 'them' : 'it') + ' back to the store.', 'HANGAR', 4); persist(); } }
     const pl = home.park = parkLayout(), parked = new Set(pl.slots.map((q) => q.k)), keys = all.filter((k) => !parked.has(k));
     for (const o of home.dispG) { o.parent && o.parent.remove(o); o.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); } home.dispG = [];
     g.userData.solids = g.userData.solids.filter((r) => !r.ex); home.dspots = []; home.dispLeft = []; home.dpos = {};
@@ -3500,7 +3634,7 @@
     const H = homeSave(); let price, what;
     if (key === 'main') { if (H.mainMax >= 2) return; price = HOME_UP.main[H.mainMax + 1]; what = 'The main hangar grows to ' + ['', 'medium', 'large'][H.mainMax + 1] + '.'; }
     else if (key === 'lounge') { if (H.lounge) return; if (H.main !== 2) { say('The lounge needs the large main hangar.', 'HOME', 3); Snd.knock(); return; } price = HOME_UP.lounge; what = 'A deck goes up along the back wall, six metres over the floor.'; }
-    else if (key === 'tuning') { if (H.tuning) return; price = HOME_UP.tuning; what = 'A pegboard, spray guns, an old terminal: the tuning shop is open, by the front left wall.'; }
+    else if (key === 'tuning') { if (H.tuning) return; price = HOME_UP.tuning; what = 'A pegboard, spray guns, an old terminal: the tuning shop is open where there was room. Move it with the hangar editor.'; }
     else { if (H.halls[key]) return; price = HOME_UP[key]; what = HALL_NAME[key] + ' built.'; }
     if (save.coins < price) { say('Not enough coins (' + price + ').', 'SYSTEM', 2.5); Snd.knock(); return; }
     save.coins -= price; updateCoins(); Snd.coin();
@@ -3527,35 +3661,57 @@
     if ((rwT -= dt) > 0) return; rwT = 1.5;
     for (const r of REWARDS) if (!save.rw[r.id] && r.n() >= r.goal) {
       save.rw[r.id] = 1; persist(); plan.dirty = true; const it = rewardItem(r.id); Snd.coin(); Snd.bell && Snd.bell(1);
-      say('REWARD · ' + r.name + '. ' + (it ? 'New for the hangar: ' + it[1][1] + '. It is waiting in the hangar planner at Lantern Field.' : ''), 'REWARD', 7); break;
+      say('REWARD · ' + r.name + '. ' + (it ? 'New for the hangar: ' + it[1][1] + '. Find it in the shop on the hangar pad at Lantern Field.' : ''), 'REWARD', 7); break;
     }
   }
   /* ----- Tafeln: Flugzeuge, Schlüsselkasten, Tuning, Lageplan ----- */
   const ui = { open: false, el: null, o: null, row: 0, cam: null, tg: new THREE.Vector3(), cv: new THREE.Vector3() };
   const UI_SKIN = {
-    board: 'position:fixed;top:9vh;width:min(660px,48vw);z-index:30;pointer-events:none;background:linear-gradient(#24302a,#1c2621);border:12px solid #5a3e26;border-radius:5px;box-shadow:0 2vh 5vh rgba(0,0,0,.6),inset 0 0 40px rgba(0,0,0,.4);font:15px Courier New,monospace;color:#e8e4d4;padding:16px 20px 14px',
-    pad: 'position:fixed;top:6vh;width:min(700px,50vw);z-index:30;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 30% 20%,#13302c,#081614 75%);border:16px solid #17191c;outline:2px solid #3a3e44;border-radius:26px;box-shadow:0 3vh 6vh rgba(0,0,0,.7),inset 0 0 50px rgba(60,255,200,.08),inset 0 0 0 1px rgba(120,255,220,.15);font:15px Courier New,monospace;color:#c8f2e2;padding:14px 20px 12px;text-shadow:0 0 6px rgba(90,255,200,.25)' };
-  function uiBuild() { const d = document.createElement('div'); d.style.display = 'none'; document.body.appendChild(d); ui.el = d; }
-  function uiOpen(o) { if (!ui.el) uiBuild(); ui.o = o; ui.open = true; ui.row = 0; ui.cam = null; ui.el.style.cssText = UI_SKIN[o.skin || 'board']; ui.el.style.display = 'block'; ui.el.style.left = o.left ? '3.5vw' : ''; ui.el.style.right = o.left ? '' : '3.5vw'; foot.near = null; Snd.click(); uiDraw(); }
-  function uiClose() { ui.open = false; ui.cam = null; if (ui.el) ui.el.style.display = 'none'; const o = ui.o; ui.o = null; if (o && o.close) o.close(); Snd.click(); }
+    board: 'position:fixed;top:9vh;width:min(660px,48vw);z-index:30;pointer-events:auto;cursor:default;background:linear-gradient(#24302a,#1c2621);border:12px solid #5a3e26;border-radius:5px;box-shadow:0 2vh 5vh rgba(0,0,0,.6),inset 0 0 40px rgba(0,0,0,.4);font:15px Courier New,monospace;color:#e8e4d4;padding:16px 20px 14px',
+    pad: 'position:fixed;top:6vh;width:min(700px,50vw);z-index:30;pointer-events:auto;cursor:default;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 30% 20%,#13302c,#081614 75%);border:16px solid #17191c;outline:2px solid #3a3e44;border-radius:26px;box-shadow:0 3vh 6vh rgba(0,0,0,.7),inset 0 0 50px rgba(60,255,200,.08),inset 0 0 0 1px rgba(120,255,220,.15);font:15px Courier New,monospace;color:#c8f2e2;padding:14px 20px 12px;text-shadow:0 0 6px rgba(90,255,200,.25)' };
+  function uiBuild() { const d = document.createElement('div'); d.style.display = 'none'; document.body.appendChild(d); ui.el = d;
+    // Maus: Zeilen anklicken, ◀ ▶ für die Seitenwahl, Reiter, Schließen, Rad zum Blättern
+    d.addEventListener('mousedown', (e) => { e.stopPropagation(); const o = ui.o; if (!o || e.button !== 0) return; const t = e.target.closest('[data-t],[data-x],[data-s],[data-i]'); if (!t) return; e.preventDefault();
+      if (t.dataset.x !== undefined) { uiClose(); return; }
+      if (t.dataset.t !== undefined) { uiTab(+t.dataset.t); return; }
+      const row = t.closest('[data-i]'); if (!row) return; ui.row = +row.dataset.i; const r = o.rows()[ui.row]; if (!r || r.hdr) return;
+      if (t.dataset.s !== undefined) { if (r.side) r.side(+t.dataset.s); } else if (r.act) r.act(); else if (r.side) r.side(1);
+      if (ui.open && ui.o === o) uiDraw(); });
+    d.addEventListener('mousemove', (e) => { const row = e.target.closest('[data-i]'); if (row && ui.o && +row.dataset.i !== ui.row) { ui.row = +row.dataset.i; uiDraw(); } });
+    d.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); if (ui.o) uiKey(e.deltaY > 0 ? 'ArrowDown' : 'ArrowUp'); }, { passive: false });
+    d.addEventListener('contextmenu', (e) => e.preventDefault()); }
+  function uiOpen(o) { if (!ui.el) uiBuild(); ui.o = o; ui.open = true; ui.row = 0; ui.cam = null; ui.el.style.cssText = UI_SKIN[o.skin || 'board']; if (o.narrow) ui.el.style.width = 'min(470px,32vw)'; ui.el.style.display = 'block'; ui.el.style.left = o.left ? '3.5vw' : ''; ui.el.style.right = o.left ? '' : '3.5vw'; foot.near = null; unlockPtr(); Snd.click(); uiDraw(); }
+  // keep: die Maus bleibt frei (gleich öffnet die nächste Tafel)
+  function uiClose(keep) { ui.open = false; ui.cam = null; if (ui.el) ui.el.style.display = 'none'; const o = ui.o; ui.o = null; if (o && o.close) o.close(); Snd.click();
+    if (keep !== true && mode === 'flying' && foot.on && !paused && !document.pointerLockElement) { lookBlock = performance.now() + 300; lockPtr(); } }
+  function uiTab(i) { const o = ui.o; if (!o || !o.tabs) return; o.tab = (i + o.tabs.length) % o.tabs.length; ui.row = 0; ui.cam = null; if (o.onTab) o.onTab(o.tab); Snd.click(); uiDraw(); }
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   function uiDraw() {
-    const o = ui.o; if (!o) return; const rows = o.rows(); ui.row = Math.max(0, Math.min(ui.row, rows.length - 1));
-    const per = o.per || 9, top = Math.max(0, Math.min(rows.length - per, ui.row - Math.floor(per / 2))), pad = o.skin === 'pad', AC = pad ? '#6af0c0' : '#f1d36a', AB = pad ? 'rgba(106,240,192,.14)' : 'rgba(241,211,106,.13)';
+    const o = ui.o; if (!o) return; const rows = o.rows(), n = rows.length; ui.row = Math.max(0, Math.min(ui.row, n - 1));
+    if (n && rows[ui.row].hdr) { let k = ui.row; while (k < n - 1 && rows[k].hdr) k++; if (rows[k].hdr) { k = ui.row; while (k > 0 && rows[k].hdr) k--; } ui.row = k; }
+    const per = o.per || 9, top = Math.max(0, Math.min(n - per, ui.row - Math.floor(per / 2))), pad = o.skin === 'pad', AC = pad ? '#6af0c0' : '#f1d36a', AB = pad ? 'rgba(106,240,192,.14)' : 'rgba(241,211,106,.13)';
     let h = pad ? '<div style="display:flex;justify-content:space-between;font-size:11px;opacity:.55;margin-bottom:6px;letter-spacing:.1em"><span>LANTERN FIELD · HANGAR CONTROL</span><span>' + (() => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); })() + ' · ▮▮▮▯ · ◔ 87%</span></div>' : '';
-    h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font:bold 21px Courier New,monospace;letter-spacing:.14em;color:' + (pad ? '#e8fff6' : '#f4ecd0') + ';white-space:nowrap">' + esc(o.title) + '</span><span style="color:' + (pad ? '#ffd27a' : '#f1d36a') + ';white-space:nowrap">● ' + save.coins + '</span></div>';
-    h += '<div style="opacity:.62;margin:3px 0 10px;font-size:13px">' + (o.sub ? o.sub() : '') + '</div>';
-    if (o.draw) h += '<canvas id="uimap" width="640" height="' + (o.drawH || 190) + '" style="width:100%;display:block;margin:0 0 8px;border:1px solid rgba(106,240,192,.3);border-radius:6px;background:rgba(0,20,16,.55)"></canvas>';
+    h += '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span style="font:bold 21px Courier New,monospace;letter-spacing:.14em;color:' + (pad ? '#e8fff6' : '#f4ecd0') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(o.title) + '</span><span style="white-space:nowrap"><span style="color:' + (pad ? '#ffd27a' : '#f1d36a') + '">● ' + save.coins + '</span><span data-x title="close (Q)" style="cursor:pointer;margin-left:14px;padding:0 6px;border:1px solid rgba(255,255,255,.25);border-radius:5px;opacity:.8">✕</span></span></div>';
+    if (o.tabs) h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 2px">' + o.tabs.map((t, i) => '<span data-t="' + i + '" style="cursor:pointer;padding:3px 10px;border-radius:6px;font-size:12.5px;letter-spacing:.1em;' + (i === o.tab ? 'background:' + AC + ';color:#081614;font-weight:bold' : 'border:1px solid rgba(255,255,255,.2)') + '">' + (i + 1) + ' ' + esc(t) + '</span>').join('') + '</div>';
+    h += '<div style="opacity:.62;margin:5px 0 8px;font-size:13px">' + (o.sub ? o.sub() : '') + '</div>';
+    if (o.draw && (!o.drawIf || o.drawIf())) h += '<canvas id="uimap" width="640" height="' + (o.drawH || 190) + '" style="width:100%;display:block;margin:0 0 8px;border:1px solid rgba(106,240,192,.3);border-radius:6px;background:rgba(0,20,16,.55)"></canvas>';
     if (top > 0) h += '<div style="opacity:.4;text-align:center;font-size:12px">▲</div>';
     rows.slice(top, top + per).forEach((r, j) => { const i = top + j, sel = i === ui.row;
-      h += '<div style="padding:5px 8px;margin:2px 0;border-left:3px solid ' + (sel ? AC : 'transparent') + ';' + (sel ? 'background:' + AB + (pad ? ';border-radius:0 6px 6px 0' : '') : '') + '"><div style="display:flex;justify-content:space-between;gap:12px"><span style="white-space:nowrap;' + (sel ? 'font-weight:bold;color:' + (pad ? '#ffffff' : '#fff6d0') : '') + (r.dim ? ';opacity:.5' : '') + '">' + (r.side && sel ? '◀ ' : '') + esc(r.label) + (r.side && sel ? ' ▶' : '') + '</span><span style="white-space:nowrap;font-size:13px;color:' + (r.rc || '#b8d8a0') + '">' + esc(r.right || '') + '</span></div>' + (r.sub && (sel || o.subs) ? '<div style="opacity:.6;font-size:12.5px;margin-top:2px">' + esc(r.sub) + '</div>' : '') + '</div>'; });
-    if (top + per < rows.length) h += '<div style="opacity:.4;text-align:center;font-size:12px">▼</div>';
-    h += '<div style="opacity:.5;margin-top:10px;font-size:12.5px">' + (o.help || 'W/S choose · E select · Q close') + '</div>'; ui.el.innerHTML = h;
-    if (o.draw) { const cv = ui.el.querySelector('#uimap'); if (cv) o.draw(cv.getContext('2d'), cv.width, cv.height, rows[ui.row]); } }
-  function uiKey(code) { const o = ui.o, rows = o.rows(), n = rows.length, r = rows[ui.row];
+      if (r.hdr) { h += '<div style="margin:10px 0 3px;padding:0 2px 2px;font-size:11.5px;letter-spacing:.16em;color:' + AC + ';opacity:.8;border-bottom:1px solid ' + AB + '">' + esc(r.label) + '</div>'; return; }
+      const arr = (d) => '<span data-s="' + d + '" style="cursor:pointer;padding:0 7px;color:' + AC + '">' + (d < 0 ? '◀' : '▶') + '</span>';
+      h += '<div data-i="' + i + '" style="cursor:pointer;padding:5px 8px;margin:2px 0;border-left:3px solid ' + (sel ? AC : 'transparent') + ';' + (sel ? 'background:' + AB + (pad ? ';border-radius:0 6px 6px 0' : '') : '') + '"><div style="display:flex;justify-content:space-between;gap:12px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' + (sel ? 'font-weight:bold;color:' + (pad ? '#ffffff' : '#fff6d0') : '') + (r.dim ? ';opacity:.5' : '') + '">' + esc(r.label) + '</span><span style="white-space:nowrap;font-size:13px;color:' + (r.rc || '#b8d8a0') + '">' + (r.side ? arr(-1) : '') + esc(r.right || '') + (r.side ? arr(1) : '') + '</span></div>' + (r.sub && (sel || o.subs) ? '<div style="opacity:.6;font-size:12.5px;margin-top:2px">' + esc(r.sub) + '</div>' : '') + '</div>'; });
+    if (top + per < n) h += '<div style="opacity:.4;text-align:center;font-size:12px">▼</div>';
+    if (o.extra) h += o.extra();
+    h += '<div style="opacity:.5;margin-top:10px;font-size:12.5px">' + (o.help || 'W/S choose · E select · Q close') + ' · mouse: click, wheel</div>'; ui.el.innerHTML = h;
+    if (o.draw && (!o.drawIf || o.drawIf())) { const cv = ui.el.querySelector('#uimap'); if (cv) o.draw(cv.getContext('2d'), cv.width, cv.height, rows[ui.row]); } }
+  function uiKey(code) { const o = ui.o; if (o.key && o.key(code)) { if (ui.open && ui.o === o) uiDraw(); return; }
+    const rows = o.rows(), n = rows.length, r = rows[ui.row];
+    if (o.tabs && code === 'Tab') { uiTab(o.tab + 1); return; }
+    const dg = o.tabs && /^Digit([1-9])$/.exec(code); if (dg && +dg[1] <= o.tabs.length) { uiTab(+dg[1] - 1); return; }
     if (code === 'Escape' || code === 'KeyQ' || code === 'KeyO' || code === 'Tab') { uiClose(); return; }
-    if (code === 'KeyW' || code === 'ArrowUp') { ui.row = (ui.row + n - 1) % n; Snd.click(); }
-    else if (code === 'KeyS' || code === 'ArrowDown') { ui.row = (ui.row + 1) % n; Snd.click(); }
+    const mv = (st) => { if (!n) return; let k = ui.row; for (let i = 0; i < n; i++) { k = (k + st + n) % n; if (!rows[k].hdr) break; } ui.row = k; Snd.click(); };
+    if (code === 'KeyW' || code === 'ArrowUp') mv(-1);
+    else if (code === 'KeyS' || code === 'ArrowDown') mv(1);
     else if ((code === 'KeyA' || code === 'ArrowLeft' || code === 'KeyD' || code === 'ArrowRight') && r && r.side) r.side(code === 'KeyA' || code === 'ArrowLeft' ? -1 : 1);
     else if ((code === 'KeyE' || code === 'Enter' || code === 'Space' || code === 'KeyR') && r && r.act) r.act();
     if (ui.open && ui.o === o) uiDraw(); }
@@ -3567,15 +3723,16 @@
   // Hangar-Pad in der Haupthalle: alle Flugzeuge, Stellplätze, heranholen
   function fitsMain(k) { const D = dimsFor(k), m = home.g && home.g.userData.hangar; return !!(D && m && !PLANES[k].airship && D.span < m.S.doorW - 0.4 && D.h < m.doorH - 0.3 && D.len + 3.6 < m.S.d); }
   function dimsFor(k) { if (dimsCache[k]) return dimsCache[k]; if (!BUILD[k]) return null; const m = BUILD[k](); const D = dimsOf(k, m); m.group.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); return D; }
-  function openFleet() {
+  function openFleet(tab) {
     const ap = homeAp(), A = apCtx(ap), H = homeSave(); H.park = H.park || [];
     const where = (k) => { const pl = home.park || { slots: [] }, sl = pl.slots.find((q) => q.k === k);
       if (k === P.key) { const hg = inHangar(A, P.pos.x, P.pos.z, 1); return hg ? (hg.key === 'main' ? ['BAY 1', '#ffd27a'] : ['in the ' + HALL_NAME[hg.key].toLowerCase(), '#ffd27a']) : [P.onGround ? 'on the field' : 'flying', '#ffd27a']; }
       if (sl) return ['BAY ' + sl.n, '#6af0c0']; if (H.park.includes(k)) return ['no room · collection', '#e8a070'];
       if (home.dpos[k]) return ['collection', '#9ac8b8']; return ['back store', '#7a9a90']; };
-    uiOpen({ skin: 'pad', title: 'AIRCRAFT', left: false, per: 7, drawH: 200, help: 'W/S choose · E bring her to bay 1 · A/D park in the hangar / send to the collection · Q close',
-      sub: () => { const pl = home.park; return pl ? 'Main hangar: ' + (pl.slots.length + 1) + ' aircraft parked · bay 1 is the launch bay, nose to the door.' : ''; },
-      rows: () => { const out = [], own = Object.keys(PLANES).filter((k) => save.owned[k]);
+    const o = { skin: 'pad', title: 'HANGAR PAD', tabs: ['AIRCRAFT', 'SHOP', 'EDITOR', 'REWARDS'], tab: tab || 0, left: false, per: 8, drawH: 200, drawIf: () => o.tab === 0,
+      look: (i) => { const r = o.rows()[i]; return r && r.look ? r.look() : null; }, tick: padTick, close: () => homeRevert(), get help() { return PAD_HELP[o.tab]; },
+      sub: () => { if (o.tab) return PAD_SUB[o.tab]; const pl = home.park; return pl ? 'Main hangar: ' + (pl.slots.length + 1) + ' aircraft parked · bay 1 is the launch bay, nose to the door.' : ''; },
+      rows: () => { if (o.tab === 1) return shopRows(); if (o.tab === 2) return edPadRows(); if (o.tab === 3) return rewardRows(); const out = [], own = Object.keys(PLANES).filter((k) => save.owned[k]);
         for (const k of own) { const cur = k === P.key, fit = fitsMain(k), [w, c] = where(k), inP = H.park.includes(k);
           out.push({ k, label: PLANES[k].name, right: w, rc: c,
             sub: cur ? 'The one you are flying.' : !fit ? (PLANES[k].airship ? 'Lives in the airship shed. E: she is walked out to the runway, and you go aboard.' : 'Too big for the main hangar as it is. E: she waits on the runway, you go aboard.') : inP ? 'Parked in the hangar. E: tow her to bay 1 · A/D: back to the collection.' : 'E: tow her to bay 1 · A/D: park her in the hangar.',
@@ -3593,7 +3750,8 @@
           x.fillStyle = hi ? '#ffd27a' : '#c8f2e2'; x.font = 'bold 15px Courier New'; x.fillText(String(n), q[0] + q[2] / 2, q[1] + q[3] / 2 + 1); if (k && PLANES[k] && q[2] > 44 && q[3] > 30) { const nm = PLANES[k].name.split(' ')[0].toUpperCase(); x.font = (q[2] > 64 ? 10 : 8) + 'px Courier New'; x.fillText(q[2] > 64 ? nm : nm.slice(0, 6), q[0] + q[2] / 2, q[1] + q[3] / 2 + 13); } };
         if (pl.bay) box(pl.bay, 1, inHangar(A, P.pos.x, P.pos.z, 1) === A.hg ? P.key : null, inHangar(A, P.pos.x, P.pos.z, 1) === A.hg);
         for (const q of pl.slots) box(q.r, q.n, q.k, true);
-        for (const q of pl.free || []) { const r = R(q); x.strokeStyle = 'rgba(106,240,192,.18)'; x.setLineDash([2, 4]); x.strokeRect(...r); x.setLineDash([]); } } });
+        for (const q of pl.free || []) { const r = R(q); x.strokeStyle = 'rgba(106,240,192,.18)'; x.setLineDash([2, 4]); x.strokeRect(...r); x.setLineDash([]); } } };
+    uiOpen(o);
   }
   // Schlüsselkasten: Fahrzeuge kaufen, wählen, verbessern
   function openGarage() {
@@ -3670,6 +3828,176 @@
   }
   // nach einem Umbau: steht das Flugzeug jetzt in einer Wand, kommt es auf die Bahn
   function homeFixPlane() { const ap = homeAp(), A = apCtx(ap); if (!A || mode !== 'flying' || !P.onGround) return; const D = planeDims(); if (hangarBad(A, P.pos.x, P.pos.z, D) && !['closed', 'display'].includes(hangarBad(A, P.pos.x, P.pos.z, D))) { placeAtAirport(ap); hcPrev.copy(P.pos); say('The ' + spec().name + ' did not fit the new hangar. The crew has her waiting on the runway.', 'HOME', 4); } }
+
+  /* ----- Pad: Laden, Editor, Belohnungen ----- */
+  const PAD_SUB = ['', 'Bought here, delivered overnight. Areas and furniture go into the store; place them with the hangar editor.', 'Arrange the main hangar from above: areas and furniture.', 'What the field remembers. Rewards unlock fittings in the shop.'];
+  const PAD_HELP = ['W/S choose · E bring her to bay 1 · A/D park in the hangar / send to the collection · Tab next page · Q close', 'W/S choose · E buy or use · Tab next page · Q close', 'E open the editor · Tab next page · Q close', 'W/S scroll · Tab next page · Q close'];
+  const capF = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  function padTick() { const o = ui.o, r = o.rows()[ui.row], pv = r && r.prev;
+    if (pv) { if (!home.prev || home.prev.slot !== pv[0] || home.prev.id !== pv[1]) { homeRevert(); if (decorOf(pv[0])[0] !== pv[1]) { home.prev = { slot: pv[0], id: pv[1] }; homeDecor(pv[0], pv[1]); } } }
+    else if (home.prev) homeRevert(); }
+  // Blick auf ein Stück der Einrichtung: von vorn in den Wohnbereich hinein
+  function fitLook(slot) {
+    const g = home.g; if (!g) return null; const hg = g.userData.hangar, S = hg.S, ap = home.ap, Lz = zonePos('living'), p = HOME_LOOK[slot]; let t, dir;
+    if (!p || !Lz || slot === 'lights' || slot === 'flag') { t = [hg.x, hg.z + S.d * 0.15, Math.min(S.hW * 0.55, 9), Math.min(18, S.w * 0.45)]; dir = [0, -1]; }
+    else { const [x, z] = livXf(p[0], p[1]); t = [hg.x + x, hg.z + z, p[2] + Lz.y, p[3]]; dir = qxf(0, 0, Lz.r, 0.35, -1); }
+    const dl = Math.hypot(dir[0], dir[1]) || 1, [wx, wz] = apW(ap, t[0], t[1]), [cx, cz] = apW(ap, t[0] + dir[0] / dl * t[3], t[1] + dir[1] / dl * t[3]);
+    return [cx, ap.h + t[2] + Math.max(0.8, t[3] * 0.3), cz, wx, ap.h + t[2], wz];
+  }
+  function livSwap() { const H = homeSave(); if (!H.lounge || H.main !== 2) return; H.living = H.living === 'lounge' ? 'corner' : 'lounge'; persist(); fade.style.opacity = 1; Snd.click();
+    setTimeout(() => { homeRebuild(); fade.style.opacity = 0; if (ui.open) uiDraw(); say(H.living === 'lounge' ? 'Sofa, stove, bed and kettle are carried up the stairs. The living room looks out over the whole hangar now.' : 'Everything comes back down to the hangar floor. Cosy again.', 'HOME', 4); }, 650); }
+  function shopRows() {
+    const H = homeSave(), out = [], hdr = (t) => out.push({ hdr: true, label: t }); layOf();
+    hdr('AREAS · PLACED WITH THE EDITOR');
+    for (const id of ['office', 'gym', 'bar', 'tuning']) { const Z = Hangars.ZONES[id], own = zoneOwned(id);
+      out.push({ label: Z.name, right: own ? 'owned' : '● ' + Z.price, rc: own ? '#6af0c0' : '#ffd27a', sub: Z.desc + (own ? ' Move it with the hangar editor.' : ''),
+        act: () => { if (own) { say('Move it around with the hangar editor.', 'HANGAR', 2.5); return; }
+          if (id === 'tuning') { homeBuyItem('tuning'); return; }
+          if (!buy(Z.price, 'the ' + Z.name.toLowerCase())) return; H.zown[id] = 1; homeLayBuild(); persist();
+          say(zoneRaw(id) ? 'The ' + Z.name.toLowerCase() + ' went up overnight where there was room. Move it with the hangar editor.' : 'The ' + Z.name.toLowerCase() + ' is in the store: there is no room for it right now. Make some with the hangar editor.', 'HANGAR', 5); } }); }
+    out.push({ label: 'Lounge deck', right: H.lounge ? 'built' : '● ' + HOME_UP.lounge, rc: H.lounge ? '#6af0c0' : '#ffd27a', sub: 'A deck along the back wall, six metres up, with sofas and a bar. Needs the large main hangar.', act: () => { if (!H.lounge) homeBuyItem('lounge'); } });
+    if (H.lounge && H.main === 2) out.push({ label: 'Living quarters: ' + (H.living === 'lounge' ? 'up on the deck' : 'on the hangar floor'), right: 'move', sub: 'Carry the living quarters up to the lounge deck, or back down to the floor.', side: () => livSwap(), act: () => livSwap() });
+    for (const [cat, t] of [['living', 'FURNITURE · HOME'], ['hangar', 'FURNITURE · HANGAR']]) { hdr(t);
+      for (const f of Hangars.FURN) { if (f[3] !== cat) continue; const n = H.inv[f[0]] || 0;
+        out.push({ label: capF(f[1]), right: (n ? n + ' owned · ' : '') + '● ' + f[2], rc: '#ffd27a', sub: 'E: buy one. It waits in the store until you place it with the hangar editor.',
+          act: () => { if (!buy(f[2], 'the ' + f[1])) return; H.inv[f[0]] = (H.inv[f[0]] || 0) + 1; persist(); say(capF(f[1]) + ': it came on the supply sledge and is in the store. Place it with the hangar editor.', 'HANGAR', 4); } }); } }
+    hdr('FITTINGS · LIVING QUARTERS AND HALL');
+    for (const slot in Hangars.DECOR) { const D = Hangars.DECOR[slot]; if (D.floor) continue; const cur = decorOf(slot)[0];
+      for (const o2 of D.opts) { const own = decorOwned(slot, o2), lock = !!o2[3] && !own, rw = lock ? REWARDS.find((r) => r.id === o2[3]) : null;
+        out.push({ label: capF(D.label) + ': ' + o2[1], right: o2[0] === cur ? 'in place' : own ? 'E: use' : lock ? 'LOCKED' : '● ' + o2[2], rc: o2[0] === cur ? '#6af0c0' : own ? '#b8d8c8' : lock ? '#e07a6a' : '#ffd27a', dim: lock,
+          sub: lock ? 'Reward: ' + rw.name + ' (' + rw.desc + ')' : o2[0] === cur ? 'This is what is there now.' : 'Shown in place while selected. E: ' + (own ? 'use it.' : 'buy it.'),
+          prev: [slot, o2[0]], look: () => fitLook(slot),
+          act: () => { if (o2[0] === cur) return; if (lock) { Snd.knock(); say('Locked. Reward: ' + rw.name + ' (' + rw.desc + ')', 'SYSTEM', 3); return; }
+            if (!own) { if (!buy(o2[2], 'the ' + o2[1])) return; H.own[slot + ':' + o2[0]] = 1; }
+            H.decor[slot] = o2[0]; home.prev = null; persist(); homeDecor(slot); Snd.click(); } }); } }
+    return out;
+  }
+  function edPadRows() { const L = layOf(), H = homeSave(), zn = ZONE_IDS.filter((id) => zoneOwned(id)), zp = zn.filter((id) => zoneRaw(id)).length; let inv = 0; for (const k in H.inv) inv += H.inv[k];
+    return [{ label: 'Open the hangar editor', right: 'from above', rc: '#6af0c0', sub: 'Move the areas, put furniture down, move it, put it back in the store. Mouse or keys.', act: () => openEditor() },
+      { label: 'Areas', right: zp + ' of ' + zn.length + ' placed', rc: '#9ac8b8', sub: 'Living quarters, workshop and whatever you have bought in the shop.' },
+      { label: 'Furniture', right: L.f.length + ' placed · ' + Math.max(0, inv - L.f.length) + ' in store', rc: '#9ac8b8', sub: 'Bought in the shop, placed with the editor. Each hangar size keeps its own layout.' }]; }
+  function rewardRows() { return REWARDS.map((r) => { const done = !!save.rw[r.id], it = rewardItem(r.id); return { label: r.name, right: done ? 'done' : Math.min(r.n(), r.goal) + ' / ' + r.goal, rc: done ? '#6af0c0' : '#e8c080', sub: r.desc + (it ? ' Reward: ' + it[1][1] + (done ? ', waiting in the fittings shop.' : '.') : '') }; }); }
+
+  /* ----- Hangar-Editor: von oben in die Haupthalle, Bereiche und Möbel verschieben ----- */
+  const ed = { on: false, hold: null, mx: -1, my: -1, cx: 0, cz: 0, zoom: 1, D: 60, near0: 1, ghost: null, gfoot: null, marks: null, hov: '', hl: null, cur: [0, 0], ok: null, msg: '', msgT: 0 };
+  const _edRay = new THREE.Raycaster(), _edV = new THREE.Vector2();
+  const ED_WHY = { wall: 'too close to the walls', fix: 'something built in is in the way', door: 'keep the doorway clear', plane: 'that is aircraft space (the launch bay or a parking bay)', zone: 'another area is in the way', furn: 'furniture is in the way' };
+  const ED_MAT = {};
+  function edMat(k, c, op) { return ED_MAT[k] || (ED_MAT[k] = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false })); }
+  function openEditor() {
+    if (!home.g || !foot.on) return; if (ui.open) uiClose(true); if (plan.open) closePlanner();
+    ed.on = true; ed.hold = null; ed.zoom = 1; ed.cx = 0; ed.cz = 0; ed.near0 = camera.near; ed.mx = -1; ed.msg = ''; ed.hov = ''; ed.ok = null;
+    home.dispSig = ''; homeDisplay(); edMarks(); for (const k of ['radar', 'mini']) $(k).style.visibility = 'hidden';
+    uiOpen({ skin: 'pad', ed: true, narrow: true, left: true, title: 'HANGAR EDITOR', tabs: ['AREAS', 'FURNITURE'], tab: 0, per: 8,
+      help: 'Mouse: click to pick up and put down · right click rotate · wheel zoom. Keys: WASD move the view · E place · R rotate · X to the store · Q cancel / close',
+      sub: () => 'Looking down into the main hangar. Yellow is aircraft space, red is built in.', rows: edRows, key: edKey, tick: edTick, extra: edExtra, close: closeEditor });
+  }
+  function closeEditor() { const had = !!ed.hold; ed.hold = null; edGhost(); ed.on = false; for (const k of ['radar', 'mini']) $(k).style.visibility = '';
+    for (const k of ['marks', 'hl']) if (ed[k]) { ed[k].parent && ed[k].parent.remove(ed[k]); ed[k].traverse((q) => { if (q.geometry) q.geometry.dispose(); }); ed[k] = null; }
+    camera.up.set(0, 1, 0); camera.near = ed.near0 || 1; camera.updateProjectionMatrix(); if (had) homeLayBuild(); persist(); }
+  function edRows() { const o = ui.o, H = homeSave(), L = layOf(), out = [];
+    if (o.tab === 0) { for (const id of ZONE_IDS) { const Z = Hangars.ZONES[id];
+        if (!zoneOwned(id)) { out.push({ label: Z.name, right: '● ' + Z.price, rc: '#7a9a90', dim: true, sub: Z.desc + ' Buy it in the shop on the hangar pad.' }); continue; }
+        const p = zoneRaw(id), held = ed.hold && ed.hold.kind === 'zone' && ed.hold.id === id;
+        out.push({ label: Z.name, right: held ? 'in hand' : p && p.deck ? 'on deck' : p ? 'placed' : 'in store', rc: held ? '#ffd27a' : p ? '#6af0c0' : '#e8a070', sub: Z.desc + (p && p.deck ? ' It is up on the deck; bring it down in the pad shop.' : ' E or click: pick it up and move it.'), act: () => edTake('zone', id) }); } }
+    else { let any = false; for (const f of Hangars.FURN) { const n = H.inv[f[0]] || 0; if (!n) continue; any = true; const pl = L.f.filter((q) => q[0] === f[0]).length, free = n - pl;
+        out.push({ label: capF(f[1]), right: free ? free + ' in store' : 'all out', rc: free ? '#6af0c0' : '#7a9a90', sub: pl + ' placed in the hangar. ' + (free ? 'E or click: take one out of the store and put it down.' : 'All of them are out. Click one in the hangar to move it, or buy another in the pad shop.'), act: () => edTake('furn', f[0]) }); }
+      if (!any) out.push({ label: 'The store is empty', right: '', dim: true, sub: 'Buy furniture in the shop on the hangar pad.' }); }
+    return out; }
+  function edTake(kind, id) {
+    if (ed.hold) edCancel();
+    if (kind === 'zone') { const p = zoneRaw(id); if (p && p.deck) { say('The living quarters are up on the lounge deck. Bring them down in the pad shop.', 'HANGAR', 4); Snd.knock(); return; } ed.hold = { kind, id, r: p ? p.r : 0, idx: -1 }; }
+    else { const H = homeSave(), n = H.inv[id] || 0, pl = layOf().f.filter((q) => q[0] === id).length; if (pl >= n) { say('All of them are already out in the hangar.', 'HANGAR', 2.5); Snd.knock(); return; } ed.hold = { kind, id, r: 0, idx: -1 }; }
+    Snd.click(); homeLayBuild(); edGhost(); edMarks(); }
+  function edPickAt(x, z) {
+    const L = layOf(); for (let i = L.f.length - 1; i >= 0; i--) { const f = L.f[i], r = rRot(furnLocal(f[0]).r, f[1], f[2], f[3]); if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return { kind: 'furn', idx: i, id: f[0], r: f[3], R: r }; }
+    for (const id of ZONE_IDS) { const p = zoneRaw(id); if (!p || p.deck) continue; const r = rRot(zLocal(id), p.x, p.z, p.r); if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return { kind: 'zone', id, r: p.r, R: r }; }
+    return null; }
+  function edCur() {
+    const hg = home.g.userData.hangar, ap = home.ap; let cx = ed.cx, cz = ed.cz;
+    if (ed.mx >= 0) { const rc = canvas.getBoundingClientRect(); _edV.set((ed.mx - rc.left) / rc.width * 2 - 1, -((ed.my - rc.top) / rc.height) * 2 + 1); camera.updateMatrixWorld(); _edRay.setFromCamera(_edV, camera);
+      const o = _edRay.ray.origin, dv = _edRay.ray.direction; if (dv.y < -1e-4) { const t = (ap.h + 0.13 - o.y) / dv.y, [lx, lz] = apL(ap, o.x + dv.x * t, o.z + dv.z * t); cx = lx - hg.x; cz = lz - hg.z; } }
+    ed.cur = [cx, cz]; }
+  function edClick() { if (!ed.on) return; edCur();
+    if (ed.hold) { edPlace(); return; }
+    const q = edPickAt(ed.cur[0], ed.cur[1]); if (!q) return;
+    if (q.kind === 'zone') { edTake('zone', q.id); return; }
+    ed.hold = { kind: 'furn', id: q.id, r: q.r, idx: q.idx }; Snd.click(); homeLayBuild(); edGhost(); edMarks(); }
+  function edSnap() {
+    const S = home.g.userData.hangar.S, h = ed.hold, st = h.kind === 'zone' ? 0.5 : 0.25; let x = Math.round(ed.cur[0] / st) * st, z = Math.round(ed.cur[1] / st) * st;
+    const R = rRot(h.kind === 'zone' ? zLocal(h.id) : furnLocal(h.id).r, x, z, h.r), m = h.kind === 'zone' ? 0 : 0.35, sn = h.kind === 'zone' ? 1.4 : 0.6;
+    if (Math.abs(R[0] - (-S.w / 2 + m)) < sn) x += -S.w / 2 + m - R[0]; else if (Math.abs(R[1] - (S.w / 2 - m)) < sn) x += S.w / 2 - m - R[1];
+    if (Math.abs(R[3] - (S.d / 2 - m)) < sn) z += S.d / 2 - m - R[3];
+    return [x, z]; }
+  function edPlace() { const h = ed.hold, [x, z] = edSnap(), why = placeTest(placeCtx(h.kind, h.id, h.idx), h.kind, h.id, x, z, h.r);
+    if (why) { Snd.knock(); ed.msg = 'Not there: ' + ED_WHY[why] + '.'; ed.msgT = 3; return; }
+    const L = layOf(); if (h.kind === 'zone') L.z[h.id] = [x, z, h.r]; else if (h.idx >= 0) L.f[h.idx] = [h.id, x, z, h.r]; else L.f.push([h.id, x, z, h.r]);
+    ed.hold = null; edGhost(); homeLayBuild(); persist(); Snd.knock(); homeDisplay(); edMarks(); ed.msg = ''; }
+  function edCancel() { if (!ed.hold) return; ed.hold = null; edGhost(); homeLayBuild(); homeDisplay(); edMarks(); }
+  function edStore() { const h = ed.hold, L = layOf();
+    if (!h) { edCur(); const q = edPickAt(ed.cur[0], ed.cur[1]); if (q && q.kind === 'furn') { L.f.splice(q.idx, 1); homeLayBuild(); persist(); Snd.click(); homeDisplay(); edMarks(); ed.msg = capF(FURN_BY[q.id][1]) + ' carried back to the store.'; ed.msgT = 3; } return; }
+    if (h.kind === 'zone') { if (ZONE_FIX[h.id]) { Snd.knock(); ed.msg = 'The ' + Hangars.ZONES[h.id].name.toLowerCase() + ' always stays in the hangar.'; ed.msgT = 3; return; } L.z[h.id] = null; }
+    else if (h.idx >= 0) L.f.splice(h.idx, 1);
+    ed.msg = (h.kind === 'zone' ? Hangars.ZONES[h.id].name : capF(FURN_BY[h.id][1])) + ' is in the store.'; ed.msgT = 3;
+    ed.hold = null; edGhost(); homeLayBuild(); persist(); Snd.click(); homeDisplay(); edMarks(); }
+  function edGhost() {
+    if (ed.ghost) { ed.ghost.parent && ed.ghost.parent.remove(ed.ghost); ed.ghost.traverse((q) => { if (q.geometry) q.geometry.dispose(); if (q.material && q.material.userData && q.material.userData.gh) q.material.dispose(); }); ed.ghost = null; ed.gfoot = null; }
+    const h = ed.hold; if (!h || !home.decorG) return; ed.ok = null;
+    const b = h.kind === 'zone' ? Hangars.zoneItem(h.id, home.g.userData.hangar.S, {}) : Hangars.furnItem(h.id), G = new THREE.Group(), cache = new Map();
+    b.group.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material)) { let m = cache.get(o.material); if (!m) { m = o.material.clone(); m.transparent = true; m.opacity = 0.7; m.depthWrite = false; m.userData = { gh: 1 }; cache.set(o.material, m); } o.material = m; } });
+    G.add(b.group); const loc = h.kind === 'zone' ? zLocal(h.id) : furnLocal(h.id).r;
+    const fm = new THREE.Mesh(new THREE.PlaneGeometry(loc[1] - loc[0], loc[3] - loc[2]), new THREE.MeshBasicMaterial({ color: 0x3aff8a, transparent: true, opacity: 0.34, depthWrite: false, depthTest: false }));
+    fm.material.userData = { gh: 1 }; fm.rotation.x = -Math.PI / 2; fm.position.set((loc[0] + loc[1]) / 2, 0.22, (loc[2] + loc[3]) / 2); fm.renderOrder = 6; G.add(fm);
+    ed.gfoot = fm; ed.ghost = G; home.decorG.add(G); }
+  // Markierungen am Boden: Flugzeugplatz gelb, Einbauten rot
+  function edMarks() {
+    if (ed.marks) { ed.marks.parent && ed.marks.parent.remove(ed.marks); ed.marks.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }
+    if (!ed.on || !home.decorG) { ed.marks = null; return; } const G = ed.marks = new THREE.Group();
+    const quad = (r, m, y) => { const me = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.1, r[1] - r[0]), Math.max(0.1, r[3] - r[2])), m); me.rotation.x = -Math.PI / 2; me.position.set((r[0] + r[1]) / 2, y, (r[2] + r[3]) / 2); me.renderOrder = 4; G.add(me); };
+    for (const r of planeRects()) quad(r, edMat('y', 0xffc83a, 0.2), 0.16);
+    for (const r of homeObst()) quad(r, edMat('r', 0xff5a3a, 0.16), 0.165);
+    home.decorG.add(G); }
+  function edHL(q) {
+    if (!ed.hl) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(15), 3)); ed.hl = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x8affff, depthTest: false, transparent: true })); ed.hl.renderOrder = 7; home.decorG.add(ed.hl); }
+    ed.hl.visible = !!q; if (!q) return; const r = q.R, a = ed.hl.geometry.attributes.position, y = 0.3;
+    [[r[0], r[2]], [r[1], r[2]], [r[1], r[3]], [r[0], r[3]], [r[0], r[2]]].forEach((p, i) => a.setXYZ(i, p[0], y, p[1])); a.needsUpdate = true; ed.hl.geometry.computeBoundingSphere(); }
+  function edTick(dt) {
+    if (!home.g) { uiClose(); return; } const S = home.g.userData.hangar.S;
+    const sp = (keys.ShiftLeft || keys.ShiftRight ? 70 : 28) * dt / ed.zoom;
+    const rx = ed.rx || 1, rz = ed.rz || 0; if (keys.KeyW) ed.cz += sp; if (keys.KeyS) ed.cz -= sp; if (keys.KeyA) { ed.cx -= rx * sp; ed.cz -= rz * sp; } if (keys.KeyD) { ed.cx += rx * sp; ed.cz += rz * sp; }
+    ed.cx = Math.max(-S.w / 2, Math.min(S.w / 2, ed.cx)); ed.cz = Math.max(-S.d / 2, Math.min(S.d / 2, ed.cz));
+    edCur(); if (ed.msgT > 0) { ed.msgT -= dt; if (ed.msgT <= 0) { ed.msg = ''; uiDraw(); } }
+    if (ed.hold && ed.ghost) { const [x, z] = edSnap(), why = placeTest(placeCtx(ed.hold.kind, ed.hold.id, ed.hold.idx), ed.hold.kind, ed.hold.id, x, z, ed.hold.r);
+      ed.ghost.position.set(x, 0, z); ed.ghost.rotation.y = ed.hold.r * Math.PI / 2; ed.gfoot.material.color.setHex(why ? 0xff4a3a : 0x3aff8a); if (why !== ed.ok) { ed.ok = why; uiDraw(); } }
+    const q = ed.hold ? null : edPickAt(ed.cur[0], ed.cur[1]), key = q ? q.kind + ':' + (q.kind === 'furn' ? q.idx : q.id) : ''; if (key !== ed.hov) { ed.hov = key; edHL(q); ed.hq = q; uiDraw(); } }
+  function edExtra() {
+    const h = ed.hold, b = 'margin-top:10px;padding:8px 10px;border-radius:6px;font-size:13px;';
+    let t = '';
+    if (h) { const nm = h.kind === 'zone' ? Hangars.ZONES[h.id].name : capF(FURN_BY[h.id][1]);
+      t = '<div style="' + b + 'background:rgba(255,210,122,.12);border:1px solid rgba(255,210,122,.4)"><b style="color:#ffd27a">In your hands: ' + esc(nm) + '</b><br>' + (ed.ok ? '<span style="color:#ff8a7a">Not here: ' + esc(ED_WHY[ed.ok]) + '.</span>' : '<span style="color:#6af0c0">Fits here.</span>') + '<br><span style="opacity:.7">Click or E: put it down · R or right click: turn · X: back to the store · Q: cancel</span></div>'; }
+    else if (ed.hq) { const q = ed.hq, nm = q.kind === 'zone' ? Hangars.ZONES[q.id].name : capF(FURN_BY[q.id][1]); t = '<div style="' + b + 'background:rgba(138,255,255,.08);border:1px solid rgba(138,255,255,.3)">' + esc(nm) + '<br><span style="opacity:.7">Click or E: pick it up' + (q.kind === 'furn' ? ' · X: back to the store' : '') + '</span></div>'; }
+    else t = '<div style="' + b + 'opacity:.6">Point at an area or a piece of furniture to move it, or take something from the list.</div>';
+    if (ed.msg) t += '<div style="' + b + 'color:#ffd27a">' + esc(ed.msg) + '</div>';
+    return t; }
+  function edKey(code) {
+    if (code === 'Escape' || code === 'KeyQ') { if (ed.hold) { edCancel(); Snd.click(); return true; } return false; }
+    if (code === 'KeyW' || code === 'KeyA' || code === 'KeyS' || code === 'KeyD') return true;
+    if (code === 'KeyR') { if (ed.hold) { ed.hold.r = (ed.hold.r + 1) % 4; Snd.click(); } return true; }
+    if (code === 'KeyE') { edClick(); return true; }
+    if (code === 'KeyX' || code === 'Delete' || code === 'Backspace') { edStore(); return true; }
+    if (code === 'Equal' || code === 'NumpadAdd' || code === 'BracketRight') { edZoom(1.25); return true; }
+    if (code === 'Minus' || code === 'NumpadSubtract' || code === 'Slash') { edZoom(1 / 1.25); return true; }
+    return false; }
+  function edZoom(f) { const z = Math.max(0.8, Math.min(5, ed.zoom * f)), k = z / ed.zoom; ed.zoom = z; edCur(); ed.cx = ed.cur[0] + (ed.cx - ed.cur[0]) / k; ed.cz = ed.cur[1] + (ed.cz - ed.cur[1]) / k; }
+  // Kamera senkrecht über der Halle; die Nahebene schneidet Dach und Laufstege weg, die Halle liegt rechts neben dem Panel
+  function edCam() {
+    const hg = home.g.userData.hangar, S = hg.S, ap = home.ap, tv = Math.tan(camera.fov * Math.PI / 360), th = tv * camera.aspect;
+    const D = ed.D = Math.max((S.w + 3) / (2 * th * 0.52), (S.d + 3) / (2 * tv * 0.9)) / ed.zoom, sx = 0.36 * D * th, c = Math.cos(ap.ang), s = Math.sin(ap.ang);
+    const [ux, uz] = apW(ap, 1, 0), [ox, oz] = apW(ap, 0, 0), [bx, bz] = apW(ap, 0, 1); camera.up.set(bx - ox, 0, bz - oz).normalize();
+    camera.position.set(ox, ap.h + D, oz); camera.lookAt(ox, ap.h, oz); camera.updateMatrixWorld();
+    const e = camera.matrixWorld.elements; ed.rx = e[0] * c - e[2] * s; ed.rz = e[0] * s + e[2] * c;   // Bildschirm-rechts in Hallenkoordinaten
+    const [wx, wz] = apW(ap, hg.x + ed.cx - ed.rx * sx, hg.z + ed.cz - ed.rz * sx); camera.position.set(wx, ap.h + D, wz); camera.lookAt(wx, ap.h, wz); void ux; void uz;
+    const clip = Math.min((S.gh || 5) - 0.5, S.lounge && S.w >= 90 ? 7.2 : 3.3), nn = Math.max(0.5, D - clip); if (Math.abs(camera.near - nn) > 0.02) { camera.near = nn; camera.updateProjectionMatrix(); } }
   /* ----- Hangar-Planer: ein Klemmbrett in der Hand, die Halle bleibt rechts im Blick ----- */
   const plan = { open: false, tab: 0, row: 0, el: null, cv: null, ctx: null, dirty: true, cam: null, cv3: new THREE.Vector3(), tg: new THREE.Vector3() };
   const PLAN_TABS = ['DECOR', 'HANGAR', 'REWARDS'], PLAN_HALL = ['lounge', 'living', 'tuning'];
@@ -3871,7 +4199,7 @@
     if (ST.tower && !ST.off.tower) { const now = Date.now(); if (!H.towerT) H.towerT = now; const hrs = (now - H.towerT) / 3.6e6;
       if (hrs > 0.1) { const c = Math.min(240, Math.floor(hrs * 10)); if (c > 0) { save.coins += c; updateCoins(); Snd.coin(); say('The tower log, while you were away: ' + Math.max(1, Math.round(hrs * 1.3)) + ' quiet calls. A mail plane, a lost glider, something that answered in a language nobody speaks. Nobody stayed. Landing fees in the tin: +' + c + ' coins.', 'TOWER', 8); } }
       H.towerT = now; }
-    if (Snd.jukeOn) { const hg = home.g.userData.hangar, LA = hg.S.LA || { x: -hg.S.w / 2, z: hg.S.d / 2 }, [jx, jz] = apW(ap, hg.x + LA.x + 17.2, hg.z + LA.z - 1.0), dd = Math.hypot((foot.on ? foot.x : P.pos.x) - jx, (foot.on ? foot.z : P.pos.z) - jz); Snd.jukeVol(foot.on ? Math.max(0, 1 - dd / (inHangar(apCtx(ap), foot.x, foot.z, 0) ? 70 : 25)) : 0); if (dd > 400) Snd.juke(false); }
+    if (Snd.jukeOn) { const js = homeSpot('juke') || { x: 0, z: 0 }, [jx, jz] = apW(ap, js.x, js.z), dd = Math.hypot((foot.on ? foot.x : P.pos.x) - jx, (foot.on ? foot.z : P.pos.z) - jz); Snd.jukeVol(foot.on ? Math.max(0, 1 - dd / (inHangar(apCtx(ap), foot.x, foot.z, 0) ? 70 : 25)) : 0); if (dd > 400) Snd.juke(false); }
     home.meshT -= dt; if (home.dirty && home.meshT <= 0 && d < 3500) { home.field.set(home.depth, home.berm); home.dirty = false; home.meshT = 0.12; }
     if (d < 3000) homeDisplay();
     // Gischt
@@ -3904,10 +4232,11 @@
   function homeFootTick(dt, lx, lz) {
     let bd = foot.near ? Math.hypot(foot.near.x - lx, foot.near.z - lz) : 2.4, best = foot.near;
     for (const q of home.dspots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; best = q; } }
+    for (const q of home.zspots || []) { if (Math.abs(foot.y - home.ap.h - (q.sy || 0)) > 2.2) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; best = q; } }
     if (best && best.id === 'pet') { const k = decorOf('pet')[0]; best.label = k === 'none' ? 'look at the empty basket' : { fish: 'feed the fish', parrot: 'give the parrot a seed', rabbit: 'give the rabbit a carrot', tortoise: 'give the tortoise a leaf', owl: 'look up at the owl', dog: 'pat the dog', husky: 'play with the pup', fox: 'stroke the fox', cat: 'stroke the cat' }[k]; }
     if (best && best.id === 'juke') { const k = decorOf('jukebox')[0]; best.label = k === 'none' ? 'look at the empty corner' : (Snd.jukeOn ? 'stop the music' : k === 'juke' ? 'put a coin in the jukebox' : k === 'gram' ? 'wind the gramophone' : 'switch on the valve radio'); }
-    { const S = home.g && home.g.userData.hangar.S, sc = decorOf('scope')[0]; if (S && sc !== 'none' && sc !== 'airship') { const LA = S.LA || { x: -S.w / 2, z: S.d / 2 }, hg = home.g.userData.hangar, x = hg.x + LA.x + HOME_POS.scope[0] + 0.9, z = hg.z + LA.z + HOME_POS.scope[1] - 0.6, d = Math.hypot(x - lx, z - lz);
-      if (d < bd && d < 2.2 && Math.abs(foot.y - home.ap.h - (LA.y || 0)) < 2) { bd = d; best = { id: 'scopeX', x, z, label: sc === 'telescope' ? 'look through the telescope' : sc === 'globe' ? 'spin the globe' : 'look at the painting' }; } } }
+    { const S = home.g && home.g.userData.hangar.S, sc = decorOf('scope')[0]; if (S && sc !== 'none' && sc !== 'airship') { const Lz = zonePos('living'), hg = home.g.userData.hangar, [sx, sz] = livXf(HOME_POS.scope[0] + 0.9, HOME_POS.scope[1] - 0.6), x = hg.x + sx, z = hg.z + sz, d = Math.hypot(x - lx, z - lz);
+      if (Lz && d < bd && d < 2.2 && Math.abs(foot.y - home.ap.h - (Lz.y || 0)) < 2) { bd = d; best = { id: 'scopeX', x, z, label: sc === 'telescope' ? 'look through the telescope' : sc === 'globe' ? 'spin the globe' : 'look at the painting' }; } } }
     const c = home.c; if (c) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < 4.2 && d < bd + 1.5) best = { id: 'cat', x: c.x, z: c.z, label: 'climb into the ' + VEH[homeSave().veh.cur || 'cat'].name.toLowerCase() }; }
     foot.near = best;
   }
@@ -3934,14 +4263,14 @@
     none: ['The basket is empty, the blanket in it freshly shaken out. Waiting.']
   };
   function homeSay(id) { const t = HOME_TXT[id]; if (t) say(t[foot.cyc++ % t.length], 'HOME', 6); }
-  function sitDown(id) {
-    const ap = homeAp(), g = home.g, hg = g.userData.hangar, S = hg.S, LA = S.LA || { x: -S.w / 2, z: S.d / 2, y: 0 }; let seat, look, sy = 0;
-    if (id === 'sofa') { seat = [hg.x + LA.x + 8.5, hg.z + LA.z - 4.0]; look = [seat[0], seat[1] - 4]; sy = LA.y || 0; }
+  function sitDown(id, q) {
+    const ap = homeAp(), g = home.g, hg = g.userData.hangar, S = hg.S; let seat, look, sy = 0;
+    if (q && q.seat) { seat = q.seat; look = q.look; sy = q.sy || 0; }
     else if (id === 'lsofa') { seat = [hg.x + S.w / 2 - 17.03, hg.z + S.d / 2 - 4.35]; look = [seat[0], seat[1] - 6]; sy = 6; }
     else { const f = g.userData.site && g.userData.site.fireAt; if (!f) return; seat = [f[0] + 3.0, f[1]]; look = [f[0], f[1]]; }
     const [wx, wz] = apW(ap, seat[0], seat[1]), [tx, tz] = apW(ap, look[0], look[1]);
     foot.st = [foot.x, foot.z, foot.y]; foot.x = wx; foot.z = wz; foot.y = ap.h + sy + 0.12; foot.yaw = Math.atan2(-(tx - wx), -(tz - wz)); foot.pitch = id === 'lsofa' ? -0.32 : -0.1;
-    foot.sitting = id; foot.sitY = id === 'fire' ? -0.85 : -0.55; Snd.click(); homeSay(id); }
+    foot.sitting = id; foot.sitY = id === 'fire' ? -0.85 : -0.55; Snd.click(); homeSay(id === 'fsit' ? 'sofa' : id); }
   function standUp() { if (foot.st) { foot.x = foot.st[0]; foot.z = foot.st[1]; foot.y = foot.st[2]; foot.st = null; } foot.sitting = null; foot.sitY = 0; }
   function sleepNow() {
     fade.style.transition = 'opacity 1.6s'; fade.style.opacity = 1; Snd.juke(false);
@@ -3956,12 +4285,14 @@
     else { Snd.juke(true); say(k === 'juke' ? 'The jukebox lights up and a record drops. Swing, from a summer long gone.' : k === 'gram' ? 'You wind the gramophone and set the needle down. Crackle, then a clarinet.' : 'Dance music from the forties comes up out of the hiss.', 'HOME', 3); } }
   function homeAct(q) {
     if (q.id === 'cat') { enterCat(); return true; }
-    if (q.id === 'planner') { openPlanner(0); return true; }
+    if (q.id === 'planner') { openEditor(); return true; }
     if (q.id === 'layout') { openSite(); return true; }
     if (q.id === 'garage') { openGarage(); return true; }
     if (q.id === 'tuning') { openTuning(); return true; }
     if (!homeAp() || foot.A.ap !== homeAp()) return false;
-    if (q.id === 'sofa' || q.id === 'lsofa' || q.id === 'fire') { sitDown(q.id); return true; }
+    if (q.id === 'sofa' || q.id === 'lsofa' || q.id === 'fire' || q.id === 'fsit') { sitDown(q.id, q); return true; }
+    if (HOME_TXT2[q.id] && HOME_TXT2[q.id].length) { const t = HOME_TXT2[q.id]; if (q.id === 'pool' || q.id === 'darts') Snd.knock(); else Snd.click(); say(t[foot.cyc++ % t.length], 'HOME', 6); return true; }
+    if (q.id === 'fstove') { Snd.click(); homeSay('stove'); return true; }
     if (q.id === 'bed') { sleepNow(); return true; }
     if (q.id === 'pet') { petAct(); return true; }
     if (q.id === 'juke') { jukeAct(); return true; }
@@ -3972,7 +4303,7 @@
     if (q.id === 'ptake' || q.id === 'pboard') { callPlane(q.key, q.id === 'pboard'); return true; }
     if (q.id === 'bdoor') { const hg = home.g && home.g.userData.halls.find((h) => h.spots.includes(q)); if (!hg) return true; const k = hg.key, open = hg.glass && hg.glass.k > 0.5;
       home.dw[k] = !open; if (k === 'main' && open) home.dw[k] = false; Snd.click(); say(open ? 'You press the red button. The doors grind shut.' : 'You press the green button. A bell rings, and the doors begin to move.', 'HOME', 2.5); return true; }
-    if (q.id === 'fleet') { openFleet(); return true; }
+    if (q.id === 'fleet') { openFleet(0); return true; }
     return false;
   }
   function landAtHome(ap) {
@@ -4052,7 +4383,8 @@
     if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
     if (foot.on) {
       laser.on = false; laser.act = false; model.group.visible = true; if (model.inner) innerShow('');
-      if (plan.open && plan.cam) { camera.position.copy(plan.cam); camera.lookAt(plan.tg); }
+      if (ed.on && ui.open && home.g) edCam();
+      else if (plan.open && plan.cam) { camera.position.copy(plan.cam); camera.lookAt(plan.tg); }
       else if (ui.open && ui.cam) { camera.position.copy(ui.cam); camera.lookAt(ui.tg); }
       else if (foot.drive && foot.tp && home.c) { const c = home.c, ap = home.ap, [wx, wz] = apW(ap, c.x, c.z), V = VEH[homeSave().veh.cur] || VEH.cat, dist = V.tp, yw = foot.yaw, pt = Math.max(-0.6, Math.min(0.5, foot.pitch));
         camera.position.set(wx + Math.sin(yw) * dist * Math.cos(pt), ap.h + c.y + V.tp * 0.42 - Math.sin(pt) * dist, wz + Math.cos(yw) * dist * Math.cos(pt)); _iv.set(wx, ap.h + c.y + V.tp * 0.18, wz); camera.lookAt(_iv); }
@@ -4491,7 +4823,7 @@
       const dc = dayCycle(), dk = dc.k;
       _c1.copy(NIGHT.fogB).lerp(DAY.fogB, dk);
       scene.fog.color.copy(NIGHT.fog).lerp(DAY.fog, dk).lerp(new THREE.Color(0x2a1a1e), dangerSm * 0.55).lerp(_c1, bm.fog * 0.5).lerp(new THREE.Color(0x141820), stormK * 0.8);
-      World.setSnow(dk); hangarGlow(dk); hemi.color.copy(NIGHT.hemiS).lerp(DAY.hemiS, dk); hemi.groundColor.copy(NIGHT.hemiG).lerp(DAY.hemiG, dk); hemi.intensity = 1.0 + dk * 0.3;
+      World.setSnow(dk); hangarGlow(dk); hemi.color.copy(NIGHT.hemiS).lerp(DAY.hemiS, dk); hemi.groundColor.copy(NIGHT.hemiG).lerp(DAY.hemiG, dk); hemi.intensity = 1.0 + dk * 0.3; if (ed.on) { hemi.intensity += 0.9; hemi.groundColor.lerp(hemi.color, 0.6); }
       sun.color.copy(NIGHT.sun).lerp(DAY.sun, dk); sun.intensity = 0.5 + dk * 0.06;
       skyMat.uniforms.glow.value.copy(NIGHT.glow).lerp(DAY.glow, dk);
       flakes.material.color.setHex(0xeef1ff).lerp(_c2.setHex(0xfff4e6), dk);
@@ -4519,6 +4851,7 @@
       { const qk = World.quarryK(P.pos.x, P.pos.z); if (qk > 0) scene.fog.far += (Math.max(scene.fog.far, 9500 * (1 - dk * 0.55)) - scene.fog.far) * qk; }
       { const far = 9000 + 6000 * World.quarryK(P.pos.x, P.pos.z); if (Math.abs(camera.far - far) > 50) { camera.far = far; camera.updateProjectionMatrix(); } }   // Sichtweite für den riesigen Steinbruch   // klare Luft über dem Steinbruch
       scene.fog.near = (150 - Math.max(fogK * 0.9, stormK * 0.6) * 135) * (1 - dk * 0.92);
+      if (ed.on && ui.open) { scene.fog.near = Math.max(scene.fog.near, ed.D * 0.9); scene.fog.far = Math.max(scene.fog.far, ed.D * 2.6 + 200); }
       if (ui.open && ui.o && ui.o.bird && ui.cam) { const hh = ui.cam.y - (homeAp() ? homeAp().h : 0); scene.fog.near = Math.max(scene.fog.near, hh * 0.9); scene.fog.far = Math.max(scene.fog.far, hh * 2.6 + 300); }   // Lageplan: klare Sicht von oben
       cnApplyDark();
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
@@ -4576,6 +4909,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, uiClose, parkLayout, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, camera, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
