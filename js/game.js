@@ -5347,7 +5347,7 @@
       const i0 = Math.floor((Math.min(lb[0], bx) - 1.5 + ap.len / 2) / cw), i1 = Math.floor((Math.max(lb[0], bx) + 1.5 + ap.len / 2) / cw);
       for (let i = Math.max(0, i0); i <= Math.min(home.NX - 1, i1); i++) for (let j = 0; j < home.NZ; j++) {
         const zc = -ap.wid / 2 + (j + 0.5) * ch; if (Math.abs(zc - bz) > V.blade) continue; const k = j * home.NX + i, v = home.depth[k]; if (v < 0.02) continue;
-        home.depth[k] = v * 0.03; const rm = v * 0.97; tot += rm; home.berm[zc < 0 ? 0 : 1][i] = Math.min(2.4, home.berm[zc < 0 ? 0 : 1][i] + rm * 0.2);
+        home.depth[k] = 0; const rm = v; tot += rm; home.berm[zc < 0 ? 0 : 1][i] = Math.min(2.4, home.berm[zc < 0 ? 0 : 1][i] + rm * 0.2);
       }
       if (tot > 0) { home.dirty = true; Snd.scrape(Math.min(1, tot * 1.5)); const n = Math.min(10, 2 + Math.ceil(tot * 6));
         for (let q = 0; q < n; q++) { const p = home.sp.find((s) => s.t <= 0); if (!p) break; const side = Math.random() < 0.5 ? -1 : 1, off = 2 + Math.random() * 2.6; p.x = bx + rx * side * off; p.z = bz + rz * side * off; p.y = c.y + 0.6; p.vx = rx * side * (3 + Math.random() * 5) + fx * c.v * 0.5; p.vz = rz * side * (3 + Math.random() * 5) + fz * c.v * 0.5; p.vy = 2.5 + Math.random() * 4; p.t = 0.9 + Math.random() * 0.6; } }
