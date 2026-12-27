@@ -545,7 +545,7 @@ const Hangars = (function () {
 
   /* ---------- Bereiche der eigenen Halle: abgetrennte Module, frei platzierbar (Mitte = Ursprung, Rückwand bei +z, offen nach −z) ---------- */
   const ZONES = {
-    living: { w: 18.6, d: 10.5, name: 'Living quarters', desc: 'A walled room with warm floorboards and lamps: home. Kitchen, bed, desk, sofa, stove and the rest are separate pieces you place inside it, or anywhere.' },
+    living: { w: 18.6, d: 10.5, name: 'Living quarters', desc: 'Warm floorboards: the floor of your home. Build walls around it with the hangar editor (wall, wall with a door, wall with a window); once it is closed on all four sides it gets a roof and a lamp. Kitchen, bed, desk, sofa and the rest are pieces you place inside, or anywhere.' },
     work: { w: 13.4, d: 2.8, name: 'Workshop', desc: 'Workbench, tool chest, compressor, tyres and drums.' },
     tuning: { w: 5.2, d: 2.8, name: 'Tuning shop', desc: 'Paint, loadout and engine work for the aircraft in the hangar.', price: 400 },
     office: { w: 8, d: 6, name: 'Office', desc: 'A real desk with a computer: contracts, repairs and the shop, like the living-room desk.', price: 260 },
@@ -565,13 +565,13 @@ const Hangars = (function () {
   function zoneLamp(b, x, z, c) { b.cyl(0.01, 0.01, 0.8, 4, 0x2a2a2a, x, 3.1, z); b.cyl(0.08, 0.3, 0.18, 10, 0x2a3a2a, x, 2.65, z, 0, 0, 0, { em: 0.2 }); b.sph(0.08, c || 0xffe0a8, x, 2.56, z, 1, 1, 1, { b: true }); b.glow(c || 0xffd08a, 5, x, 2.4, z); }
   function zoneSign(b, text, w, d, sty) { sign(b, text, 0, 2.35, d / 2 - 0.14, PI, Math.min(w * 0.5, 4.2), sty || 'dark'); }
   function zoneItem(id, S, opt) {
-    const b = Builder(), Z = ZONES[id], w = Z.w, d = Z.d, rnd = rngOf(id.length * 77 + 3), walls = !opt || opt.walls !== false;
+    const b = Builder(), Z = ZONES[id], w = Z.w, d = Z.d, rnd = rngOf(id.length * 77 + 3), walls = id !== 'living' && (!opt || opt.walls !== false);
     if (walls) zoneWalls(b, w, d);
     if (id === 'living') { const L0 = -w / 2, BK = d / 2 - 0.6;
     // Holzdielen über dem Beton im Wohnbereich (hinten), Werkstatt vorn rechts
     b.box(w - 0.3, 0.012, d - 0.3, 0x8a6a48, 0, 0.124, 0, 0, 0, 0, { em: 0.16, tex: 'fab' });
     for (let k = 1; k < 16; k++) b.box(w - 0.3, 0.003, 0.03, 0x5a4028, 0, 0.131, -d / 2 + 0.15 + k * (d - 0.3) / 16);
-    zoneLamp(b, L0 + 5, BK - 4.4); zoneLamp(b, L0 + 13, BK - 4.4); zoneSign(b, 'HOME', w, d);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) b.box(0.3, 0.02, 0.3, 0xd9b02a, s * (w / 2 - 0.3), 0.135, t * (d / 2 - 0.3), 0, 0, 0, { em: 0.35 }); void L0; void BK;
     }
     else if (id === 'work') {
       b.box(w - 0.3, 0.012, 0.18, 0xd9b02a, 0, 0.128, -d / 2 + 0.12, 0, 0, 0, { em: 0.35 }); for (let x = -w / 2 + 0.5; x < w / 2 - 0.3; x += 0.7) b.box(0.3, 0.014, 0.17, 0x1a1a1a, x, 0.13, -d / 2 + 0.12, 0, 0.6, 0);
@@ -701,6 +701,40 @@ const Hangars = (function () {
       b.spot({ id: 'desk', x: 0, z: -1.2, label: 'sit at the desk (repairs, shop, hangar)' }); b.spot({ id: 'board', x: -1.6, z: -0.6, label: 'look at the contracts pinned by the radio' }); }
     b.done(); return b;
   }
+  // Wände zum Selberbauen: 2 m lang, 3 m hoch, mittig auf der Gitterlinie (Ursprung Mitte, entlang x)
+  const WALL_G = 2, WALL_H = 3.0, WALL_T = 0.14;
+  function wallPiece(t) {
+    const b = Builder(), L = WALL_G, H = WALL_H, T = WALL_T, P0 = PW_, dk = 0x3a2a1e;
+    const seg = (x0, x1, y0, y1) => { if (x1 - x0 < 0.01 || y1 - y0 < 0.01) return; b.box(x1 - x0, y1 - y0, T, 0x9a7a58, (x0 + x1) / 2, (y0 + y1) / 2, 0, 0, 0, 0, P0); };
+    if (t === 'door') { const dw = 1.1, dh = 2.2; seg(-L / 2, -dw / 2, 0, H); seg(dw / 2, L / 2, 0, H); seg(-dw / 2, dw / 2, dh, H);
+      for (const s of [-1, 1]) b.box(0.08, dh, T + 0.06, dk, s * (dw / 2 + 0.04), dh / 2, 0, 0, 0, 0, { em: 0.15 }); b.box(dw + 0.16, 0.1, T + 0.06, dk, 0, dh + 0.05, 0, 0, 0, 0, { em: 0.15 });
+      b.box(dw, 0.02, T + 0.04, 0x5a4632, 0, 0.13, 0, 0, 0, 0, { em: 0.15 });
+      // Türblatt, weit offen an die Wand geklappt
+      b.at(-dw / 2 + 0.04, 0, -T / 2 - 0.03, -PI / 2 + 0.18, () => { b.box(dw - 0.1, dh - 0.06, 0.05, 0x6a4a2e, (dw - 0.1) / 2, dh / 2, 0, 0, 0, 0, { em: 0.16, tex: 'fab' }); b.box(0.08, 0.04, 0.08, 0xb08d4a, dw - 0.25, 1.0, -0.05, 0, 0, 0, { em: 0.4 }); });
+      b.solid(-L / 2, -dw / 2, -T / 2, T / 2); b.solid(dw / 2, L / 2, -T / 2, T / 2); }
+    else if (t === 'win') { const ww = 1.3, y0 = 0.95, y1 = 2.25; seg(-L / 2, -ww / 2, 0, H); seg(ww / 2, L / 2, 0, H); seg(-ww / 2, ww / 2, 0, y0); seg(-ww / 2, ww / 2, y1, H);
+      b.box(ww, y1 - y0, 0.02, 0x9fc0cc, 0, (y0 + y1) / 2, 0, 0, 0, 0, { em: 0.45 });
+      for (const s of [-1, 1]) b.box(0.07, y1 - y0, T + 0.05, dk, s * (ww / 2 - 0.02), (y0 + y1) / 2, 0, 0, 0, 0, { em: 0.15 });
+      b.box(ww, 0.07, T + 0.05, dk, 0, y1, 0, 0, 0, 0, { em: 0.15 }); b.box(ww + 0.16, 0.06, T + 0.2, dk, 0, y0, 0, 0, 0, 0, { em: 0.15 });
+      b.box(0.04, y1 - y0, 0.05, dk, 0, (y0 + y1) / 2, 0); b.box(ww, 0.04, 0.05, dk, 0, (y0 + y1) / 2, 0);
+      b.solid(-L / 2, L / 2, -T / 2, T / 2); }
+    else { seg(-L / 2, L / 2, 0, H); for (let x = -0.5; x <= 0.5; x += 1) for (const s of [-1, 1]) b.box(0.05, H - 0.1, 0.02, dk, x, H / 2, s * (T / 2 + 0.005), 0, 0, 0, { em: 0.12 }); b.solid(-L / 2, L / 2, -T / 2, T / 2); }
+    // Fußleiste, obere Leiste, Eckpfosten an beiden Enden
+    for (const s of [-1, 1]) { b.box(L, 0.1, 0.03, dk, 0, 0.05, s * (T / 2 + 0.012), 0, 0, 0, { em: 0.15 }); b.box(L, 0.06, 0.03, dk, 0, H - 0.04, s * (T / 2 + 0.012), 0, 0, 0, { em: 0.15 }); }
+    for (const s of [-1, 1]) b.box(T + 0.04, H, T + 0.04, dk, s * L / 2, H / 2, 0, 0, 0, 0, { em: 0.14 });
+    b.done(); return b;
+  }
+  // Dach über einem geschlossenen Raum: eine Platte je Gitterzelle, innen Holzdecke, eine Lampe je Raum
+  function roofBuild(cells, lamps) {
+    const b = Builder(), G = WALL_G, H = WALL_H;
+    for (const [x, z] of cells) { b.box(G + 0.02, 0.05, G + 0.02, 0xb89a70, x, H - 0.02, z, 0, 0, 0, { em: 0.18, tex: 'fab' }); b.box(G + 0.1, 0.1, G + 0.1, 0x4a3e34, x, H + 0.06, z, 0, 0, 0, { em: 0.1, tex: 'metal' }); b.box(G, 0.06, 0.08, 0x6a4a2e, x, H - 0.07, z, 0, 0, 0, { em: 0.15 }); }
+    for (const [x, z] of lamps) { b.cyl(0.01, 0.01, 0.45, 4, 0x2a2a2a, x, H - 0.25, z); b.cyl(0.08, 0.28, 0.16, 10, 0x2a3a2a, x, H - 0.5, z, 0, 0, 0, { em: 0.2 }); b.sph(0.07, 0xffe0a8, x, H - 0.58, z, 1, 1, 1, { b: true }); b.glow(0xffd08a, 6, x, H - 0.75, z); }
+    b.done(); return b;
+  }
+  // kleine Musterecke (Farbvorschau): Wand, Fenster, Tür
+  function wallSample() { const b = Builder();
+    for (const [t, x, z, r] of [['wall', -1, 1, 0], ['win', 1, 1, 0], ['door', 2, 0, PI / 2]]) { const w = wallPiece(t); w.group.position.set(x, 0, z); w.group.rotation.y = r; b.add(w.group); }
+    b.done(); return b; }
   /* ---------- Deko für die eigene Halle: Plätze mit wechselbaren Stücken ---------- */
   const DECOR = {
     rug: { label: 'rug', at: [-0.24, 0.2], opts: [['none', 'bare boards', 0], ['red', 'red wool rug', 0], ['blue', 'blue braided rug', 14], ['sheep', 'sheepskin', 22], ['chart', 'chart rug', 0, 'km']] },
@@ -1074,5 +1108,5 @@ const Hangars = (function () {
   }
 
   const paintMat = () => mat(0x9a7a58, { em: 0.16, tex: 'fab', id: 'paint' });
-  return { ZONES, zoneItem, homePiece, FURN, furnItem, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
+  return { ZONES, zoneItem, homePiece, wallPiece, roofBuild, wallSample, WALL_G, WALL_H, FURN, furnItem, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
 })();
