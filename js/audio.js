@@ -261,6 +261,20 @@ const Snd = (function () {
   }
 
   // s: {type:'prop'|'jet'|'bomber', throttle, speed, maxSpeed, flying, danger, dt, gpws}
+  // drinnen in der Halle: der Wind draußen, gedämpft, in Böen; manchmal pfeift es durch eine Ritze, das Blech knackt
+  let inK = 0, inT = 0, howl = null;
+  function indoor(k) {
+    if (!ctx) return; inK += (k - inK) * 0.08;
+    if (!howl && inK > 0.01) { const n = noiseSource(true), lp = ctx.createBiquadFilter(), g = ctx.createGain(), wh = ctx.createBiquadFilter(), wg = ctx.createGain(), n2 = noiseSource(true);
+      lp.type = 'lowpass'; lp.frequency.value = 380; lp.Q.value = 0.7; g.gain.value = 0; n.connect(lp); lp.connect(g); g.connect(master);
+      wh.type = 'bandpass'; wh.frequency.value = 820; wh.Q.value = 14; wg.gain.value = 0; n2.connect(wh); wh.connect(wg); wg.connect(master); n.start(); n2.start();
+      howl = { g, lp, wh, wg, ph: Math.random() * 9 }; }
+    if (!howl) return; const t = ctx.currentTime; if (t < inT) return; inT = t + 0.12;
+    const T = t + howl.ph, gust = 0.5 + 0.3 * Math.sin(T * 0.21) + 0.2 * Math.sin(T * 0.53 + 1.7) + 0.12 * Math.sin(T * 1.31);
+    howl.g.gain.setTargetAtTime(inK * (0.028 + gust * 0.05), t, 0.5); howl.lp.frequency.setTargetAtTime(260 + gust * 260, t, 0.6);
+    const wk = Math.max(0, gust - 0.72) * 3.2; howl.wg.gain.setTargetAtTime(inK * wk * 0.05, t, 0.4); howl.wh.frequency.setTargetAtTime(700 + gust * 380 + Math.sin(T * 0.9) * 60, t, 0.8);
+    if (inK > 0.5 && Math.random() < 0.004) { const tt = t + 0.05; nb(tt, 0.35, 0.025 * inK, 'bandpass', 180 + Math.random() * 120, 90, 3); ring(tt, 70 + Math.random() * 50, 1.2, 0.006 * inK); }   // Blech knackt im Wind
+  }
   function update(s) {
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -278,7 +292,7 @@ const Snd = (function () {
       return;
     }
     const sp = s.flying ? Math.min(1.3, s.speed / s.maxSpeed) : 0;
-    windG.gain.setTargetAtTime(0.02 + Math.min(sp, 1) * 0.018 + s.danger * 0.03 + (s.storm || 0) * 0.25 + (s.rain || 0) * 0.08, t, 0.4);
+    windG.gain.setTargetAtTime((0.02 + Math.min(sp, 1) * 0.018 + s.danger * 0.03 + (s.storm || 0) * 0.25 + (s.rain || 0) * 0.08) * (1 - inK * 0.75), t, 0.4);
     const th = s.throttle, on = s.active;
     let f, g, rg, rf, ff;
     eng1.type = 'sine'; eng2.type = s.type === 'prop' || s.type === 'wren' ? 'sine' : 'triangle';
@@ -303,8 +317,8 @@ const Snd = (function () {
     calmD.gain.setTargetAtTime(wren ? 0.05 : prop ? 0.14 : 0.03, t, 1);
     eng1.frequency.setTargetAtTime(f, t, tc);
     engF.frequency.setTargetAtTime(ff, t, tc);
-    rumbleG.gain.setTargetAtTime(rg, t, prop ? 1.2 : 0.4); rumF.frequency.setTargetAtTime(rf, t, tc);
-    engG.gain.setTargetAtTime(g, t, prop ? 1.2 : 0.4);
+    rumbleG.gain.setTargetAtTime(rg, t, on ? (prop ? 1.2 : 0.4) : 0.15); rumF.frequency.setTargetAtTime(rf, t, tc);
+    engG.gain.setTargetAtTime(g, t, on ? (prop ? 1.2 : 0.4) : 0.15);
     lastEngF = f || lastEngF;
     staticG.gain.setTargetAtTime(Math.max(0, s.danger - 0.15) * 0.1 * (0.6 + Math.random() * 0.8), t, 0.05);
     musicUpdate(t, s.danger || 0);
@@ -579,7 +593,7 @@ const Snd = (function () {
     s.connect(f); f.connect(g); g.connect(rd.pan); noisePlay(s, t, 0.45);
   }
 
-  const api = {
+  const api = { indoor, get inK() { return inK; },
     gameDuck(on) { if (!ctx) return; gameLvl = on ? 0.07 : 0.7; if (!muted && !dying) master.gain.setTargetAtTime(gameLvl, ctx.currentTime, on ? 1.1 : 1.6); },
     radioOn() {
       if (!ctx) return; rBuild(); const t = ctx.currentTime;
@@ -666,6 +680,7 @@ const Snd = (function () {
       for (let k = 0; k < (n || 3); k++) { const t = t0 + k * 2.1; for (const [m, v, d] of [[1, 0.16, 6], [2.0, 0.07, 4], [2.4, 0.06, 3.5], [3.0, 0.04, 2.5], [4.2, 0.025, 1.8], [0.5, 0.08, 7]]) tone(196 * m, t, d, v, 'sine', true); }
     },
     step() { if (!ctx) return; burst(0.07, 0.05, 900, 300, 'lowpass'); },
+    levels() { return ctx ? { eng: +engG.gain.value.toFixed(4), rumble: +rumbleG.gain.value.toFixed(4), wind: +windG.gain.value.toFixed(4), hum: !!this._hum, diesel: !!this._dsl, juke: !!this.jukeOn, ctx: ctx.state } : null; },
     hum(on) {   // Generator: tiefes Brummen
       if (!ctx) return;
       if (on && !this._hum) { const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 50; f.type = 'lowpass'; f.frequency.value = 220; g.gain.value = 0.0; g.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 1.5); o.connect(f); f.connect(g); g.connect(master); o.start(); this._hum = { o, g }; }

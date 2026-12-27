@@ -290,7 +290,7 @@
   }
   /* Einziehfahrwerk: kurz nach dem Start einfahren, im Sinkflug nahe am Boden wieder ausfahren */
   const gear = { parts: [], up: false, t: 0, lift: 0 };
-  let engK = 1;   // Motor läuft (1) oder ist abgestellt (0), Propeller laufen aus
+  let engK = 1, engQ = false;   // Motor läuft (1) oder ist abgestellt (0), Propeller laufen aus
   function setupGear() {
     gear.parts = model.group.children.filter((c) => c.userData.gear).map((m) => ({ m, p: m.position.clone(), s: m.scale.clone() }));
     gear.lift = model.gearY * 0.6; gear.up = false; gear.t = 0; poseGear();
@@ -4446,7 +4446,8 @@
       updateWalk(dt); updateFoot(dt);
       if (mode === 'flying') { updateFlight(dt); updateGear(dt); hangarCollide(); }
       else if (mode === 'docked') { P.pos.y = P.pos.y; for (const p of model.props) p.rotation.z += 2 * dt * engK; }
-      { const q = mode === 'docked' ? (() => { const A = airCtxHere(); return !!(A && inHangar(A, P.pos.x, P.pos.z, 2)); })() : mode === 'flying' ? engineQuiet() : false; engK += ((q ? 0 : 1) - engK) * Math.min(1, dt * (q ? 0.9 : 2.5)); if (q && engK < 0.02) engK = 0; }
+      { const q = engQ = mode === 'docked' ? (() => { const A = airCtxHere(); return !!(A && inHangar(A, P.pos.x, P.pos.z, 2)); })() : mode === 'flying' ? engineQuiet() : false; engK += ((q ? 0 : 1) - engK) * Math.min(1, dt * (q ? 0.9 : 2.5)); if (q && engK < 0.02) engK = 0; }
+      { let k = 0; if (mode === 'flying' || mode === 'docked') { const A = airCtxHere(); if (A) { const x = foot.on ? foot.x : P.pos.x, z = foot.on ? foot.z : P.pos.z; if ((foot.on || P.onGround) && inHangar(A, x, z, 0)) k = 1; } } Snd.indoor(k); }   // drinnen: der Sturm heult draußen
       homeTick(dt); rewardsTick(dt); if (mode === 'flying' && !P.onGround) save.st.km += P.speed * dt / 1000;
       if (mode !== 'dead' || true) applyPlane();
       if (model.rotors) { const rf = (mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15) * engK; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }
@@ -4521,7 +4522,7 @@
       if (ui.open && ui.o && ui.o.bird && ui.cam) { const hh = ui.cam.y - (homeAp() ? homeAp().h : 0); scene.fog.near = Math.max(scene.fog.near, hh * 0.9); scene.fog.far = Math.max(scene.fog.far, hh * 2.6 + 300); }   // Lageplan: klare Sicht von oben
       cnApplyDark();
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
-      Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && engK > 0.15, throttle: P.throttle * engK, danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
+      Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && !engQ && engK > 0.15, throttle: P.throttle * engK, danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
       $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
       if (gearOn('radar')) { updateRadar(dt); drawRadar(); }
