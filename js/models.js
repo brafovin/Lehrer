@@ -2272,5 +2272,285 @@ const Models = (function () {
     };
     return g;
   }
-  return { buildRefinery, refineryHit, buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, buildShrieker, RUNWAY_LEN, RUNWAY_W, glowSprite };
+  /* ================= Upgrade-Pakete: Aussehen =================
+     ultLook(key, m) baut auf das fertige Modell auf (Lack, Panzerplatten, Waffen, Leuchtteile) oder ersetzt es (Cobra, Raptor).
+     m.ultFx.anim(t, st) läuft jedes Bild: st = { boost, mode, cd } aus dem Spiel. */
+  const UM = {
+    glow: (c, o) => bas(c, { transparent: true, opacity: o === undefined ? 0.9 : o, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }),
+    astral: (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o || 0.4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })
+  };
+  const isGlass = (m) => !!m.transparent && (m.opacity === undefined || m.opacity < 0.95) && !m.isMeshBasicMaterial;
+  const lumOf = (m) => m.color ? m.color.r * 0.3 + m.color.g * 0.59 + m.color.b * 0.11 : 0;
+  const keep = (o) => { o.traverse((q) => { q.userData.ultKeep = true; }); return o; };
+  const put = (g, o) => { g.add(keep(o)); return o; };
+  // Lack: f(Material, Mesh) gibt die neue Farbe oder null; gleiche Ergebnisse teilen sich ein Material
+  function repaint(g, f) {
+    const cache = new Map(), list = [];
+    g.traverse((o) => { if (o.isMesh && !o.isSprite && o.material && !Array.isArray(o.material) && !o.userData.ultKeep && !o.userData.inner && o.material.color) list.push(o); });
+    for (const o of list) { const m = o.material, c = f(m, o); if (c === null || c === undefined) continue; const k = m.uuid + ':' + c; let q = cache.get(k); if (!q) { q = m.clone(); q.color = new THREE.Color(c); cache.set(k, q); } o.material = q; }
+  }
+  // größtes schmales Rumpfteil
+  function hullOf(g) {
+    let best = null, bv = 0; const bb = new THREE.Box3(), s = new THREE.Vector3(); g.updateMatrixWorld(true);
+    g.traverse((o) => { if (!o.isMesh || o.isSprite || !o.geometry || o.userData.gear || o.userData.ultKeep) return; bb.setFromObject(o); bb.getSize(s); if (s.x > s.z * 0.6) return; const v = s.x * s.y * s.z; if (v > bv) { bv = v; best = o; } });
+    return best;
+  }
+  // Panzerhülle: Kopie des Rumpfs, etwas größer
+  function shellOf(g, mat, sx, sy, sz, h) {
+    h = h || hullOf(g); if (!h) return null; const c = new THREE.Mesh(h.geometry, mat); c.position.copy(h.position); c.rotation.copy(h.rotation);
+    c.scale.copy(h.scale).multiply(new THREE.Vector3(sx, sy, sz || 1)); (h.parent || g).add(keep(c)); return c;
+  }
+  // Flammen/Glut: Sprites, die das Spiel flackern lässt
+  function flames(g, pts, col, size) { return pts.map(([x, y, z]) => { const s = glowSprite(col, size); s.position.set(x, y, z); put(g, s); s.userData.s0 = size; return s; }); }
+  function flick(list, t, k) { list.forEach((s, i) => { const f = 0.7 + 0.3 * Math.sin(t * 23 + i * 2.1) + 0.2 * Math.sin(t * 41 + i); s.scale.setScalar(s.userData.s0 * f * k); s.visible = k > 0.02; }); }
+  // Raketenbooster mit Düsenflamme (Wren, B-17, Wraith, Leviathan)
+  function booster(g, x, y, z, r, len, mat) {
+    put(g, cylZ(r * 0.9, r, len, 10, mat, x, y, z));
+    put(g, cylZ(r * 0.95, r * 1.25, len * 0.18, 10, lam(0x2a2a2a), x, y, z + len * 0.55));
+    put(g, mesh(new THREE.CircleGeometry(r * 1.1, 10), UM.glow(0xff9a3a, 0.9), x, y, z + len * 0.65, 0, 0, 0));
+    const f = glowSprite(0xffa040, r * 9); f.position.set(x, y, z + len * 0.8 + r * 2); put(g, f); f.userData.s0 = r * 9; f.visible = false; return f;
+  }
+  // Sternenhimmel-Textur für den Star Mode der Shade
+  let galTex = null;
+  function galaxyTex() {
+    if (galTex) return galTex; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    const gr = x.createLinearGradient(0, 0, 128, 128); gr.addColorStop(0, '#1a0838'); gr.addColorStop(0.5, '#3a1470'); gr.addColorStop(1, '#0a1a48'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 6; i++) { const g2 = x.createRadialGradient(r() * 128, r() * 128, 0, r() * 128, r() * 128, 40); g2.addColorStop(0, ['rgba(255,80,200,.35)', 'rgba(80,160,255,.35)', 'rgba(170,90,255,.3)'][i % 3]); g2.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g2; x.fillRect(0, 0, 128, 128); }
+    for (let i = 0; i < 140; i++) { x.fillStyle = 'rgba(255,255,255,' + (0.4 + r() * 0.6) + ')'; const s = r() < 0.1 ? 2 : 1; x.fillRect(Math.floor(r() * 128), Math.floor(r() * 128), s, s); }
+    galTex = new THREE.CanvasTexture(c); galTex.magFilter = THREE.NearestFilter; galTex.wrapS = galTex.wrapT = THREE.RepeatWrapping; return galTex;
+  }
+  // Lichtflügel und Heiligenschein (Engelsmodus der Shroud, nach dem Engel im Nebel)
+  function angelWings(span, len) {
+    const G = new THREE.Group(), wm = UM.astral(0xfff6e0, 0.34), wm2 = UM.astral(0xffffff, 0.22);
+    for (const sx of [-1, 1]) for (let i = 0; i < 7; i++) {
+      // Federn aus Licht: flach, zur Spitze hin nach oben geschwungen und nach hinten gefächert
+      const L = span * (0.5 + i * 0.1), w = len * (0.2 - i * 0.015), geo = new THREE.PlaneGeometry(L, w); geo.rotateX(-Math.PI / 2); geo.translate(L / 2, 0, 0);
+      const f = new THREE.Mesh(geo, i % 2 ? wm2 : wm), el = 0.32 + i * 0.07, sw = 0.05 + i * 0.13;
+      f.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(sx * Math.cos(el) * Math.cos(sw), Math.sin(el), Math.sin(sw) * Math.cos(el)).normalize());
+      f.position.set(sx * span * 0.12, len * 0.04, len * (0.02 * i - 0.05)); G.add(f);
+    }
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(span * 0.18, span * 0.012, 6, 32), UM.glow(0xfff0b0, 0.95)); halo.rotation.x = Math.PI / 2; halo.position.set(0, len * 0.45, -len * 0.1); G.add(halo);
+    for (let i = 0; i < 10; i++) { const s = glowSprite(0xfff4d8, span * (0.2 + (i % 3) * 0.12)); s.position.set((i - 4.5) * span * 0.2, len * 0.1, len * 0.3); G.add(s); }
+    const core = glowSprite(0xffffff, span * 2.2); G.add(core);
+    G.visible = false; G.userData.halo = halo; return keep(G);
+  }
+
+  const LOOK = {
+    /* Wren: Dogfighter. Stahlgrauer Panzer über dem Rumpf, Sichtschlitze, Panzerkuppel über dem Motor, zwei MG unter den Flügeln, Raketenbooster unter dem Bauch */
+    cessna(m) {
+      const g = m.group, P = lam(0x3d444b), D = lam(0x1d2125), R = lam(0x9aa0a6), Y = lam(0xc9a227), VS = UM.glow(0x7ad8ff, 0.75);
+      repaint(g, (q) => isGlass(q) ? 0x22303a : lumOf(q) > 0.3 ? 0x4c535a : lumOf(q) > 0.1 ? 0x2e3338 : null);
+      shellOf(g, P, 1.1, 1.06, 0.97);
+      for (const sx of [-1, 1]) {
+        for (let i = 0; i < 5; i++) put(g, box(0.06, 0.06, 0.06, R, sx * 0.87, 0.95 - (i % 2) * 0.02, -2.4 + i * 0.6));
+        put(g, box(0.05, 0.1, 1.9, VS, sx * 0.86, 0.95, -0.6));
+        for (let i = 0; i < 4; i++) put(g, box(0.1, 1.05, 0.08, D, sx * 0.86, 0.3, -2.8 + i * 1.3));
+        put(g, box(0.12, 0.18, 2.4, Y, sx * 0.84, -0.35, -1.2));
+        // MG unter dem Flügel
+        put(g, cylZ(0.12, 0.14, 1.6, 8, D, sx * 2.4, 1.05, -1.2)); put(g, cylZ(0.05, 0.05, 1.4, 6, D, sx * 2.4, 1.05, -2.6));
+        put(g, box(0.5, 0.06, 3.0, P, sx * 3.6, 1.62, -0.2));
+      }
+      put(g, box(1.5, 0.08, 0.06, VS, 0, 1.15, -2.3));
+      put(g, cylZ(0.7, 0.8, 1.4, 10, P, 0, 0.0, -3.7));
+      const f = booster(g, 0, -0.95, 0.8, 0.32, 2.6, P);
+      m.ultFx = { anim: (t, st) => { f.visible = st.boost > 0.02; f.scale.setScalar(f.userData.s0 * (0.6 + st.boost) * (0.8 + 0.2 * Math.sin(t * 40))); } };
+    },
+    /* Sparrow: Ground Attack. Olivgrüne Panzerwanne um das Cockpit, Stahlplatten, lange Panzerkanone unter dem Rumpf, dicke Räder */
+    biplane(m) {
+      const g = m.group, P = lam(0x4a5238), D = lam(0x23261f), R = lam(0x7c8070);
+      repaint(g, (q) => isGlass(q) ? null : lumOf(q) > 0.25 ? 0x5a6444 : lumOf(q) > 0.1 ? 0x3a4030 : null);
+      shellOf(g, P, 1.14, 1.08, 0.96);
+      for (const sx of [-1, 1]) { for (let i = 0; i < 4; i++) put(g, box(0.1, 0.9, 0.9, i % 2 ? P : D, sx * 0.72, 0.2, -2.4 + i * 1.0)); put(g, box(0.06, 0.06, 4.2, R, sx * 0.78, 0.7, -0.9)); }
+      put(g, box(1.6, 0.5, 1.6, P, 0, 0.7, 0.2)); put(g, box(1.2, 0.12, 0.08, D, 0, 1.0, -0.65));
+      put(g, cylZ(0.34, 0.38, 2.0, 10, D, 0, -0.95, -1.2)); put(g, cylZ(0.16, 0.18, 4.6, 10, D, 0, -0.95, -4.4)); put(g, cylZ(0.24, 0.24, 0.5, 10, D, 0, -0.95, -6.6));
+      for (const sx of [-1, 1]) put(g, box(0.5, 0.5, 0.9, P, sx * 1.3, -2.25, 0.2));
+      m.ultFx = { anim: () => {} };
+    },
+    /* Raider: Nightmare. Hinterer Teil geisterhaft grün und durchscheinend, grüne Irrlichter an den Flügelspitzen, Geisterkanone an der Nase */
+    prop(m) {
+      const g = m.group, list = [];
+      g.traverse((o) => { if (o.isMesh && !o.isSprite && o.material && !Array.isArray(o.material)) list.push(o); });
+      const ast = UM.astral(0x3aff8a, 0.32), ast2 = UM.astral(0x8affc8, 0.22), bb = new THREE.Box3(), c = new THREE.Vector3();
+      for (const o of list) { bb.setFromObject(o); bb.getCenter(c); if (c.z > 0.4 || Math.abs(c.x) > 4.5) o.material = Math.abs(c.x) > 6.5 ? ast2 : ast; else if (!isGlass(o.material) && o.material.color) { const q = o.material.clone(); q.color = new THREE.Color(lumOf(o.material) > 0.25 ? 0x24302a : 0x121815); if (q.emissive) q.emissive = new THREE.Color(0x06301a); o.material = q; } }
+      const wisp = flames(g, [[-8.4, 0, 0.2], [8.4, 0, 0.2], [0, 2.2, 5.5], [0, 0.3, -7.4]], 0x4aff90, 4);
+      put(g, cylZ(0.35, 0.45, 1.4, 8, UM.glow(0x4aff90, 0.6), 0, -0.6, -5.4));
+      const trail = flames(g, [[0, 0.4, 7.5], [0, 0.4, 9.5], [0, 0.5, 11.5]], 0x2aff7a, 5);
+      m.ultFx = { anim: (t, st) => { flick(wisp, t, 1); flick(trail, t, st.mode ? 2.2 : 0.6); } };
+    },
+    /* Courier: Sky King. Tarnlack, durchscheinende blaue Teile (Leitwerk, Flügelspitzen), sichtbare Marschflugkörper, Raketenkästen und Lenkbomben */
+    courier(m) {
+      const g = m.group, CAM = [0x4a5a3a, 0x6a6a48, 0x3a4430, 0x7a6e50], list = [], bb = new THREE.Box3(), c = new THREE.Vector3();
+      g.traverse((o) => { if (o.isMesh && !o.isSprite && o.material && !Array.isArray(o.material) && o.material.color && !isGlass(o.material) && !o.material.isMeshBasicMaterial) list.push(o); });
+      const mats = CAM.map((k) => lam(k)), ast = UM.astral(0x8ad0ff, 0.36);
+      for (const o of list) { bb.setFromObject(o); bb.getCenter(c); if (lumOf(o.material) < 0.12) continue; if (c.z > 12.5 || Math.abs(c.x) > 12.5) { o.material = ast; continue; } const h = Math.abs(Math.floor(c.x * 1.7) * 7 + Math.floor(c.z * 1.3) * 13 + Math.floor(c.y * 2) * 5) % 4; o.material = mats[h]; }
+      const D = lam(0x2a2e30), W = lam(0xe0e0d8), RD = lam(0xa02a20);
+      for (const sx of [-1, 1]) {
+        for (const k of [0, 1]) { const x = sx * (6.0 + k * 2.4); put(g, cylZ(0.38, 0.38, 4.6, 8, W, x, 1.5, -0.4)); put(g, cylZ(0.05, 0.38, 0.8, 8, RD, x, 1.5, -3.1)); put(g, box(0.06, 0.6, 0.7, D, x, 1.5, 1.6)); put(g, box(0.1, 0.4, 0.8, D, x, 1.95, -0.2)); }
+        put(g, box(0.9, 0.9, 2.2, D, sx * 3.6, 1.0, -0.6)); for (let i = 0; i < 4; i++) put(g, mesh(new THREE.CircleGeometry(0.16, 8), RD, sx * 3.6 + (i % 2 - 0.5) * 0.4, 1.0 + (Math.floor(i / 2) - 0.5) * 0.4, -1.72, 0, Math.PI, 0));
+      }
+      for (let i = 0; i < 3; i++) put(g, cylZ(0.3, 0.3, 1.8, 8, D, (i - 1) * 0.8, -2.2, 0.5));
+      const glow = flames(g, [[-14.3, 3.2, 1], [14.3, 3.2, 1]], 0x8ad0ff, 5);
+      m.ultFx = { anim: (t) => flick(glow, t, 1) };
+    },
+    /* B-17: New Age. Weiß und Graphit, hellblau leuchtendes Cockpit, Triebwerke statt Propeller, Lichtleisten, Railgun in der Nase */
+    bomber(m) {
+      const g = m.group; g.updateMatrixWorld(true);
+      repaint(g, (q) => isGlass(q) ? 0x8ae0ff : lumOf(q) > 0.3 ? 0xdfe4e8 : lumOf(q) > 0.12 ? 0x7a828a : 0x2a3036);
+      g.traverse((o) => { if (o.isMesh && o.material && isGlass(o.material)) { const q = o.material.clone(); q.color = new THREE.Color(0x7ad8ff); if (q.emissive) q.emissive = new THREE.Color(0x2a8ac0); q.opacity = 0.75; o.material = q; } });
+      const pos = m.props.map((p) => { const v = new THREE.Vector3(); p.getWorldPosition(v); p.visible = false; p.traverse((q) => { q.visible = false; }); return v; });
+      m.props = []; m.propSpeed = 0;
+      const W = lam(0xdfe4e8), D = lam(0x2a3036), BL = UM.glow(0x6ad8ff, 0.9), fl = [];
+      for (const v of pos) { put(g, cylZ(0.9, 1.1, 5.2, 12, W, v.x, v.y, v.z + 1.4)); put(g, cylZ(1.0, 1.0, 0.3, 12, D, v.x, v.y, v.z - 1.1)); put(g, mesh(new THREE.CircleGeometry(0.85, 12), BL, v.x, v.y, v.z - 1.27, 0, Math.PI, 0)); put(g, cylZ(1.05, 0.8, 0.8, 12, D, v.x, v.y, v.z + 4.3)); const f = glowSprite(0x6ad8ff, 5); f.position.set(v.x, v.y, v.z + 5.2); put(g, f); f.userData.s0 = 5; fl.push(f); }
+      for (const sx of [-1, 1]) { put(g, box(14, 0.06, 0.12, BL, sx * 8.5, 1.1, -1.6)); put(g, box(0.12, 0.08, 18, BL, sx * 1.75, 1.2, 2)); }
+      for (const sx of [-1, 1]) { put(g, box(0.25, 0.25, 6.5, D, sx * 0.45, -0.4, -12.2)); put(g, box(0.08, 0.08, 6.4, BL, sx * 0.3, -0.4, -12.2)); }
+      put(g, box(2.4, 0.12, 1.4, W, 0, 0.6, -8.4, 0, 0, 0)); for (const sx of [-1, 1]) put(g, box(2.6, 0.1, 1.2, W, sx * 1.8, 0.5, -8.0, 0, sx * 0.4, 0));
+      m.ultFx = { anim: (t, st) => flick(fl, t, 0.7 + st.boost * 2.5) };
+    },
+    /* Wraith: Hellfire. Rot-orangener Lack, Flammen an Flügelkanten und Triebwerk */
+    jet(m) {
+      const g = m.group, bb = new THREE.Box3(), c = new THREE.Vector3();
+      repaint(g, (q, o) => { if (isGlass(q) || lumOf(q) < 0.08) return null; bb.setFromObject(o); bb.getCenter(c); return c.z < -4 ? 0x2a0806 : (Math.abs(c.x) > 4 ? 0xd85a14 : c.z > 6 ? 0xff7a1a : 0xa8180e); });
+      const fl = flames(g, [[-8.4, 0, 3.5], [8.4, 0, 3.5], [-6, 0.1, 2.0], [6, 0.1, 2.0], [-3.6, 0.2, 0.4], [3.6, 0.2, 0.4], [0, 0.3, 14.5], [0, 0.4, 16.5], [0, 3.8, 11.5]], 0xff6a1a, 4.5);
+      for (const sx of [-1, 1]) put(g, cylZ(0.1, 0.12, 2.2, 6, lam(0x1a1a1a), sx * 0.5, -0.5, -11.0));
+      m.ultFx = { anim: (t, st) => flick(fl, t, 1 + st.boost * 1.2) };
+    },
+    /* Tiger: Laser. Dunkler Glanzlack mit türkisen Lichtlinien, Laseremitter am Bug, glatte Verkleidungen */
+    tiger(m) {
+      const g = m.group, C = UM.glow(0x4af0e8, 0.9);
+      repaint(g, (q) => isGlass(q) ? 0x3a5a6a : lumOf(q) > 0.2 ? 0x2c3338 : 0x15191c);
+      for (const sx of [-1, 1]) { put(g, box(0.05, 0.05, 9, C, sx * 0.85, 0.2, 0.5)); put(g, box(2.4, 0.04, 0.05, C, sx * 1.9, 0.25, -0.3)); }
+      if (m.turret) { put(m.turret, cylZ(0.12, 0.2, 1.4, 10, lam(0x1a1e22), 0, 0, -0.9)); const e = glowSprite(0x4af0e8, 1.6); e.position.set(0, 0, -1.7); put(m.turret, e); }
+      const sh = shellOf(g, lam(0x262c30), 1.04, 1.03, 1.0); void sh;
+      put(g, box(0.6, 0.08, 3.6, C, 0, 1.85, 1.6));
+      m.ultFx = { anim: () => {} };
+    },
+    /* Shade: Starfire. Railgun-Schienen und Raketenkästen; im Star Mode Sternenhimmel-Lack und Kometenschweif */
+    blackhawk(m) {
+      const g = m.group, D = lam(0x1c2026), BL = UM.glow(0x9a6aff, 0.85);
+      for (const sx of [-1, 1]) { put(g, box(0.22, 0.22, 4.2, D, sx * 1.15, -0.7, -3.6)); put(g, box(0.06, 0.06, 4.1, BL, sx * 1.15, -0.55, -3.6)); put(g, box(0.8, 0.7, 1.8, D, sx * 2.6, -0.2, 0.4)); }
+      const tail = flames(g, [[0, 0.3, 13], [0, 0.4, 16], [0, 0.5, 19], [0, 0.6, 23]], 0xb88aff, 7); tail.forEach((q) => { q.visible = false; });
+      const orig = []; g.traverse((o) => { if (o.isMesh && !o.isSprite && o.material && !Array.isArray(o.material) && !o.userData.ultKeep) orig.push([o, o.material]); });
+      const gm = new THREE.MeshBasicMaterial({ map: galaxyTex(), color: 0xffffff, fog: false }); let on = false;
+      m.ultFx = { anim: (t, st) => { const s = st.mode === 'star'; if (s !== on) { on = s; for (const [o, mt] of orig) o.material = s ? (isGlass(mt) ? mt : gm) : mt; } if (s) galaxyTex().offset.set(t * 0.05, t * 0.02); flick(tail, t, s ? 1.6 : 0); } };
+    },
+    /* Leviathan: Kraken. Eisenbeschlag, Hangardeck unter dem Rumpf, zusätzliche Geschützstände, Raketentriebwerke am Heck */
+    airship(m) {
+      const g = m.group, I = lam(0x3a3c40), D = lam(0x1e2024), R = lam(0x8a2a1e), Y = lam(0xd8b02a), BL = UM.glow(0xffb060, 0.9);
+      repaint(g, (q) => isGlass(q) || lumOf(q) < 0.1 ? null : lumOf(q) > 0.45 ? 0x6a6c70 : 0x4a4c50);
+      for (const sx of [-1, 1]) for (let i = 0; i < 7; i++) put(g, box(0.4, 9, 6, I, sx * 25.4, -2, -70 + i * 22));
+      // Hangardeck: flacher Kasten unter dem Rumpf mit Tor und Lampen
+      put(g, box(16, 4.5, 58, I, 0, -21, 18)); put(g, box(14, 0.3, 56, D, 0, -23.3, 18)); put(g, box(12, 3.4, 0.4, D, 0, -21.2, 47.2)); for (let i = 0; i < 6; i++) put(g, box(13.5, 0.12, 0.3, Y, 0, -23.45, -6 + i * 9.5));
+      for (let i = 0; i < 5; i++) { const s = glowSprite(0xffd08a, 3); s.position.set(0, -23.6, -4 + i * 11); put(g, s); }
+      // zusätzliche Geschützstände: Kuppeln mit Doppelrohr
+      for (const [x, y, z] of [[-17, 14, -40], [17, 14, -40], [-21, -10, 30], [21, -10, 30], [0, 25.8, 20], [0, 25.8, 60]]) { put(g, mesh(new THREE.SphereGeometry(2.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), D, x, y, z, y < 0 ? Math.PI : 0, 0, x ? -Math.sign(x) * (y < 0 ? 0.6 : 0.4) : 0)); for (const dx of [-0.5, 0.5]) put(g, cylZ(0.25, 0.25, 4, 6, D, x + dx, y + (y < 0 ? -0.8 : 0.8), z - 3)); }
+      // Raketentriebwerke am Heck
+      const fl = []; for (const [x, y] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) fl.push(booster(g, x, y, 100, 2.2, 10, D));
+      put(g, box(1.2, 30, 8, R, 0, 0, 94));
+      m.ultFx = { anim: (t, st) => fl.forEach((f) => { f.visible = st.boost > 0.02; f.scale.setScalar(f.userData.s0 * (0.5 + st.boost * 1.6) * (0.85 + 0.15 * Math.sin(t * 37))); }) };
+    },
+    /* Guardian: Terror. Schwarz mit Blutrot, glühende Augen am Bug, Stacheln am Rücken, Werfer für die Stäbe auf dem Rumpf */
+    gunship(m) {
+      const g = m.group, D = lam(0x14161a), R = lam(0x6a0e0a), RG = UM.glow(0xff2a10, 0.95);
+      repaint(g, (q) => isGlass(q) ? 0x3a0a08 : lumOf(q) > 0.25 ? 0x24262a : 0x121316);
+      for (let i = 0; i < 9; i++) put(g, mesh(new THREE.ConeGeometry(0.45, 2.2 - (i % 2) * 0.6, 4), D, 0, 3.7, -10 + i * 2.6, 0, 0, 0));
+      for (const sx of [-1, 1]) { put(g, box(0.5, 0.25, 0.08, RG, sx * 0.75, 1.3, -15.95)); for (let i = 0; i < 6; i++) put(g, box(0.06, 0.5, 1.6, R, sx * 2.05, 0.3, -12 + i * 4)); put(g, box(18, 0.12, 0.2, RG, sx * 10, 2.85, -1.2)); }
+      put(g, box(1.6, 1.4, 9, D, 0, 3.9, 6)); for (let i = 0; i < 3; i++) put(g, box(0.5, 0.5, 0.08, RG, (i - 1) * 0.5, 3.9, 1.45));
+      const eye = flames(g, [[-0.75, 1.3, -16.4], [0.75, 1.3, -16.4]], 0xff2a10, 2.2);
+      m.ultFx = { anim: (t) => flick(eye, t, 1) };
+    },
+    /* Shadow: Phantom. Violette Linien, Plasmawerfer; im Tarnmodus ein echter Schatten mit dunklen Schwaden */
+    sr71(m) {
+      const g = m.group, PU = UM.glow(0xb06aff, 0.85), D = lam(0x101014);
+      for (const sx of [-1, 1]) put(g, box(0.06, 0.06, 26, PU, sx * 1.3, 0.6, 0));
+      put(g, cylZ(0.2, 0.35, 2.4, 10, D, 0, -0.8, -16)); const pg = glowSprite(0xc08aff, 2.2); pg.position.set(0, -0.8, -17.4); put(g, pg);
+      const orig = []; g.traverse((o) => { if (o.isMesh && !o.isSprite && o.material && !Array.isArray(o.material)) orig.push([o, o.material]); });
+      const sm = new THREE.MeshBasicMaterial({ color: 0x050508, fog: false }), smk = flames(g, [[-6, 0.5, 6], [6, 0.5, 6], [0, 1, 14], [0, 1, 20], [0, 1, 26], [-3, 0.5, -6], [3, 0.5, -6]], 0x2a1040, 10); smk.forEach((q) => { q.visible = false; });
+      let on = false;
+      m.ultFx = { shadowCloak: true, anim: (t, st) => { const s = st.mode === 'shadow'; if (s !== on) { on = s; for (const [o, mt] of orig) o.material = s ? (o.userData.ultKeep ? UM.glow(0x6a2aa0, 0.5) : sm) : mt; } smk.forEach((q, i) => { q.visible = s; q.material.blending = THREE.NormalBlending; q.material.color.setHex(0x080410); q.material.opacity = 0.55; q.scale.setScalar(q.userData.s0 * (1 + 0.3 * Math.sin(t * 3 + i))); }); } };
+    },
+    /* Titan: Mobile Operation Center. Dunkler Panzerlack, Startzellen auf dem Rücken, große Bugkanone, rote Lichter */
+    galaxy(m) {
+      const g = m.group, D = lam(0x24272b), I = lam(0x3c4046), RG = UM.glow(0xff3a1a, 0.9);
+      repaint(g, (q) => isGlass(q) ? 0x1a2228 : lumOf(q) > 0.3 ? 0x3e4349 : lumOf(q) > 0.1 ? 0x2a2e33 : null);
+      put(g, box(9, 3.2, 44, I, 0, 12.6, 4)); const hat = lam(0x55595e);
+      for (let i = 0; i < 40; i++) { const x = (i % 4 - 1.5) * 2, z = -14 + Math.floor(i / 4) * 4; put(g, box(1.6, 0.25, 3.2, hat, x, 14.3, z)); put(g, box(1.6, 0.06, 0.1, RG, x, 14.45, z - 1.5)); }
+      put(g, cylZ(1.4, 1.7, 5, 12, D, 0, -3.5, -30)); put(g, cylZ(0.55, 0.6, 12, 10, D, 0, -3.6, -38)); put(g, cylZ(0.8, 0.8, 1.2, 10, D, 0, -3.6, -44.2));
+      for (const sx of [-1, 1]) { put(g, box(0.3, 2.2, 60, D, sx * 4.8, 3, 0)); for (let i = 0; i < 5; i++) { const s = glowSprite(0xff3a1a, 2.4); s.position.set(sx * 34.5, 6.5, 2 + i * 0.8); put(g, s); } }
+      const eye = flames(g, [[-2.2, 5.2, -36], [2.2, 5.2, -36]], 0xff2a10, 3);
+      m.ultFx = { anim: (t) => flick(eye, t, 1) };
+    },
+    /* Shroud: Seraphim's Judgement. Weißer Lack, blaue Frontscheibe, Lichtkanten; im Engelsmodus Flügel aus Licht und ein Heiligenschein */
+    b2(m) {
+      const g = m.group;
+      repaint(g, (q) => isGlass(q) ? 0x3a8aff : lumOf(q) > 0.06 ? 0xeef2f6 : 0xc8ccd2);
+      g.traverse((o) => { if (o.isMesh && o.material && isGlass(o.material)) { const q = o.material.clone(); q.color = new THREE.Color(0x3a9aff); if (q.emissive) q.emissive = new THREE.Color(0x1a5ad0); q.opacity = 0.85; o.material = q; } });
+      for (const sx of [-1, 1]) put(g, box(24, 0.05, 0.1, UM.glow(0xbfe0ff, 0.8), sx * 13, 0.6, -2.5, 0, sx * 0.62, 0));
+      const W = angelWings(26, 22); g.add(W); W.position.set(0, 0.5, 0);
+      m.ultFx = { anim: (t, st) => { const a = st.mode === 'angel', c = st.cleanse || 0; W.visible = a || c > 0; if (W.visible) { W.userData.halo.rotation.z = t * 0.6; W.scale.setScalar(1 + 0.04 * Math.sin(t * 2) + c * 1.5); W.children.forEach((q, i) => { if (q.isSprite) q.material.opacity = 0.5 + 0.4 * Math.sin(t * 3 + i) + c; }); } } };
+    }
+  };
+
+  /* ---------- Cobra-Kampfhubschrauber (Huey mit „Done With This“-Paket): schmaler Tandemrumpf, Zweiblattrotor, Stummelflügel, Kinnkanone ---------- */
+  function buildCobra() {
+    const g = new THREE.Group(), body = lamD(0x3c4434), hi = lamD(0x46503c), dark = lam(0x1c2024), metal = lam(0x6a7078), sand = lam(0x8a7f62), RG = UM.glow(0xff7a2a, 0.9);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x5f8090, transparent: true, opacity: 0.6, side: THREE.DoubleSide });
+    const N = 2.6, ST = [[-5.6, 0.06, 0.06, 0.06, -0.2], [-5.1, 0.3, 0.28, 0.32, -0.2], [-4.0, 0.46, 0.46, 0.5, -0.15], [-2.2, 0.52, 0.7, 0.62, -0.08], [0.2, 0.58, 1.0, 0.68, 0], [2.2, 0.55, 0.95, 0.55, 0.05], [3.6, 0.38, 0.6, 0.34, 0.15]];
+    g.add(seLoft(ST, 16, body, N, true));
+    g.add(seLoft([[3.5, 0.38, 0.6, 0.34, 0.15], [6.8, 0.24, 0.36, 0.2, 0.32], [10.4, 0.14, 0.22, 0.1, 0.48]], 12, body, N));
+    g.add(seLoft([[-4.5, 0.08, 0.03, 0.02, 0.2], [-3.8, 0.4, 0.38, 0.02, 0.26], [-2.4, 0.46, 0.5, 0.02, 0.36], [-1.0, 0.47, 0.66, 0.02, 0.52], [0.3, 0.36, 0.38, 0.02, 0.72]], 8, glass, 2));
+    g.add(box(0.04, 0.5, 0.06, dark, 0, 0.95, -2.3));
+    g.add(seLoft([[-0.6, 0.3, 0.2, 0.1, 1.0], [0.2, 0.46, 0.55, 0.1, 1.0], [2.6, 0.44, 0.52, 0.1, 1.0], [3.6, 0.24, 0.26, 0.1, 1.0]], 12, hi, 2.6));
+    for (const sx of [-1, 1]) { g.add(cylZ(0.22, 0.22, 0.08, 10, dark, sx * 0.42, 1.25, -0.3)); g.add(cylZ(0.16, 0.2, 0.6, 8, dark, sx * 0.35, 1.2, 3.8)); }
+    g.add(mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.7, 8), dark, 0, 1.95, 0.3));
+    const rotor = rotorGroup(2, 6.8, 0.55, dark, 0.34, metal); rotor.position.set(0, 2.3, 0.3); g.add(rotor);
+    const trotor = new THREE.Group(); trotor.position.set(0.3, 1.0, 10.2); for (let i = 0; i < 2; i++) { const h = new THREE.Group(); h.rotation.x = i * Math.PI; h.add(box(0.05, 1.1, 0.2, dark, 0, 0.58, 0)); trotor.add(h); } g.add(trotor);
+    fin(g, 1.9, 1.2, 0.7, 0.1, 0.9, body, 0, 0.45, 9.9, 0); wingPair(g, 1.3, 0.8, 0.6, 0.08, 0.1, 0, body, 0.2, 0.45, 7.2);
+    wingPair(g, 2.0, 1.1, 0.8, 0.14, 0.12, -0.1, body, 0.5, -0.1, 0.0);
+    for (const sx of [-1, 1]) {
+      const pod = new THREE.Group(); pod.position.set(sx * 1.6, -0.55, 0); g.add(pod); pod.add(box(0.06, 0.5, 0.3, dark, 0, 0.3, 0)); pod.add(cylZ(0.3, 0.3, 1.8, 10, sand, 0, 0, 0)); for (let i = 0; i < 6; i++) pod.add(mesh(new THREE.CircleGeometry(0.06, 6), dark, Math.cos(i) * 0.17, Math.sin(i) * 0.17, -0.91, 0, Math.PI, 0));
+      for (const k of [0, 1]) { const x = sx * (2.35 + k * 0.32); g.add(cylZ(0.1, 0.1, 1.8, 6, lam(0xd8d8d0), x, -0.5, -0.1)); g.add(mesh(new THREE.ConeGeometry(0.1, 0.25, 6), RG, x, -0.5, -1.1, -Math.PI / 2, 0, 0)); }
+      g.add(gearAdd(g, box(0.1, 0.1, 4.2, metal, sx * 0.8, -1.88, -0.2)));
+      for (const z of [-1.5, 1.2]) g.add(gearAdd(g, box(0.08, 1.0, 0.1, metal, sx * 0.68, -1.38, z, 0, 0, sx * 0.22)));
+    }
+    const turret = new THREE.Group(); turret.position.set(0, -0.72, -4.4); g.add(turret);
+    turret.add(mesh(new THREE.SphereGeometry(0.34, 10, 8), dark, 0, 0, 0)); for (const sx of [-1, 1]) turret.add(cylZ(0.06, 0.07, 1.5, 6, dark, sx * 0.1, -0.05, -0.85));
+    g.add(box(0.06, 0.06, 0.6, lam(0x8a8a8a), 0, 1.3, -1.6));
+    const gun = new THREE.Group(); gun.visible = false; g.add(gun);
+    return { group: g, turret, gunners: gun, props: [], rotors: [{ g: rotor, axis: 'y', w: 32 }, { g: trotor, axis: 'x', w: 60 }], propSpeed: 0, gearY: 1.95, afterburner: null, radius: 7, camDist: 26, camUp: 8, eye: [0, 0.95, -3.0] };
+  }
+
+  /* ---------- Raptor (Nighthawk mit „Next Gen“-Paket): Rautenflügel, schräge Doppelseitenleitwerke, zwei Schubdüsen ---------- */
+  function buildRaptor() {
+    const g = new THREE.Group(), body = lamD(0x7a8088), dk = lamD(0x5a6068), dark = lam(0x22262a), metal = lam(0x8a9096);
+    const glass = new THREE.MeshLambertMaterial({ color: 0xc8a050, transparent: true, opacity: 0.7, side: THREE.DoubleSide, emissive: 0x3a2a08 });
+    const ST = [[-11.8, 0.05, 0.05, 0.05, -0.1], [-10.4, 0.5, 0.42, 0.34, -0.1], [-8.0, 0.95, 0.72, 0.5, 0], [-5.0, 1.5, 0.8, 0.55, 0], [-1.0, 2.2, 0.72, 0.6, 0], [3.5, 2.2, 0.66, 0.58, 0], [7.2, 1.7, 0.55, 0.5, 0], [8.6, 1.5, 0.5, 0.45, 0]];
+    g.add(seLoft(ST, 16, body, 4.5));
+    const can = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), glass); can.scale.set(0.62, 0.6, 2.6); can.position.set(0, 0.62, -7.0); g.add(can);
+    for (const sx of [-1, 1]) {
+      g.add(seLoft([[-6.2, 0.5, 0.45, 0.5, -0.1, sx * 1.55], [-5.6, 0.62, 0.5, 0.55, -0.1, sx * 1.65], [-1, 0.62, 0.48, 0.5, -0.05, sx * 1.75], [3, 0.5, 0.4, 0.4, 0, sx * 1.5]], 8, dk, 6));
+      g.add(box(0.06, 0.9, 1.0, dark, sx * 2.25, -0.05, -5.9, 0, sx * 0.3, 0));
+      // Rautenflügel
+      const s = new THREE.Shape(); s.moveTo(0, -3.5); s.lineTo(6.4 * sx, 2.4); s.lineTo(6.4 * sx, 3.8); s.lineTo(0, 4.6); s.closePath();
+      const wg = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: false }); wg.rotateX(Math.PI / 2); g.add(mesh(wg, body, sx * 1.6, 0.18, 0));
+      const t2 = new THREE.Shape(); t2.moveTo(0, 6.4); t2.lineTo(3.6 * sx, 8.6); t2.lineTo(3.6 * sx, 9.6); t2.lineTo(0, 9.4); t2.closePath();
+      const tg = new THREE.ExtrudeGeometry(t2, { depth: 0.12, bevelEnabled: false }); tg.rotateX(Math.PI / 2); g.add(mesh(tg, body, sx * 1.2, 0.1, 0));
+      fin(g, 3.2, 2.6, 1.2, 0.14, 1.6, body, sx * 1.6, 0.55, 6.3, sx * 0.45);
+      g.add(cylZ(0.62, 0.55, 1.6, 10, dark, sx * 0.85, 0, 8.9)); g.add(box(1.0, 0.8, 0.4, dark, sx * 0.85, 0, 9.8));
+    }
+    const abm = new THREE.Group(); for (const sx of [-1, 1]) { const s = glowSprite(0xffa050, 4); s.position.set(sx * 0.85, 0, 10.6); abm.add(s); } abm.visible = false; g.add(abm);
+    g.add(gearAdd(g, box(0.12, 1.4, 0.12, metal, 0, -1.2, -7.6))); g.add(gearAdd(g, wheel(0.32, 0.2, dark, 0, -1.9, -7.6)));
+    for (const sx of [-1, 1]) { g.add(gearAdd(g, box(0.14, 1.4, 0.14, metal, sx * 1.8, -1.1, 1.8))); g.add(gearAdd(g, wheel(0.45, 0.3, dark, sx * 1.8, -1.78, 1.8))); }
+    return { group: g, props: [], propSpeed: 0, gearY: 2.2, afterburner: abm, radius: 10, camDist: 34, camUp: 9, eye: [0, 1.35, -7.0] };
+  }
+
+  const SWAP = { huey: buildCobra, stealth: buildRaptor };
+  function ultLook(key, m) {
+    if (SWAP[key]) m = SWAP[key]();
+    if (LOOK[key]) LOOK[key](m);
+    if (!m.ultFx) m.ultFx = { anim: () => {} };
+    m.ult = key; return m;
+  }
+
+  return { buildRefinery, refineryHit, buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, buildShrieker, RUNWAY_LEN, RUNWAY_W, glowSprite, ultLook, buildCobra, buildRaptor };
 })();
