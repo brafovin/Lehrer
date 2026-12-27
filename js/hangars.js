@@ -545,7 +545,7 @@ const Hangars = (function () {
 
   /* ---------- Bereiche der eigenen Halle: abgetrennte Module, frei platzierbar (Mitte = Ursprung, Rückwand bei +z, offen nach −z) ---------- */
   const ZONES = {
-    living: { w: 18.6, d: 10.5, name: 'Living quarters', desc: 'Kitchen, bed, desk, sofa and stove. Home.' },
+    living: { w: 18.6, d: 10.5, name: 'Living quarters', desc: 'A walled room with warm floorboards and lamps: home. Kitchen, bed, desk, sofa, stove and the rest are separate pieces you place inside it, or anywhere.' },
     work: { w: 13.4, d: 2.8, name: 'Workshop', desc: 'Workbench, tool chest, compressor, tyres and drums.' },
     tuning: { w: 5.2, d: 2.8, name: 'Tuning shop', desc: 'Paint, loadout and engine work for the aircraft in the hangar.', price: 400 },
     office: { w: 8, d: 6, name: 'Office', desc: 'A real desk with a computer: contracts, repairs and the shop, like the living-room desk.', price: 260 },
@@ -569,26 +569,9 @@ const Hangars = (function () {
     if (walls) zoneWalls(b, w, d);
     if (id === 'living') { const L0 = -w / 2, BK = d / 2 - 0.6;
     // Holzdielen über dem Beton im Wohnbereich (hinten), Werkstatt vorn rechts
-    b.box(15.6, 0.06, 9.4, 0x8a6a48, L0 + 8.5, 0.15, BK - 4.4, 0, 0, 0, { em: 0.16, tex: 'fab' });
-    for (let k = 0; k < 14; k++) b.box(15.6, 0.005, 0.03, 0x5a4028, L0 + 8.5, 0.185, BK - 9.1 + k * 9.4 / 14);
-    // Küchenzeile an der Rückwand
-    { const kx = L0 + 4.1; b.box(2.6, 0.9, 0.62, 0x6a7a5a, kx, 0.45, BK - 0.3, 0, 0, 0, { em: 0.16, tex: 'fab' }); b.box(2.7, 0.06, 0.68, 0xb8a888, kx, 0.92, BK - 0.3, 0, 0, 0, { em: 0.2 }); b.solid(kx - 1.3, kx + 1.3, BK - 0.65, BK);
-      b.box(0.6, 0.12, 0.45, 0x8a8e90, kx + 0.6, 0.96, BK - 0.3); b.cyl(0.02, 0.02, 0.3, 5, 0x8a8e90, kx + 0.6, 1.15, BK - 0.1); P.kettle(b, kx - 0.6, 0.95, BK - 0.3); P.mug(b, kx - 0.2, 0.95, BK - 0.25, 0xd8c050); P.mug(b, kx - 0.05, 0.95, BK - 0.4);
-      b.box(2.4, 0.04, 0.3, 0x7a5a3a, kx, 1.7, BK - 0.15, 0, 0, 0, { em: 0.16 }); for (let k = 0; k < 7; k++) b.cyl(0.07, 0.07, 0.18, 8, [0xc8a060, 0xa04a30, 0xe8e0c0, 0x5a7a4a][k % 4], kx - 1.0 + k * 0.32, 1.81, BK - 0.15, 0, 0, 0, { em: 0.2 });
-      b.spot({ id: 'kettle', x: kx, z: BK - 1.1, label: 'make a pot of coffee' }); }
-    // Bett hinten links in der Ecke, mit Quilt
-    { const bx = L0 + 1.3, bz = BK - 3.2; b.box(1.2, 0.4, 2.1, 0x5a3a22, bx, 0.3, bz, 0, 0, 0, { em: 0.15 }); b.box(1.15, 0.18, 2.0, 0xe8e0d0, bx, 0.58, bz, 0, 0, 0, { em: 0.2, tex: 'fab' }); b.box(1.2, 0.1, 1.4, 0x8a2a2a, bx, 0.7, bz - 0.3, 0, 0, 0, { em: 0.18, tex: 'fab' }); b.box(0.8, 0.14, 0.4, 0xf0ead8, bx, 0.72, bz + 0.75, 0, 0, 0, { em: 0.22, tex: 'fab' }); b.box(1.2, 0.9, 0.08, 0x5a3a22, bx, 0.7, bz + 1.05); b.solid(bx - 0.65, bx + 0.65, bz - 1.1, bz + 1.1);
-      b.spot({ id: 'bed', x: bx + 1.1, z: bz, label: 'lie down for a moment' }); }
-    // Schreibtisch mit Lampe, Funkgerät und Logbuch: hier gibt es das Menü und den Katalog
-    { const dx = L0 + 14.3, dz = BK - 0.5; b.box(1.6, 0.06, 0.8, 0x6a4a2a, dx, 0.76, dz, 0, 0, 0, { em: 0.16 }); b.box(1.55, 0.7, 0.05, 0x5a3a22, dx, 0.4, dz + 0.35); b.solid(dx - 0.8, dx + 0.8, dz - 0.4, dz + 0.4); P.chair(b, dx, dz - 0.85, PI, 0x5a3a2a);
-      b.box(0.4, 0.3, 0.4, 0x2a2a2a, dx - 0.4, 0.95, dz); b.box(0.32, 0.2, 0.02, 0x6aa06a, dx - 0.4, 0.97, dz - 0.21, 0, 0, 0, { b: true }); b.box(0.45, 0.04, 0.32, 0x7a2a20, dx + 0.3, 0.8, dz - 0.05, 0, 0.2, 0, { em: 0.2 });
-      b.cyl(0.02, 0.1, 0.4, 6, 0x2a2a2a, dx + 0.65, 0.96, dz + 0.1); b.cyl(0.14, 0.05, 0.12, 8, 0x3a5a3a, dx + 0.65, 1.2, dz, 0.5); b.glow(0xffd08a, 2.4, dx + 0.65, 1.12, dz - 0.1);
-      b.spot({ id: 'desk', x: dx, z: dz - 1.2, label: 'sit at the desk (repairs, shop, hangar)' });
-      b.spot({ id: 'board', x: dx - 1.6, z: dz - 1.1, label: 'look at the contracts pinned by the radio' });
-      b.box(1.2, 0.8, 0.04, 0x9a7048, dx - 1.6, 1.6, BK - 0.06, 0, 0, 0, { em: 0.2, tex: 'fab' }); for (let k = 0; k < 5; k++) b.box(0.3, 0.22, 0.01, [0xf0ead8, 0xe8d890, 0xd8e8f0][k % 3], dx - 2.0 + (k % 3) * 0.4, 1.45 + Math.floor(k / 3) * 0.3, BK - 0.09, 0, 0, (rnd() - 0.5) * 0.2, { em: 0.4 }); }
-    // Sitzplatz auf dem Sofa (Deko-Platz), Ofen zum Aufwärmen
-    b.spot({ id: 'sofa', x: L0 + 8.5, z: BK - 5.3, label: 'sit down on the sofa', seat: [L0 + 8.5, BK + 0.6 - 4.0], look: [L0 + 8.5, BK + 0.6 - 8.0] }); b.spot({ id: 'stove', x: L0 + 11.7, z: BK - 3.4, label: 'warm your hands at the stove' });
-    b.spot({ id: 'pet', x: L0 + 10.4, z: BK - 5.4, label: '' }); b.spot({ id: 'juke', x: L0 + 17.2, z: BK - 1.9, label: '' });
+    b.box(w - 0.3, 0.012, d - 0.3, 0x8a6a48, 0, 0.124, 0, 0, 0, 0, { em: 0.16, tex: 'fab' });
+    for (let k = 1; k < 16; k++) b.box(w - 0.3, 0.003, 0.03, 0x5a4028, 0, 0.131, -d / 2 + 0.15 + k * (d - 0.3) / 16);
+    zoneLamp(b, L0 + 5, BK - 4.4); zoneLamp(b, L0 + 13, BK - 4.4); zoneSign(b, 'HOME', w, d);
     }
     else if (id === 'work') {
       b.box(w - 0.3, 0.012, 0.18, 0xd9b02a, 0, 0.128, -d / 2 + 0.12, 0, 0, 0, { em: 0.35 }); for (let x = -w / 2 + 0.5; x < w / 2 - 0.3; x += 0.7) b.box(0.3, 0.014, 0.17, 0x1a1a1a, x, 0.13, -d / 2 + 0.12, 0, 0.6, 0);
@@ -697,6 +680,25 @@ const Hangars = (function () {
     else if (id === 'pallets') { for (let k = 0; k < 3; k++) b.box(1.2, 0.14, 1.0, 0x9a7a4a, 0, 0.07 + k * 0.15, 0, 0, 0, 0, { em: 0.1 }); for (let k = 0; k < 4; k++) b.sph(0.32, 0xc8b88a, -0.28 + (k % 2) * 0.56, 0.62 + Math.floor(k / 2) * 0.3, -0.2 + (k % 2) * 0.3, 1, 0.55, 0.8, { em: 0.15, tex: 'fab' }); b.solid(-0.62, 0.62, -0.52, 0.52); }
     else if (id === 'tyres') { P.tires(b, -0.4, 0, 4); P.tires(b, 0.4, 0.1, 3); b.solid(-0.8, 0.8, -0.45, 0.55); }
     else floorItem(b, id);
+    b.done(); return b;
+  }
+  // Küche, Bett, Schreibtisch: frei stellbare Stücke des Wohnbereichs
+  function homePiece(id) {
+    const b = Builder(), rnd = rngOf(id.length * 13 + 5);
+    if (id === 'kitchen') { b.box(2.6, 0.9, 0.62, 0x6a7a5a, 0, 0.45, 0, 0, 0, 0, { em: 0.16, tex: 'fab' }); b.box(2.7, 0.06, 0.68, 0xb8a888, 0, 0.92, 0, 0, 0, 0, { em: 0.2 }); b.solid(-1.3, 1.3, -0.35, 0.3);
+      b.box(0.6, 0.12, 0.45, 0x8a8e90, 0.6, 0.96, 0); b.cyl(0.02, 0.02, 0.3, 5, 0x8a8e90, 0.6, 1.15, 0.2); P.kettle(b, -0.6, 0.95, 0); P.mug(b, -0.2, 0.95, 0.05, 0xd8c050); P.mug(b, -0.05, 0.95, -0.1);
+      b.box(0.08, 1.75, 0.08, 0x5a3a22, -1.25, 0.88, 0.27); b.box(0.08, 1.75, 0.08, 0x5a3a22, 1.25, 0.88, 0.27);
+      b.box(2.4, 0.04, 0.3, 0x7a5a3a, 0, 1.7, 0.15, 0, 0, 0, { em: 0.16 }); for (let k = 0; k < 7; k++) b.cyl(0.07, 0.07, 0.18, 8, [0xc8a060, 0xa04a30, 0xe8e0c0, 0x5a7a4a][k % 4], -1.0 + k * 0.32, 1.81, 0.15, 0, 0, 0, { em: 0.2 });
+      b.spot({ id: 'kettle', x: 0, z: -0.8, label: 'make a pot of coffee' }); }
+    else if (id === 'bed') { b.box(1.2, 0.4, 2.1, 0x5a3a22, 0, 0.3, 0, 0, 0, 0, { em: 0.15 }); b.box(1.15, 0.18, 2.0, 0xe8e0d0, 0, 0.58, 0, 0, 0, 0, { em: 0.2, tex: 'fab' }); b.box(1.2, 0.1, 1.4, 0x8a2a2a, 0, 0.7, -0.3, 0, 0, 0, { em: 0.18, tex: 'fab' }); b.box(0.8, 0.14, 0.4, 0xf0ead8, 0, 0.72, 0.75, 0, 0, 0, { em: 0.25, tex: 'fab' });
+      b.box(1.3, 0.9, 0.08, 0x5a3a22, 0, 0.55, 1.06, 0, 0, 0, { em: 0.15 }); b.solid(-0.62, 0.62, -1.07, 1.1); b.spot({ id: 'bed', x: 1.1, z: 0, label: 'lie down for a moment' }); }
+    else if (id === 'desk') { b.box(1.6, 0.06, 0.8, 0x6a4a2a, 0, 0.76, 0, 0, 0, 0, { em: 0.16 }); b.box(1.55, 0.7, 0.05, 0x5a3a22, 0, 0.4, 0.35); b.solid(-0.8, 0.8, -0.4, 0.4); P.chair(b, 0, -0.85, PI, 0x5a3a2a);
+      b.box(0.4, 0.3, 0.4, 0x2a2a2a, -0.4, 0.95, 0); b.box(0.32, 0.2, 0.02, 0x6aa06a, -0.4, 0.97, -0.21, 0, 0, 0, { b: true }); b.box(0.45, 0.04, 0.32, 0x7a2a20, 0.3, 0.8, -0.05, 0, 0.2, 0, { em: 0.2 });
+      b.cyl(0.02, 0.1, 0.4, 6, 0x2a2a2a, 0.65, 0.96, 0.1); b.cyl(0.14, 0.05, 0.12, 8, 0x3a5a3a, 0.65, 1.2, 0, 0.5); b.glow(0xffd08a, 2.4, 0.65, 1.12, -0.1);
+      // Pinnwand mit Aufträgen auf zwei Beinen
+      b.box(1.2, 0.8, 0.04, 0x9a7048, -1.6, 1.6, 0.44, 0, 0, 0, { em: 0.2, tex: 'fab' }); for (const x of [-2.15, -1.05]) b.box(0.05, 2.0, 0.05, 0x5a3a22, x, 1.0, 0.47); b.solid(-2.2, -1.0, 0.36, 0.52);
+      for (let k = 0; k < 5; k++) b.box(0.3, 0.22, 0.01, [0xf0ead8, 0xe8d890, 0xd8e8f0][k % 3], -2.0 + (k % 3) * 0.4, 1.45 + Math.floor(k / 3) * 0.3, 0.41, 0, 0, (rnd() - 0.5) * 0.2, { em: 0.4 });
+      b.spot({ id: 'desk', x: 0, z: -1.2, label: 'sit at the desk (repairs, shop, hangar)' }); b.spot({ id: 'board', x: -1.6, z: -0.6, label: 'look at the contracts pinned by the radio' }); }
     b.done(); return b;
   }
   /* ---------- Deko für die eigene Halle: Plätze mit wechselbaren Stücken ---------- */
@@ -1072,5 +1074,5 @@ const Hangars = (function () {
   }
 
   const paintMat = () => mat(0x9a7a58, { em: 0.16, tex: 'fab', id: 'paint' });
-  return { ZONES, zoneItem, FURN, furnItem, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
+  return { ZONES, zoneItem, homePiece, FURN, furnItem, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
 })();
