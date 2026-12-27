@@ -3322,7 +3322,7 @@
     home.sp = []; for (let i = 0; i < pn; i++) home.sp.push({ x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, t: 0 });
     home.decorG = new THREE.Group(); home.decorG.position.set(hg.x, 0, hg.z); inner.add(home.decorG); home.items = {};
     layFix(); homeLayBuild(false);
-    for (const k in Hangars.DECOR) if (!FX_SLOTS.includes(k)) homeDecor(k);
+    for (const k of KEEP_DECOR) homeDecor(k);
     home.dispSig = ''; home.dspots = [];
     homeCatPose(0);
     if (foot.A && foot.A.ap === ap) foot.A = apCtx(ap);
@@ -3340,7 +3340,7 @@
   const decorOwned = (slot, o) => o[3] ? !!save.rw[o[3]] : (!o[2] || !!homeSave().own[slot + ':' + o[0]]);
   function homeDecor(slot, id) {
     const g = home.g; if (!g) return; const hg = g.userData.hangar, S = hg.S, o = id ? Hangars.DECOR[slot].opts.find((q) => q[0] === id) : decorOf(slot);
-    if (FX_SLOTS.includes(slot)) { fxAfter(slot); return; }
+    if (!KEEP_DECOR.includes(slot)) return;
     if (slot === 'paint') { const c = Hangars.PAINT[o[0]] || 0x9a7a58, m = Hangars.paintMat(); m.color.setHex(c); m.emissive.setHex(c).multiply(new THREE.Color(1, 0.82, 0.58)).multiplyScalar(0.16); return; }
     if (home.items[slot]) { home.decorG.remove(home.items[slot]); home.items[slot].traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }
     g.userData.solids = (g.userData.solids || []).filter((r) => r.slot !== slot); delete home.items[slot];
@@ -3362,34 +3362,34 @@
   const rHit = (a, b, m) => { m = m || 0; return a[0] < b[1] + m && a[1] > b[0] - m && a[2] < b[3] + m && a[3] > b[2] - m; };
   const zLocal = (id) => { const Z = Hangars.ZONES[id]; return [-Z.w / 2, Z.w / 2, -Z.d / 2, Z.d / 2]; };
   const FURN_BY = {}; for (const f of Hangars.FURN) FURN_BY[f[0]] = f;
-  // Stücke des Wohnbereichs: Küche, Bett, Schreibtisch und die Ausstattung (Stil wählbar), alle frei stellbar ("fx:" vor dem Namen)
-  const FX_PIECES = ['kitchen', 'bed', 'desk'], FX_SLOTS = ['sofa', 'stove', 'rug', 'wall', 'plant', 'shelf', 'pet', 'clock', 'scope', 'jukebox'], FX_ALL = FX_PIECES.concat(FX_SLOTS);
-  const FX_DEF = { kitchen: [4.1, -0.9, 0], bed: [1.3, -3.8, 0], desk: [14.3, -1.1, 0] }, FX_WALL = { wall: 1, shelf: 1, clock: 1 };
-  const FX_NAME = { kitchen: 'Kitchen', bed: 'Bed', desk: 'Desk and pinboard' };
-  const FX_TXT = { kitchen: 'A kitchen counter with a sink, a kettle and a shelf of tins. Walk up to make coffee.', bed: 'A wooden bed with a red quilt. Lie down for a moment.', desk: 'The desk with the radio and the pinboard: contracts, repairs, the shop.' };
+  // Hallen-Ausstattung, die man von oben nicht stellen kann (Lichterketten, Banner, Wandfarbe): bleibt eine Auswahl im Laden
+  const KEEP_DECOR = ['lights', 'flag', 'paint'];
   const FX_SPOT = { sofa: { id: 'sofa', x: 0, z: -1.7, label: 'sit down on the sofa', seat: [0, 0.2], look: [0, -3.8] }, stove: { id: 'stove', x: 0, z: -1.6, label: 'warm your hands at the stove' }, pet: { id: 'pet', x: 0, z: -1.4, label: '' }, jukebox: { id: 'juke', x: 0, z: -1.5, label: '' }, scope: { id: 'scopeX', x: 0.9, z: -0.6, label: '' } };
-  const isFx = (id) => id.slice(0, 3) === 'fx:', fxKey = (id) => id.slice(3);
-  const fxVar = (k) => FX_PIECES.includes(k) ? '' : decorOf(k)[0];
-  const fxOn = (k) => FX_PIECES.includes(k) || fxVar(k) !== 'none' || k === 'pet';
-  const fxName = (k) => FX_PIECES.includes(k) ? FX_NAME[k] : capF(Hangars.DECOR[k].label) + ': ' + decorOf(k)[1];
-  const fxPlaced = (k) => layOf().f.findIndex((f) => f[0] === 'fx:' + k);
-  const thumbKey = (id) => !isFx(id) ? 'f:' + id : FX_PIECES.includes(fxKey(id)) ? 'p:' + fxKey(id) : 'd:' + fxKey(id) + ':' + fxVar(fxKey(id));
-  const invN = (id) => isFx(id) ? (fxOn(fxKey(id)) ? 1 : 0) : (homeSave().inv[id] || 0);
+  const isFx = (id) => id.slice(0, 3) === 'fx:';
+  const isWallIt = (id) => /^d_(wall|shelf|clock)_/.test(id);
+  const thumbKey = (id) => 'f:' + id;
+  const invN = (id) => homeSave().inv[id] || 0;
   function itemB(id) {
-    if (!isFx(id)) return Hangars.furnItem(id); const k = fxKey(id); if (FX_PIECES.includes(k)) return Hangars.homePiece(k);
-    const v = fxVar(k), b = Hangars.decorItem(k, v, home.g.userData.hangar.S), sp = FX_SPOT[k];
-    if (sp && !(k === 'scope' && (v === 'none' || v === 'airship'))) b.spots.push(Object.assign({}, sp, k === 'scope' ? { label: v === 'telescope' ? 'look through the telescope' : v === 'globe' ? 'spin the globe' : 'look at the painting' } : {}));
+    const b = Hangars.furnItem(id), m = /^d_([a-z]+)_(\w+)$/.exec(id); if (!m) return b; const k = m[1], v = m[2], sp = FX_SPOT[k];
+    if (sp && !(k === 'scope' && v === 'airship')) b.spots.push(Object.assign({}, sp, { v }, k === 'scope' ? { label: v === 'telescope' ? 'look through the telescope' : v === 'globe' ? 'spin the globe' : 'look at the painting' } : {}));
     return b;
   }
-  // nach einem Stilwechsel: ein Stück ohne Stil ("nichts") kommt ins Lager
-  function fxAfter(k) { if (FX_SLOTS.includes(k) && !fxOn(k)) { const i = fxPlaced(k); if (i >= 0) layOf().f.splice(i, 1); } homeLayBuild(); }
+  // frühere Stil-Plätze werden Möbel: was man besaß, liegt im Lager; Küche, Bett und Schreibtisch je einmal
+  const FX_OLD = ['sofa', 'stove', 'rug', 'wall', 'plant', 'shelf', 'pet', 'clock', 'scope', 'jukebox'];
+  function fxOldId(H, k) { const D = Hangars.DECOR[k], o = D.opts.find((q) => q[0] === (H.decor || {})[k]) || D.opts[0]; return Hangars.decorFurnId(k, o[0]); }
+  function fxMigrate(H) { H.fx2 = 1; const add = (id) => { if (id && FURN_BY[id]) H.inv[id] = (H.inv[id] || 0) + 1; };
+    for (const k of ['kitchen', 'bed', 'desk']) add(k);
+    for (const k of FX_OLD) { const cur = fxOldId(H, k); for (const o of Hangars.DECOR[k].opts) { const id = Hangars.decorFurnId(k, o[0]); if (!id) continue;
+      const owned = o[3] ? !!save.rw[o[3]] : (o[2] && !!(H.own || {})[k + ':' + o[0]]); if (id === cur || owned) add(id); } } }
+  // die erste Einrichtung des Wohnbereichs (Abstand von seiner hinteren linken Ecke): wenn die Stücke im Lager sind
+  const LIV_DEF = [['kitchen', 2.2, -0.95, 0], ['desk', 9.6, -1.1, 0], ['bed', 1.1, -3.4, 0], ['d_sofa_couch', 6.0, -4.6, 0], ['d_stove_iron', 10.5, -4.6, 0], ['d_wall_posters', 9.6, -0.3, 0], ['d_shelf_books', 5.4, -0.3, 0], ['d_pet_none', 10.4, -5.9, 0]];
   const furnBox = {};
   function furnLocal(id) {
-    const ck = isFx(id) ? id + ':' + fxVar(fxKey(id)) : id; if (furnBox[ck]) return furnBox[ck]; const b = itemB(id), bx = new THREE.Box3(); b.group.updateMatrixWorld(true);
+    const ck = id; if (furnBox[ck]) return furnBox[ck]; const b = itemB(id), bx = new THREE.Box3(); b.group.updateMatrixWorld(true);
     b.group.traverse((o) => { if (o.isMesh && o.geometry) { o.geometry.computeBoundingBox(); bx.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
     if (bx.isEmpty()) bx.set(new THREE.Vector3(-0.3, 0, -0.3), new THREE.Vector3(0.3, 0.5, 0.3));
-    const wl = isFx(id) && FX_WALL[fxKey(id)];
-    const out = { r: [Math.min(-0.3, bx.min.x - 0.05), Math.max(0.3, bx.max.x + 0.05), Math.min(wl ? -0.2 : -0.3, bx.min.z - 0.05), Math.max(wl ? 0.05 : 0.3, bx.max.z + 0.05)], rz: bx.max.z, sol: b.solids.length > 0, rug: /^rug/.test(id) || id === 'fx:rug' || !!wl, wall: !!wl };
+    const wl = isWallIt(id);
+    const out = { r: [Math.min(-0.3, bx.min.x - 0.05), Math.max(0.3, bx.max.x + 0.05), Math.min(wl ? -0.2 : -0.3, bx.min.z - 0.05), Math.max(wl ? 0.05 : 0.3, bx.max.z + 0.05)], rz: bx.max.z, sol: b.solids.length > 0, rug: /^rug|^d_rug_/.test(id) || wl, wall: wl };
     b.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); return (furnBox[ck] = out);
   }
   // Wände, an die Bilder, Regal und Uhr gehängt werden: Hallenwände und die Trennwände der Bereiche
@@ -3400,7 +3400,7 @@
     return out; }
   /* ----- Wände zum Selberbauen: 2-m-Gitter ab der hinteren linken Hallenecke ----- */
   const WG = Hangars.WALL_G, WALL_K = ['wall', 'door', 'win'], WALL_T = { wall: 'Wall', door: 'Wall with a door', win: 'Wall with a window' };
-  const WALL_TXT = { wall: 'A plain wall, 2 m long and 3 m high.', door: 'A wall with a doorway and an open door: the way into a room, or from one room into the next.', win: 'A wall with a window, so you can look out into the hangar.' };
+  const WALL_TXT = { wall: 'A plain wall, 4 m long and 3.4 m high.', door: 'A wall with a doorway and an open door: the way into a room, or from one room into the next.', win: 'A wall with a window, so you can look out into the hangar.' };
   function wallGrid() { const S = home.g.userData.hangar.S; return { w: S.w, d: S.d, NU: Math.floor(S.w / WG + 1e-6), NV: Math.floor((S.d - 2.5) / WG + 1e-6) }; }
   const wKey = (o, i, j) => o + ',' + i + ',' + j;
   function wallMap() { const m = {}; for (const q of layOf().w || []) m[wKey(q[0], q[1], q[2])] = q[3]; return m; }
@@ -3448,7 +3448,7 @@
     if (cells.length) { const rb = Hangars.roofBuild(cells, lamps.slice(0, 16)); rb.group.visible = !ed.on; G.add(rb.group); home.roofG = rb.group; }
   }
   // für alte Spielstände: Wände rund um den Wohnbereich, mit Tür und Fenstern
-  function wallStarter(Lz) {
+  function wallStarter(Lz, evict) {
     const g = wallGrid(), R = rRot(zLocal('living'), Lz.x, Lz.z, Lz.r), L = layOf();
     const i0 = Math.max(0, Math.floor((R[0] + g.w / 2) / WG + 0.05)), i1 = Math.min(g.NU, Math.ceil((R[1] + g.w / 2) / WG - 0.05)), j0 = Math.max(0, Math.floor((g.d / 2 - R[3]) / WG + 0.05)), j1 = Math.min(g.NV, Math.ceil((g.d / 2 - R[2]) / WG - 0.05));
     if (i1 - i0 < 2 || j1 - j0 < 2) return; const es = [];
@@ -3457,7 +3457,10 @@
     const cxm = -g.w / 2 + (i0 + i1) / 2 * WG, czm = g.d / 2 - (j0 + j1) / 2 * WG, dir = czm > -g.d * 0.15 ? 'f' : 'b', typ = {}; void cxm;
     typ[mid[dir].join()] = 'door';
     for (const k of ['f', 'b', 'l', 'r']) { if (k === dir) continue; const e = mid[k], onB = (e[0] === 0 && e[2] === 0) || (e[0] === 1 && (e[1] === 0 || e[1] === g.NU)); if (!onB) typ[e.join()] = 'win'; }
+    let n = 0;
+    if (evict) for (const e of es) { const R2 = wallRect(e[0], e[1], e[2]); for (let i = L.f.length - 1; i >= 0; i--) { const f = L.f[i]; if (furnLocal(f[0]).rug || (f[4] || 0) > 0.05) continue; if (rHit(R2, rRot(furnLocal(f[0]).r, f[1], f[2], f[3]), 0.02)) { L.f.splice(i, 1); n++; } } }
     for (const e of es) if (!wallTest(e[0], e[1], e[2])) L.w.push([e[0], e[1], e[2], typ[e.join()] || 'wall']);
+    return n;
   }
   function wallSnap(id, cx, cz) {
     let best = null;
@@ -3469,6 +3472,7 @@
     const H = homeSave(); H.lay = H.lay || {}; H.zown = H.zown || {};
     if (!H.inv) { H.inv = {}; const n = (id) => { if (id && id !== 'none' && FURN_BY[id]) H.inv[id] = (H.inv[id] || 0) + 1; };
       for (let i = 0; i < 14; i++) n(Hangars.FLOOR_DEF[i]); for (const k in H.own) { const m = /^f\d+:(\w+)$/.exec(k); if (m) n(m[1]); } }
+    if (!H.fx2) fxMigrate(H);
     let L = H.lay[H.main]; if (!L) L = H.lay[H.main] = { z: {}, f: [], pk: {}, fresh: 1 };
     L.pk = L.pk || {}; return L;
   }
@@ -3486,6 +3490,15 @@
   }
   // Lage im Wohnbereich: Abstand von seiner hinteren linken Ecke (wie früher von der Hallenecke)
   function livXf(ox, oz) { const Lz = zonePos('living'), Z = Hangars.ZONES.living; if (!Lz) return [0, 0]; return qxf(Lz.x, Lz.z, Lz.r, -Z.w / 2 + ox, Z.d / 2 + oz); }
+  // der Wohnbereich liegt auf dem Wandraster, damit seine Wände genau passen
+  function livSnap(x, z, r) { const S = home.g.userData.hangar.S, Z = Hangars.ZONES.living, hw = (r % 2 ? Z.d : Z.w) / 2, hd = (r % 2 ? Z.w : Z.d) / 2, x0 = -S.w / 2 + hw, z0 = S.d / 2 - hd;
+    return [x0 + Math.round((x - x0) / WG) * WG, z0 - Math.round((z0 - z) / WG) * WG]; }
+  function livGrid() { const L = layOf(), p = L.z.living; if (!p || onDeck()) return; const S = home.g.userData.hangar.S, Z = Hangars.ZONES.living, o = rRot([-9.3, 9.3, -5.25, 5.25], p[0], p[1], p[2]), hw = (p[2] % 2 ? Z.d : Z.w) / 2, hd = (p[2] % 2 ? Z.w : Z.d) / 2;
+    const sx = -S.w / 2 + Math.round((o[0] + S.w / 2) / WG) * WG, sz = S.d / 2 - Math.round((S.d / 2 - o[3]) / WG) * WG, x = sx + hw, z = sz - hd; if (x === p[0] && z === p[1]) return;
+    const c = placeCtx('zone', 'living'); c.planes = []; c.fr = []; if (!placeTest(c, 'zone', 'living', x, z, p[2])) { p[0] = x; p[1] = z; } }
+  function livDefault() { const L = layOf(), Lz = zonePos('living'); if (!Lz) return; const c = placeCtx('furn', null, -1);
+    for (const [id, ox, oz, r0] of LIV_DEF) { if (!FURN_BY[id] || L.f.filter((q) => q[0] === id).length >= invN(id)) continue; const [x, z] = livXf(ox, oz), r = ((r0 + Lz.r) % 4 + 4) % 4, e = [id, x, z, r]; if (Lz.y) e.push(Lz.y);
+      if (Lz.y || isWallIt(id) || !placeTest(c, 'furn', id, x, z, r)) { L.f.push(e); c.fr = furnRects(-1); } } }
   function zoneDef(id) { const S = home.g.userData.hangar.S, w = S.w, d = S.d, Z = Hangars.ZONES[id];
     if (id === 'living') return [-w / 2 + Z.w / 2, d / 2 - Z.d / 2, 0];
     if (id === 'work') return [w / 2 - Z.d / 2, -d / 2 + 2.65 + Z.w / 2, 1];
@@ -3564,14 +3577,16 @@
       for (const sp of b.spots) { const [x, z] = qxf(px, pz, r, sp.x, sp.z), o = Object.assign({}, sp, { x: x + hg.x, z: z + hg.z, sy: py });
         if (sp.seat) { const a = qxf(px, pz, r, sp.seat[0], sp.seat[1]), l = qxf(px, pz, r, sp.look[0], sp.look[1]); o.seat = [a[0] + hg.x, a[1] + hg.z]; o.look = [l[0] + hg.x, l[1] + hg.z]; } home.zspots.push(o); } };
     for (const id of ZONE_IDS) { const p = zonePos(id); if (p) put(Hangars.zoneItem(id, S, { walls: !p.deck }), p.x, p.y, p.z, p.r, true, id); }
-    if (!L.fxv) { L.fxv = 1; L.f = L.f.filter((f) => !isFx(f[0])); const Lz = zonePos('living');
-      if (Lz) for (const k of FX_ALL) { if (!fxOn(k)) continue; const q = FX_DEF[k] || HOME_POS[k], [x, z] = livXf(q[0], q[1]), e = ['fx:' + k, x, z, ((Math.round((q[2] || 0) / (Math.PI / 2)) + Lz.r) % 4 + 4) % 4]; if (Lz.y) e.push(Lz.y); L.f.push(e); } }
-    if (!L.wv) { L.wv = 1; L.w = L.w || []; const Lz = zonePos('living'); if (Lz && !Lz.deck) wallStarter(Lz); }
+    if (!L.fx2) { L.fx2 = 1; const old = L.fxv; delete L.fxv;
+      if (old) { const out = []; for (const f of L.f) { if (!isFx(f[0])) { out.push(f); continue; } const k = f[0].slice(3), id = FX_OLD.includes(k) ? fxOldId(H, k) : k; if (id && FURN_BY[id]) { f[0] = id; out.push(f); } } L.f = out; }
+      else { L.f = L.f.filter((f) => !isFx(f[0])); livDefault(); } }
+    if ((L.wv || 0) < 2) { const old = !!L.wv; L.wv = 2; L.w = []; let Lz = zonePos('living'); if (Lz && !Lz.deck) { if (old) livGrid(); Lz = zonePos('living'); const n = wallStarter(Lz, true); if (n && old) home.evict = n; } }
     if (L.fresh) { delete L.fresh; const used = {}; const c = placeCtx('furn', null, -1);
       for (const fs of Hangars.floorSlots(S)) { const i = +fs.key.slice(1), id = H.decor['f' + i] || Hangars.FLOOR_DEF[i]; if (!id || id === 'none' || !FURN_BY[id] || (used[id] || 0) >= (H.inv[id] || 0)) continue;
         const r = ((Math.round(fs.ry / (Math.PI / 2)) % 4) + 4) % 4; if (!placeTest(c, 'furn', id, fs.x, fs.z, r)) { L.f.push([id, fs.x, fs.z, r]); used[id] = (used[id] || 0) + 1; c.fr = furnRects(-1); } } }
-    L.f.forEach((f, i) => { if (ed.hold && ed.hold.kind === 'furn' && ed.hold.idx === i) return; if (isFx(f[0]) && !fxOn(fxKey(f[0]))) return; put(itemB(f[0]), f[1], f[4] || 0, f[2], f[3], false, f[0]); });
+    L.f.forEach((f, i) => { if (ed.hold && ed.hold.kind === 'furn' && ed.hold.idx === i) return; if (!FURN_BY[f[0]]) return; put(itemB(f[0]), f[1], f[4] || 0, f[2], f[3], false, f[0]); });
     homeWallBuild(); home.dispSig = '';
+    if (home.evict) { const n = home.evict; home.evict = 0; setTimeout(() => say('The walls are bigger now: 4 m pieces. The living quarters got new walls; ' + n + (n > 1 ? ' pieces of furniture that stood in the way are' : ' piece of furniture that stood in the way is') + ' in the store.', 'HANGAR', 6), 800); }
   }
   const homeSpot = (id) => (home.zspots || []).find((q) => q.id === id);
   /* ----- Ausstellung: alle anderen eigenen Flugzeuge stehen in den Ausstellungshallen ----- */
@@ -3761,13 +3776,13 @@
     { id: 'fleet6', name: 'Collector', desc: 'Own 6 aircraft.', n: () => Object.keys(save.owned).filter((k) => save.owned[k]).length, goal: 6 },
     { id: 'halls', name: 'Aerodrome', desc: 'Build all four display halls.', n: () => Object.keys(homeSave().halls).length, goal: 4 }
   ];
-  const rewardItem = (id) => { for (const slot in Hangars.DECOR) for (const o of Hangars.DECOR[slot].opts) if (o[3] === id) return [slot, o]; return null; };
+  const rewardItem = (id) => { for (const f of Hangars.FURN) if (f[4] === id) return ['furn', [f[0], f[1]]]; for (const slot of KEEP_DECOR) for (const o of Hangars.DECOR[slot].opts) if (o[3] === id) return [slot, o]; return null; };
   let rwT = 0;
   function rewardsTick(dt) {
     if ((rwT -= dt) > 0) return; rwT = 1.5;
     for (const r of REWARDS) if (!save.rw[r.id] && r.n() >= r.goal) {
-      save.rw[r.id] = 1; persist(); plan.dirty = true; const it = rewardItem(r.id); Snd.coin(); Snd.bell && Snd.bell(1);
-      say('REWARD · ' + r.name + '. ' + (it ? 'New for the hangar: ' + it[1][1] + '. Find it in the shop on the hangar pad at Lantern Field.' : ''), 'REWARD', 7); break;
+      save.rw[r.id] = 1; const it = rewardItem(r.id); if (it && it[0] === 'furn') { const H = homeSave(); H.inv = H.inv || {}; H.inv[it[1][0]] = (H.inv[it[1][0]] || 0) + 1; } persist(); plan.dirty = true; Snd.coin(); Snd.bell && Snd.bell(1);
+      say('REWARD · ' + r.name + '. ' + (it ? 'New for the hangar: ' + it[1][1] + (it[0] === 'furn' ? '. One is waiting in the store; place it with the hangar editor, or buy more in the shop.' : '. Find it in the shop on the hangar pad at Lantern Field.') : ''), 'REWARD', 7); break;
     }
   }
   /* ----- Tafeln: Flugzeuge, Schlüsselkasten, Tuning, Lageplan ----- */
@@ -3949,13 +3964,16 @@
     else if (home.prev) homeRevert(); }
   // Blick auf ein Stück der Einrichtung: von vorn in den Wohnbereich hinein
   function fitLook(slot) {
-    const g = home.g; if (!g) return null; const hg = g.userData.hangar, S = hg.S, ap = home.ap, p = HOME_LOOK[slot], i = FX_SLOTS.includes(slot) ? fxPlaced(slot) : -1, f = i >= 0 ? layOf().f[i] : null; let t, dir;
+    const g = home.g; if (!g) return null; const hg = g.userData.hangar, S = hg.S, ap = home.ap, p = HOME_LOOK[slot], i = -1, f = i >= 0 ? layOf().f[i] : null; let t, dir;
     if (!p || !f) { t = [hg.x, hg.z + S.d * 0.15, Math.min(S.hW * 0.55, 9), Math.min(18, S.w * 0.45)]; dir = [0, -1]; }
     else { t = [hg.x + f[1], hg.z + f[2], p[2] + (f[4] || 0), p[3]]; dir = qxf(0, 0, f[3], 0.35, -1); }
     const dl = Math.hypot(dir[0], dir[1]) || 1, [wx, wz] = apW(ap, t[0], t[1]), [cx, cz] = apW(ap, t[0] + dir[0] / dl * t[3], t[1] + dir[1] / dl * t[3]);
     return [cx, ap.h + t[2] + Math.max(0.8, t[3] * 0.3), cz, wx, ap.h + t[2], wz];
   }
-  function livSwap() { const H = homeSave(); if (!H.lounge || H.main !== 2) return; H.living = H.living === 'lounge' ? 'corner' : 'lounge'; layOf().fxv = 0; persist(); fade.style.opacity = 1; Snd.click();
+  function livSwap() { const H = homeSave(); if (!H.lounge || H.main !== 2) return; const L = layOf(), A = zonePos('living'), RA = A ? rRot(zLocal('living'), A.x, A.z, A.r) : null;
+    H.living = H.living === 'lounge' ? 'corner' : 'lounge'; const B = zonePos('living');
+    if (A && B) for (const f of L.f) { if (f[1] < RA[0] || f[1] > RA[1] || f[2] < RA[2] || f[2] > RA[3] || Math.abs((f[4] || 0) - (A.y || 0)) > 0.5) continue; f[1] += B.x - A.x; f[2] += B.z - A.z; if (B.y) f[4] = B.y; else f.length = 4; }
+    persist(); fade.style.opacity = 1; Snd.click();
     setTimeout(() => { homeRebuild(); fade.style.opacity = 0; if (ui.open) uiDraw(); say(H.living === 'lounge' ? 'Sofa, stove, bed and kettle are carried up the stairs. The living room looks out over the whole hangar now.' : 'Everything comes back down to the hangar floor. Cosy again.', 'HOME', 4); }, 650); }
   function shopRows() {
     const H = homeSave(), out = [], hdr = (t) => out.push({ hdr: true, label: t }); layOf();
@@ -4055,7 +4073,7 @@
   function pvRelease() { pvDrop(PV.cur); PV.cur = null; PV.key = ''; PV.drag = null; }
 
   /* ----- Der Hangar-Laden: Vollbild, Kategorien, Bild zu jedem Stück ----- */
-  const FURN_TXT = {
+  const FURN_TXT = { kitchen: 'A kitchen counter with a sink, a kettle and a shelf of tins. Walk up to make coffee.', bed: 'A wooden bed with a red quilt. Lie down for a moment.', desk: 'The desk with the radio and the pinboard: contracts, repairs, the shop.',
     couch: 'A deep, sagging couch in faded blue corduroy. Whoever sits down stays an hour longer than planned.',
     chester: 'Buttoned oxblood leather, cracked at the arms. Smells of pipe smoke and old money.',
     armchair: 'A single wing-backed chair with a dent that fits you exactly.',
@@ -4089,40 +4107,34 @@
     bike: 'An old motorbike on its stand, chrome gone milky with age.',
     boat: 'A small wooden boat on a trailer, for the summer that may come.'
   };
+  const furnTxt = (f) => FURN_TXT[f[0]] || (/^d_/.test(f[0]) ? capF(f[1]) + '. ' + (SLOT_TXT[f[0].split('_')[1]] || '') : capF(f[1]) + '.');
   const FURN_USE = { couch: 'sit down', chester: 'sit down', armchair: 'sit down', heater: 'warm your hands', tv: 'switch it on', arcade: 'play', lamp: 'gives light', fir: 'living plant', palm: 'living plant' };
   const ZONE_TXT = { living: ' Move it, turn it or put it in the store with the hangar editor: the pieces inside stay where you put them.', work: ' A tidy corner for the tools. Comes with the hangar; move it or put it in the store.', tuning: ' Paint, tune and arm the aircraft that stands in the hangar.', office: ' Take contracts, repairs and shop at the computer.', gym: ' Lift, punch the bag, keep warm.', bar: ' Shoot a frame of pool, throw darts, pour yourself something.' };
-  const SLOT_TXT = { rug: 'A rug for the floor. Place it with the hangar editor.', sofa: 'The main seat. Walk up and sit down. Place it with the hangar editor.', stove: 'A stove that keeps a corner warm. Place it with the hangar editor.', lights: 'Strung under the roof across the hangar.', wall: 'Pictures that hang on a wall: a hall wall or the wall of an area.', plant: 'Something for a corner. Place it with the hangar editor.', shelf: 'A wall shelf: hangs on a hall wall or the wall of an area.', pet: 'Lives in its basket. Walk up to say hello. Place the basket with the hangar editor.', flag: 'Hangs high over the hangar floor.', clock: 'Hangs on a wall: a hall wall or the wall of an area.', scope: 'Stands by itself; put it near a good view.', paint: 'The colour of every wall you build and of the walls of the areas.', jukebox: 'Music for the living quarters. Walk up to switch it on.' };
-  const SHOP_CATS = [['all', 'Everything', 'All there is, in one list.'], ['areas', 'Areas', 'Separate rooms with walls, like a real private hangar. You place them with the hangar editor.'], ['home', 'Home furniture', 'Seats, tables, lamps and plants. Bought pieces wait in the store until you place them.'], ['hangar', 'Hangar pieces', 'Engines, crates and old vehicles: the things a hangar collects.'], ['fit', 'Fittings', 'Fixed pieces of the living quarters. One of each kind, swapped in place.'], ['build', 'Building', 'Changes to the hangar itself.']];
+  const SLOT_TXT = { rug: 'A rug for the floor. Place it with the hangar editor.', sofa: 'The main seat. Walk up and sit down. Place it with the hangar editor.', stove: 'A stove that keeps a corner warm. Place it with the hangar editor.', lights: 'Strung under the roof across the hangar.', wall: 'Pictures that hang on a wall: a hall wall, a wall you built or the wall of an area.', plant: 'Something for a corner. Place it with the hangar editor.', shelf: 'A wall shelf: hangs on a hall wall, a wall you built or the wall of an area.', pet: 'Lives in its basket. Walk up to say hello. Place the basket with the hangar editor.', flag: 'Hangs high over the hangar floor.', clock: 'Hangs on a wall: a hall wall, a wall you built or the wall of an area.', scope: 'Stands by itself; put it near a good view.', paint: 'The colour of every wall you build and of the walls of the areas.', jukebox: 'Music for the living quarters. Walk up to switch it on.' };
+  const SHOP_CATS = [['all', 'Everything', 'All there is, in one list.'], ['areas', 'Areas', 'Separate rooms with walls, like a real private hangar. You place them with the hangar editor.'], ['home', 'Home furniture', 'Kitchens, beds, seats, stoves, rugs, pets, pictures and shelves. Buy as many of each as you like; they wait in the store until you place them.'], ['hangar', 'Hangar pieces', 'Engines, crates and old vehicles: the things a hangar collects.'], ['fit', 'Hangar fittings', 'What hangs high over the floor or covers every wall: string lights, a banner, the wall colour. One of each, swapped in place.'], ['build', 'Building', 'Changes to the hangar itself.']];
   const SH = { cat: 'all', sel: '', q: '', flt: 'all', sort: 'cat', msg: '', msgT: 0, built: false, conf: '', mode: 'shop', cats: SHOP_CATS };
-  const INV_CATS = [['all', 'Everything', 'All you own, in one list.'], ['areas', 'Areas', 'Floors and rooms: the living quarters, the workshop and the rooms you bought.'], ['pieces', 'Living quarters', 'Kitchen, bed, desk and the fittings, one of each. Change their style here.'], ['furn', 'Furniture', 'What you bought in the shop, and how many of each are in the store.'], ['walls', 'Walls', 'Build rooms and corridors. Free, as many as you like.']];
+  const INV_CATS = [['all', 'Everything', 'All you own, in one list.'], ['areas', 'Areas', 'Floors and rooms: the living quarters, the workshop and the rooms you bought.'], ['home', 'Home furniture', 'Kitchens, beds, seats, stoves, pets, pictures: everything for the rooms, as many of each as you own.'], ['hangar', 'Hangar pieces', 'Engines, crates and old vehicles.'], ['walls', 'Walls', 'Build rooms and corridors. Free, as many as you like.']];
   function invItems() { const H = homeSave(), out = [];
     for (const id of ['living', 'work', 'office', 'gym', 'bar', 'tuning']) { if (!zoneOwned(id)) continue; const Z = Hangars.ZONES[id]; out.push({ key: 'z:' + id, cat: 'areas', kind: 'zone', id, name: Z.name, desc: Z.desc + ZONE_TXT[id], size: [Z.w, Z.d] }); }
-    for (const k of FX_ALL) { const D = Hangars.DECOR[k], pc = FX_PIECES.includes(k); out.push({ key: 'x:' + k, pv: thumbKey('fx:' + k), cat: 'pieces', kind: 'fx', id: k, name: pc ? FX_NAME[k] : capF(D.label), group: pc ? 'Kitchen, bed and desk' : 'Fittings', desc: pc ? FX_TXT[k] : capF(decorOf(k)[1]) + '. ' + (SLOT_TXT[k] || '') }); }
-    for (const f of Hangars.FURN) { if (!(H.inv[f[0]] > 0)) continue; const q = furnLocal(f[0]).r; out.push({ key: 'f:' + f[0], cat: 'furn', kind: 'furn', id: f[0], name: capF(f[1]), price: f[2], group: f[3] === 'living' ? 'Home furniture' : 'Hangar pieces', desc: FURN_TXT[f[0]] || capF(f[1]) + '.', size: [q[1] - q[0], q[3] - q[2]], use: FURN_USE[f[0]] }); }
-    for (const t of WALL_K) out.push({ key: 'w:' + t, cat: 'walls', kind: 'wall', id: t, name: WALL_T[t], desc: WALL_TXT[t] + ' Walls sit on a 2 m grid. A room closed on all four sides gets a roof and a lamp.', size: [WG, 0.14] });
+    for (const f of Hangars.FURN) { if (!(H.inv[f[0]] > 0)) continue; const q = furnLocal(f[0]).r; out.push({ key: 'f:' + f[0], cat: f[3] === 'living' ? 'home' : 'hangar', kind: 'furn', id: f[0], name: capF(f[1]), price: f[2], group: f[5], desc: furnTxt(f), size: [q[1] - q[0], q[3] - q[2]], use: FURN_USE[f[0]] }); }
+    for (const t of WALL_K) out.push({ key: 'w:' + t, cat: 'walls', kind: 'wall', id: t, name: WALL_T[t], desc: WALL_TXT[t] + ' Walls sit on a 4 m grid: three along the long side of the living quarters, two along the short side. A room closed on all four sides gets a roof and a lamp.', size: [WG, 0.14] });
     return out; }
   function invState(it) { const L = layOf();
     if (it.kind === 'zone') { const p = zoneRaw(it.id); return { placed: p ? 1 : 0, store: p ? 0 : 1, deck: !!(p && p.deck), badge: p ? (p.deck ? 'ON THE DECK' : 'IN THE HANGAR') : 'IN STORE', bc: p ? '#6af0c0' : '#e8a070', short: p ? 'in the hangar' : 'in the store', line: p ? (p.deck ? 'Up on the lounge deck.' : 'Standing in the hangar.') : 'In the store. Place it to use it.' }; }
-    if (it.kind === 'fx') { const on = fxOn(it.id), pl = fxPlaced(it.id) >= 0; return { placed: pl ? 1 : 0, store: on && !pl ? 1 : 0, on, badge: !on ? 'NONE CHOSEN' : pl ? 'IN THE HANGAR' : 'IN STORE', bc: !on ? '#7a9a90' : pl ? '#6af0c0' : '#e8a070', short: !on ? 'no style chosen' : pl ? 'in the hangar' : 'in the store',
-      line: (FX_SLOTS.includes(it.id) ? 'Style: ' + decorOf(it.id)[1] + '. ' : '') + (!on ? 'Choose a style below to get one.' : pl ? 'Standing in the hangar.' : 'In the store. Place it to use it.') }; }
     if (it.kind === 'furn') { const n = homeSave().inv[it.id] || 0, pl = L.f.filter((q) => q[0] === it.id).length; return { n, placed: pl, store: n - pl, badge: n - pl ? (n - pl) + ' IN STORE' : 'ALL PLACED', bc: n - pl ? '#e8a070' : '#6af0c0', short: pl + ' placed · ' + (n - pl) + ' in store', line: 'You own ' + n + ': ' + pl + ' in the hangar, ' + (n - pl) + ' in the store.' }; }
     const c = (L.w || []).filter((q) => q[3] === it.id).length; return { placed: c, store: 1, badge: c ? c + ' BUILT' : 'FREE', bc: '#6af0c0', short: c + ' built', line: (c ? c + ' of these stand in the hangar.' : 'None built yet. Walls are free.') + ' Rooms with a roof: ' + (home.rooms || 0) + '.' }; }
   function invBtns(it, st) { const out = [];
     if (it.kind === 'zone') { if (st.deck) out.push(['', 'Up on the lounge deck (bring it down in the shop)', 0, 1]); else { out.push(['place', st.placed ? 'Move it' : 'Place it', 1]); if (st.placed) out.push(['store', 'Back to the store']); } }
-    else if (it.kind === 'fx') { if (st.on) { out.push(['place', st.placed ? 'Move it' : 'Place it', 1]); if (st.placed) out.push(['store', 'Back to the store']); }
-      if (FX_SLOTS.includes(it.id)) { for (const o of Hangars.DECOR[it.id].opts) if (decorOwned(it.id, o)) { const cur = decorOf(it.id)[0] === o[0]; out.push(['style:' + o[0], (cur ? '✓ ' : '') + 'Style: ' + o[1], 0, cur ? 1 : 0]); } out.push(['shopfit', 'More styles in the shop']); } }
     else if (it.kind === 'furn') { if (st.store > 0) out.push(['place', 'Place one', 1]); if (st.placed) out.push(['move', 'Move one that stands in the hangar', st.store > 0 ? 0 : 1]); if (st.placed) out.push(['store', 'Put one back in the store']);
       if (st.store > 0) out.push(['sell', (SH.conf === it.key ? 'Click again to sell' : 'Sell one from the store') + ' · +● ' + Math.floor(it.price / 2)]); out.push(['shopbuy', 'Buy another in the shop']); }
     else out.push(['place', 'Build with it', 1]);
     return out; }
   function invDo(act, it) { const L = layOf(), H = homeSave();
-    if (act === 'place') { if (it.kind === 'zone') edFrom('zone', it.id); else if (it.kind === 'fx') edFrom('furn', 'fx:' + it.id); else if (it.kind === 'furn') edFrom('furn', it.id); else { invBack(); edSetTool(it.id, true); } return; }
+    if (act === 'place') { if (it.kind === 'zone') edFrom('zone', it.id); else if (it.kind === 'furn') edFrom('furn', it.id); else { invBack(); edSetTool(it.id, true); } return; }
     if (act === 'move') { const i = L.f.findIndex((q) => q[0] === it.id); if (i >= 0) edFrom('furn', it.id, i); return; }
-    if (act === 'store') { if (it.kind === 'zone') L.z[it.id] = null; else { const i = L.f.findIndex((q) => q[0] === (it.kind === 'fx' ? 'fx:' + it.id : it.id)); if (i >= 0) L.f.splice(i, 1); } homeLayBuild(); persist(); homeDisplay(); Snd.click(); shopSay(it.name + ' is in the store now.'); }
-    else if (act.startsWith('style:')) { H.decor[it.id] = act.slice(6); persist(); fxAfter(it.id); Snd.click(); shopSay('Style: ' + decorOf(it.id)[1] + '.'); }
+    if (act === 'store') { if (it.kind === 'zone') L.z[it.id] = null; else { const i = L.f.findIndex((q) => q[0] === it.id); if (i >= 0) L.f.splice(i, 1); } homeLayBuild(); persist(); homeDisplay(); Snd.click(); shopSay(it.name + ' is in the store now.'); }
     else if (act === 'sell') { const v = Math.floor(it.price / 2); if (SH.conf !== it.key) { SH.conf = it.key; SH.confT = performance.now() + 4000; Snd.click(); shopSay('Click Sell again to sell one for ● ' + v + '. It is gone then.'); return; }
       SH.conf = ''; H.inv[it.id] = Math.max(0, (H.inv[it.id] || 0) - 1); save.coins += v; updateCoins(); Snd.coin(); persist(); shopSay(it.name + ' sold for ● ' + v + '.'); }
-    else if (act === 'shopfit') { openShop('fit', 'd:' + it.id + ':' + decorOf(it.id)[0]); return; }
     else if (act === 'shopbuy') { openShop('all', it.key); return; }
     SH.items = invItems(); }
   const stOf = (it) => SH.mode === 'inv' ? invState(it) : shopState(it), btOf = (it, st) => SH.mode === 'inv' ? invBtns(it, st) : shopBtns(it, st);
@@ -4135,9 +4147,8 @@
   function shopItems() {
     const out = [];
     for (const id of ['living', 'work', 'office', 'gym', 'bar', 'tuning']) { const Z = Hangars.ZONES[id]; out.push({ key: 'z:' + id, cat: 'areas', kind: 'zone', id, name: Z.name, price: Z.price || 0, desc: Z.desc + ZONE_TXT[id], size: [Z.w, Z.d] }); }
-    for (const f of Hangars.FURN) { const q = furnLocal(f[0]).r; out.push({ key: 'f:' + f[0], cat: f[3] === 'living' ? 'home' : 'hangar', kind: 'furn', id: f[0], name: capF(f[1]), price: f[2], desc: FURN_TXT[f[0]] || capF(f[1]) + '.', size: [q[1] - q[0], q[3] - q[2]], use: FURN_USE[f[0]] }); }
-    for (const slot in Hangars.DECOR) { const D = Hangars.DECOR[slot]; if (D.floor) continue; for (const o of D.opts) out.push({ key: 'd:' + slot + ':' + o[0], cat: 'fit', kind: 'fit', slot, id: o[0], o, name: capF(o[1]), group: capF(D.label), price: o[2], desc: SLOT_TXT[slot] || '' }); }
-    for (const k of FX_PIECES) out.push({ key: 'p:' + k, cat: 'fit', kind: 'piece', id: k, name: FX_NAME[k], group: 'Living quarters pieces', price: 0, desc: FX_TXT[k] + ' Comes with the hangar; place it where you like.' });
+    for (const f of Hangars.FURN) { const q = furnLocal(f[0]).r; out.push({ key: 'f:' + f[0], cat: f[3] === 'living' ? 'home' : 'hangar', kind: 'furn', id: f[0], name: capF(f[1]), price: f[2], rw: f[4], group: f[5], desc: furnTxt(f), size: [q[1] - q[0], q[3] - q[2]], use: FURN_USE[f[0]] }); }
+    for (const slot of KEEP_DECOR) { const D = Hangars.DECOR[slot]; for (const o of D.opts) out.push({ key: 'd:' + slot + ':' + o[0], cat: 'fit', kind: 'fit', slot, id: o[0], o, name: capF(o[1]), group: capF(D.label), price: o[2], desc: SLOT_TXT[slot] || '' }); }
     out.push({ key: 'b:lounge', cat: 'build', kind: 'build', id: 'lounge', name: 'Lounge deck', price: HOME_UP.lounge, desc: 'A deck along the back wall, six metres up, reached by stairs, with sofas and a little bar. The living quarters can move up there and look out over the whole hangar. Needs the large main hangar.' });
     return out;
   }
@@ -4145,11 +4156,10 @@
     const H = homeSave(), L = layOf();
     if (it.kind === 'zone') { const fix = !!ZONE_FIX[it.id], own = zoneOwned(it.id), p = own ? zoneRaw(it.id) : null;
       return { own, fix, badge: own ? (p ? (fix ? 'INCLUDED' : 'PLACED') : 'IN STORE') : '', bc: own ? '#6af0c0' : '', line: own ? (p ? (p.deck ? 'Yours. Up on the lounge deck.' : 'Yours. Standing in the hangar.') : 'Yours. In the store: place it with the hangar editor.') : 'Not bought yet.' }; }
-    if (it.kind === 'piece') { const pl = fxPlaced(it.id) >= 0; return { own: true, fix: true, badge: pl ? 'PLACED' : 'IN STORE', bc: pl ? '#6af0c0' : '#e8a070', line: pl ? 'Yours. Standing in the hangar.' : 'Yours. In the store: place it with the hangar editor.' }; }
-    if (it.kind === 'furn') { const n = H.inv[it.id] || 0, pl = L.f.filter((q) => q[0] === it.id).length;
-      return { own: n > 0, n, pl, free: n - pl, badge: n ? 'OWNED ×' + n : '', bc: '#6af0c0', line: n ? 'You own ' + n + ': ' + pl + ' in the hangar, ' + (n - pl) + ' in the store.' : 'You have none yet. You can buy as many as you like.' }; }
+    if (it.kind === 'furn') { const n = H.inv[it.id] || 0, pl = L.f.filter((q) => q[0] === it.id).length, lock = !!it.rw && !save.rw[it.rw], rw = lock ? REWARDS.find((r) => r.id === it.rw) : null;
+      return { own: n > 0, n, pl, free: n - pl, lock, rw, badge: lock ? 'LOCKED' : n ? 'OWNED ×' + n : '', bc: lock ? '#e07a6a' : '#6af0c0', line: lock ? 'Locked. Reward for "' + rw.name + '": ' + rw.desc + ' (' + Math.min(rw.n(), rw.goal) + ' / ' + rw.goal + ')' : n ? 'You own ' + n + ': ' + pl + ' in the hangar, ' + (n - pl) + ' in the store. Buy as many more as you like.' : 'You have none yet. You can buy as many as you like.' }; }
     if (it.kind === 'fit') { const own = decorOwned(it.slot, it.o), cur = decorOf(it.slot)[0] === it.id, lock = !!it.o[3] && !own, rw = lock ? REWARDS.find((r) => r.id === it.o[3]) : null;
-      const fx = FX_SLOTS.includes(it.slot), pl = fx && fxPlaced(it.slot) >= 0;
+      const fx = false, pl = false;
       return { own, cur, lock, rw, fx, pl, badge: cur ? (fx && !pl && it.id !== 'none' ? 'IN STORE' : 'IN USE') : lock ? 'LOCKED' : own ? 'OWNED' : '', bc: cur ? '#6af0c0' : lock ? '#e07a6a' : '#9ac8b8', line: cur ? (fx && it.id !== 'none' ? (pl ? 'This is the style in use, standing in the hangar.' : 'This is the style in use. The piece is in the store: place it with the hangar editor.') : 'This is what is in use now.') : lock ? 'Locked. Reward for "' + rw.name + '": ' + rw.desc + ' (' + Math.min(rw.n(), rw.goal) + ' / ' + rw.goal + ')' : own ? 'Yours. Put it in place any time, for free.' : 'Not bought yet. Buying puts it in place straight away.' }; }
     const own = !!H.lounge; return { own, badge: own ? 'BUILT' : '', bc: '#6af0c0', line: own ? 'Built.' : H.main === 2 ? 'Ready to build in your large main hangar.' : 'Needs the large main hangar first (site editor).' };
   }
@@ -4160,11 +4170,10 @@
       if (!st.own) out.push(['buy', 'Buy · ' + priceTxt(it.price), 1]);
       if (it.id === 'living' && H.lounge && H.main === 2) out.push(['deck', H.living === 'lounge' ? 'Bring it down to the floor' : 'Carry it up to the deck']);
       if (st.own) out.push(['edit', 'Arrange it in the hangar editor', !st.fix && !zoneRaw(it.id) ? 1 : 0]); }
-    else if (it.kind === 'furn') { out.push(['buy', 'Buy one · ' + priceTxt(it.price), 1]); out.push(['buyplace', 'Buy and place it now']); if (st.free > 0) out.push(['place', 'Place one from the store']); }
+    else if (it.kind === 'furn') { if (st.lock) { out.push(['', 'Locked: ' + st.rw.name, 0, 1]); return out; } out.push(['buy', 'Buy one · ' + priceTxt(it.price), 1]); out.push(['buyplace', 'Buy and place it now']); if (st.free > 0) out.push(['place', 'Place one from the store']); }
     else if (it.kind === 'fit') { if (st.cur) out.push(['', 'This style is in use', 0, 1]); else if (st.lock) out.push(['', 'Locked', 0, 1]); else if (st.own) out.push(['use', 'Use this style', 1]); else out.push(['buy', 'Buy and use this style · ' + priceTxt(it.price), 1]);
       if (st.fx && st.cur && it.id !== 'none') out.push(['place', st.pl ? 'Move it in the hangar editor' : 'Place it in the hangar', st.pl ? 0 : 1]);
       if (st.fx && st.pl) out.push(['look', 'Walk me there']); }
-    else if (it.kind === 'piece') out.push(['place', fxPlaced(it.id) >= 0 ? 'Move it in the hangar editor' : 'Place it in the hangar', 1]);
     else if (!st.own) out.push(['buy', 'Build · ' + priceTxt(it.price), 1, H.main === 2 ? 0 : 1]);
     return out;
   }
@@ -4183,14 +4192,14 @@
     if (act === 'buy') {
       if (it.kind === 'zone') { if (it.id === 'tuning') { homeBuyItem('tuning'); } else { if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.zown[it.id] = 1; homeLayBuild(); persist(); }
         shopSay(zoneRaw(it.id) ? it.name + ' bought. It went up where there was room; move it with the hangar editor.' : it.name + ' bought. It is in the store for now: make room with the hangar editor.'); }
-      else if (it.kind === 'furn') { if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.inv[it.id] = (H.inv[it.id] || 0) + 1; persist(); shopSay(it.name + ': delivered to the store. Place it with the hangar editor.'); }
-      else if (it.kind === 'fit') { if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.own[it.slot + ':' + it.id] = 1; H.decor[it.slot] = it.id; home.prev = null; persist(); homeDecor(it.slot); shopSay(it.name + (FX_SLOTS.includes(it.slot) && it.id !== 'none' && fxPlaced(it.slot) < 0 ? ': bought. The piece is in the store; place it with the hangar editor.' : ' is in use now.')); }
+      else if (it.kind === 'furn') { if (shopState(it).lock) { shopSay('Locked.'); return; } if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.inv[it.id] = (H.inv[it.id] || 0) + 1; persist(); shopSay(it.name + ': delivered to the store. Place it with the hangar editor.'); }
+      else if (it.kind === 'fit') { if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.own[it.slot + ':' + it.id] = 1; H.decor[it.slot] = it.id; home.prev = null; persist(); homeDecor(it.slot); shopSay(it.name + ' is in use now.'); }
       else if (it.kind === 'build') { homeBuyItem('lounge'); shopSay(H.lounge ? 'The lounge deck is going up.' : 'Not built.'); }
     }
-    else if (act === 'use') { H.decor[it.slot] = it.id; home.prev = null; persist(); homeDecor(it.slot); Snd.click(); shopSay(it.name + (FX_SLOTS.includes(it.slot) && it.id !== 'none' && fxPlaced(it.slot) < 0 ? ': the piece is in the store; place it with the hangar editor.' : ' is in use now.')); }
+    else if (act === 'use') { H.decor[it.slot] = it.id; home.prev = null; persist(); homeDecor(it.slot); Snd.click(); shopSay(it.name + ' is in use now.'); }
     else if (act === 'deck') { livSwap(); shopSay('The crew is carrying everything ' + (H.living === 'lounge' ? 'up' : 'down') + '.'); }
-    else if (act === 'buyplace') { if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.inv[it.id] = (H.inv[it.id] || 0) + 1; persist(); edFrom('furn', it.id); }
-    else if (act === 'place') edFrom('furn', it.kind === 'furn' ? it.id : 'fx:' + (it.slot || it.id));
+    else if (act === 'buyplace') { if (shopState(it).lock) return; if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.inv[it.id] = (H.inv[it.id] || 0) + 1; persist(); edFrom('furn', it.id); }
+    else if (act === 'place') edFrom('furn', it.id);
     else if (act === 'edit') edFrom('zone', it.id);
     else if (act === 'look') { const L2 = fitLook(it.slot); uiClose(); if (L2) { const ap = home.ap; HL0(L2); } }
   }
@@ -4328,7 +4337,7 @@
   function edTake(kind, id) {
     if (ed.hold) edCancel(); if (ed.tool) { ed.tool = null; edWGhost(); }
     if (kind === 'zone') { const p = zoneRaw(id); if (p && p.deck) { say('The living quarters are up on the lounge deck. Bring them down in the pad shop.', 'HANGAR', 4); Snd.knock(); return; } ed.hold = { kind, id, r: p ? p.r : 0, idx: -1 }; }
-    else { const n = invN(id), pl = layOf().f.filter((q) => q[0] === id).length; if (pl >= n && isFx(id) && n) { const i = layOf().f.findIndex((q) => q[0] === id), f = layOf().f[i]; ed.hold = { kind, id, r: f[3], idx: i }; Snd.click(); homeLayBuild(); edGhost(); edMarks(); return; }
+    else { const n = invN(id), pl = layOf().f.filter((q) => q[0] === id).length;
       if (pl >= n) { say('All of them are already out in the hangar.', 'HANGAR', 2.5); Snd.knock(); return; } ed.hold = { kind, id, r: 0, idx: -1 }; }
     Snd.click(); homeLayBuild(); edGhost(); edMarks(); }
   function edPickAt(x, z) {
@@ -4350,6 +4359,7 @@
   function edSnap() {
     if (ed.hold.kind === 'furn' && furnLocal(ed.hold.id).wall) { const w = wallSnap(ed.hold.id, ed.cur[0], ed.cur[1]); ed.wall = !!w; if (w) { ed.hold.r = w[2]; return [w[0], w[1]]; } return [ed.cur[0], ed.cur[1]]; }
     ed.wall = true;
+    if (ed.hold.kind === 'zone' && ed.hold.id === 'living') return livSnap(ed.cur[0], ed.cur[1], ed.hold.r);
     const S = home.g.userData.hangar.S, h = ed.hold, st = h.kind === 'zone' ? 0.5 : 0.25; let x = Math.round(ed.cur[0] / st) * st, z = Math.round(ed.cur[1] / st) * st;
     const R = rRot(h.kind === 'zone' ? zLocal(h.id) : furnLocal(h.id).r, x, z, h.r), m = h.kind === 'zone' ? 0 : 0.35, sn = h.kind === 'zone' ? 1.4 : 0.6;
     if (Math.abs(R[0] - (-S.w / 2 + m)) < sn) x += -S.w / 2 + m - R[0]; else if (Math.abs(R[1] - (S.w / 2 - m)) < sn) x += S.w / 2 - m - R[1];
@@ -4405,9 +4415,9 @@
     if (ed.hold && ed.ghost) { const [x, z] = edSnap(), why = !ed.wall ? 'nowall' : placeTest(placeCtx(ed.hold.kind, ed.hold.id, ed.hold.idx), ed.hold.kind, ed.hold.id, x, z, ed.hold.r);
       ed.ghost.position.set(x, 0, z); ed.ghost.rotation.y = ed.hold.r * Math.PI / 2; ed.gfoot.material.color.setHex(why ? 0xff4a3a : 0x3aff8a); if (why !== ed.ok) { ed.ok = why; uiDraw(); } }
     const q = ed.hold || ed.tool ? null : edPickAt(ed.cur[0], ed.cur[1]), key = q ? q.kind + ':' + (q.kind === 'furn' ? q.idx : q.kind === 'wall' ? q.e.k : q.id) : ''; if (key !== ed.hov) { ed.hov = key; edHL(q); ed.hq = q; uiDraw(); } }
-  const edName = (kind, id) => kind === 'wall' ? WALL_T[id] : kind === 'zone' ? Hangars.ZONES[id].name : isFx(id) ? fxName(fxKey(id)) : capF(FURN_BY[id][1]);
-  const edSellVal = (kind, id) => kind === 'furn' && isFx(id) ? 0 : Math.floor((kind === 'zone' ? Hangars.ZONES[id].price || 0 : FURN_BY[id][2]) / 2);
-  const edCanSell = (kind, id) => (kind === 'furn' && !isFx(id)) || id === 'office' || id === 'gym' || id === 'bar';
+  const edName = (kind, id) => kind === 'wall' ? WALL_T[id] : kind === 'zone' ? Hangars.ZONES[id].name : capF(FURN_BY[id][1]);
+  const edSellVal = (kind, id) => Math.floor((kind === 'zone' ? Hangars.ZONES[id].price || 0 : FURN_BY[id][2]) / 2);
+  const edCanSell = (kind, id) => kind === 'furn' || id === 'office' || id === 'gym' || id === 'bar';
   const edCanStore = () => true;
   // was gerade gemeint ist: das Stück in der Hand, sonst das unter der Maus
   function edTarget() { if (ed.hold) return { kind: ed.hold.kind, id: ed.hold.id, idx: ed.hold.idx, held: 1 }; if (ed.hq) return { kind: ed.hq.kind, id: ed.hq.id, idx: ed.hq.kind === 'furn' ? ed.hq.idx : -1 }; return null; }
@@ -4443,7 +4453,7 @@
     let t = '<div data-b="inv" style="cursor:pointer;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:11px;background:#6af0c0;color:#071311"><div style="font:bold 19px Courier New,monospace;letter-spacing:.1em">INVENTORY</div><div style="font-size:12.5px;line-height:1.3;flex:1">Everything you own, big and in 3D. Pick it, place it. <b>Key I</b></div></div>';
     const nw = (layOf().w || []).length, wt = ed.tool;
     t += '<div style="' + b + 'background:rgba(0,0,0,.2);border:1px solid rgba(106,240,192,.25)"><b style="letter-spacing:.12em;color:#6af0c0">BUILD WALLS</b><div style="display:flex;gap:7px;margin-top:8px">' + tile('wall', 'Wall', 'w:wall', '1') + tile('door', 'Door', 'w:door', '2') + tile('win', 'Window', 'w:win', '3') + tile('erase', 'Remove', '', '4') + '</div>'
-      + '<div style="margin-top:8px;opacity:.85">' + (wt ? (wt === 'erase' ? 'Click or drag over walls to take them down.' : 'Click a grid line to build. Hold and drag for a whole row. Right click takes one down.') + (ed.ok && ed.ok !== 'same' && ed.ok !== 'nothing' && ed.ok !== 'wall' && wt !== 'erase' ? '<br><span style="color:#ff8a7a">Not here: ' + esc(ED_WHY[ed.ok] || '') + '.</span>' : '') + '<br>' + btn('tool:' + wt, 'Done building · Q') : 'Pick a wall to build rooms and corridors on a 2 m grid.')
+      + '<div style="margin-top:8px;opacity:.85">' + (wt ? (wt === 'erase' ? 'Click or drag over walls to take them down.' : 'Click a grid line to build. Hold and drag for a whole row. Right click takes one down.') + (ed.ok && ed.ok !== 'same' && ed.ok !== 'nothing' && ed.ok !== 'wall' && wt !== 'erase' ? '<br><span style="color:#ff8a7a">Not here: ' + esc(ED_WHY[ed.ok] || '') + '.</span>' : '') + '<br>' + btn('tool:' + wt, 'Done building · Q') : 'Pick a wall to build rooms and corridors. Each piece is 4 m long: the living quarters take three on the long side and two on the short side.')
       + ' <span style="opacity:.7">Closed on all four sides, a room gets a roof and a lamp. The roof is hidden while you edit.</span></div>'
       + '<div style="margin-top:5px;font-size:12.5px;color:#ffd27a">Walls: ' + nw + ' · rooms with a roof: ' + (home.rooms || 0) + '</div></div>';
     if (h) { const nm = edName(h.kind, h.id), sv = edCanSell(h.kind, h.id), so = edCanStore(h.kind, h.id);
@@ -4718,8 +4728,8 @@
     let bd = foot.near ? Math.hypot(foot.near.x - lx, foot.near.z - lz) : 2.4, best = foot.near;
     for (const q of home.dspots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; best = q; } }
     for (const q of home.zspots || []) { if (Math.abs(foot.y - home.ap.h - (q.sy || 0)) > 2.2) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; best = q; } }
-    if (best && best.id === 'pet') { const k = decorOf('pet')[0]; best.label = k === 'none' ? 'look at the empty basket' : { fish: 'feed the fish', parrot: 'give the parrot a seed', rabbit: 'give the rabbit a carrot', tortoise: 'give the tortoise a leaf', owl: 'look up at the owl', dog: 'pat the dog', husky: 'play with the pup', fox: 'stroke the fox', cat: 'stroke the cat' }[k]; }
-    if (best && best.id === 'juke') { const k = decorOf('jukebox')[0]; best.label = k === 'none' ? 'look at the empty corner' : (Snd.jukeOn ? 'stop the music' : k === 'juke' ? 'put a coin in the jukebox' : k === 'gram' ? 'wind the gramophone' : 'switch on the valve radio'); }
+    if (best && best.id === 'pet') { const k = best.v || 'none'; best.label = k === 'none' ? 'look at the empty basket' : { fish: 'feed the fish', parrot: 'give the parrot a seed', rabbit: 'give the rabbit a carrot', tortoise: 'give the tortoise a leaf', owl: 'look up at the owl', dog: 'pat the dog', husky: 'play with the pup', fox: 'stroke the fox', cat: 'stroke the cat' }[k]; }
+    if (best && best.id === 'juke') { const k = best.v || 'none'; best.label = k === 'none' ? 'look at the empty corner' : (Snd.jukeOn ? 'stop the music' : k === 'juke' ? 'put a coin in the jukebox' : k === 'gram' ? 'wind the gramophone' : 'switch on the valve radio'); }
     const c = home.c; if (c) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < 4.2 && d < bd + 1.5) best = { id: 'cat', x: c.x, z: c.z, label: 'climb into the ' + VEH[homeSave().veh.cur || 'cat'].name.toLowerCase() }; }
     foot.near = best;
   }
@@ -4761,9 +4771,9 @@
       fade.style.opacity = 0; setTimeout(() => { fade.style.transition = 'opacity .6s'; }, 1800);
       say(['You sleep a long time. Once you think someone pulls the blanket up over your shoulder. In the morning there is a single white feather on the pillow.', 'You sleep without dreams. When you wake, grey light is coming through the frost on the door, and the stove has been fed.', 'You wake to the smell of coffee and the sound of nobody at all.'][Math.floor(Math.random() * 3)], 'MORNING', 8); }, 2200);
   }
-  function petAct() { const k = decorOf('pet')[0], t = PET_TXT[k] || PET_TXT.none; say(t[foot.cyc++ % t.length], 'HOME', 5);
+  function petAct(q) { const k = (q && q.v) || 'none', t = PET_TXT[k] || PET_TXT.none; say(t[foot.cyc++ % t.length], 'HOME', 5);
     if (k === 'cat' || k === 'fox' || k === 'rabbit') Snd.purr(); else if (k === 'dog' || k === 'husky') Snd.woof(); else if (k === 'owl') Snd.hoot(); else if (k === 'fish') Snd.bubble(); else if (k === 'parrot') Snd.chirp(); else Snd.click(); }
-  function jukeAct() { const k = decorOf('jukebox')[0]; if (k === 'none') { say('An empty corner with a plug socket. A jukebox would fit here. The planner has one.', 'HOME', 3); return; }
+  function jukeAct(q) { const k = (q && q.v) || 'none'; if (k === 'none') { say('An empty corner with a plug socket. A jukebox would fit here. The planner has one.', 'HOME', 3); return; }
     if (Snd.jukeOn) { Snd.juke(false); say(k === 'radio' ? 'You switch the old set off. The valves tick as they cool.' : 'The record winds down.', 'HOME', 2.5); }
     else { Snd.juke(true); say(k === 'juke' ? 'The jukebox lights up and a record drops. Swing, from a summer long gone.' : k === 'gram' ? 'You wind the gramophone and set the needle down. Crackle, then a clarinet.' : 'Dance music from the forties comes up out of the hiss.', 'HOME', 3); } }
   function homeAct(q) {
@@ -4777,8 +4787,8 @@
     if (HOME_TXT2[q.id] && HOME_TXT2[q.id].length) { const t = HOME_TXT2[q.id]; if (q.id === 'pool' || q.id === 'darts') Snd.knock(); else Snd.click(); say(t[foot.cyc++ % t.length], 'HOME', 6); return true; }
     if (q.id === 'fstove') { Snd.click(); homeSay('stove'); return true; }
     if (q.id === 'bed') { sleepNow(); return true; }
-    if (q.id === 'pet') { petAct(); return true; }
-    if (q.id === 'juke') { jukeAct(); return true; }
+    if (q.id === 'pet') { petAct(q); return true; }
+    if (q.id === 'juke') { jukeAct(q); return true; }
     if (q.id === 'stove' || q.id === 'bar' || q.id === 'kettle') { if (q.id === 'kettle') Snd.ping(); else Snd.click(); homeSay(q.id); return true; }
     if (q.id === 'scopeX') { homeSay('scope'); return true; }
     if (q.id === 'plaque') { const p = PLANES[q.key]; Snd.click(); say(p.name + '. ' + p.desc, 'THE COLLECTION', 8); return true; }

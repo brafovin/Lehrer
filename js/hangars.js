@@ -545,7 +545,7 @@ const Hangars = (function () {
 
   /* ---------- Bereiche der eigenen Halle: abgetrennte Module, frei platzierbar (Mitte = Ursprung, Rückwand bei +z, offen nach −z) ---------- */
   const ZONES = {
-    living: { w: 18.6, d: 10.5, name: 'Living quarters', desc: 'Warm floorboards: the floor of your home. Build walls around it with the hangar editor (wall, wall with a door, wall with a window); once it is closed on all four sides it gets a roof and a lamp. Kitchen, bed, desk, sofa and the rest are pieces you place inside, or anywhere.' },
+    living: { w: 12, d: 8, name: 'Living quarters', desc: 'Warm floorboards: the floor of your home, three wall pieces long and two deep. Build walls around it with the hangar editor (wall, wall with a door, wall with a window); once it is closed on all four sides it gets a roof and a lamp. Kitchen, beds, seats and the rest are furniture you place inside, or anywhere, as many as you like.' },
     work: { w: 13.4, d: 2.8, name: 'Workshop', desc: 'Workbench, tool chest, compressor, tyres and drums.' },
     tuning: { w: 5.2, d: 2.8, name: 'Tuning shop', desc: 'Paint, loadout and engine work for the aircraft in the hangar.', price: 400 },
     office: { w: 8, d: 6, name: 'Office', desc: 'A real desk with a computer: contracts, repairs and the shop, like the living-room desk.', price: 260 },
@@ -658,7 +658,10 @@ const Hangars = (function () {
     ['bench', 'workbench and tool chest', 14, 'hangar'], ['chest', 'tool chest', 12, 'hangar'], ['wing', 'wing section on trestles', 24, 'hangar'], ['nose', 'nose cone and cowlings', 18, 'hangar'], ['drums', 'oil drums', 4, 'hangar'],
     ['pallets', 'pallets and sacks', 5, 'hangar'], ['tyres', 'stack of tyres', 4, 'hangar'], ['tug', 'tow tug', 20, 'hangar'], ['car', 'old car under a tarp', 40, 'hangar'], ['bike', 'old motorbike', 35, 'hangar'], ['boat', 'little boat on a trailer', 42, 'hangar']
   ];
+  const DECOR_S = { w: 20, d: 20, hW: 8 };
   function furnItem(id) {
+    if (id === 'kitchen' || id === 'bed' || id === 'desk') return homePiece(id);
+    { const m = /^d_([a-z]+)_(\w+)$/.exec(id); if (m) return decorItem(m[1], m[2], DECOR_S); }
     const b = Builder(), rnd = rngOf(id.length * 31 + id.charCodeAt(0));
     if (id === 'couch' || id === 'chester') { P.couch(b, 0, 0, 0, id === 'couch' ? 0x3a4a5a : 0x5a2a1a); if (id === 'chester') for (let k = 0; k < 8; k++) b.sph(0.03, 0x2a1a10, -0.9 + k * 0.26, 0.75, 0.24); b.spot({ id: 'fsit', x: 0, z: -1.0, label: 'sit down', seat: [0, 0.15], look: [0, -4] }); }
     else if (id === 'armchair') { const C = 0x6a4a3a; b.box(0.9, 0.42, 0.85, C, 0, 0.21, 0, 0, 0, 0, { em: 0.14, tex: 'fab' }); b.box(0.9, 0.6, 0.2, C, 0, 0.65, 0.32, -0.12, 0, 0, { em: 0.14, tex: 'fab' }); for (const s of [-1, 1]) b.box(0.16, 0.6, 0.85, C, s * 0.44, 0.35, 0, 0, 0, 0, { em: 0.14, tex: 'fab' }); b.box(0.66, 0.12, 0.6, 0xb8a888, 0, 0.47, -0.05, 0, 0, 0, { em: 0.2, tex: 'fab' }); b.solid(-0.5, 0.5, -0.45, 0.45); b.spot({ id: 'fsit', x: 0, z: -0.9, label: 'sit down', seat: [0, 0.1], look: [0, -4] }); }
@@ -702,23 +705,23 @@ const Hangars = (function () {
     b.done(); return b;
   }
   // Wände zum Selberbauen: 2 m lang, 3 m hoch, mittig auf der Gitterlinie (Ursprung Mitte, entlang x)
-  const WALL_G = 2, WALL_H = 3.0, WALL_T = 0.14;
+  const WALL_G = 4, WALL_H = 3.4, WALL_T = 0.16;
   function wallPiece(t) {
     const b = Builder(), L = WALL_G, H = WALL_H, T = WALL_T, P0 = PW_, dk = 0x3a2a1e;
     const seg = (x0, x1, y0, y1) => { if (x1 - x0 < 0.01 || y1 - y0 < 0.01) return; b.box(x1 - x0, y1 - y0, T, 0x9a7a58, (x0 + x1) / 2, (y0 + y1) / 2, 0, 0, 0, 0, P0); };
-    if (t === 'door') { const dw = 1.1, dh = 2.2; seg(-L / 2, -dw / 2, 0, H); seg(dw / 2, L / 2, 0, H); seg(-dw / 2, dw / 2, dh, H);
+    if (t === 'door') { const dw = 1.3, dh = 2.3; seg(-L / 2, -dw / 2, 0, H); seg(dw / 2, L / 2, 0, H); seg(-dw / 2, dw / 2, dh, H);
       for (const s of [-1, 1]) b.box(0.08, dh, T + 0.06, dk, s * (dw / 2 + 0.04), dh / 2, 0, 0, 0, 0, { em: 0.15 }); b.box(dw + 0.16, 0.1, T + 0.06, dk, 0, dh + 0.05, 0, 0, 0, 0, { em: 0.15 });
       b.box(dw, 0.02, T + 0.04, 0x5a4632, 0, 0.13, 0, 0, 0, 0, { em: 0.15 });
       // Türblatt, weit offen an die Wand geklappt
       b.at(-dw / 2 + 0.04, 0, -T / 2 - 0.03, -PI / 2 + 0.18, () => { b.box(dw - 0.1, dh - 0.06, 0.05, 0x6a4a2e, (dw - 0.1) / 2, dh / 2, 0, 0, 0, 0, { em: 0.16, tex: 'fab' }); b.box(0.08, 0.04, 0.08, 0xb08d4a, dw - 0.25, 1.0, -0.05, 0, 0, 0, { em: 0.4 }); });
       b.solid(-L / 2, -dw / 2, -T / 2, T / 2); b.solid(dw / 2, L / 2, -T / 2, T / 2); }
-    else if (t === 'win') { const ww = 1.3, y0 = 0.95, y1 = 2.25; seg(-L / 2, -ww / 2, 0, H); seg(ww / 2, L / 2, 0, H); seg(-ww / 2, ww / 2, 0, y0); seg(-ww / 2, ww / 2, y1, H);
+    else if (t === 'win') { const ww = 2.2, y0 = 0.95, y1 = 2.45; seg(-L / 2, -ww / 2, 0, H); seg(ww / 2, L / 2, 0, H); seg(-ww / 2, ww / 2, 0, y0); seg(-ww / 2, ww / 2, y1, H);
       b.box(ww, y1 - y0, 0.02, 0x9fc0cc, 0, (y0 + y1) / 2, 0, 0, 0, 0, { em: 0.45 });
       for (const s of [-1, 1]) b.box(0.07, y1 - y0, T + 0.05, dk, s * (ww / 2 - 0.02), (y0 + y1) / 2, 0, 0, 0, 0, { em: 0.15 });
       b.box(ww, 0.07, T + 0.05, dk, 0, y1, 0, 0, 0, 0, { em: 0.15 }); b.box(ww + 0.16, 0.06, T + 0.2, dk, 0, y0, 0, 0, 0, 0, { em: 0.15 });
-      b.box(0.04, y1 - y0, 0.05, dk, 0, (y0 + y1) / 2, 0); b.box(ww, 0.04, 0.05, dk, 0, (y0 + y1) / 2, 0);
+      for (const x of [-ww / 6, ww / 6]) b.box(0.04, y1 - y0, 0.05, dk, x, (y0 + y1) / 2, 0); b.box(ww, 0.04, 0.05, dk, 0, (y0 + y1) / 2, 0);
       b.solid(-L / 2, L / 2, -T / 2, T / 2); }
-    else { seg(-L / 2, L / 2, 0, H); for (let x = -0.5; x <= 0.5; x += 1) for (const s of [-1, 1]) b.box(0.05, H - 0.1, 0.02, dk, x, H / 2, s * (T / 2 + 0.005), 0, 0, 0, { em: 0.12 }); b.solid(-L / 2, L / 2, -T / 2, T / 2); }
+    else { seg(-L / 2, L / 2, 0, H); for (let x = -1.5; x <= 1.5; x += 1) for (const s of [-1, 1]) b.box(0.05, H - 0.1, 0.02, dk, x, H / 2, s * (T / 2 + 0.005), 0, 0, 0, { em: 0.12 }); b.solid(-L / 2, L / 2, -T / 2, T / 2); }
     // Fußleiste, obere Leiste, Eckpfosten an beiden Enden
     for (const s of [-1, 1]) { b.box(L, 0.1, 0.03, dk, 0, 0.05, s * (T / 2 + 0.012), 0, 0, 0, { em: 0.15 }); b.box(L, 0.06, 0.03, dk, 0, H - 0.04, s * (T / 2 + 0.012), 0, 0, 0, { em: 0.15 }); }
     for (const s of [-1, 1]) b.box(T + 0.04, H, T + 0.04, dk, s * L / 2, H / 2, 0, 0, 0, 0, { em: 0.14 });
@@ -733,7 +736,7 @@ const Hangars = (function () {
   }
   // kleine Musterecke (Farbvorschau): Wand, Fenster, Tür
   function wallSample() { const b = Builder();
-    for (const [t, x, z, r] of [['wall', -1, 1, 0], ['win', 1, 1, 0], ['door', 2, 0, PI / 2]]) { const w = wallPiece(t); w.group.position.set(x, 0, z); w.group.rotation.y = r; b.add(w.group); }
+    for (const [t, x, z, r] of [['wall', -2, 2, 0], ['win', 2, 2, 0], ['door', 4, 0, PI / 2]]) { const w = wallPiece(t); w.group.position.set(x, 0, z); w.group.rotation.y = r; b.add(w.group); }
     b.done(); return b; }
   /* ---------- Deko für die eigene Halle: Plätze mit wechselbaren Stücken ---------- */
   const DECOR = {
@@ -751,6 +754,18 @@ const Hangars = (function () {
     paint: { label: 'wall colour', at: [0.18, 0.47], opts: [['oak', 'oak boards', 0], ['red', 'barn red', 20], ['green', 'forest green', 20], ['white', 'whitewash', 20]] },
     jukebox: { label: 'music', at: [0.06, 0.46], opts: [['none', 'nothing', 0], ['gram', 'gramophone', 30], ['juke', 'jukebox', 90], ['radio', 'valve radio cabinet', 0, 'disc']] }
   };
+  // jede frühere Stil-Variante ist jetzt ein eigenes Möbelstück (Doppelte zeigen auf die vorhandenen)
+  const DECOR_SAME = { 'sofa:leather': 'chester', 'rug:red': 'rugr', 'rug:blue': 'rugb', 'plant:fir': 'fir', 'stove:drum': 'heater' };
+  const DECOR_GRP = { sofa: 'Seats', stove: 'Stoves', rug: 'Rugs', wall: 'Pictures (hang on a wall)', plant: 'Corners and plants', shelf: 'Wall shelves (hang on a wall)', pet: 'Pets', clock: 'Clocks (hang on a wall)', scope: 'By the window', jukebox: 'Music' };
+  const DECOR_PR = { sofa: 22, stove: 25, rug: 10, wall: 10, plant: 14, shelf: 10, pet: 40, clock: 16, scope: 26, jukebox: 40 };
+  const decorFurnId = (slot, o) => DECOR_SAME[slot + ':' + o] || (o === 'none' && slot !== 'pet' ? null : 'd_' + slot + '_' + o);
+  FURN.push(['kitchen', 'kitchen counter', 25, 'living', null, 'Kitchen, beds and desks'], ['bed', 'wooden bed', 30, 'living', null, 'Kitchen, beds and desks'], ['desk', 'desk and pinboard', 35, 'living', null, 'Kitchen, beds and desks']);
+  for (const slot in DECOR_GRP) for (const o of DECOR[slot].opts) { const id = decorFurnId(slot, o[0]); if (!id || !/^d_/.test(id)) continue;
+    let nm = o[1].replace(/^(a|an) /, ''); if (slot === 'pet') nm = o[0] === 'none' ? 'empty pet basket' : nm + ' in a basket'; if (slot === 'shelf') nm = 'wall shelf with ' + nm;
+    FURN.push([id, nm, o[2] || (slot === 'pet' && o[0] === 'none' ? 6 : DECOR_PR[slot]), 'living', o[3] || null, DECOR_GRP[slot]]); }
+  for (const f of FURN) if (!f[5]) f[5] = f[3] === 'living' ? ({ couch: 'Seats', chester: 'Seats', armchair: 'Seats', heater: 'Stoves', rugr: 'Rugs', rugb: 'Rugs', fir: 'Corners and plants', palm: 'Corners and plants' }[f[0]] || 'Home furniture') : 'Hangar pieces';
+  { const GO = ['Kitchen, beds and desks', 'Seats', 'Stoves', 'Rugs', 'Home furniture', 'Corners and plants', 'Pets', 'Music', 'By the window', 'Pictures (hang on a wall)', 'Wall shelves (hang on a wall)', 'Clocks (hang on a wall)', 'Hangar pieces'];
+    const ix = new Map(FURN.map((f, i) => [f, i])); FURN.sort((a, b) => (GO.indexOf(a[5]) - GO.indexOf(b[5])) || (ix.get(a) - ix.get(b))); }
   const PAINT = { oak: 0x9a7a58, red: 0x8a3a2c, green: 0x4a6048, white: 0xd8d2c4 };
   const FLOOR_OPTS = [['none', 'empty floor', 0], ['engine', 'radial engine on a stand', 15], ['jet', 'jet engine on a cradle', 30], ['prop', 'propeller display', 12], ['rack', 'spare-parts rack', 10], ['crates', 'crate stack', 6], ['bench', 'workbench and tool chest', 14], ['wing', 'wing section on trestles', 24], ['car', 'old car under a tarp', 40], ['nose', 'nose cone and cowlings', 18], ['drums', 'oil drums', 4], ['tug', 'tow tug', 20], ['piano', 'upright piano', 45], ['palm', 'palm under a grow lamp', 16], ['bike', 'old motorbike', 35], ['boat', 'little boat on a trailer', 42]];
   const FLOOR_DEF = ['engine', 'rack', 'crates', 'prop', 'wing', 'drums', 'bench', 'nose', 'tug', 'car', 'jet', 'rack', 'crates', 'engine'];
@@ -1108,5 +1123,5 @@ const Hangars = (function () {
   }
 
   const paintMat = () => mat(0x9a7a58, { em: 0.16, tex: 'fab', id: 'paint' });
-  return { ZONES, zoneItem, homePiece, wallPiece, roofBuild, wallSample, WALL_G, WALL_H, FURN, furnItem, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
+  return { ZONES, zoneItem, homePiece, wallPiece, roofBuild, wallSample, WALL_G, WALL_H, FURN, furnItem, decorFurnId, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
 })();
