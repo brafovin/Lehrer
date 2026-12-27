@@ -483,8 +483,11 @@
     if (e.repeat && !['Space'].includes(e.code)) { if (e.code !== 'ArrowUp') { /* keep */ } }
     keys[e.code] = true;
     if (e.ctrlKey && started && mode === 'flying' && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'BracketRight', 'Slash'].includes(e.code)) e.preventDefault();
+    const inField = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT');
+    if (inField) { keys[e.code] = false; if (e.code === 'Escape' || e.code === 'Enter') e.target.blur(); return; }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
-    if (e.repeat) return;
+    if (e.repeat && !(ui.open && ui.o && ui.o.full && /^Arrow/.test(e.code))) return;
+    if (ui.open && ui.o && ui.o.full) { uiKey(e.code); return; }
     if (started && (e.code === 'Enter' || e.code === 'NumpadEnter')) { devMenu(!dev.open); return; }
     if (dev.open) {
       const n = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (n) devPick(+n[2] - 1);
@@ -533,7 +536,7 @@
   function lockPtr() { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
   function unlockPtr() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
   addEventListener('mousemove', (e) => {
-    if (ed.on) { ed.mx = e.clientX; ed.my = e.clientY; }
+    if (ed.on && e.target === canvas) { ed.mx = e.clientX; ed.my = e.clientY; }
     if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
     if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
     if (foot.on && (plan.open || ui.open)) return;
@@ -3667,27 +3670,31 @@
   /* ----- Tafeln: Flugzeuge, Schlüsselkasten, Tuning, Lageplan ----- */
   const ui = { open: false, el: null, o: null, row: 0, cam: null, tg: new THREE.Vector3(), cv: new THREE.Vector3() };
   const UI_SKIN = {
+    full: 'position:fixed;top:3vh;left:2.5vw;right:2.5vw;bottom:3vh;z-index:30;pointer-events:auto;cursor:default;background:radial-gradient(ellipse at 20% 0%,#12302b,#071311 70%);border:1px solid rgba(106,240,192,.35);border-radius:16px;box-shadow:0 3vh 8vh rgba(0,0,0,.75);font:14px Courier New,monospace;color:#cfe8de;display:flex;flex-direction:column;overflow:hidden',
     board: 'position:fixed;top:9vh;width:min(660px,48vw);z-index:30;pointer-events:auto;cursor:default;background:linear-gradient(#24302a,#1c2621);border:12px solid #5a3e26;border-radius:5px;box-shadow:0 2vh 5vh rgba(0,0,0,.6),inset 0 0 40px rgba(0,0,0,.4);font:15px Courier New,monospace;color:#e8e4d4;padding:16px 20px 14px',
     pad: 'position:fixed;top:6vh;width:min(700px,50vw);z-index:30;pointer-events:auto;cursor:default;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 30% 20%,#13302c,#081614 75%);border:16px solid #17191c;outline:2px solid #3a3e44;border-radius:26px;box-shadow:0 3vh 6vh rgba(0,0,0,.7),inset 0 0 50px rgba(60,255,200,.08),inset 0 0 0 1px rgba(120,255,220,.15);font:15px Courier New,monospace;color:#c8f2e2;padding:14px 20px 12px;text-shadow:0 0 6px rgba(90,255,200,.25)' };
   function uiBuild() { const d = document.createElement('div'); d.style.display = 'none'; document.body.appendChild(d); ui.el = d;
     // Maus: Zeilen anklicken, ◀ ▶ für die Seitenwahl, Reiter, Schließen, Rad zum Blättern
-    d.addEventListener('mousedown', (e) => { e.stopPropagation(); const o = ui.o; if (!o || e.button !== 0) return; const t = e.target.closest('[data-t],[data-x],[data-s],[data-i]'); if (!t) return; e.preventDefault();
+    d.addEventListener('mousedown', (e) => { e.stopPropagation(); const o = ui.o; if (!o || e.button !== 0) return;
+      if (o.click && o.click(e)) { if (ui.open && ui.o === o) uiDraw(); return; }
+      const t = e.target.closest('[data-t],[data-x],[data-s],[data-i],[data-b]'); if (!t) return; e.preventDefault();
       if (t.dataset.x !== undefined) { uiClose(); return; }
+      if (t.dataset.b !== undefined) { if (o.btn) o.btn(t.dataset.b); if (ui.open && ui.o === o) uiDraw(); return; }
       if (t.dataset.t !== undefined) { uiTab(+t.dataset.t); return; }
       const row = t.closest('[data-i]'); if (!row) return; ui.row = +row.dataset.i; const r = o.rows()[ui.row]; if (!r || r.hdr) return;
       if (t.dataset.s !== undefined) { if (r.side) r.side(+t.dataset.s); } else if (r.act) r.act(); else if (r.side) r.side(1);
       if (ui.open && ui.o === o) uiDraw(); });
-    d.addEventListener('mousemove', (e) => { const row = e.target.closest('[data-i]'); if (row && ui.o && +row.dataset.i !== ui.row) { ui.row = +row.dataset.i; uiDraw(); } });
-    d.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); if (ui.o) uiKey(e.deltaY > 0 ? 'ArrowDown' : 'ArrowUp'); }, { passive: false });
+    d.addEventListener('mousemove', (e) => { if (ui.o && ui.o.full) return; const row = e.target.closest('[data-i]'); if (row && ui.o && +row.dataset.i !== ui.row) { ui.row = +row.dataset.i; uiDraw(); } });
+    d.addEventListener('wheel', (e) => { e.stopPropagation(); if (ui.o && ui.o.full) return; e.preventDefault(); if (ui.o) uiKey(e.deltaY > 0 ? 'ArrowDown' : 'ArrowUp'); }, { passive: false });
     d.addEventListener('contextmenu', (e) => e.preventDefault()); }
-  function uiOpen(o) { if (!ui.el) uiBuild(); ui.o = o; ui.open = true; ui.row = 0; ui.cam = null; ui.el.style.cssText = UI_SKIN[o.skin || 'board']; if (o.narrow) ui.el.style.width = 'min(470px,32vw)'; ui.el.style.display = 'block'; ui.el.style.left = o.left ? '3.5vw' : ''; ui.el.style.right = o.left ? '' : '3.5vw'; foot.near = null; unlockPtr(); Snd.click(); uiDraw(); }
+  function uiOpen(o) { if (!ui.el) uiBuild(); ui.o = o; ui.open = true; ui.row = 0; ui.cam = null; ui.el.style.cssText = UI_SKIN[o.skin || 'board']; if (o.narrow) { ui.el.style.width = 'min(500px,34vw)'; ui.el.style.maxHeight = '88vh'; ui.el.style.overflowY = 'auto'; } if (!o.full) { ui.el.style.display = 'block'; ui.el.style.left = o.left ? '3.5vw' : ''; ui.el.style.right = o.left ? '' : '3.5vw'; } if (o.open) o.open(); foot.near = null; unlockPtr(); Snd.click(); uiDraw(); }
   // keep: die Maus bleibt frei (gleich öffnet die nächste Tafel)
   function uiClose(keep) { ui.open = false; ui.cam = null; if (ui.el) ui.el.style.display = 'none'; const o = ui.o; ui.o = null; if (o && o.close) o.close(); Snd.click();
     if (keep !== true && mode === 'flying' && foot.on && !paused && !document.pointerLockElement) { lookBlock = performance.now() + 300; lockPtr(); } }
   function uiTab(i) { const o = ui.o; if (!o || !o.tabs) return; o.tab = (i + o.tabs.length) % o.tabs.length; ui.row = 0; ui.cam = null; if (o.onTab) o.onTab(o.tab); Snd.click(); uiDraw(); }
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   function uiDraw() {
-    const o = ui.o; if (!o) return; const rows = o.rows(), n = rows.length; ui.row = Math.max(0, Math.min(ui.row, n - 1));
+    const o = ui.o; if (!o) return; if (o.full) { o.draw2(); return; } const rows = o.rows(), n = rows.length; ui.row = Math.max(0, Math.min(ui.row, n - 1));
     if (n && rows[ui.row].hdr) { let k = ui.row; while (k < n - 1 && rows[k].hdr) k++; if (rows[k].hdr) { k = ui.row; while (k > 0 && rows[k].hdr) k--; } ui.row = k; }
     const per = o.per || 9, top = Math.max(0, Math.min(n - per, ui.row - Math.floor(per / 2))), pad = o.skin === 'pad', AC = pad ? '#6af0c0' : '#f1d36a', AB = pad ? 'rgba(106,240,192,.14)' : 'rgba(241,211,106,.13)';
     let h = pad ? '<div style="display:flex;justify-content:space-between;font-size:11px;opacity:.55;margin-bottom:6px;letter-spacing:.1em"><span>LANTERN FIELD · HANGAR CONTROL</span><span>' + (() => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); })() + ' · ▮▮▮▯ · ◔ 87%</span></div>' : '';
@@ -3699,7 +3706,7 @@
     rows.slice(top, top + per).forEach((r, j) => { const i = top + j, sel = i === ui.row;
       if (r.hdr) { h += '<div style="margin:10px 0 3px;padding:0 2px 2px;font-size:11.5px;letter-spacing:.16em;color:' + AC + ';opacity:.8;border-bottom:1px solid ' + AB + '">' + esc(r.label) + '</div>'; return; }
       const arr = (d) => '<span data-s="' + d + '" style="cursor:pointer;padding:0 7px;color:' + AC + '">' + (d < 0 ? '◀' : '▶') + '</span>';
-      h += '<div data-i="' + i + '" style="cursor:pointer;padding:5px 8px;margin:2px 0;border-left:3px solid ' + (sel ? AC : 'transparent') + ';' + (sel ? 'background:' + AB + (pad ? ';border-radius:0 6px 6px 0' : '') : '') + '"><div style="display:flex;justify-content:space-between;gap:12px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' + (sel ? 'font-weight:bold;color:' + (pad ? '#ffffff' : '#fff6d0') : '') + (r.dim ? ';opacity:.5' : '') + '">' + esc(r.label) + '</span><span style="white-space:nowrap;font-size:13px;color:' + (r.rc || '#b8d8a0') + '">' + (r.side ? arr(-1) : '') + esc(r.right || '') + (r.side ? arr(1) : '') + '</span></div>' + (r.sub && (sel || o.subs) ? '<div style="opacity:.6;font-size:12.5px;margin-top:2px">' + esc(r.sub) + '</div>' : '') + '</div>'; });
+      h += '<div data-i="' + i + '" style="cursor:pointer;padding:5px 8px;margin:2px 0;border-left:3px solid ' + (sel ? AC : 'transparent') + ';' + (sel ? 'background:' + AB + (pad ? ';border-radius:0 6px 6px 0' : '') : '') + (r.img ? ';display:flex;gap:10px;align-items:center' : '') + '">' + (r.img ? '<img src="' + pvThumb(r.img) + '" style="width:62px;height:46px;flex:none;border-radius:5px;background:#0c1d19;object-fit:cover' + (PV.thumbs[r.img] ? '' : ';opacity:.15') + '"><div style="flex:1;min-width:0">' : '') + '<div style="display:flex;justify-content:space-between;gap:12px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' + (sel ? 'font-weight:bold;color:' + (pad ? '#ffffff' : '#fff6d0') : '') + (r.dim ? ';opacity:.5' : '') + '">' + esc(r.label) + '</span><span style="white-space:nowrap;font-size:13px;color:' + (r.rc || '#b8d8a0') + '">' + (r.side ? arr(-1) : '') + esc(r.right || '') + (r.side ? arr(1) : '') + '</span></div>' + (r.sub && (sel || o.subs) ? '<div style="opacity:.6;font-size:12.5px;margin-top:2px">' + esc(r.sub) + '</div>' : '') + (r.img ? '</div>' : '') + '</div>'; });
     if (top + per < n) h += '<div style="opacity:.4;text-align:center;font-size:12px">▼</div>';
     if (o.extra) h += o.extra();
     h += '<div style="opacity:.5;margin-top:10px;font-size:12.5px">' + (o.help || 'W/S choose · E select · Q close') + ' · mouse: click, wheel</div>'; ui.el.innerHTML = h;
@@ -3730,9 +3737,9 @@
       if (sl) return ['BAY ' + sl.n, '#6af0c0']; if (H.park.includes(k)) return ['no room · collection', '#e8a070'];
       if (home.dpos[k]) return ['collection', '#9ac8b8']; return ['back store', '#7a9a90']; };
     const o = { skin: 'pad', title: 'HANGAR PAD', tabs: ['AIRCRAFT', 'SHOP', 'EDITOR', 'REWARDS'], tab: tab || 0, left: false, per: 8, drawH: 200, drawIf: () => o.tab === 0,
-      look: (i) => { const r = o.rows()[i]; return r && r.look ? r.look() : null; }, tick: padTick, close: () => homeRevert(), get help() { return PAD_HELP[o.tab]; },
+      look: (i) => { const r = o.rows()[i]; return r && r.look ? r.look() : null; }, tick: padTick, onTab: (t) => { if (t === 1) setTimeout(() => { if (ui.o === o) openShop(); }, 0); }, close: () => homeRevert(), get help() { return PAD_HELP[o.tab]; },
       sub: () => { if (o.tab) return PAD_SUB[o.tab]; const pl = home.park; return pl ? 'Main hangar: ' + (pl.slots.length + 1) + ' aircraft parked · bay 1 is the launch bay, nose to the door.' : ''; },
-      rows: () => { if (o.tab === 1) return shopRows(); if (o.tab === 2) return edPadRows(); if (o.tab === 3) return rewardRows(); const out = [], own = Object.keys(PLANES).filter((k) => save.owned[k]);
+      rows: () => { if (o.tab === 1) return [{ label: 'Open the hangar shop', right: 'full screen', act: () => openShop() }]; if (o.tab === 2) return edPadRows(); if (o.tab === 3) return rewardRows(); const out = [], own = Object.keys(PLANES).filter((k) => save.owned[k]);
         for (const k of own) { const cur = k === P.key, fit = fitsMain(k), [w, c] = where(k), inP = H.park.includes(k);
           out.push({ k, label: PLANES[k].name, right: w, rc: c,
             sub: cur ? 'The one you are flying.' : !fit ? (PLANES[k].airship ? 'Lives in the airship shed. E: she is walked out to the runway, and you go aboard.' : 'Too big for the main hangar as it is. E: she waits on the runway, you go aboard.') : inP ? 'Parked in the hangar. E: tow her to bay 1 · A/D: back to the collection.' : 'E: tow her to bay 1 · A/D: park her in the hangar.',
@@ -3878,6 +3885,257 @@
       { label: 'Furniture', right: L.f.length + ' placed · ' + Math.max(0, inv - L.f.length) + ' in store', rc: '#9ac8b8', sub: 'Bought in the shop, placed with the editor. Each hangar size keeps its own layout.' }]; }
   function rewardRows() { return REWARDS.map((r) => { const done = !!save.rw[r.id], it = rewardItem(r.id); return { label: r.name, right: done ? 'done' : Math.min(r.n(), r.goal) + ' / ' + r.goal, rc: done ? '#6af0c0' : '#e8c080', sub: r.desc + (it ? ' Reward: ' + it[1][1] + (done ? ', waiting in the fittings shop.' : '.') : '') }; }); }
 
+
+  /* ----- Vorschau: eigener kleiner Renderer für Bilder im Laden und im Editor ----- */
+  const PV = { big: null, th: null, sc: null, cam: null, floor: null, thumbs: {}, q: [], qs: {}, cur: null, key: '', yaw: 0, pitch: 0.42, zoom: 1, drag: null, t: 0, dirty: false };
+  function pvInit() {
+    if (PV.sc) return;
+    PV.sc = new THREE.Scene(); PV.sc.add(new THREE.HemisphereLight(0xfff0dc, 0x4a4038, 1.55));
+    const d1 = new THREE.DirectionalLight(0xfff4e8, 1.25); d1.position.set(-4, 7, -5); PV.sc.add(d1); const d2 = new THREE.DirectionalLight(0x9ab8ff, 0.45); d2.position.set(5, 3, 4); PV.sc.add(d2);
+    PV.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshLambertMaterial({ color: 0x3a3632 })); PV.floor.rotation.x = -Math.PI / 2; PV.sc.add(PV.floor);
+    PV.cam = new THREE.PerspectiveCamera(32, 4 / 3, 0.05, 800);
+    PV.th = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); PV.th.outputColorSpace = THREE.LinearSRGBColorSpace; PV.th.setSize(240, 180, false); PV.th.setClearColor(0x10221e);
+  }
+  const shopS = () => home.g.userData.hangar.S;
+  // Modell zu einem Ladeneintrag (null: nichts Sichtbares, z.B. "kein Teppich")
+  function pvModel(key) {
+    const [k, a, b] = key.split(':'), S = shopS();
+    if (k === 'z') return Hangars.zoneItem(a, S, { walls: true });
+    if (k === 'f') return Hangars.furnItem(a);
+    if (k === 'd') { if (a === 'paint') return Hangars.zoneItem('living', S, { walls: true }); if (b === 'none') return null;
+      return Hangars.decorItem(a, b, (a === 'lights' || a === 'flag') ? Object.assign({}, S, { w: 12, d: 10, hW: Math.min(S.hW, 5) }) : S); }
+    return null;
+  }
+  function pvPaint(key) { const [k, a, b] = key.split(':'); if (k === 'd' && a === 'paint') { const c = Hangars.PAINT[b] || 0x9a7a58, m = Hangars.paintMat(); m.color.setHex(c); m.emissive.setHex(c).multiply(new THREE.Color(1, 0.82, 0.58)).multiplyScalar(0.16); return true; } return false; }
+  const pvDrop = (g) => { if (!g) return; g.parent && g.parent.remove(g); g.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); };
+  function pvFrame(g, yaw, pitch, zoom, asp) {
+    const bx = new THREE.Box3().setFromObject(g), c = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3()), r = Math.max(0.4, Math.hypot(sz.x, sz.y, sz.z) / 2);
+    PV.floor.position.set(c.x, bx.min.y - 0.005, c.z); PV.floor.scale.setScalar(r * 2.4);
+    const f = PV.cam.fov * Math.PI / 360, dist = r / Math.sin(Math.min(f, f * asp)) * 1.02 / zoom;
+    PV.cam.aspect = asp; PV.cam.near = Math.max(0.02, dist / 200); PV.cam.far = dist * 6 + 50; PV.cam.updateProjectionMatrix();
+    PV.cam.position.set(c.x - Math.sin(yaw) * Math.cos(pitch) * dist, c.y + Math.sin(pitch) * dist, c.z - Math.cos(yaw) * Math.cos(pitch) * dist); PV.cam.lookAt(c);
+  }
+  function pvPlaceholder(key) { const cv = document.createElement('canvas'); cv.width = 240; cv.height = 180; const x = cv.getContext('2d'); x.fillStyle = '#10221e'; x.fillRect(0, 0, 240, 180);
+    x.strokeStyle = 'rgba(106,240,192,.35)'; x.setLineDash([6, 6]); x.strokeRect(40, 30, 160, 120); x.setLineDash([]); x.fillStyle = 'rgba(207,232,222,.6)'; x.font = '15px Courier New'; x.textAlign = 'center';
+    x.fillText(key === 'b:lounge' ? 'DECK, 6 M UP' : 'NOTHING HERE', 120, 96); return cv.toDataURL(); }
+  function pvThumb(key) { if (PV.thumbs[key]) return PV.thumbs[key]; if (!PV.qs[key]) { PV.qs[key] = 1; PV.q.push(key); } return 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; }
+  function pvPump(n) {
+    if (!PV.q.length || !home.g) return; pvInit();
+    while (n-- > 0 && PV.q.length) { const key = PV.q.shift(); let url;
+      try { const painted = pvPaint(key), b = pvModel(key);
+        if (!b) url = pvPlaceholder(key); else { if (PV.cur) PV.cur.visible = false; PV.sc.add(b.group); pvFrame(b.group, 0.55, 0.5, 1.05, 4 / 3); PV.th.render(PV.sc, PV.cam); url = PV.th.domElement.toDataURL('image/jpeg', 0.86); pvDrop(b.group); if (PV.cur) PV.cur.visible = true; }
+        if (painted) homeDecor('paint'); } catch (e) { url = pvPlaceholder(key); }
+      PV.thumbs[key] = url; PV.dirty = true;
+      const im = ui.el && ui.el.querySelectorAll('img[data-th="' + key + '"]'); if (im) im.forEach((q) => { q.src = url; q.style.opacity = 1; }); }
+  }
+  // große, drehbare Vorschau
+  function pvShow(key) {
+    pvInit(); if (!PV.big) { PV.big = new THREE.WebGLRenderer({ antialias: true }); PV.big.outputColorSpace = THREE.LinearSRGBColorSpace; PV.big.setClearColor(0x0c1b18); PV.big.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+      const cv = PV.big.domElement; cv.style.cssText = 'width:100%;height:100%;display:block;cursor:grab;border-radius:10px';
+      cv.addEventListener('mousedown', (e) => { PV.drag = [e.clientX, e.clientY, PV.yaw, PV.pitch]; cv.style.cursor = 'grabbing'; });
+      addEventListener('mousemove', (e) => { if (!PV.drag) return; PV.yaw = PV.drag[2] - (e.clientX - PV.drag[0]) * 0.01; PV.pitch = Math.max(0.05, Math.min(1.45, PV.drag[3] + (e.clientY - PV.drag[1]) * 0.008)); PV.t = 0; PV.yaw0 = PV.yaw; });
+      addEventListener('mouseup', () => { if (PV.drag) { PV.drag = null; PV.big.domElement.style.cursor = 'grab'; } });
+      cv.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); PV.zoom = Math.max(0.6, Math.min(3, PV.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); }, { passive: false }); }
+    if (PV.key === key) return; PV.key = key; pvDrop(PV.cur); PV.cur = null; PV.yaw0 = 0.5; PV.yaw = 0.5; PV.pitch = 0.42; PV.zoom = 1; PV.t = 0;
+    const painted = pvPaint(key); try { const b = pvModel(key); if (b) { PV.cur = b.group; PV.sc.add(b.group); } } catch (e) { PV.cur = null; } PV.paint = painted ? key : ''; if (painted) homeDecor('paint');
+  }
+  function pvTick(dt, host) {
+    if (!PV.big || !host) return; const cv = PV.big.domElement; if (cv.parentNode !== host) { host.innerHTML = ''; host.appendChild(cv); }
+    const w = host.clientWidth, h = host.clientHeight; if (w < 10 || h < 10) return; const sz = PV.big.getSize(new THREE.Vector2()); if (Math.abs(sz.x - w) > 1 || Math.abs(sz.y - h) > 1) PV.big.setSize(w, h, false);
+    PV.t += dt; if (!PV.drag) PV.yaw = PV.yaw0 + Math.sin(PV.t * 0.45) * 0.55;
+    if (!PV.cur) { PV.big.setClearColor(0x0c1b18); PV.big.clear(); return; }
+    if (PV.paint) pvPaint(PV.paint); pvFrame(PV.cur, PV.yaw, PV.pitch, PV.zoom, w / h); PV.big.render(PV.sc, PV.cam); if (PV.paint) homeDecor('paint');
+  }
+  function pvRelease() { pvDrop(PV.cur); PV.cur = null; PV.key = ''; PV.drag = null; }
+
+  /* ----- Der Hangar-Laden: Vollbild, Kategorien, Bild zu jedem Stück ----- */
+  const FURN_TXT = {
+    couch: 'A deep, sagging couch in faded blue corduroy. Whoever sits down stays an hour longer than planned.',
+    chester: 'Buttoned oxblood leather, cracked at the arms. Smells of pipe smoke and old money.',
+    armchair: 'A single wing-backed chair with a dent that fits you exactly.',
+    table: 'A solid kitchen table with four chairs, a mug and a bowl of something left over.',
+    coffee: 'A low table for a mug, a logbook and your boots when nobody is looking.',
+    bookcase: 'Two metres of shelves, crammed with manuals, novels and charts nobody refolds.',
+    lamp: 'A tall standard lamp with a parchment shade. Throws a warm circle on the floor.',
+    rugr: 'A red wool rug, big enough for a sofa corner. Keeps the cold out of the boards.',
+    rugb: 'A round braided rug in five blues, like the sea from very high up.',
+    fir: 'A small fir in a clay pot. It does not mind the cold at all.',
+    heater: 'An oil drum turned into a stove. Ugly, loud and wonderfully warm.',
+    tv: 'A wooden cabinet television with rabbit ears. Mostly snow, now and then a film.',
+    arcade: 'An upright arcade cabinet that still takes the old coins. Somebody else holds the high score.',
+    trophy: 'A glass-fronted cabinet for cups, medals and the odd bent propeller tip.',
+    piano: 'An upright piano, slightly out of tune in exactly the right way.',
+    palm: 'A palm under a purple grow lamp. A bit of somewhere else in the middle of the snow.',
+    engine: 'A nine-cylinder radial engine on a steel stand, cleaned and polished. A proper centrepiece.',
+    jet: 'A turbojet on a transport cradle, cowlings off, every blade visible.',
+    prop: 'A three-bladed propeller on a display stand, tips painted yellow.',
+    rack: 'A steel shelving rack full of boxed spares, hoses and labelled jars.',
+    crates: 'Wooden shipping crates, stencilled and stacked. Nobody remembers what is in the bottom one.',
+    bench: 'A long workbench with a vice, plus a red tool chest beside it.',
+    chest: 'A rolling red tool chest. Every drawer sticks a little.',
+    wing: 'A spare wing section on two trestles, half-stripped, waiting for a project.',
+    nose: 'A nose cone and a set of cowlings, lined up like pieces of a puzzle.',
+    drums: 'Blue, red and green oil drums. A hangar always has some.',
+    pallets: 'Pallets and sacks of grit for the runway.',
+    tyres: 'Stacks of old tyres. They smell of rubber and summer.',
+    tug: 'A little yellow tow tug for moving aircraft about. Starts on the third try.',
+    car: 'An old car under a dusty tarp. One day you will get it running.',
+    bike: 'An old motorbike on its stand, chrome gone milky with age.',
+    boat: 'A small wooden boat on a trailer, for the summer that may come.'
+  };
+  const FURN_USE = { couch: 'sit down', chester: 'sit down', armchair: 'sit down', heater: 'warm your hands', tv: 'switch it on', arcade: 'play', lamp: 'gives light', fir: 'living plant', palm: 'living plant' };
+  const ZONE_TXT = { living: ' Sleep in the bed, take contracts at the desk, sit by the stove. Always part of your hangar.', work: ' A tidy corner for the tools. Always part of your hangar.', tuning: ' Paint, tune and arm the aircraft that stands in the hangar.', office: ' Take contracts, repairs and shop at the computer.', gym: ' Lift, punch the bag, keep warm.', bar: ' Shoot a frame of pool, throw darts, pour yourself something.' };
+  const SLOT_TXT = { rug: 'Lies in front of the sofa in the living quarters.', sofa: 'The main seat of the living quarters, facing the stove.', stove: 'The stove of the living quarters. It keeps the whole corner warm.', lights: 'Strung under the roof across the hangar.', wall: 'Hangs on the back wall of the living quarters.', plant: 'Stands in the corner of the living quarters.', shelf: 'Sits on the shelf above the desk.', pet: 'Lives in the living quarters. Walk up to say hello.', flag: 'Hangs high over the hangar floor.', clock: 'Hangs on the wall of the living quarters.', scope: 'Stands by the window of the living quarters.', paint: 'The colour of the partition walls of every area.', jukebox: 'Music for the living quarters. Walk up to switch it on.' };
+  const SHOP_CATS = [['all', 'Everything', 'All there is, in one list.'], ['areas', 'Areas', 'Separate rooms with walls, like a real private hangar. You place them with the hangar editor.'], ['home', 'Home furniture', 'Seats, tables, lamps and plants. Bought pieces wait in the store until you place them.'], ['hangar', 'Hangar pieces', 'Engines, crates and old vehicles: the things a hangar collects.'], ['fit', 'Fittings', 'Fixed pieces of the living quarters. One of each kind, swapped in place.'], ['build', 'Building', 'Changes to the hangar itself.']];
+  const SH = { cat: 'all', sel: '', q: '', flt: 'all', sort: 'cat', msg: '', msgT: 0, built: false, conf: '' };
+  function shopItems() {
+    const out = [];
+    for (const id of ['living', 'work', 'office', 'gym', 'bar', 'tuning']) { const Z = Hangars.ZONES[id]; out.push({ key: 'z:' + id, cat: 'areas', kind: 'zone', id, name: Z.name, price: Z.price || 0, desc: Z.desc + ZONE_TXT[id], size: [Z.w, Z.d] }); }
+    for (const f of Hangars.FURN) { const q = furnLocal(f[0]).r; out.push({ key: 'f:' + f[0], cat: f[3] === 'living' ? 'home' : 'hangar', kind: 'furn', id: f[0], name: capF(f[1]), price: f[2], desc: FURN_TXT[f[0]] || capF(f[1]) + '.', size: [q[1] - q[0], q[3] - q[2]], use: FURN_USE[f[0]] }); }
+    for (const slot in Hangars.DECOR) { const D = Hangars.DECOR[slot]; if (D.floor) continue; for (const o of D.opts) out.push({ key: 'd:' + slot + ':' + o[0], cat: 'fit', kind: 'fit', slot, id: o[0], o, name: capF(o[1]), group: capF(D.label), price: o[2], desc: SLOT_TXT[slot] || '' }); }
+    out.push({ key: 'b:lounge', cat: 'build', kind: 'build', id: 'lounge', name: 'Lounge deck', price: HOME_UP.lounge, desc: 'A deck along the back wall, six metres up, reached by stairs, with sofas and a little bar. The living quarters can move up there and look out over the whole hangar. Needs the large main hangar.' });
+    return out;
+  }
+  function shopState(it) {
+    const H = homeSave(), L = layOf();
+    if (it.kind === 'zone') { const fix = !!ZONE_FIX[it.id], own = zoneOwned(it.id), p = own ? zoneRaw(it.id) : null;
+      return { own, fix, badge: fix ? 'INCLUDED' : own ? (p ? 'PLACED' : 'IN STORE') : '', bc: own ? '#6af0c0' : '', line: fix ? (p && p.deck ? 'Yours. Up on the lounge deck.' : 'Yours. Always part of the hangar.') : own ? (p ? 'Yours. Standing in the hangar.' : 'Yours. In the store: place it with the hangar editor.') : 'Not bought yet.' }; }
+    if (it.kind === 'furn') { const n = H.inv[it.id] || 0, pl = L.f.filter((q) => q[0] === it.id).length;
+      return { own: n > 0, n, pl, free: n - pl, badge: n ? 'OWNED ×' + n : '', bc: '#6af0c0', line: n ? 'You own ' + n + ': ' + pl + ' in the hangar, ' + (n - pl) + ' in the store.' : 'You have none yet. You can buy as many as you like.' }; }
+    if (it.kind === 'fit') { const own = decorOwned(it.slot, it.o), cur = decorOf(it.slot)[0] === it.id, lock = !!it.o[3] && !own, rw = lock ? REWARDS.find((r) => r.id === it.o[3]) : null;
+      return { own, cur, lock, rw, badge: cur ? 'IN PLACE' : lock ? 'LOCKED' : own ? 'OWNED' : '', bc: cur ? '#6af0c0' : lock ? '#e07a6a' : '#9ac8b8', line: cur ? 'This is what is in the living quarters now.' : lock ? 'Locked. Reward for "' + rw.name + '": ' + rw.desc + ' (' + Math.min(rw.n(), rw.goal) + ' / ' + rw.goal + ')' : own ? 'Yours. Put it in place any time, for free.' : 'Not bought yet. Buying puts it in place straight away.' }; }
+    const own = !!H.lounge; return { own, badge: own ? 'BUILT' : '', bc: '#6af0c0', line: own ? 'Built.' : H.main === 2 ? 'Ready to build in your large main hangar.' : 'Needs the large main hangar first (site editor).' };
+  }
+  const priceTxt = (p) => p ? '● ' + p : 'free';
+  function shopBtns(it, st) {
+    const H = homeSave(), out = [];
+    if (it.kind === 'zone') {
+      if (!st.own) out.push(['buy', 'Buy · ' + priceTxt(it.price), 1]);
+      if (it.id === 'living' && H.lounge && H.main === 2) out.push(['deck', H.living === 'lounge' ? 'Bring it down to the floor' : 'Carry it up to the deck']);
+      if (st.own) out.push(['edit', 'Arrange it in the hangar editor', !st.fix && !zoneRaw(it.id) ? 1 : 0]); }
+    else if (it.kind === 'furn') { out.push(['buy', 'Buy one · ' + priceTxt(it.price), 1]); out.push(['buyplace', 'Buy and place it now']); if (st.free > 0) out.push(['place', 'Place one from the store']); }
+    else if (it.kind === 'fit') { if (st.cur) out.push(['', 'In place now', 0, 1]); else if (st.lock) out.push(['', 'Locked', 0, 1]); else if (st.own) out.push(['use', 'Put it in place', 1]); else out.push(['buy', 'Buy and put in place · ' + priceTxt(it.price), 1]);
+      if (!st.cur) out.push(['look', 'Walk me there']); }
+    else if (!st.own) out.push(['buy', 'Build · ' + priceTxt(it.price), 1, H.main === 2 ? 0 : 1]);
+    return out;
+  }
+  function shopList() {
+    const q = SH.q.trim().toLowerCase(); let L = SH.items.filter((it) => (q ? true : SH.cat === 'all' || it.cat === SH.cat));
+    if (q) L = L.filter((it) => (it.name + ' ' + (it.group || '') + ' ' + it.desc).toLowerCase().includes(q));
+    if (SH.flt !== 'all') L = L.filter((it) => { const st = shopState(it); return SH.flt === 'own' ? st.own || st.cur : SH.flt === 'afford' ? !st.lock && !st.fix && it.price <= save.coins && !(it.kind !== 'furn' && st.own) : true; });
+    if (SH.sort === 'lo') L.sort((a, b) => a.price - b.price); else if (SH.sort === 'hi') L.sort((a, b) => b.price - a.price); else if (SH.sort === 'az') L.sort((a, b) => a.name.localeCompare(b.name));
+    return L;
+  }
+  const shopIt = (key) => SH.items.find((q) => q.key === key);
+  function shopSay(t) { SH.msg = t; SH.msgT = 5; }
+  function shopDo(act, it) {
+    const H = homeSave(); if (!it || !act) return; layOf();
+    if (act === 'buy') {
+      if (it.kind === 'zone') { if (it.id === 'tuning') { homeBuyItem('tuning'); } else { if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.zown[it.id] = 1; homeLayBuild(); persist(); }
+        shopSay(zoneRaw(it.id) ? it.name + ' bought. It went up where there was room; move it with the hangar editor.' : it.name + ' bought. It is in the store for now: make room with the hangar editor.'); }
+      else if (it.kind === 'furn') { if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.inv[it.id] = (H.inv[it.id] || 0) + 1; persist(); shopSay(it.name + ': delivered to the store. Place it with the hangar editor.'); }
+      else if (it.kind === 'fit') { if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.own[it.slot + ':' + it.id] = 1; H.decor[it.slot] = it.id; home.prev = null; persist(); homeDecor(it.slot); shopSay(it.name + ' is in place.'); }
+      else if (it.kind === 'build') { homeBuyItem('lounge'); shopSay(H.lounge ? 'The lounge deck is going up.' : 'Not built.'); }
+    }
+    else if (act === 'use') { H.decor[it.slot] = it.id; home.prev = null; persist(); homeDecor(it.slot); Snd.click(); shopSay(it.name + ' is in place.'); }
+    else if (act === 'deck') { livSwap(); shopSay('The crew is carrying everything ' + (H.living === 'lounge' ? 'up' : 'down') + '.'); }
+    else if (act === 'buyplace') { if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.inv[it.id] = (H.inv[it.id] || 0) + 1; persist(); edFrom('furn', it.id); }
+    else if (act === 'place') edFrom('furn', it.id);
+    else if (act === 'edit') edFrom('zone', it.id);
+    else if (act === 'look') { const L2 = fitLook(it.slot); uiClose(); if (L2) { const ap = home.ap; HL0(L2); } }
+  }
+  // aus dem Laden direkt in den Editor, das Stück schon in der Hand
+  function edFrom(kind, id) { uiClose(true); openEditor(); if (!ed.on) return; ui.o.tab = kind === 'zone' ? 0 : 1; if (kind === 'furn' || !zoneRaw(id) || !ZONE_FIX[id]) edTake(kind, id); uiDraw(); }
+  // vor das Stück stellen, mit Blick darauf
+  function HL0(L2) { const dx = L2[3] - L2[0], dz = L2[5] - L2[2]; foot.x = L2[0]; foot.z = L2[2]; foot.yaw = Math.atan2(-dx, -dz); foot.pitch = -0.2; }
+  function openShop(cat, key) {
+    if (!home.g) return; if (ui.open) uiClose(true); SH.items = shopItems(); if (cat) SH.cat = cat; SH.q = ''; SH.msg = ''; SH.built = false;
+    SH.sel = key || (shopList()[0] || {}).key || ''; Snd.click();
+    uiOpen({ skin: 'full', full: true, title: 'HANGAR SHOP', open: () => { ui.el.style.display = 'flex'; }, draw2: shopDraw, key: shopKey, tick: shopTick, click: shopClick, close: () => { pvRelease(); SH.built = false; } });
+  }
+  function shopSkeleton() {
+    const chip = 'cursor:pointer;padding:5px 11px;border-radius:7px;border:1px solid rgba(106,240,192,.3);font-size:12.5px;letter-spacing:.06em';
+    ui.el.innerHTML = '<div style="display:flex;align-items:center;gap:18px;padding:14px 22px;border-bottom:1px solid rgba(106,240,192,.18)">'
+      + '<div style="white-space:nowrap"><div style="font-size:11px;letter-spacing:.18em;opacity:.55">LANTERN FIELD · HANGAR PAD</div><div style="font:bold 24px Courier New,monospace;letter-spacing:.16em;color:#e8fff6">HANGAR SHOP</div></div>'
+      + '<input id="shQ" placeholder="search: sofa, engine, rug…" style="flex:1;max-width:420px;background:rgba(0,0,0,.35);border:1px solid rgba(106,240,192,.35);border-radius:8px;color:#e8fff6;font:15px Courier New,monospace;padding:8px 12px;outline:none">'
+      + '<div id="shF" style="display:flex;gap:6px"></div>'
+      + '<select id="shSort" style="background:#0c1d19;color:#cfe8de;border:1px solid rgba(106,240,192,.3);border-radius:7px;font:13px Courier New,monospace;padding:5px"><option value="cat">sort: catalogue</option><option value="lo">price: low first</option><option value="hi">price: high first</option><option value="az">name: A–Z</option></select>'
+      + '<div style="flex:1"></div><div id="shCoins" style="font-size:20px;color:#ffd27a;white-space:nowrap"></div>'
+      + '<span data-x title="close (Esc)" style="cursor:pointer;padding:3px 10px;border:1px solid rgba(255,255,255,.3);border-radius:7px;font-size:18px">✕</span></div>'
+      + '<div style="flex:1;display:flex;min-height:0">'
+      + '<div id="shCats" style="width:230px;flex:none;padding:14px 10px;border-right:1px solid rgba(106,240,192,.14);overflow-y:auto"></div>'
+      + '<div id="shGrid" style="flex:1;min-width:0;overflow-y:auto;padding:14px 18px 30px"></div>'
+      + '<div style="width:min(560px,38%);flex:none;display:flex;flex-direction:column;border-left:1px solid rgba(106,240,192,.14);padding:14px 18px;overflow-y:auto">'
+      + '<div id="shPv" style="width:100%;aspect-ratio:16/10;max-height:44vh;flex:none;border-radius:10px;background:#0c1b18;border:1px solid rgba(106,240,192,.2)"></div>'
+      + '<div style="font-size:11.5px;opacity:.45;text-align:center;margin:5px 0 8px">drag to turn · wheel to zoom</div><div id="shInfo"></div></div></div>'
+      + '<div style="padding:8px 22px;border-top:1px solid rgba(106,240,192,.14);font-size:12.5px;opacity:.6">Mouse: click a card, then a button · Keys: arrows choose · E or Enter buy / use · Tab next category · F search · Esc close</div>';
+    const q = ui.el.querySelector('#shQ'); q.addEventListener('input', () => { SH.q = q.value; shopDraw(); });
+    const so = ui.el.querySelector('#shSort'); so.value = SH.sort; so.addEventListener('change', () => { SH.sort = so.value; so.blur(); shopDraw(); });
+    SH.built = true; SH.chip = chip;
+  }
+  function shopDraw() {
+    if (!SH.built) shopSkeleton(); const $$ = (id) => ui.el.querySelector(id), L = shopList();
+    if (!L.find((q) => q.key === SH.sel)) SH.sel = (L[0] || {}).key || SH.sel;
+    $$('#shCoins').textContent = '● ' + save.coins;
+    $$('#shF').innerHTML = [['all', 'all'], ['afford', 'can afford'], ['own', 'mine']].map(([k, t]) => '<span data-f="' + k + '" style="' + SH.chip + (SH.flt === k ? ';background:#6af0c0;color:#071311;font-weight:bold' : '') + '">' + t + '</span>').join('');
+    const cnt = (c) => SH.items.filter((it) => c === 'all' || it.cat === c).length;
+    $$('#shCats').innerHTML = SHOP_CATS.map(([k, t, d]) => { const on = !SH.q && SH.cat === k; return '<div data-c="' + k + '" style="cursor:pointer;padding:9px 11px;margin-bottom:5px;border-radius:9px;' + (on ? 'background:rgba(106,240,192,.16);border:1px solid rgba(106,240,192,.5)' : 'border:1px solid transparent') + '"><div style="display:flex;justify-content:space-between;font-weight:' + (on ? 'bold' : 'normal') + ';color:' + (on ? '#e8fff6' : '#cfe8de') + '"><span>' + esc(t) + '</span><span style="opacity:.5">' + cnt(k) + '</span></div>' + (on ? '<div style="font-size:12px;opacity:.6;margin-top:4px">' + esc(d) + '</div>' : '') + '</div>'; }).join('')
+      + '<div style="margin-top:18px;padding:10px 11px;border-radius:9px;background:rgba(255,210,122,.07);border:1px solid rgba(255,210,122,.25);font-size:12.5px;line-height:1.45"><b style="color:#ffd27a">How it works</b><br>Buy here. Areas and furniture go into your <b>store</b>. Open the <b>hangar editor</b> to put them where you like, move them, put them back or sell them.<br><span data-b="editor" style="display:inline-block;margin-top:8px;cursor:pointer;padding:5px 10px;border-radius:7px;background:#6af0c0;color:#071311;font-weight:bold">Open the hangar editor</span></div>';
+    // Karten, nach Gruppe
+    let h = '', grp = null; const byGrp = SH.sort === 'cat';
+    if (!L.length) h = '<div style="opacity:.6;padding:30px">Nothing matches. Try another word or filter.</div>';
+    for (const it of L) { const g = byGrp ? (SH.q || SH.cat === 'all' ? SHOP_CATS.find((c) => c[0] === it.cat)[1] + (it.group ? ' · ' + it.group : '') : it.group || '') : '';
+      if (g !== grp) { if (grp !== null) h += '</div>'; grp = g; h += (g ? '<div style="margin:16px 0 8px;font-size:12px;letter-spacing:.16em;color:#6af0c0;opacity:.85;border-bottom:1px solid rgba(106,240,192,.18);padding-bottom:3px">' + esc(g.toUpperCase()) + '</div>' : '') + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px">'; }
+      const st = shopState(it), sel = it.key === SH.sel, th = PV.thumbs[it.key];
+      h += '<div data-k="' + it.key + '" style="cursor:pointer;border-radius:10px;padding:7px;background:' + (sel ? 'rgba(106,240,192,.14)' : 'rgba(0,0,0,.22)') + ';border:2px solid ' + (sel ? '#6af0c0' : 'rgba(106,240,192,.1)') + (st.lock ? ';opacity:.6' : '') + '">'
+        + '<div style="position:relative;aspect-ratio:4/3;border-radius:7px;overflow:hidden;background:#10221e"><img data-th="' + it.key + '" src="' + (th || pvThumb(it.key)) + '" style="width:100%;height:100%;object-fit:cover;display:block;' + (th ? '' : 'opacity:0') + '">'
+        + (st.badge ? '<span style="position:absolute;top:6px;left:6px;font-size:10.5px;letter-spacing:.08em;padding:2px 6px;border-radius:5px;background:rgba(7,19,17,.85);color:' + st.bc + ';border:1px solid ' + st.bc + '">' + st.badge + '</span>' : '') + '</div>'
+        + '<div style="margin-top:6px;font-size:13.5px;line-height:1.25;height:2.5em;overflow:hidden;color:' + (sel ? '#ffffff' : '#dcefe7') + '">' + esc(it.name) + '</div>'
+        + '<div style="display:flex;justify-content:space-between;font-size:12.5px;margin-top:3px"><span style="color:#ffd27a">' + (st.lock ? 'reward' : priceTxt(it.price)) + '</span><span style="opacity:.5">' + (it.size ? it.size[0].toFixed(1) + '×' + it.size[1].toFixed(1) + ' m' : esc(it.group || '')) + '</span></div></div>'; }
+    if (grp !== null) h += '</div>';
+    const G = $$('#shGrid'); G.innerHTML = h;
+    // Details
+    const it = shopIt(SH.sel), I = $$('#shInfo');
+    if (!it) { I.innerHTML = ''; pvShow(''); return; } pvShow(it.key);
+    const st = shopState(it), bt = shopBtns(it, st), cat = SHOP_CATS.find((c) => c[0] === it.cat)[1];
+    const tags = [cat + (it.group ? ' · ' + it.group : '')]; if (it.size) tags.push(it.size[0].toFixed(1) + ' × ' + it.size[1].toFixed(1) + ' m floor'); if (it.kind === 'zone') tags.push('walls 2.7 m'); if (it.use) tags.push(it.use);
+    I.innerHTML = '<div style="font:bold 21px Courier New,monospace;color:#e8fff6;letter-spacing:.04em">' + esc(it.name) + '</div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">' + tags.map((t) => '<span style="font-size:11.5px;padding:2px 7px;border-radius:5px;background:rgba(106,240,192,.1);border:1px solid rgba(106,240,192,.25)">' + esc(t) + '</span>').join('') + '</div>'
+      + '<div style="display:flex;align-items:baseline;gap:14px;margin:6px 0"><span style="font-size:24px;color:#ffd27a">' + (st.lock ? 'reward' : priceTxt(it.price)) + '</span>' + (st.badge ? '<span style="color:' + st.bc + ';font-size:13px">' + st.badge + '</span>' : '') + '</div>'
+      + '<div style="line-height:1.5;opacity:.85;margin:6px 0 10px">' + esc(it.desc) + '</div>'
+      + '<div style="font-size:13px;padding:7px 10px;border-radius:7px;background:rgba(0,0,0,.25);margin-bottom:12px">' + esc(st.line) + '</div>'
+      + '<div style="display:flex;flex-direction:column;gap:7px">' + bt.map(([a, t, pr, dis]) => '<span ' + (dis ? '' : 'data-b="' + a + '" ') + 'style="cursor:' + (dis ? 'default' : 'pointer') + ';text-align:center;padding:9px 12px;border-radius:9px;font-size:14px;' + (dis ? 'opacity:.45;border:1px solid rgba(255,255,255,.2)' : pr ? 'background:#6af0c0;color:#071311;font-weight:bold' : 'border:1px solid rgba(106,240,192,.5);color:#cfe8de') + '">' + esc(t) + '</span>').join('') + '</div>'
+      + (SH.msg ? '<div style="margin-top:12px;color:#ffd27a;font-size:13px">' + esc(SH.msg) + '</div>' : '');
+    const c = G.querySelector('[data-k="' + SH.sel + '"]'); if (c && SH.scroll) { c.scrollIntoView({ block: 'nearest' }); SH.scroll = false; }
+  }
+  function shopClick(e) {
+    const t = e.target.closest('[data-k],[data-c],[data-f],[data-b],[data-x],input,select,canvas'); if (!t) return true;
+    if (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'CANVAS') return true;
+    if (t.dataset.x !== undefined) return false;
+    e.preventDefault();
+    if (t.dataset.k) { if (SH.sel !== t.dataset.k) { SH.sel = t.dataset.k; SH.msg = ''; Snd.click(); } return true; }
+    if (t.dataset.c) { SH.cat = t.dataset.c; SH.q = ''; ui.el.querySelector('#shQ').value = ''; SH.sel = ''; ui.el.querySelector('#shGrid').scrollTop = 0; Snd.click(); return true; }
+    if (t.dataset.f) { SH.flt = t.dataset.f; Snd.click(); return true; }
+    if (t.dataset.b === 'editor') { uiClose(true); openEditor(); return true; }
+    if (t.dataset.b !== undefined) { shopDo(t.dataset.b, shopIt(SH.sel)); return true; }
+    return true;
+  }
+  function shopKey(code) {
+    if (code === 'Escape' || code === 'KeyQ') return false;
+    const L = shopList(), i = Math.max(0, L.findIndex((q) => q.key === SH.sel)), G = ui.el.querySelector('#shGrid');
+    let cols = 1; if (G) { const cs = [...G.querySelectorAll('[data-k]')]; if (cs.length) { const y0 = cs[0].offsetTop; cols = Math.max(1, cs.filter((c) => c.offsetTop === y0).length); } }
+    const mv = (d) => { const n = Math.max(0, Math.min(L.length - 1, i + d)); if (L[n]) { SH.sel = L[n].key; SH.msg = ''; SH.scroll = true; Snd.click(); } };
+    if (code === 'ArrowRight' || code === 'KeyD') mv(1); else if (code === 'ArrowLeft' || code === 'KeyA') mv(-1);
+    else if (code === 'ArrowDown' || code === 'KeyS') mv(cols); else if (code === 'ArrowUp' || code === 'KeyW') mv(-cols);
+    else if (code === 'Tab') { const k = SHOP_CATS.findIndex((c) => c[0] === SH.cat); SH.cat = SHOP_CATS[(k + 1) % SHOP_CATS.length][0]; SH.q = ''; ui.el.querySelector('#shQ').value = ''; SH.sel = ''; Snd.click(); }
+    else if (code === 'KeyF' || code === 'Slash') { setTimeout(() => ui.el.querySelector('#shQ').focus(), 0); }
+    else if (code === 'KeyE' || code === 'Enter' || code === 'Space') { const it = shopIt(SH.sel); if (it) { const b = shopBtns(it, shopState(it)).find((q) => q[2] && !q[3]) || shopBtns(it, shopState(it)).find((q) => q[0] && !q[3]); if (b) shopDo(b[0], it); } }
+    return true;
+  }
+  function shopTick(dt) {
+    if (!home.g) { uiClose(); return; } pvPump(2); pvTick(dt, ui.el.querySelector('#shPv'));
+    if (SH.msgT > 0) { SH.msgT -= dt; if (SH.msgT <= 0) { SH.msg = ''; shopDraw(); } }
+  }
   /* ----- Hangar-Editor: von oben in die Haupthalle, Bereiche und Möbel verschieben ----- */
   const ed = { on: false, hold: null, mx: -1, my: -1, cx: 0, cz: 0, zoom: 1, D: 60, near0: 1, ghost: null, gfoot: null, marks: null, hov: '', hl: null, cur: [0, 0], ok: null, msg: '', msgT: 0 };
   const _edRay = new THREE.Raycaster(), _edV = new THREE.Vector2();
@@ -3888,21 +4146,23 @@
     if (!home.g || !foot.on) return; if (ui.open) uiClose(true); if (plan.open) closePlanner();
     ed.on = true; ed.hold = null; ed.zoom = 1; ed.cx = 0; ed.cz = 0; ed.near0 = camera.near; ed.mx = -1; ed.msg = ''; ed.hov = ''; ed.ok = null;
     home.dispSig = ''; homeDisplay(); edMarks(); for (const k of ['radar', 'mini']) $(k).style.visibility = 'hidden';
-    uiOpen({ skin: 'pad', ed: true, narrow: true, left: true, title: 'HANGAR EDITOR', tabs: ['AREAS', 'FURNITURE'], tab: 0, per: 8,
-      help: 'Mouse: click to pick up and put down · right click rotate · wheel zoom. Keys: WASD move the view · E place · R rotate · X to the store · Q cancel / close',
-      sub: () => 'Looking down into the main hangar. Yellow is aircraft space, red is built in.', rows: edRows, key: edKey, tick: edTick, extra: edExtra, close: closeEditor });
+    uiOpen({ skin: 'pad', ed: true, narrow: true, left: true, title: 'HANGAR EDITOR', tabs: ['AREAS', 'FURNITURE'], tab: 0, per: 6,
+      help: 'Mouse: click to pick up and put down · right click turn · wheel zoom · Keys: WASD move the view · E place · R turn · X store · Del sell · Q cancel / close',
+      sub: () => 'Looking down into the main hangar. Yellow is aircraft space, red is built in.', rows: edRows, key: edKey, tick: edTick, extra: edExtra, btn: edBtn, close: closeEditor });
   }
   function closeEditor() { const had = !!ed.hold; ed.hold = null; edGhost(); ed.on = false; for (const k of ['radar', 'mini']) $(k).style.visibility = '';
     for (const k of ['marks', 'hl']) if (ed[k]) { ed[k].parent && ed[k].parent.remove(ed[k]); ed[k].traverse((q) => { if (q.geometry) q.geometry.dispose(); }); ed[k] = null; }
     camera.up.set(0, 1, 0); camera.near = ed.near0 || 1; camera.updateProjectionMatrix(); if (had) homeLayBuild(); persist(); }
   function edRows() { const o = ui.o, H = homeSave(), L = layOf(), out = [];
     if (o.tab === 0) { for (const id of ZONE_IDS) { const Z = Hangars.ZONES[id];
-        if (!zoneOwned(id)) { out.push({ label: Z.name, right: '● ' + Z.price, rc: '#7a9a90', dim: true, sub: Z.desc + ' Buy it in the shop on the hangar pad.' }); continue; }
+        if (!zoneOwned(id)) { out.push({ img: 'z:' + id, label: Z.name, right: '● ' + Z.price, rc: '#7a9a90', dim: true, sub: 'Not bought yet. Click to see it in the shop.', act: () => openShop('areas', 'z:' + id) }); continue; }
         const p = zoneRaw(id), held = ed.hold && ed.hold.kind === 'zone' && ed.hold.id === id;
-        out.push({ label: Z.name, right: held ? 'in hand' : p && p.deck ? 'on deck' : p ? 'placed' : 'in store', rc: held ? '#ffd27a' : p ? '#6af0c0' : '#e8a070', sub: Z.desc + (p && p.deck ? ' It is up on the deck; bring it down in the pad shop.' : ' E or click: pick it up and move it.'), act: () => edTake('zone', id) }); } }
+        out.push({ img: 'z:' + id, label: Z.name, right: held ? 'in hand' : p && p.deck ? 'on deck' : p ? 'placed' : 'in store', rc: held ? '#ffd27a' : p ? '#6af0c0' : '#e8a070', sub: p && p.deck ? 'Up on the lounge deck; bring it down in the shop.' : 'Click: pick it up and move it.', act: () => edTake('zone', id) }); }
+      out.push({ label: '+ Buy more areas in the shop', right: '', rc: '#6af0c0', act: () => openShop('areas') }); }
     else { let any = false; for (const f of Hangars.FURN) { const n = H.inv[f[0]] || 0; if (!n) continue; any = true; const pl = L.f.filter((q) => q[0] === f[0]).length, free = n - pl;
-        out.push({ label: capF(f[1]), right: free ? free + ' in store' : 'all out', rc: free ? '#6af0c0' : '#7a9a90', sub: pl + ' placed in the hangar. ' + (free ? 'E or click: take one out of the store and put it down.' : 'All of them are out. Click one in the hangar to move it, or buy another in the pad shop.'), act: () => edTake('furn', f[0]) }); }
-      if (!any) out.push({ label: 'The store is empty', right: '', dim: true, sub: 'Buy furniture in the shop on the hangar pad.' }); }
+        out.push({ img: 'f:' + f[0], label: capF(f[1]), right: free ? free + ' in store' : 'all out', rc: free ? '#6af0c0' : '#7a9a90', sub: pl + ' in the hangar. ' + (free ? 'Click: take one out of the store.' : 'Click one in the hangar to move it.'), act: () => edTake('furn', f[0]) }); }
+      if (!any) out.push({ label: 'The store is empty', right: '', dim: true, sub: 'Buy furniture in the shop.' });
+      out.push({ label: '+ Buy furniture in the shop', right: '', rc: '#6af0c0', act: () => openShop('home') }); }
     return out; }
   function edTake(kind, id) {
     if (ed.hold) edCancel();
@@ -3935,7 +4195,8 @@
     ed.hold = null; edGhost(); homeLayBuild(); persist(); Snd.knock(); homeDisplay(); edMarks(); ed.msg = ''; }
   function edCancel() { if (!ed.hold) return; ed.hold = null; edGhost(); homeLayBuild(); homeDisplay(); edMarks(); }
   function edStore() { const h = ed.hold, L = layOf();
-    if (!h) { edCur(); const q = edPickAt(ed.cur[0], ed.cur[1]); if (q && q.kind === 'furn') { L.f.splice(q.idx, 1); homeLayBuild(); persist(); Snd.click(); homeDisplay(); edMarks(); ed.msg = capF(FURN_BY[q.id][1]) + ' carried back to the store.'; ed.msgT = 3; } return; }
+    if (!h) { edCur(); const q = edPickAt(ed.cur[0], ed.cur[1]); if (q && q.kind === 'zone' && edCanStore('zone', q.id)) { layOf().z[q.id] = null; homeLayBuild(); persist(); Snd.click(); homeDisplay(); edMarks(); ed.hq = null; ed.hov = ''; edHL(null); ed.msg = Hangars.ZONES[q.id].name + ' is in the store.'; ed.msgT = 3; return; }
+      if (q && q.kind === 'furn') { L.f.splice(q.idx, 1); homeLayBuild(); persist(); Snd.click(); homeDisplay(); edMarks(); ed.msg = capF(FURN_BY[q.id][1]) + ' carried back to the store.'; ed.msgT = 3; } return; }
     if (h.kind === 'zone') { if (ZONE_FIX[h.id]) { Snd.knock(); ed.msg = 'The ' + Hangars.ZONES[h.id].name.toLowerCase() + ' always stays in the hangar.'; ed.msgT = 3; return; } L.z[h.id] = null; }
     else if (h.idx >= 0) L.f.splice(h.idx, 1);
     ed.msg = (h.kind === 'zone' ? Hangars.ZONES[h.id].name : capF(FURN_BY[h.id][1])) + ' is in the store.'; ed.msgT = 3;
@@ -3967,24 +4228,60 @@
     const rx = ed.rx || 1, rz = ed.rz || 0; if (keys.KeyW) ed.cz += sp; if (keys.KeyS) ed.cz -= sp; if (keys.KeyA) { ed.cx -= rx * sp; ed.cz -= rz * sp; } if (keys.KeyD) { ed.cx += rx * sp; ed.cz += rz * sp; }
     ed.cx = Math.max(-S.w / 2, Math.min(S.w / 2, ed.cx)); ed.cz = Math.max(-S.d / 2, Math.min(S.d / 2, ed.cz));
     edCur(); if (ed.msgT > 0) { ed.msgT -= dt; if (ed.msgT <= 0) { ed.msg = ''; uiDraw(); } }
+    pvPump(1); if (PV.dirty) { PV.dirty = false; uiDraw(); } if (ed.conf && performance.now() > ed.confT) { ed.conf = ''; uiDraw(); }
     if (ed.hold && ed.ghost) { const [x, z] = edSnap(), why = placeTest(placeCtx(ed.hold.kind, ed.hold.id, ed.hold.idx), ed.hold.kind, ed.hold.id, x, z, ed.hold.r);
       ed.ghost.position.set(x, 0, z); ed.ghost.rotation.y = ed.hold.r * Math.PI / 2; ed.gfoot.material.color.setHex(why ? 0xff4a3a : 0x3aff8a); if (why !== ed.ok) { ed.ok = why; uiDraw(); } }
     const q = ed.hold ? null : edPickAt(ed.cur[0], ed.cur[1]), key = q ? q.kind + ':' + (q.kind === 'furn' ? q.idx : q.id) : ''; if (key !== ed.hov) { ed.hov = key; edHL(q); ed.hq = q; uiDraw(); } }
+  const edName = (kind, id) => kind === 'zone' ? Hangars.ZONES[id].name : capF(FURN_BY[id][1]);
+  const edSellVal = (kind, id) => Math.floor((kind === 'zone' ? Hangars.ZONES[id].price || 0 : FURN_BY[id][2]) / 2);
+  const edCanSell = (kind, id) => kind === 'furn' || id === 'office' || id === 'gym' || id === 'bar';
+  const edCanStore = (kind, id) => kind === 'furn' || !ZONE_FIX[id];
+  // was gerade gemeint ist: das Stück in der Hand, sonst das unter der Maus
+  function edTarget() { if (ed.hold) return { kind: ed.hold.kind, id: ed.hold.id, idx: ed.hold.idx, held: 1 }; if (ed.hq) return { kind: ed.hq.kind, id: ed.hq.id, idx: ed.hq.kind === 'furn' ? ed.hq.idx : -1 }; return null; }
+  function edSell() {
+    const t = edTarget(); if (!t) { ed.msg = 'Click a piece in the hangar first, then sell it.'; ed.msgT = 3; Snd.knock(); return; }
+    if (!edCanSell(t.kind, t.id)) { ed.msg = t.kind === 'zone' && ZONE_FIX[t.id] ? 'The ' + edName(t.kind, t.id).toLowerCase() + ' always stays.' : 'The tuning shop cannot be sold; put it in the store instead.'; ed.msgT = 3; Snd.knock(); return; }
+    const key = t.kind + ':' + t.id + ':' + t.idx, val = edSellVal(t.kind, t.id);
+    if (ed.conf !== key || performance.now() > ed.confT) { ed.conf = key; ed.confT = performance.now() + 4000; ed.msg = 'Sell the ' + edName(t.kind, t.id).toLowerCase() + ' for ● ' + val + '? Click Sell again (or Del) to confirm.'; ed.msgT = 4; Snd.click(); return; }
+    ed.conf = ''; const H = homeSave(), L = layOf();
+    if (t.kind === 'furn') { H.inv[t.id] = Math.max(0, (H.inv[t.id] || 0) - 1); if (t.idx >= 0) L.f.splice(t.idx, 1); }
+    else { H.zown[t.id] = 0; delete L.z[t.id]; }
+    save.coins += val; updateCoins(); Snd.coin(); ed.hold = null; ed.hq = null; ed.hov = ''; edHL(null); edGhost(); homeLayBuild(); persist(); homeDisplay(); edMarks();
+    ed.msg = edName(t.kind, t.id) + ' sold for ● ' + val + '. It is gone.'; ed.msgT = 4; }
+  function edBtn(b) {
+    if (b === 'put') { if (ed.hold) edPlace(); }
+    else if (b === 'turn') { if (ed.hold) { ed.hold.r = (ed.hold.r + 1) % 4; Snd.click(); } }
+    else if (b === 'store') edStore();
+    else if (b === 'sell') edSell();
+    else if (b === 'cancel') { edCancel(); Snd.click(); }
+    else if (b === 'shop') openShop(ui.o.tab === 0 ? 'areas' : 'home');
+  }
   function edExtra() {
-    const h = ed.hold, b = 'margin-top:10px;padding:8px 10px;border-radius:6px;font-size:13px;';
+    const h = ed.hold, b = 'margin-top:10px;padding:10px 12px;border-radius:9px;font-size:13px;line-height:1.4;';
+    const btn = (k, t, c, dis) => '<span ' + (dis ? '' : 'data-b="' + k + '" ') + 'style="display:inline-block;cursor:' + (dis ? 'default' : 'pointer') + ';margin:6px 6px 0 0;padding:6px 10px;border-radius:7px;font-size:12.5px;' + (dis ? 'opacity:.35;border:1px solid rgba(255,255,255,.25)' : c === 1 ? 'background:#6af0c0;color:#071311;font-weight:bold' : c === 2 ? 'background:rgba(224,90,70,.2);border:1px solid #e07a6a;color:#ffb0a4' : 'border:1px solid rgba(106,240,192,.5)') + '">' + t + '</span>';
+    const card = (t, inner) => { const key = (t.kind === 'zone' ? 'z:' : 'f:') + t.id, sz = t.kind === 'zone' ? [Hangars.ZONES[t.id].w, Hangars.ZONES[t.id].d] : (() => { const q = furnLocal(t.id).r; return [q[1] - q[0], q[3] - q[2]]; })();
+      return '<div style="display:flex;gap:10px;align-items:flex-start"><img src="' + pvThumb(key) + '" style="width:92px;height:69px;flex:none;border-radius:6px;background:#0c1d19;object-fit:cover' + (PV.thumbs[key] ? '' : ';opacity:.15') + '"><div style="min-width:0">' + inner + '<div style="opacity:.55;font-size:12px">' + sz[0].toFixed(1) + ' × ' + sz[1].toFixed(1) + ' m</div></div></div>'; };
     let t = '';
-    if (h) { const nm = h.kind === 'zone' ? Hangars.ZONES[h.id].name : capF(FURN_BY[h.id][1]);
-      t = '<div style="' + b + 'background:rgba(255,210,122,.12);border:1px solid rgba(255,210,122,.4)"><b style="color:#ffd27a">In your hands: ' + esc(nm) + '</b><br>' + (ed.ok ? '<span style="color:#ff8a7a">Not here: ' + esc(ED_WHY[ed.ok]) + '.</span>' : '<span style="color:#6af0c0">Fits here.</span>') + '<br><span style="opacity:.7">Click or E: put it down · R or right click: turn · X: back to the store · Q: cancel</span></div>'; }
-    else if (ed.hq) { const q = ed.hq, nm = q.kind === 'zone' ? Hangars.ZONES[q.id].name : capF(FURN_BY[q.id][1]); t = '<div style="' + b + 'background:rgba(138,255,255,.08);border:1px solid rgba(138,255,255,.3)">' + esc(nm) + '<br><span style="opacity:.7">Click or E: pick it up' + (q.kind === 'furn' ? ' · X: back to the store' : '') + '</span></div>'; }
-    else t = '<div style="' + b + 'opacity:.6">Point at an area or a piece of furniture to move it, or take something from the list.</div>';
-    if (ed.msg) t += '<div style="' + b + 'color:#ffd27a">' + esc(ed.msg) + '</div>';
+    if (h) { const nm = edName(h.kind, h.id), sv = edCanSell(h.kind, h.id), so = edCanStore(h.kind, h.id);
+      t = '<div style="' + b + 'background:rgba(255,210,122,.1);border:1px solid rgba(255,210,122,.45)">' + card(h, '<b style="color:#ffd27a">In your hands: ' + esc(nm) + '</b><br>' + (ed.ok ? '<span style="color:#ff8a7a">Not here: ' + esc(ED_WHY[ed.ok]) + '.</span>' : '<span style="color:#6af0c0">It fits here.</span>') + '<br>')
+        + '<div>' + btn('put', 'Put it down · click / E', 1, !!ed.ok) + btn('turn', 'Turn · R / right click') + btn('cancel', 'Cancel · Q') + '</div>'
+        + '<div style="margin-top:4px">' + btn('store', 'Back to the store · X', 0, !so) + btn('sell', (ed.conf && ed.conf.startsWith(h.kind + ':' + h.id) ? 'Click again to sell' : 'Sell') + ' · +● ' + edSellVal(h.kind, h.id) + ' · Del', 2, !sv) + '</div></div>'; }
+    else if (ed.hq) { const q = ed.hq, nm = edName(q.kind, q.id);
+      t = '<div style="' + b + 'background:rgba(138,255,255,.07);border:1px solid rgba(138,255,255,.35)">' + card(q, '<b>' + esc(nm) + '</b><br><span style="opacity:.75">Click to pick it up. Then you can move, turn, store or sell it. Or right now: X back to the store, Del sell.</span><br>') + '</div>'; }
+    else t = '<div style="' + b + 'opacity:.7;border:1px dashed rgba(106,240,192,.3)">Point at an area or a piece of furniture in the hangar and click it to pick it up. Or take something from the list above.</div>';
+    if (ed.msg) t += '<div style="' + b + 'color:#ffd27a;background:rgba(0,0,0,.25)">' + esc(ed.msg) + '</div>';
+    const H = homeSave(), Lf = layOf().f.length; let inv = 0; for (const k in H.inv) inv += H.inv[k];
+    t += '<div style="' + b + 'background:rgba(224,90,70,.07);border:1px solid rgba(224,122,106,.35)"><b style="color:#ffb0a4;letter-spacing:.08em">GETTING RID OF THINGS</b><br>'
+      + 'Click the piece to pick it up, then:<br>· <b>Back to the store</b> (X): out of the hangar, still yours. Place it again any time.<br>· <b>Sell</b> (Del, click twice): gone for good, half the price back.<br><span style="opacity:.6">Living quarters and workshop always stay. Hangar: ' + Lf + ' pieces · store: ' + Math.max(0, inv - Lf) + '.</span></div>';
     return t; }
+
   function edKey(code) {
     if (code === 'Escape' || code === 'KeyQ') { if (ed.hold) { edCancel(); Snd.click(); return true; } return false; }
     if (code === 'KeyW' || code === 'KeyA' || code === 'KeyS' || code === 'KeyD') return true;
     if (code === 'KeyR') { if (ed.hold) { ed.hold.r = (ed.hold.r + 1) % 4; Snd.click(); } return true; }
     if (code === 'KeyE') { edClick(); return true; }
-    if (code === 'KeyX' || code === 'Delete' || code === 'Backspace') { edStore(); return true; }
+    if (code === 'KeyX') { edStore(); return true; }
+    if (code === 'Delete' || code === 'Backspace') { edSell(); return true; }
     if (code === 'Equal' || code === 'NumpadAdd' || code === 'BracketRight') { edZoom(1.25); return true; }
     if (code === 'Minus' || code === 'NumpadSubtract' || code === 'Slash') { edZoom(1 / 1.25); return true; }
     return false; }
@@ -4865,7 +5162,7 @@
       drawMap(mini, 7000, true, true);
     }
     if (hangarActive()) { hangarFrame(dt); renderer.render(hangar.scene, hangar.cam); }
-    else if (started) { cnPlaceScare(); planPlace(); renderer.render(scene, camera); }
+    else if (started && !(ui.open && ui.o && ui.o.full)) { cnPlaceScare(); planPlace(); renderer.render(scene, camera); }
   }
 
   /* ================= Start ================= */
@@ -4909,6 +5206,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, camera, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, camera, openShop, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
