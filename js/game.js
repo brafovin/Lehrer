@@ -224,42 +224,112 @@
      Ein Paket pro Maschine: eigene Optik (Models.ultLook), neue Werte (fx) und Fähigkeiten.
      Tasten: Z Fähigkeit, X Modus, U Ultimate, J Scan, B zweite Waffe, M + Klick Teleport/Meteore. */
   const RAIL = (o) => Object.assign({ cd: 0.2, dmg: 650, ammo: 80, spread: 0, name: 'RAILGUN', rail: true, r: 40 }, o || {});
+  // M(id, Name, Preis, Text, fx, sig): sig = Schlüssel-Mod, mit ihm bekommt sie sofort den vollen Look
+  const M = (id, name, price, desc, fx, sig) => ({ id, name, price, desc, fx, sig: !!sig });
+  const SPD = (k) => (e) => { e.maxSpeed *= k; e.cruise *= k; e.accel *= Math.min(1.8, k * 1.15); if (e.maxFwd) e.maxFwd *= k; };
+  const HPX = (k) => (e) => { e.maxHp = Math.round(e.maxHp * k); };
+  const HBAR = (n) => (e) => { e.missiles = Math.max(e.missiles, n); e.barrage = true; e.barN = 10; e.barHoming = true; };
   const ULT = {
-    cessna: { name: 'Dogfighter', price: 200, desc: 'Steel plate over the hull, an explosive machine gun that tears apart whatever it touches, and a rocket booster that recharges in flight.', keys: 'Z hold: rocket boost',
-      fx(e) { e.gun = { cd: 0.07, dmg: 34, ammo: 700, spread: 10, name: 'EXPLO MG', explo: 14 }; e.maxHp = Math.round(e.maxHp * 2.4); e.boost = { mult: 2.6, dur: 4, charge: 9 }; e.rollRate *= 1.25; e.pitchRate *= 1.2; e.turn *= 1.15; } },
-    biplane: { name: 'Ground Attack', price: 180, desc: 'A tank cannon slung under the fuselage and an armoured tub around the pilot. She takes three times the punishment.', keys: 'B: tank cannon',
-      fx(e) { e.tank = { cd: 1.8, dmg: 450, ammo: 30, r: 50 }; e.maxHp = Math.round(e.maxHp * 3.2); if (e.gun) e.gun.ammo = Math.round(e.gun.ammo * 2); } },
-    prop: { name: 'Nightmare', price: 250, desc: 'Half of her is not here any more. The gun fires slow green balls that look for their own way, twenty homing missiles hang under the wings, and X lets her pass through the world for twenty seconds. Be above the ground when it ends.', keys: 'X: ghost mode (20 s)',
-      fx(e) { e.gun = { cd: 0.18, dmg: 90, ammo: 260, spread: 4, name: 'GHOST BALLS', ghost: true, explo: 26 }; e.missiles = 20; e.mslHoming = true; e.ghostX = { dur: 20, cd: 45 }; } },
-    huey: { name: 'I\'m Done With This BS', price: 400, desc: 'The Huey is gone. In its place: a narrow attack helicopter with an explosive chin gun, twenty lock-on missiles and twenty more you steer through the camera.', keys: 'C: camera · R: lock-on / camera missiles',
-      fx(e) { e.gun = { cd: 0.07, dmg: 26, ammo: 900, spread: 8, name: 'EXPLO CHIN GUN (mouse)', turret: true, explo: 14 }; e.heliCam = true; e.missiles = 20; e.homing = 20; e.gunners = 0; e.gunner = false; e.maxFwd *= 1.25; e.climb *= 1.2; e.maxHp = Math.round(e.maxHp * 1.6); e.slots = Math.min(e.slots, 3); } },
-    courier: { name: 'Sky King', price: 500, desc: 'Camouflage with blue parts you can almost see through. Four cruise missiles, barrage racks, guided bombs, and a copy of herself that she sends ahead to crash where you point.', keys: 'Z: clone strike · C: camera',
-      fx(e) { e.clone = { cd: 30 }; e.cruiseMsl = 4; e.missiles = 6; e.barrage = true; e.bombs = Math.max(e.bombs, 12); e.laser = true; e.gun = { cd: 0.08, dmg: 16, ammo: 500, spread: 12, name: 'MG' }; } },
-    bomber: { name: 'New Age', price: 600, desc: 'White and graphite, a pale blue cockpit, jet engines where the propellers were. The tank gun is now a railgun that fires as long as you hold it. Guided bombs and a booster.', keys: 'Z hold: boost · C: camera',
-      fx(e) { e.gun = RAIL({ cd: 0.16, dmg: 700, ammo: 90, r: 45 }); e.laser = true; e.boost = { mult: 2.0, dur: 6, charge: 14 }; e.maxSpeed *= 1.35; e.cruise *= 1.3; e.accel *= 1.8; e.rollRate *= 1.2; } },
-    jet: { name: 'Hellfire', price: 700, desc: 'Painted in fire, and burning. The cannon fires explosive rounds as fast as you can hold the trigger. Every thirty seconds a shadow folds over her and she comes out anywhere on the map. Ten homing rockets per barrage.', keys: 'M + click: shadow teleport · Z hold: boost',
-      fx(e) { e.gun = { cd: 0.05, dmg: 42, ammo: 1000, spread: 9, name: 'HELLFIRE CANNON', explo: 22, fire: true }; e.teleport = { cd: 30 }; e.missiles = 4; e.barrage = true; e.barN = 10; e.barHoming = true; e.maxSpeed *= 1.3; e.cruise *= 1.3; e.accel *= 1.5; e.boost = { mult: 1.8, dur: 5, charge: 12 }; } },
-    tiger: { name: 'Laser', price: 800, desc: 'The cannon is a laser that cuts through everything. A passive defence laser kills what comes close on its own, the Shrieker included. Mark a point in the camera and bombs come down on it.', keys: 'C: camera · Z: zoom · B: call bombs',
-      fx(e) { e.gun = { cd: 0, dmg: 2600, ammo: 99999, spread: 0, name: 'LASER (mouse)', turret: true, beam: true }; e.zoom = true; e.autoDef = true; e.strike = { cd: 16 }; e.maxFwd *= 1.4; e.climb *= 1.35; e.maxSpeed *= 1.4; } },
-    blackhawk: { name: 'Starfire', price: 1000, desc: 'A railgun on the chin, ten homing rockets per barrage. Star Mode replaces the cloak: galaxy paint, a comet tail, far more speed, and the fog loses you. Call a meteor shower on any point of the map, as long as it is not yours.', keys: 'X: star mode · M + click: meteor shower',
-      fx(e) { e.gun = RAIL({ cd: 0.2, dmg: 650, ammo: 90, name: 'RAILGUN (mouse)', turret: true }); e.missiles = 6; e.barrage = true; e.barN = 10; e.barHoming = true; e.cloak = false; e.star = { mult: 2.6 }; e.meteor = { cd: 60 }; } },
-    stealth: { name: 'Next Gen', price: 1200, desc: 'A new airframe: a fighter of the next generation. The SPEER laser, but the sky leaves you alone this time. Homing missiles, four cruise missiles, a scan view that draws the land as points through any fog, and much more agility.', keys: 'C + Space: SPEER · J: scan view',
-      fx(e) { e.speerX = { T: 5, R: 2600, cd: 90, col: 0xff5030, name: 'SPEER' }; e.homing = Math.max(e.homing, 12); e.cruiseMsl = 4; e.scan = true; e.pitchRate *= 1.5; e.rollRate *= 1.5; e.turn *= 1.35; e.yawRate *= 1.4; e.maxSpeed *= 1.12; } },
-    airship: { name: 'KRAKEN', price: 1200, desc: 'Iron plates, six more gun stations, a hangar deck under the hull that launches escort fighters, more cruise missiles, guided bombs and rocket engines at the tail.', keys: 'Z: launch escorts · K hold: rocket engines · C: camera',
-      fx(e) { e.gunners = 8; e.escort = { cd: 90, n: 3, dur: 90 }; e.cruiseMsl = 8; e.bombs = Math.max(e.bombs, 40); e.laser = true; e.boost = { mult: 3.2, dur: 8, charge: 18, key: 'KeyK' }; e.homing = Math.max(e.homing, 8); e.maxHp = Math.round(e.maxHp * 1.5); } },
-    gunship: { name: 'Terror', price: 1500, desc: 'Black and blood red. The 105 mm marks a point for a rod from orbit, the 40 mm is a railgun with no cooldown, the 25 mm fires high explosive. In the camera she circles on her own; outside it the guns fire by themselves at anything in range. Eight cruise missiles, and the flares open like wings.', keys: 'C: guns (she circles) · F: angel flares',
-      fx(e) { e.gsUlt = true; e.cruiseMsl = 8; e.angelFlr = true; e.flares += 24; e.maxHp = Math.round(e.maxHp * 1.3); } },
-    sr71: { name: 'Phantom', price: 1800, desc: 'Faster than anything that hunts in the fog. A plasma gun, a railgun, an orbital laser, ten homing rockets per barrage, cruise missiles, a scan view, and twenty seconds through solid ground. The cloak becomes a real shadow.', keys: 'B: railgun · C + Space: orbital laser · Z: noclip · X: shadow · J: scan',
-      fx(e) { e.maxSpeed *= 1.6; e.cruise *= 1.5; e.accel *= 1.6; e.gun = { cd: 0.09, dmg: 90, ammo: 400, spread: 6, name: 'PLASMA', plasma: true, explo: 30 }; e.gun2 = RAIL({ name: 'RAILGUN (B)' }); e.bombs = 0; e.speerX = { T: 3, R: 900, cd: 45, col: 0xb06aff, name: 'ORBITAL LASER' }; e.ucam = true; e.ghostZ = { dur: 20, cd: 40 }; e.shadow = true; e.scan = true; e.missiles = 6; e.barrage = true; e.barN = 10; e.barHoming = true; e.cruiseMsl = 6; e.escape = true; } },
-    galaxy: { name: 'Mobile Operation Center', price: 2000, desc: 'Armour-grey, forty launch cells on her back. She fires cruise missiles straight up and lets them find their own way, wherever her nose points. A big cannon in the nose and guided bombs.', keys: 'Z: vertical launch (6) · C: camera',
-      fx(e) { e.vls = { n: 6, cd: 8 }; e.cruiseMsl = 40; e.laser = true; e.bombs = Math.max(e.bombs, 8); e.gun = { cd: 1.6, dmg: 500, ammo: 40, spread: 0, name: 'FRONT CANNON', shell: true, rad: 60 }; e.maxHp = Math.round(e.maxHp * 2); } },
-    b2: { name: 'Seraphim\'s Judgement', price: 2500, desc: 'White, with a blue windscreen. Angel Mode replaces the cloak: wings of light, a halo, and almost nothing in the fog can touch her. A railgun, twenty barrages of ten homing rockets, cruise missiles, and a rod of God where the bombs were. Once every two minutes: Cleanse.', keys: 'X: angel mode · B: railgun · C + Space: rod of God · U: CLEANSE',
-      fx(e) { e.angel = { mult: 3 }; e.cloak = false; e.gun2 = RAIL({ name: 'RAILGUN (B)' }); e.missiles = 20; e.barrage = true; e.barN = 10; e.barHoming = true; e.cruiseMsl = 8; e.bombs = 0; e.speerX = { T: 2.5, R: 500, cd: 20, col: 0xfff2d8, name: 'ROD OF GOD' }; e.cleanse = { cd: 120, R: 10000 }; } }
+    cessna: { name: 'Dogfighter', look: 3, mods: [
+      M('armor', 'Steel plating', 70, 'Plate over the hull and the engine: more than twice the armour.', HPX(2.4)),
+      M('mg', 'Explosive MG', 90, 'Every round bursts on contact.', (e) => { e.gun = { cd: 0.07, dmg: 34, ammo: 700, spread: 10, name: 'EXPLO MG', explo: 14 }; }),
+      M('boost', 'Rocket booster', 90, 'Hold Z (or Y): a rocket burn that recharges in flight.', (e) => { e.boost = { mult: 2.6, dur: 4, charge: 9 }; }),
+      M('trim', 'Dogfight trim', 50, 'Clipped tips, bigger control surfaces: she rolls and turns harder.', (e) => { e.rollRate *= 1.25; e.pitchRate *= 1.2; e.turn *= 1.15; }) ] },
+    biplane: { name: 'Ground Attack', look: 2, mods: [
+      M('tank', 'Tank cannon', 120, 'B: a tank gun slung under the fuselage.', (e) => { e.tank = { cd: 1.8, dmg: 450, ammo: 30, r: 50 }; }),
+      M('tub', 'Armoured tub', 80, 'An iron tub around the pilot: three times the punishment.', HPX(3.2)),
+      M('drums', 'Drum magazines', 40, 'Twice the rounds for the guns.', (e) => { if (e.gun) e.gun.ammo = Math.round(e.gun.ammo * 2); }) ] },
+    prop: { name: 'Nightmare', look: 99, mods: [
+      M('ghostgun', 'Ghost gun', 120, 'Slow green balls that look for their own way and burst.', (e) => { e.gun = { cd: 0.18, dmg: 90, ammo: 260, spread: 4, name: 'GHOST BALLS', ghost: true, explo: 26 }; }),
+      M('msl', 'Twenty homing missiles', 110, 'Twenty missiles under the wings that find the nearest target.', (e) => { e.missiles = 20; e.mslHoming = true; }),
+      M('noclip', 'Ghost mode', 220, 'X: for twenty seconds she passes through the world. Be above the ground when it ends. Half of her is not here any more.', (e) => { e.ghostX = { dur: 20, cd: 45 }; }, 1) ] },
+    huey: { name: 'I\'m Done With This BS', look: 99, mods: [
+      M('cobra', 'Attack airframe', 260, 'The Huey is gone: a narrow attack helicopter, faster and tougher. No cabin any more.', (e) => { e.heliCam = true; e.gunners = 0; e.gunner = false; e.maxFwd *= 1.25; e.climb *= 1.2; e.maxHp = Math.round(e.maxHp * 1.6); e.slots = Math.min(e.slots, 3); }, 1),
+      M('chin', 'Explosive chin gun', 100, 'A turret gun under the nose, aimed with the mouse.', (e) => { e.gun = { cd: 0.07, dmg: 26, ammo: 900, spread: 8, name: 'EXPLO CHIN GUN (mouse)', turret: true, explo: 14 }; }),
+      M('lock', 'Lock-on missiles', 100, 'R: twenty missiles that lock on.', (e) => { e.homing = 20; }),
+      M('cam', 'Camera missiles', 100, 'C: twenty missiles you steer through the camera.', (e) => { e.missiles = 20; e.heliCam = true; }) ] },
+    courier: { name: 'Sky King', look: 4, mods: [
+      M('clone', 'Clone strike', 240, 'Z: a copy of her flies ahead and crashes where you point, like a huge bomb.', (e) => { e.clone = { cd: 30 }; }, 1),
+      M('cruise', 'Cruise missiles', 120, 'Four cruise missiles.', (e) => { e.cruiseMsl = Math.max(e.cruiseMsl || 0, 4); }),
+      M('barrage', 'Barrage racks', 80, 'Rocket racks for a barrage.', (e) => { e.missiles = Math.max(e.missiles, 6); e.barrage = true; }),
+      M('gbomb', 'Guided bombs', 80, 'C: bombs that follow the laser.', (e) => { e.bombs = Math.max(e.bombs, 12); e.laser = true; }),
+      M('mg', 'Door MG', 50, 'A machine gun of her own.', (e) => { e.gun = { cd: 0.08, dmg: 16, ammo: 500, spread: 12, name: 'MG' }; }) ] },
+    bomber: { name: 'New Age', look: 3, mods: [
+      M('jets', 'Jet engines', 220, 'Jet engines where the propellers were, white and graphite paint, a pale blue cockpit.', (e) => { SPD(1.35)(e); e.rollRate *= 1.2; }, 1),
+      M('rail', 'Railgun', 200, 'The tank gun becomes a railgun that fires as long as you hold it.', (e) => { e.gun = RAIL({ cd: 0.16, dmg: 700, ammo: 90, r: 45 }); }),
+      M('gbomb', 'Guided bombs', 70, 'C: the bombs follow the laser.', (e) => { e.laser = true; }),
+      M('boost', 'Booster', 90, 'Hold Z (or Y): boost.', (e) => { e.boost = { mult: 2.0, dur: 6, charge: 14 }; }) ] },
+    jet: { name: 'Hellfire', look: 3, mods: [
+      M('cannon', 'Hellfire cannon', 140, 'Explosive rounds as fast as you can hold the trigger.', (e) => { e.gun = { cd: 0.05, dmg: 42, ammo: 1000, spread: 9, name: 'HELLFIRE CANNON', explo: 22, fire: true }; }),
+      M('tele', 'Shadow teleport', 260, 'M + click: every thirty seconds a shadow folds over her and she comes out anywhere on the map. She is painted in fire from then on.', (e) => { e.teleport = { cd: 30 }; }, 1),
+      M('barrage', 'Homing barrage', 140, 'Ten homing rockets per barrage.', HBAR(4)),
+      M('burner', 'Afterburner', 120, 'More speed, and Z (or Y) held: boost.', (e) => { SPD(1.3)(e); e.boost = { mult: 1.8, dur: 5, charge: 12 }; }) ] },
+    tiger: { name: 'Laser', look: 4, mods: [
+      M('laser', 'Laser cannon', 320, 'The cannon is a laser that cuts through everything.', (e) => { e.gun = { cd: 0, dmg: 2600, ammo: 99999, spread: 0, name: 'LASER (mouse)', turret: true, beam: true }; }, 1),
+      M('zoom', 'Zoom optics', 40, 'C, then Z (or Y): zoom ×2, ×4.', (e) => { e.zoom = true; }),
+      M('def', 'Defence laser', 220, 'A passive laser that kills what comes close, the Shrieker included.', (e) => { e.autoDef = true; }),
+      M('strike', 'Bomb call', 140, 'C, then B: bombs come down on the point you mark.', (e) => { e.strike = { cd: 16 }; }),
+      M('speed', 'Turbine kit', 90, 'Faster forward and faster climb.', (e) => { e.maxFwd *= 1.4; e.climb *= 1.35; e.maxSpeed *= 1.4; }) ] },
+    blackhawk: { name: 'Starfire', look: 3, mods: [
+      M('rail', 'Chin railgun', 200, 'A railgun on the chin, aimed with the mouse.', (e) => { e.gun = RAIL({ cd: 0.2, dmg: 650, ammo: 90, name: 'RAILGUN (mouse)', turret: true }); }),
+      M('barrage', 'Homing barrage', 140, 'Ten homing rockets per barrage.', HBAR(6)),
+      M('star', 'Star mode', 320, 'X: replaces the cloak. Galaxy paint, a comet tail, far more speed, and the fog loses you.', (e) => { e.cloak = false; e.star = { mult: 2.6 }; }, 1),
+      M('meteor', 'Meteor shower', 300, 'M + click: thirty meteors on any point of the map, as long as it is not near you.', (e) => { e.meteor = { cd: 60 }; }) ] },
+    stealth: { name: 'Next Gen', look: 99, mods: [
+      M('raptor', 'Next-gen airframe', 380, 'A new airframe: a fighter of the next generation, far more agile.', (e) => { e.pitchRate *= 1.5; e.rollRate *= 1.5; e.turn *= 1.35; e.yawRate *= 1.4; e.maxSpeed *= 1.12; }, 1),
+      M('speer', 'SPEER, tamed', 260, 'C + Space: the SPEER laser, and the sky leaves you alone this time.', (e) => { e.speerX = { T: 5, R: 2600, cd: 90, col: 0xff5030, name: 'SPEER' }; }),
+      M('homing', 'Homing missiles', 100, 'Twelve lock-on missiles.', (e) => { e.homing = Math.max(e.homing, 12); }),
+      M('cruise', 'Cruise missiles', 120, 'Four cruise missiles.', (e) => { e.cruiseMsl = Math.max(e.cruiseMsl || 0, 4); }),
+      M('scan', 'Scan view', 90, 'J: the land as points through any fog, targets marked red.', (e) => { e.scan = true; }) ] },
+    airship: { name: 'KRAKEN', look: 4, mods: [
+      M('escort', 'Hangar deck', 360, 'Z: a deck under the hull launches three escort fighters.', (e) => { e.escort = { cd: 90, n: 3, dur: 90 }; }, 1),
+      M('guns', 'Six more gun stations', 160, 'Eight gunners in all.', (e) => { e.gunners = 8; }),
+      M('plates', 'Iron plates', 120, 'Half again as much armour.', HPX(1.5)),
+      M('cruise', 'Cruise missiles', 140, 'Eight cruise missiles and eight lock-on missiles.', (e) => { e.cruiseMsl = 8; e.homing = Math.max(e.homing, 8); }),
+      M('gbomb', 'Guided bombs', 90, 'C: forty bombs that follow the laser.', (e) => { e.bombs = Math.max(e.bombs, 40); e.laser = true; }),
+      M('rocket', 'Rocket engines', 180, 'Hold K: rockets at the tail.', (e) => { e.boost = { mult: 3.2, dur: 8, charge: 18, key: 'KeyK' }; }) ] },
+    gunship: { name: 'Terror', look: 4, mods: [
+      M('rod', '105 mm: rod from orbit', 360, 'In the guns view, B marks a point and a rod comes down from orbit.', (e) => { e.gsRod = true; }, 1),
+      M('rail', '40 mm: railgun', 260, 'R: a railgun with no cooldown.', (e) => { e.gsRail = true; }),
+      M('he', '25 mm: high explosive', 120, 'The small gun fires high explosive.', (e) => { e.gsHe = true; }),
+      M('auto', 'Fire computer', 220, 'In the guns view she circles on her own; outside it the guns fire by themselves at anything in range.', (e) => { e.gsAuto = true; }),
+      M('cruise', 'Cruise missiles', 140, 'Eight cruise missiles.', (e) => { e.cruiseMsl = 8; }),
+      M('flares', 'Angel flares', 120, 'F: the flares open like wings and fool everything. Twenty-four more of them.', (e) => { e.angelFlr = true; e.flares += 24; }),
+      M('plates', 'Armour', 80, 'Thirty per cent more armour.', HPX(1.3)) ] },
+    sr71: { name: 'Phantom', look: 5, mods: [
+      M('engines', 'Phantom engines', 220, 'Faster than anything that hunts in the fog: they cannot keep up.', (e) => { e.maxSpeed *= 1.6; e.cruise *= 1.5; e.accel *= 1.6; e.escape = true; }),
+      M('plasma', 'Plasma gun', 160, 'Bursting plasma bolts.', (e) => { e.gun = { cd: 0.09, dmg: 90, ammo: 400, spread: 6, name: 'PLASMA', plasma: true, explo: 30 }; }),
+      M('rail', 'Railgun', 200, 'B: a railgun.', (e) => { e.gun2 = RAIL({ name: 'RAILGUN (B)' }); }),
+      M('orbital', 'Orbital laser', 300, 'C + Space: a beam from orbit.', (e) => { e.bombs = 0; e.speerX = { T: 3, R: 900, cd: 45, col: 0xb06aff, name: 'ORBITAL LASER' }; e.ucam = true; }),
+      M('noclip', 'Noclip', 300, 'Z (or Y): twenty seconds through solid ground.', (e) => { e.ghostZ = { dur: 20, cd: 40 }; }),
+      M('shadow', 'Shadow', 300, 'X: the cloak becomes a real shadow.', (e) => { e.shadow = true; }, 1),
+      M('scan', 'Scan view', 90, 'J: the land as points through any fog.', (e) => { e.scan = true; }),
+      M('barrage', 'Homing barrage', 140, 'Ten homing rockets per barrage.', HBAR(6)),
+      M('cruise', 'Cruise missiles', 140, 'Six cruise missiles.', (e) => { e.cruiseMsl = 6; }) ] },
+    galaxy: { name: 'Mobile Operation Center', look: 3, mods: [
+      M('vls', 'Launch cells', 380, 'Z (or Y): forty cells on her back fire cruise missiles straight up, and they find their own way.', (e) => { e.vls = { n: 6, cd: 8 }; e.cruiseMsl = Math.max(e.cruiseMsl || 0, 40); }, 1),
+      M('cannon', 'Front cannon', 200, 'A big cannon in the nose.', (e) => { e.gun = { cd: 1.6, dmg: 500, ammo: 40, spread: 0, name: 'FRONT CANNON', shell: true, rad: 60 }; }),
+      M('gbomb', 'Guided bombs', 90, 'C: bombs that follow the laser.', (e) => { e.laser = true; e.bombs = Math.max(e.bombs, 8); }),
+      M('plates', 'Armour', 140, 'Twice the armour.', HPX(2)) ] },
+    b2: { name: 'Seraphim\'s Judgement', look: 4, mods: [
+      M('angel', 'Angel mode', 450, 'X: replaces the cloak. Wings of light, and almost nothing in the fog can touch her. White, with a blue windscreen.', (e) => { e.angel = { mult: 3 }; e.cloak = false; }, 1),
+      M('rail', 'Railgun', 220, 'B: a railgun.', (e) => { e.gun2 = RAIL({ name: 'RAILGUN (B)' }); }),
+      M('barrage', 'Twenty barrages', 240, 'Twenty barrages of ten homing rockets.', HBAR(20)),
+      M('cruise', 'Cruise missiles', 140, 'Eight cruise missiles.', (e) => { e.cruiseMsl = 8; }),
+      M('rod', 'Rod of God', 320, 'C + Space: a rod from orbit where the bombs were.', (e) => { e.bombs = 0; e.speerX = { T: 2.5, R: 500, cd: 20, col: 0xfff2d8, name: 'ROD OF GOD' }; }),
+      M('cleanse', 'Cleanse', 700, 'U: the screen turns white, and everything hostile within ten kilometres is gone. Once every two minutes.', (e) => { e.cleanse = { cd: 120, R: 10000 }; }, 1) ] }
   };
-  const ultOwn = (k) => !!(save.ult && save.ult[k] && save.ult[k].own);
-  const ultOn = (k) => ultOwn(k) && !save.ult[k].off;
-  function mkPlane(k) { const m = BUILD[k](); return ultOn(k) ? Models.ultLook(k, m) : m; }
-  const hasInner = (k) => Interiors.has(k) && !(k === 'huey' && ultOn('huey'));
+  // Besitz je Mod: save.ult[k] = { m: { id: 1 }, off: { id: 1 } } (alte Komplettpakete werden zu allen Mods)
+  function ultRec(k) { save.ult = save.ult || {}; const o = save.ult[k] || (save.ult[k] = {}); if (o.own && !o.m) { o.m = {}; for (const q of ULT[k].mods) o.m[q.id] = 1; o.off2 = {}; if (o.off) for (const q of ULT[k].mods) o.off2[q.id] = 1; delete o.own; delete o.off; } o.m = o.m || {}; o.off2 = o.off2 || {}; return o; }
+  const modHas = (k, id) => !!(ULT[k] && save.ult && save.ult[k] && ultRec(k).m[id]);
+  const modOn = (k, id) => modHas(k, id) && !ultRec(k).off2[id];
+  const ultMods = (k) => ULT[k] && save.ult && save.ult[k] ? ULT[k].mods.filter((q) => modOn(k, q.id)) : [];
+  const ultOwn = (k) => ULT[k] ? ULT[k].mods.some((q) => modHas(k, q.id)) : false;
+  const ultOn = (k) => ultMods(k).length > 0;
+  // der volle Look: ein Schlüssel-Mod oder genug Mods zusammen
+  const ultLookOn = (k) => { const a = ultMods(k); return a.some((q) => q.sig) || a.length >= ULT[k].look; };
+  function mkPlane(k) { const m = BUILD[k](); return ULT[k] && ultLookOn(k) ? Models.ultLook(k, m) : m; }
+  const hasInner = (k) => Interiors.has(k) && !(k === 'huey' && modOn('huey', 'cobra'));
 
   function eff(key) {
     if (effCache[key]) return effCache[key];
@@ -284,7 +354,7 @@
     const tu = (save.tune && save.tune[key]) || {};
     if (tu.race) { e.maxSpeed *= 1.05; e.cruise *= 1.05; if (e.maxFwd) e.maxFwd *= 1.05; e.accel *= 1.06; }
     if (tu.flr) e.flares += 4;
-    if (ultOn(key)) { ULT[key].fx(e); e.ult = ULT[key].name; } else e.ult = '';
+    { const am = ultMods(key); for (const q of am) q.fx(e); e.ult = am.length ? ULT[key].name : ''; e.ultN = am.length; e.ultAll = ULT[key] ? ULT[key].mods.length : 0; }
     return (effCache[key] = e);
   }
   function invOf(key) { return save.inv[key] || (save.inv[key] = {}); }
@@ -546,7 +616,6 @@
     if (e.code === 'KeyT' && mode === 'flying') { if (walk.on) exitWalk(); else if (canDismount()) enterWalk(); else if (hasInner(P.key)) say('Slow down to leave the controls.', 'SYSTEM', 2); }
     if (e.code === 'KeyE' && walk.on) interact();
     if (e.code === 'KeyC') cockpit = !cockpit;
-    if (e.code === 'KeyY') { invertY = !invertY; say('Controls ' + (invertY ? 'inverted' : 'normal'), 'SYSTEM', 2); }
     if (e.code === 'KeyL' && started && (mode === 'flying' || mode === 'docked')) { lightsOn = !lightsOn; Interiors.setLights(lightsOn); say(lightsOn ? 'Onboard lights on.' : 'Onboard lights off. Only the glass between you and the dark.', 'SYSTEM', 2.5); }
     if (e.code === 'KeyN' && started) say('Music ' + (Snd.toggleMusic() ? 'on' : 'off'), 'SYSTEM', 2);
     if (e.code === 'KeyG' && started) { const w = $('fullmapWrap'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) { drawFull(); fullT = 0; unlockPtr(); } else if (mode === 'flying' && !paused && !document.pointerLockElement) { lookBlock = performance.now() + 300; lockPtr(); } }
@@ -558,7 +627,7 @@
       if (mapAim) unlockPtr(); else if (mode === 'flying' && !paused && !document.pointerLockElement) { lookBlock = performance.now() + 300; lockPtr(); }
     }
     if (e.code === 'KeyX' && mode === 'flying') toggleCloak();
-    if (e.code === 'KeyZ' && mode === 'flying') ultZ();
+    if ((e.code === 'KeyZ' || e.code === 'KeyY') && mode === 'flying') ultZ();   // Y und Z: egal ob QWERTZ oder QWERTY
     if (e.code === 'KeyU' && mode === 'flying') ultCleanse();
     if (e.code === 'KeyJ' && mode === 'flying' && spec().scan) { ultScan(!U.scan); say('Scan view ' + (U.scan ? 'on. The land as points, through any fog.' : 'off.'), 'SYSTEM', 2); }
     if ((e.code === 'KeyP' || e.code === 'Escape') && started && !(e.code === 'Escape' && document.pointerLockElement)) togglePause();
@@ -627,6 +696,11 @@
     if (paused) unlockPtr(); else if (mode === 'flying') { lookBlock = performance.now() + 300; lockPtr(); }
   }
   $('pause').addEventListener('click', togglePause);
+  // Steuerung umkehren: nur noch im Pausenmenü (Esc), wird gespeichert
+  { const b = document.createElement('div'); b.id = 'invBtn'; b.style.cssText = 'margin-top:22px;display:inline-block;padding:10px 18px;border:1px solid rgba(255,255,255,.45);border-radius:8px;cursor:pointer;font:14px Courier New,monospace;letter-spacing:.1em;pointer-events:auto';
+    const lab = () => { b.textContent = 'INVERT PITCH: ' + (invertY ? 'ON' : 'OFF'); b.style.background = invertY ? 'rgba(106,240,192,.25)' : 'rgba(0,0,0,.3)'; };
+    b.addEventListener('click', (e) => { e.stopPropagation(); invertY = !invertY; save.invY = invertY; persist(); lab(); Snd.click(); });
+    $('pause').appendChild(b); setTimeout(() => { invertY = !!save.invY; lab(); }, 0); }
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
   /* ================= Flughäfen & Aufträge ================= */
@@ -1445,7 +1519,7 @@
   function updateShells(dt) {
     for (let i = 0; i < 3; i++) gsCd[i] -= dt;
     if (gsCam() && keys.Space) fireGs(0);
-    if (gsCam() && keys.KeyR && spec().gsUlt) fireGs(1);
+    if (gsCam() && keys.KeyR && spec().gsRail) fireGs(1);
     acCd -= dt; if (acCam() && keys.Space && !cm.locked) fireAc();
     for (let i = shells.length - 1; i >= 0; i--) {
       const s = shells[i]; s.t += dt;
@@ -1891,7 +1965,7 @@
     if (cr.active && segHitsSphere(from, end, cr.pos, 150)) damageCreature(50);
     if (L < 5000) explode(end, g.r || 40, true, g.dmg, U.qn++ % 3 !== 0);
     beamFx(from, end, col || (U.mode === 'star' ? 0xd08aff : 0x6ae8ff), 0.9, 0.35);
-    Snd.tankGun(); gunKick = Math.max(gunKick, 0.35);
+    Snd.rail(); gunKick = Math.max(gunKick, 0.35);
   }
   function gunDir(gun) { return gun.turret ? aimDir(new THREE.Vector3()) : forward(new THREE.Vector3()); }
   function gunFrom(gun, f) { const p = P.pos.clone().addScaledVector(f, model.radius * 0.8 + 4); if (gun.turret) p.add(new THREE.Vector3(0, -0.75, -3.7).applyQuaternion(P.quat)); return p; }
@@ -2091,14 +2165,18 @@
     if (!U.pts) { const N = 150, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(N * N * 3), 3)); U.pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x5affc8, size: 2.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false })); U.pts.frustumCulled = false; U.pts.userData.N = N; scene.add(U.pts); U.marks = []; }
     U.pts.visible = on; U.ptsT = 0; for (const m of U.marks) m.visible = false;
   }
+  // Gelände-Raster: zeilenweise über die Frames verteilt, Höhen je Zelle zwischengespeichert (kein Ruckeln)
+  const scanH = new Map();
   function scanTick(dt) {
     if (!U.scan) return;
-    U.ptsT -= dt; if (U.ptsT > 0) return; U.ptsT = 0.4;
-    const N = U.pts.userData.N, S = 32, a = U.pts.geometry.attributes.position.array, cx = Math.round(P.pos.x / S) * S, cz = Math.round(P.pos.z / S) * S;
-    let i = 0; for (let ix = 0; ix < N; ix++) for (let iz = 0; iz < N; iz++) { const x = cx + (ix - N / 2) * S, z = cz + (iz - N / 2) * S; a[i++] = x; a[i++] = World.surfaceAt(x, z) + 1; a[i++] = z; }
-    U.pts.geometry.attributes.position.needsUpdate = true;
+    const N = U.pts.userData.N, S = 32, a = U.pts.geometry.attributes.position.array;
+    if (U.scanRow === undefined || U.scanRow >= N) { U.scanRow = 0; U.scanCx = Math.round(P.pos.x / S); U.scanCz = Math.round(P.pos.z / S); if (scanH.size > 120000) scanH.clear(); }
+    const cx = U.scanCx, cz = U.scanCz, end = Math.min(N, U.scanRow + 10);
+    for (let ix = U.scanRow; ix < end; ix++) { let i = ix * N * 3; for (let iz = 0; iz < N; iz++) { const gx = cx + ix - N / 2, gz = cz + iz - N / 2, k = gx * 100003 + gz; let h = scanH.get(k); if (h === undefined) { h = World.surfaceAt(gx * S, gz * S) + 1; scanH.set(k, h); } a[i++] = gx * S; a[i++] = h; a[i++] = gz * S; } }
+    U.scanRow = end; U.pts.geometry.attributes.position.needsUpdate = true;
+    U.ptsT -= dt; if (U.ptsT > 0) return; U.ptsT = 0.25;
     const list = homingCands(); while (U.marks.length < list.length) { const s = Models.glowSprite(0xff4030, 60); scene.add(s); U.marks.push(s); }
-    U.marks.forEach((s, k) => { s.visible = k < list.length; if (s.visible) s.position.copy(list[k].pos).add(new THREE.Vector3(0, 12, 0)); });
+    U.marks.forEach((s, k) => { s.visible = k < list.length; if (s.visible) s.position.copy(list[k].pos).y += 12; });
   }
   // Engelsfackeln (Terror): Fächer wie Flügel, lenken sofort alles ab
   function angelFlares() {
@@ -2129,7 +2207,7 @@
   }
   // Terror: Kanonen feuern von selbst, im Kamerabild kreist sie
   function terrorAuto(dt) {
-    if (!spec().gsUlt || P.onGround) return;
+    if (!spec().gsAuto || P.onGround) return;
     if (gsCam()) return;
     let tgt = null, bd = 1600;
     if (mission) for (const t of mission.targets) if (t.alive) { const d = t.pos.distanceTo(P.pos); if (d < bd) { bd = d; tgt = t.pos; } }
@@ -2140,14 +2218,14 @@
       const from = P.pos.clone().add(new THREE.Vector3(-3, -1, -4).applyQuaternion(P.quat)), to = tgt.clone().add(new THREE.Vector3((Math.random() - 0.5) * 16, 0, (Math.random() - 0.5) * 16));
       if (W[i].rail) fireRail(W[i], from, to.clone().sub(from).normalize(), 0xff3a1a); else { tracer(from, to); explode(to, W[i].r, false, W[i].dmg, true); if (Math.random() < 0.3) Snd.cannon(); } }
   }
-  const GSU = (i) => !spec().gsUlt ? GS[i] : i === 0 ? Object.assign({}, GS[0], { name: '25MM HE', r: 22, dmg: 34, quiet: true }) : i === 1 ? Object.assign({}, GS[1], { name: 'RAILGUN', cd: 0.1, ammo: 400, rail: true, dmg: 700, r: 40 }) : Object.assign({}, GS[2], { name: 'ROD', cd: 6, ammo: 12, rod: true });
+  const GSU = (i) => { const s = spec(); return i === 0 ? (s.gsHe ? Object.assign({}, GS[0], { name: '25MM HE', r: 22, dmg: 34, quiet: true }) : GS[0]) : i === 1 ? (s.gsRail ? Object.assign({}, GS[1], { name: 'RAILGUN', cd: 0.1, ammo: 400, rail: true, dmg: 700, r: 40 }) : GS[1]) : s.gsRod ? Object.assign({}, GS[2], { name: 'ROD', cd: 6, ammo: 12, rod: true }) : GS[2]; };
   function ultTick(dt) {
     const s = spec(), fl = mode === 'flying';
     for (const k of ['ghostCd', 'zCd', 'mapCd', 'cleanseCd', 'strikeCd', 'tankCd']) if (U[k] > 0) U[k] -= dt;
     if (U.speerCd > 0) { U.speerCd -= dt; if (U.speerCd <= 0 && s.speerX) P.ammo.speer = 1; }
     gun2Cd -= dt;
     // Boost: Z halten, lädt sich wieder auf
-    if (s.boost) { const want = fl && !P.onGround && keys[s.boost.key || 'KeyZ'] && U.e > 0.02 && !walk.on; if (want) U.e = Math.max(0, U.e - dt / s.boost.dur); else U.e = Math.min(1, U.e + dt / s.boost.charge); const was = U.boostK > 0.5; U.boostK += ((want ? 1 : 0) - U.boostK) * Math.min(1, 5 * dt); if (!was && U.boostK > 0.5) Snd.missile(); } else U.boostK = 0;
+    if (s.boost) { const want = fl && !P.onGround && (s.boost.key ? keys[s.boost.key] : keys.KeyZ || keys.KeyY) && U.e > 0.02 && !walk.on; if (want) U.e = Math.max(0, U.e - dt / s.boost.dur); else U.e = Math.min(1, U.e + dt / s.boost.charge); const was = U.boostK > 0.5; U.boostK += ((want ? 1 : 0) - U.boostK) * Math.min(1, 5 * dt); if (!was && U.boostK > 0.5) Snd.missile(); } else U.boostK = 0;
     if (U.noclip > 0 && fl) { U.noclip -= dt; const L = Math.ceil(U.noclip); if (L !== U.ncN && L <= 3 && L > 0) { U.ncN = L; Snd.beep(L <= 1); } if (U.noclip <= 0) ultGhostEnd(); }
     if (!fl && U.mode) { U.mode = ''; }
     if (fl && s.gun2 && keys.KeyB && !walk.on && !P.onGround && gun2Cd <= 0 && (P.ammo.gun2 || 0) > 0) { gun2Cd = s.gun2.cd; P.ammo.gun2--; const f = forward(new THREE.Vector3()); fireRail(s.gun2, P.pos.clone().addScaledVector(f, model.radius + 4), f); }
@@ -2165,7 +2243,7 @@
       for (const sm of World.shipMimicsNear(P.pos.x, P.pos.z, 900)) if (!sm.c.dead) { const q = new THREE.Vector3(sm.x, sm.h, sm.z); zap(q); shipHit(q, 200, 1e6); } } }
     // Phantom: schneller als alles, was jagt
     if (s.escape && fl && P.speed > 280) { if (cn.active && cn.phase !== 'quiet' && cn.scare <= 0) { say('The record falls behind and fades. It cannot keep up.', '', 4); cnEnd('lost'); } if (cr.active && cr.mode === 'hunt') { cr.mode = 'retreat'; if (T - U.escSaid > 20) { U.escSaid = T; say('It falls behind. It was never this fast.', '', 3); } } }
-    if (s.gsUlt) terrorAuto(dt);
+    if (s.gsAuto) terrorAuto(dt);
     scanTick(dt);
     // Effekte
     for (let i = U.fx.length - 1; i >= 0; i--) { const q = U.fx[i]; q.t += dt; const k = q.t / q.dur;
@@ -2205,7 +2283,7 @@
   function ultHud(sw) {
     const s = spec(); if (!s.ult) return;
     const cd = (v) => v > 0 ? Math.ceil(v) + 's' : 'READY';
-    sw.push('<span class="cloakOn">◆ ' + s.ult.toUpperCase() + '</span>');
+    sw.push('<span class="cloakOn">◆ ' + s.ult.toUpperCase() + ' ' + s.ultN + '/' + s.ultAll + '</span>');
     if (s.boost) sw.push('BOOST (' + (s.boost.key === 'KeyK' ? 'K' : 'Z') + ') ' + '▮'.repeat(Math.round(U.e * 8)) + '▯'.repeat(8 - Math.round(U.e * 8)) + (U.boostK > 0.5 ? ' · BURN' : ''));
     if (s.tank) sw.push('TANK CANNON (B) ' + (P.ammo.tank || 0));
     if (s.gun2) sw.push(s.gun2.name + ' ' + (P.ammo.gun2 || 0));
@@ -2222,7 +2300,7 @@
     if (s.speerX) sw.push(s.speerX.name + ' (C, Space) ' + (U.strikes.length ? 'FALLING' : cd(U.speerCd)));
     if (s.scan) sw.push('<span class="' + (U.scan ? 'cloakOn' : '') + '">SCAN (J) ' + (U.scan ? 'ON' : 'OFF') + '</span>');
     if (s.cleanse) sw.push('<span class="' + (U.cleanse > 0 ? 'cloakOn' : '') + '">CLEANSE (U) ' + (U.cleanse > 0 ? '…' : cd(U.cleanseCd)) + '</span>');
-    if (s.gsUlt) sw.push(cockpit ? 'SHE CIRCLES · SPACE 25MM HE · R RAILGUN · B ROD' : 'GUNS FIRE ON THEIR OWN');
+    if (s.gsAuto) sw.push(cockpit ? 'SHE CIRCLES ON HER OWN' : 'GUNS FIRE ON THEIR OWN'); if (s.gsRail || s.gsRod) sw.push((s.gsRail ? 'R RAILGUN ' : '') + (s.gsRod ? '· 105: ROD' : ''));
   }
 
   /* ================= Das Wesen ================= */
@@ -3190,7 +3268,7 @@
       P.roll += (Math.random() - 0.5) * stormK * 40 * dt; P.pitch += (Math.random() - 0.5) * stormK * 18 * dt; P.yaw += (Math.random() - 0.4) * stormK * 6 * dt;
     }
     const USP = ultSpd(), UAG = ultAgi();
-    if (spec().gsUlt && gsCam() && !P.onGround && !rollIn && !pitchIn) { rollIn = Math.max(-1, Math.min(1, (0.42 - P.roll) * 3)); pitchIn = Math.max(-1, Math.min(1, -P.vel.y * 0.04 - P.pitch * 2)); if (!U.orbitSaid) { U.orbitSaid = true; say('Guns manned. She circles on her own.', 'TERROR', 3); } }
+    if (spec().gsAuto && gsCam() && !P.onGround && !rollIn && !pitchIn) { rollIn = Math.max(-1, Math.min(1, (0.42 - P.roll) * 3)); pitchIn = Math.max(-1, Math.min(1, -P.vel.y * 0.04 - P.pitch * 2)); if (!U.orbitSaid) { U.orbitSaid = true; say('Guns manned. She circles on her own.', 'TERROR', 3); } }
     const target = (U.boostK > 0.05 ? Math.max(P.throttle, U.boostK) : P.throttle) * sp.maxSpeed * USP;
     const wasGround = P.onGround;
     if (target > P.speed) P.speed = Math.min(target, P.speed + sp.accel * (USP > 1.01 ? 2 + USP : 1) * dt);
@@ -3269,7 +3347,7 @@
   const _ib = new THREE.Box3(), _im = new THREE.Matrix4(), _iv = new THREE.Vector3(), _ie = new THREE.Vector3(), _iq = new THREE.Quaternion(), _ieu = new THREE.Euler();
   // Innenraum bzw. Instrumentenbrett einmal pro Modell anlegen; Außenteile, die innen stören, werden einsortiert
   function ensureInner() {
-    if (!model || !hasInner(P.key)) return null;
+    if (!model) return null;
     if (model.inner) return model.inner;
     const inn = { data: null, groups: {}, dash: null, near: [], hidden: [], clip: [], glass: [], swapped: [], edges: [], state: '', plane: new THREE.Plane(), lplane: new THREE.Plane(new THREE.Vector3(0, -1, 0), model.eye[1] - 0.3) };
     model.group.updateMatrixWorld(true);
@@ -4200,7 +4278,7 @@
       else { const dp = home.dpos[k], ap = homeAp();
         if (dp) { const [wx, wz] = apW(ap, dp[0], dp[1]); P.pos.set(wx, ap.h + model.gearY, wz); P.yaw = ap.ang; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true; applyPlane(); camQuat.copy(P.quat); hcPrev.copy(P.pos); }
         foot.on = false; foot.near = null; foot.room = null; footLight.intensity = 0; flakes.visible = true; home.inDisp = true;
-        if (ensureInner()) { enterWalk(); say('You climb aboard the ' + spec().name + '. It smells of old leather and cold metal. Take the controls and she goes out to the runway; O steps you back down.', 'THE COLLECTION', 6); } }
+        if (hasInner(k) && ensureInner()) { enterWalk(); say('You climb aboard the ' + spec().name + '. It smells of old leather and cold metal. Take the controls and she goes out to the runway; O steps you back down.', 'THE COLLECTION', 6); } }
       fade.style.opacity = 0;
     }, 650);
   }
@@ -4360,7 +4438,7 @@
   // Tuning-Laden in der Haupthalle: Lack, Extras, Werkstatt
   const PAINTS = [['factory', 'factory finish', 0, null], ['arctic', 'arctic white', 60, 0xe8ecf0], ['night', 'night black', 60, 0x24272d], ['olive', 'olive drab', 60, 0x5a6440], ['crimson', 'crimson', 70, 0x8a2420], ['sand', 'desert sand', 60, 0xb8a070], ['ocean', 'ocean blue', 70, 0x2a4a6e], ['ember', 'ember orange', 80, 0xc8602a]];
   function paintPlane(grp, key) {
-    if (ultOn(key)) return;   // Pakete haben ihren eigenen Lack
+    if (ULT[key] && ultLookOn(key)) return;   // im vollen Paket-Look: eigener Lack
     const id = save.tune && save.tune[key] && save.tune[key].paint, P2 = PAINTS.find((q) => q[0] === id); if (!P2 || !P2[3]) return;
     const col = new THREE.Color(P2[3]), cache = new Map();
     grp.traverse((o) => { if (!o.isMesh || o.userData.inner || !o.material || Array.isArray(o.material)) return; const m = o.material; if (!m.color || m.transparent || m.isMeshBasicMaterial || m.isSpriteMaterial) return;
@@ -4381,11 +4459,17 @@
           { label: 'Racing tune', right: t.race ? 'fitted' : '● 220', sub: 'Polished ports, a richer mixture: about 5% more top speed.', act: () => { if (t.race || !buy(220, 'the racing tune')) return; t.race = 1; delete effCache[P.key]; persist(); say('Tuned. She sounds a little angrier.', 'TUNING', 3); } },
           { label: 'Extra flare racks', right: t.flr ? 'fitted' : '● 120', sub: 'Four more flares on every sortie.', act: () => { if (t.flr || !buy(120, 'the flare racks')) return; t.flr = 1; delete effCache[P.key]; P.flares = spec().flares; persist(); say('Four more flares in the racks.', 'TUNING', 3); } },
           { label: 'Winter kit', right: t.winter ? 'fitted' : '● 150', sub: 'Skis on the gear and heated leading edges: she can take off through deeper snow.', act: () => { if (t.winter || !buy(150, 'the winter kit')) return; t.winter = 1; persist(); say('Skis fitted. The snow will not hold her down so easily.', 'TUNING', 3); } },
-          (() => { const U2 = ULT[P.key]; if (!U2) return null; save.ult = save.ult || {}; const o = save.ult[P.key] || {}, own = !!o.own;
-            return { label: 'Package: ' + U2.name.toUpperCase(), rc: own ? '#c8b0ff' : '#e8c080', right: own ? (o.off ? 'off  E: fit' : 'fitted  E: remove') : '● ' + U2.price + '  E: buy', sub: U2.desc + ' · ' + U2.keys + (own ? ' · Removing it is free and keeps it.' : ''),
-              act: () => { if (!own) { if (!buy(U2.price, 'the ' + U2.name + ' package')) return; save.ult[P.key] = { own: 1 }; } else o.off = !o.off; delete effCache[P.key]; persist(); apply(); P.maxHp = spec().maxHp; P.hp = P.maxHp; save.hp[P.key] = P.hp; home.dispSig = ''; say(!own ? U2.name + '. The crew works through the night. Nobody talks about what they fitted.' : o.off ? 'Package removed. It waits on a pallet in the corner.' : U2.name + ' fitted again.', 'TUNING', 4); } }; })(),
+          (() => { const U2 = ULT[P.key]; if (!U2) return null; const k = P.key, o = ultRec(k), n = ultMods(k).length, full = ultLookOn(k), sig = U2.mods.filter((q) => q.sig).map((q) => q.name);
+            const after = (msg) => { delete effCache[k]; persist(); apply(); P.maxHp = spec().maxHp; P.hp = P.maxHp; save.hp[k] = P.hp; refill(); home.dispSig = ''; say(msg + (ultLookOn(k) && !full ? ' She does not look like herself any more: ' + U2.name + '.' : ''), 'TUNING', 4); };
+            const out = [{ label: 'PACKAGE ' + U2.name.toUpperCase() + ' · ' + n + '/' + U2.mods.length + ' mods', rc: full ? '#c8b0ff' : '#e8c080', right: full ? 'full look' : 'look: ' + (U2.look < 99 ? U2.look + ' mods or ' : '') + sig.join(' / '),
+              sub: 'Buy the mods one by one. Each one can be taken off for free and fitted again. With ' + (U2.look < 99 ? U2.look + ' mods, or with ' : '') + sig.join(' or ') + ', she gets the full ' + U2.name + ' look.', act: () => {} }];
+            for (const q of U2.mods) { const own = !!o.m[q.id], on = own && !o.off2[q.id];
+              out.push({ label: '  ' + (q.sig ? '★ ' : '· ') + q.name, rc: on ? '#c8b0ff' : own ? '#9a90b8' : '', right: !own ? '● ' + q.price + '  E: buy' : on ? 'fitted  E: off' : 'off  E: fit', sub: q.desc + (q.sig ? ' ★ This one changes her look.' : ''),
+                act: () => { if (!own) { if (!buy(q.price, q.name.toLowerCase())) return; o.m[q.id] = 1; delete o.off2[q.id]; after(q.name + ' fitted. The crew works through the night.'); }
+                  else { if (on) o.off2[q.id] = 1; else delete o.off2[q.id]; after(on ? q.name + ' taken off. It waits on a pallet in the corner.' : q.name + ' fitted again.'); } } }); }
+            return out; })(),
           { label: 'Workshop: engine, armour, weapons', right: 'open', sub: 'The full list of upgrades and the loadout.', act: () => { uiClose(); Snd.click(); foot.menu = true; menuTab = 'shop'; menuHJ = false; mode = 'docked'; unlockPtr(); lastDock = ap; openMenu(ap, '<i style="opacity:.75">The tuning shop workbench. More to come here.</i>'); } }
-        ].filter(Boolean); } });
+        ].flat().filter(Boolean); } });
   }
   // Lageplan draußen: Vogelperspektive, Hallen, Tore, Piste, Ausbau
   function openSite() {

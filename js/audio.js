@@ -627,6 +627,23 @@ const Snd = (function () {
     get gust() { return dWind ? dWind.gust : 0; },
     click() { if (!ctx) return; tone(660, ctx.currentTime, 0.12, 0.05, 'triangle'); },
     cannon() { burst(0.06, 0.12, 4000, 900, 'bandpass'); },
+    // Railgun: kurzes Aufladen, elektrischer Knall, ein metallisches Singen, das nach unten wegzischt, tiefer Druck und ein Echo im Raum
+    rail() {
+      if (!ctx) return; const t = ctx.currentTime; if (t - (this._railT || 0) < 0.08) return; const quick = t - (this._railT || 0) < 0.35; this._railT = t; const v = quick ? 0.6 : 1;
+      { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(600, t); o.frequency.exponentialRampToValueAtTime(3400, t + 0.06);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05 * v, t + 0.05); g.gain.linearRampToValueAtTime(0, t + 0.07); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.1); }
+      const t1 = t + 0.06;
+      nb(t1, 0.05, 0.32 * v, 'highpass', 5200, 2600, 0.7);
+      nb(t1, 0.22, 0.16 * v, 'bandpass', 3800, 700, 2.5);
+      for (const [f0, f1, ty, vol] of [[2900, 140, 'sawtooth', 0.07], [2950, 150, 'sawtooth', 0.06], [1460, 90, 'square', 0.035]]) {
+        const o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = ty; o.frequency.setValueAtTime(f0, t1); o.frequency.exponentialRampToValueAtTime(f1, t1 + 0.55);
+        bp.type = 'bandpass'; bp.Q.value = 4; bp.frequency.setValueAtTime(3200, t1); bp.frequency.exponentialRampToValueAtTime(260, t1 + 0.55);
+        g.gain.setValueAtTime(vol * v, t1); g.gain.exponentialRampToValueAtTime(0.0001, t1 + 0.6); o.connect(bp); bp.connect(g); g.connect(master); if (delay && !quick) g.connect(delay); o.start(t1); o.stop(t1 + 0.65); }
+      ring(t1, 1740 + Math.random() * 120, 0.9, 0.03 * v);
+      { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(95, t1); o.frequency.exponentialRampToValueAtTime(32, t1 + 0.35);
+        g.gain.setValueAtTime(0.45 * v, t1); g.gain.exponentialRampToValueAtTime(0.0001, t1 + 0.4); o.connect(g); g.connect(master); o.start(t1); o.stop(t1 + 0.45); }
+      if (!quick) nb(t1 + 0.05, 1.1, 0.05, 'bandpass', 1400, 300, 1.2);
+    },
     missile() { burst(0.9, 0.2, 2500, 200, 'bandpass'); },
     bomb() {   // Ausklinken: Schloss öffnet, Bombe rutscht aus dem Schacht, Luftrauschen
       if (!ctx) return; const t = ctx.currentTime; thump(t, 0.35); thump(t + 0.05, 0.18);
