@@ -118,7 +118,8 @@
   save.st = save.st || { hj: 0, km: 0, plow: 0, sites: {} }; save.st.sites = save.st.sites || {}; save.rw = save.rw || {};
   homeCfgSync();
   save.inv = {};   // alte Verbrauchsgüter (Fackeln/Reparaturkits) gibt es nicht mehr
-  function persist() { try { localStorage.setItem('flewby.save', JSON.stringify(save)); } catch (e) { } }
+  let wiped = false;
+  function persist() { if (wiped) return; try { localStorage.setItem('flewby.save', JSON.stringify(save)); } catch (e) { } }
 
   /* ================= Renderer ================= */
   const FOG = 0x928a93;   // warmer Dämmerdunst
@@ -701,6 +702,14 @@
     const lab = () => { b.textContent = 'INVERT PITCH: ' + (invertY ? 'ON' : 'OFF'); b.style.background = invertY ? 'rgba(106,240,192,.25)' : 'rgba(0,0,0,.3)'; };
     b.addEventListener('click', (e) => { e.stopPropagation(); invertY = !invertY; save.invY = invertY; persist(); lab(); Snd.click(); });
     $('pause').appendChild(b); setTimeout(() => { invertY = !!save.invY; lab(); }, 0); }
+  // Entwickler: kompletter Neustart, alles auf null (zweimal klicken)
+  { const b = document.createElement('div'); b.id = 'wipeBtn'; let arm = 0, tm = null; b.style.cssText = 'margin:22px 0 0 14px;display:inline-block;padding:10px 18px;border:1px solid rgba(255,110,90,.55);border-radius:8px;cursor:pointer;font:14px Courier New,monospace;letter-spacing:.1em;pointer-events:auto;background:rgba(60,0,0,.3);color:#ffb0a0';
+    const lab = () => { b.textContent = arm ? 'CLICK AGAIN: WIPE EVERYTHING' : 'DEV: RESET PROGRESS'; b.style.background = arm ? 'rgba(200,40,30,.55)' : 'rgba(60,0,0,.3)'; };
+    b.addEventListener('click', (e) => { e.stopPropagation(); Snd.click();
+      if (!arm) { arm = 1; lab(); clearTimeout(tm); tm = setTimeout(() => { arm = 0; lab(); }, 3500); return; }
+      wiped = true; try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.indexOf('flewby') === 0) localStorage.removeItem(k); } } catch (er) { }
+      location.reload(); });
+    $('pause').appendChild(b); lab(); }
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
   /* ================= Flughäfen & Aufträge ================= */
@@ -4465,27 +4474,51 @@
     const tu = () => { save.tune = save.tune || {}; return save.tune[P.key] = save.tune[P.key] || {}; }; let pv = null;
     const ap = homeAp();
     const apply = () => { const t = tu(); const old = t.paint; if (pv !== null) t.paint = pv; setPlane(P.key); applyPlane(); camQuat.copy(P.quat); if (pv !== null) t.paint = old; };
-    uiOpen({ title: 'TUNING · ' + spec().name.toUpperCase(), left: true, sub: () => 'For the aircraft in the hangar. Paint is applied overnight. It is always done by morning.',
+    uiOpen({ title: 'TUNING · ' + spec().name.toUpperCase(), left: true, sub: () => ULT[P.key] && ui.o && ui.o.tab === 0 ? 'Mods for the aircraft in the hangar. Buy them one by one; taking one off or putting it back is free.' : 'For the aircraft in the hangar. Paint is applied overnight. It is always done by morning.',
       look: () => { const [wx, wz] = [P.pos.x, P.pos.z], D = planeDims(), yw = P.yaw, r = Math.max(D.span, D.len) * 0.75 + 4; return [wx - Math.sin(yw + 0.9) * r, P.pos.y + D.h * 0.6 + 2, wz - Math.cos(yw + 0.9) * r, wx, P.pos.y + D.h * 0.2, wz]; },
       close: () => { if (pv !== null) { pv = null; apply(); } },
+      tabs: ULT[P.key] ? ['PACKAGE', 'PAINT & TUNE'] : ['PAINT & TUNE'], tab: 0, per: 10, onTab: () => { pv = null; },
+      extra: () => tuneExtra(),
       rows: () => { const t = tu(), own = save.paintOwn = save.paintOwn || { factory: 1 }, cur = pv !== null ? pv : (t.paint || 'factory'), P2 = PAINTS.find((q) => q[0] === cur);
+        const U2 = ULT[P.key], pkgTab = U2 && ui.o && ui.o.tab === 0;
+        if (pkgTab) { const k = P.key, o = ultRec(k), full = ultLookOn(k);
+          const after = (msg) => { delete effCache[k]; persist(); apply(); P.maxHp = spec().maxHp; P.hp = P.maxHp; save.hp[k] = P.hp; refill(); home.dispSig = ''; setTimeout(uiDraw, 0); say(msg + (ultLookOn(k) && !full ? ' She does not look like herself any more: ' + U2.name + '.' : !ultLookOn(k) && full ? ' The ' + U2.name + ' look comes off with it.' : ''), 'TUNING', 4); };
+          const row = (q) => { const own = !!o.m[q.id], on = own && !o.off2[q.id];
+            return { label: (q.sig ? '★ ' : '') + q.name, rc: on ? '#9dffb0' : own ? '#a8a0b8' : '#f1d36a', right: !own ? '● ' + q.price : on ? '■ FITTED' : '□ OFF', sub: q.desc + (own ? (on ? '  E: take off (free)' : '  E: fit again (free)') : '  E: buy and fit'),
+              act: () => { if (!own) { if (!buy(q.price, q.name.toLowerCase())) return; o.m[q.id] = 1; delete o.off2[q.id]; after(q.name + ' fitted. The crew works through the night.'); }
+                else { if (on) o.off2[q.id] = 1; else delete o.off2[q.id]; after(on ? q.name + ' taken off. It waits on a pallet in the corner.' : q.name + ' fitted again.'); } } }; };
+          const sig = U2.mods.filter((q) => q.sig), rest = U2.mods.filter((q) => !q.sig), owned = U2.mods.filter((q) => o.m[q.id]);
+          const out = [];
+          if (sig.length) { out.push({ hdr: true, label: '★ LOOK MOD · changes her look on its own' }); sig.forEach((q) => out.push(row(q))); }
+          out.push({ hdr: true, label: 'MODS' + (U2.look < 99 ? ' · ' + U2.look + ' fitted together also give the look' : '') }); rest.forEach((q) => out.push(row(q)));
+          if (owned.length > 1) { out.push({ hdr: true, label: 'QUICK' });
+            out.push({ label: 'Fit everything you own', right: owned.length + ' mods', sub: 'All bought mods back on.', act: () => { for (const q of owned) delete o.off2[q.id]; after('Everything is back on her.'); } });
+            out.push({ label: 'Take everything off', right: 'factory', sub: 'Back to how she left the factory. Nothing is lost.', act: () => { for (const q of owned) o.off2[q.id] = 1; after('Everything is on pallets in the corner.'); } }); }
+          return out; }
         return [
           { label: 'Paint: ' + P2[1], right: own[cur] ? (cur === (t.paint || 'factory') ? 'on her now' : 'E: apply') : '● ' + P2[2] + '  E: buy', side: (d) => { const i = PAINTS.findIndex((q) => q[0] === cur); pv = PAINTS[(i + d + PAINTS.length) % PAINTS.length][0]; apply(); Snd.click(); uiDraw(); },
             sub: 'A/D: hold a colour card up to her. Bought colours work on every aircraft.', act: () => { if (!own[cur]) { if (!buy(P2[2], 'the ' + P2[1] + ' paint')) return; own[cur] = 1; } t.paint = cur === 'factory' ? undefined : cur; pv = null; persist(); apply(); home.dispSig = ''; say('Painted ' + P2[1] + '. The paint shop smells of solvent and coffee.', 'TUNING', 3); } },
           { label: 'Racing tune', right: t.race ? 'fitted' : '● 220', sub: 'Polished ports, a richer mixture: about 5% more top speed.', act: () => { if (t.race || !buy(220, 'the racing tune')) return; t.race = 1; delete effCache[P.key]; persist(); say('Tuned. She sounds a little angrier.', 'TUNING', 3); } },
           { label: 'Extra flare racks', right: t.flr ? 'fitted' : '● 120', sub: 'Four more flares on every sortie.', act: () => { if (t.flr || !buy(120, 'the flare racks')) return; t.flr = 1; delete effCache[P.key]; P.flares = spec().flares; persist(); say('Four more flares in the racks.', 'TUNING', 3); } },
           { label: 'Winter kit', right: t.winter ? 'fitted' : '● 150', sub: 'Skis on the gear and heated leading edges: she can take off through deeper snow.', act: () => { if (t.winter || !buy(150, 'the winter kit')) return; t.winter = 1; persist(); say('Skis fitted. The snow will not hold her down so easily.', 'TUNING', 3); } },
-          (() => { const U2 = ULT[P.key]; if (!U2) return null; const k = P.key, o = ultRec(k), n = ultMods(k).length, full = ultLookOn(k), sig = U2.mods.filter((q) => q.sig).map((q) => q.name);
-            const after = (msg) => { delete effCache[k]; persist(); apply(); P.maxHp = spec().maxHp; P.hp = P.maxHp; save.hp[k] = P.hp; refill(); home.dispSig = ''; setTimeout(uiDraw, 0); say(msg + (ultLookOn(k) && !full ? ' She does not look like herself any more: ' + U2.name + '.' : ''), 'TUNING', 4); };
-            const out = [{ label: 'PACKAGE ' + U2.name.toUpperCase() + ' · ' + n + '/' + U2.mods.length + ' mods', rc: full ? '#c8b0ff' : '#e8c080', right: full ? 'full look' : 'look: ' + (U2.look < 99 ? U2.look + ' mods or ' : '') + sig.join(' / '),
-              sub: 'Buy the mods one by one. Each one can be taken off for free and fitted again. With ' + (U2.look < 99 ? U2.look + ' mods, or with ' : '') + sig.join(' or ') + ', she gets the full ' + U2.name + ' look.', act: () => {} }];
-            for (const q of U2.mods) { const own = !!o.m[q.id], on = own && !o.off2[q.id];
-              out.push({ label: '  ' + (q.sig ? '★ ' : '· ') + q.name, rc: on ? '#c8b0ff' : own ? '#9a90b8' : '', right: !own ? '● ' + q.price + '  E: buy' : on ? 'fitted  E: off' : 'off  E: fit', sub: q.desc + (q.sig ? ' ★ This one changes her look.' : ''),
-                act: () => { if (!own) { if (!buy(q.price, q.name.toLowerCase())) return; o.m[q.id] = 1; delete o.off2[q.id]; after(q.name + ' fitted. The crew works through the night.'); }
-                  else { if (on) o.off2[q.id] = 1; else delete o.off2[q.id]; after(on ? q.name + ' taken off. It waits on a pallet in the corner.' : q.name + ' fitted again.'); } } }); }
-            return out; })(),
           { label: 'Workshop: engine, armour, weapons', right: 'open', sub: 'The full list of upgrades and the loadout.', act: () => { uiClose(); Snd.click(); foot.menu = true; menuTab = 'shop'; menuHJ = false; mode = 'docked'; unlockPtr(); lastDock = ap; openMenu(ap, '<i style="opacity:.75">The tuning shop workbench. More to come here.</i>'); } }
         ].flat().filter(Boolean); } });
+  }
+  // Übersicht im Tuning: Fortschritt zum Look, was verbaut ist, und die ganze Flotte
+  function tuneExtra() {
+    if (ui.el) { ui.el.style.maxHeight = '92vh'; ui.el.style.overflowY = 'auto'; }
+    const U2 = ULT[P.key]; if (!U2 || !ui.o || ui.o.tab !== 0) return '';
+    const k = P.key, a = ultMods(k), full = ultLookOn(k), need = U2.look < 99 ? U2.look : 0, sigOn = a.some((q) => q.sig);
+    let h = '<div style="margin-top:10px;padding:9px 11px;border:1px solid rgba(200,176,255,.35);border-radius:7px;background:rgba(40,20,70,.25)">';
+    h += '<div style="display:flex;justify-content:space-between;font-size:12.5px;letter-spacing:.1em"><b style="color:#d8c8ff">' + esc(U2.name.toUpperCase()) + '</b><span style="color:' + (full ? '#9dffb0' : '#e8c080') + '">' + (full ? 'FULL LOOK ✓' : sigOn ? '' : need ? (need - a.length) + ' more mod' + (need - a.length === 1 ? '' : 's') + ' or ★ for the look' : 'the ★ mod gives the look') + '</span></div>';
+    h += '<div style="display:flex;gap:3px;margin:7px 0 6px">' + U2.mods.map((q) => { const on = a.includes(q), own = modHas(k, q.id); return '<div title="' + esc(q.name) + '" style="flex:1;height:9px;border-radius:2px;background:' + (on ? (q.sig ? '#c8a0ff' : '#7ae890') : own ? 'rgba(160,150,190,.45)' : 'rgba(255,255,255,.1)') + (need && U2.mods.indexOf(q) === need - 1 ? ';box-shadow:2px 0 0 #f1d36a' : '') + '"></div>'; }).join('') + '</div>';
+    h += '<div style="font-size:12px;opacity:.8">' + (a.length ? 'On her: ' + a.map((q) => esc(q.name)).join(' · ') : 'Nothing fitted yet.') + '</div></div>';
+    const fleet = Object.keys(PLANES).filter((q) => save.owned[q] && ULT[q] && q !== k && ultOwn(q));
+    h += '<div style="margin-top:8px;font-size:11.5px;letter-spacing:.14em;color:#f1d36a;opacity:.8">THE REST OF THE FLEET' + (fleet.length ? '' : ' · no mods on any other aircraft yet') + '</div>';
+    if (fleet.length) { h += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px 14px;font-size:11.5px;margin-top:3px">';
+      for (const q of fleet) { const n = ultMods(q).length; h += '<div style="display:flex;justify-content:space-between;opacity:' + (n ? 1 : 0.5) + '"><span>' + esc(PLANES[q].name) + '</span><span style="color:' + (ultLookOn(q) ? '#c8a0ff' : '#b8d8a0') + '">' + n + '/' + ULT[q].mods.length + (ultLookOn(q) ? ' ★' : '') + '</span></div>'; }
+      h += '</div>'; }
+    return h;
   }
   // Lageplan draußen: Vogelperspektive, Hallen, Tore, Piste, Ausbau
   function openSite() {
@@ -5957,11 +5990,14 @@
     if (started) return;
     started = true;
     setPlane(save.plane in PLANES && save.owned[save.plane] ? save.plane : 'cessna');
-    const ap = World.airportInCell(0, 0);
+    // Start zu Hause: im Haupthangar von Lantern Field, zu Fuß neben dem Flugzeug
+    const hap = homeAp(), ap = hap || World.airportInCell(0, 0);
     lastDock = ap; placeAtAirport(ap);
     World.update(P.pos.x, P.pos.z, 0, true);
     $('hud').classList.remove('hidden');
     updateCoins();
+    const A = hap && apCtx(hap);
+    if (A) { mode = 'flying'; homePlacePlane(); parkInHangar(A); setTimeout(() => say('Lantern Field. Home. The board by the door has contracts; the runway is outside.', 'HOME', 6), 900); return; }
     mode = 'docked'; dock(ap);
     menuNote = ap.name + '. Contracts are posted on the board. Nobody stays out in the fog for long.'; renderMenu();
     setTimeout(() => say('Tower ' + ap.name + ': hold your course. And do not look back for too long.', 'RADIO', 6), 800);
