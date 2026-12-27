@@ -3395,8 +3395,6 @@
   // Wände, an die Bilder, Regal und Uhr gehängt werden: Hallenwände und die Trennwände der Bereiche
   function wallSegs() { const S = home.g.userData.hangar.S, w = S.w, d = S.d, out = [[-w / 2, -d / 2 + 3, -w / 2, d / 2], [w / 2, -d / 2 + 3, w / 2, d / 2], [-w / 2, d / 2, w / 2, d / 2]];
     for (const q of layOf().w || []) { if (q[3] !== 'wall') continue; const [x, z, r] = wallXf(q[0], q[1], q[2]), a = WG / 2 - 0.15; out.push(r ? [x, z - a, x, z + a, 0.09] : [x - a, z, x + a, z, 0.09]); }
-    for (const id of ZONE_IDS) { const p = zoneRaw(id); if (!p || p.deck || id === 'living') continue; const Z = Hangars.ZONES[id], hw = Z.w / 2 - 0.06, hd = Z.d / 2 - 0.06;
-      for (const [a, b, c, e] of [[-hw, hd, hw, hd], [-hw, -Z.d / 2, -hw, hd], [hw, -Z.d / 2, hw, hd]]) { const A = qxf(p.x, p.z, p.r, a, b), B = qxf(p.x, p.z, p.r, c, e); out.push([A[0], A[1], B[0], B[1]]); } }
     return out; }
   /* ----- Wände zum Selberbauen: 2-m-Gitter ab der hinteren linken Hallenecke ----- */
   const WG = Hangars.WALL_G, WALL_K = ['wall', 'door', 'win'], WALL_T = { wall: 'Wall', door: 'Wall with a door', win: 'Wall with a window' };
@@ -3448,18 +3446,27 @@
     if (cells.length) { const rb = Hangars.roofBuild(cells, lamps.slice(0, 16)); rb.group.visible = !ed.on; G.add(rb.group); home.roofG = rb.group; }
   }
   // für alte Spielstände: Wände rund um den Wohnbereich, mit Tür und Fenstern
-  function wallStarter(Lz, evict) {
-    const g = wallGrid(), R = rRot(zLocal('living'), Lz.x, Lz.z, Lz.r), L = layOf();
-    const i0 = Math.max(0, Math.floor((R[0] + g.w / 2) / WG + 0.05)), i1 = Math.min(g.NU, Math.ceil((R[1] + g.w / 2) / WG - 0.05)), j0 = Math.max(0, Math.floor((g.d / 2 - R[3]) / WG + 0.05)), j1 = Math.min(g.NV, Math.ceil((g.d / 2 - R[2]) / WG - 0.05));
-    if (i1 - i0 < 2 || j1 - j0 < 2) return; const es = [];
+  function zoneEdges(id, x, z, r) { const g = wallGrid(), R = rRot(zLocal(id), x, z, r);
+    const i0 = Math.round((R[0] + g.w / 2) / WG), i1 = Math.round((R[1] + g.w / 2) / WG), j0 = Math.round((g.d / 2 - R[3]) / WG), j1 = Math.round((g.d / 2 - R[2]) / WG), es = [];
     for (let i = i0; i < i1; i++) es.push([0, i, j0], [0, i, j1]); for (let j = j0; j < j1; j++) es.push([1, i0, j], [1, i1, j]);
+    return { i0, i1, j0, j1, es: es.filter((e) => wallOk(e[0], e[1], e[2])) }; }
+  const edgeMid = (o, i, j) => { const g = wallGrid(); return o === 0 ? [-g.w / 2 + (i + 0.5) * WG, g.d / 2 - j * WG] : [-g.w / 2 + i * WG, g.d / 2 - (j + 0.5) * WG]; };
+  // Wände, die einen Bereich umgeben, gehören zu ihm: beim Aufheben und Einlagern gehen sie mit (Lage im Bereich, Art)
+  function zoneWallsTake(id) { const p = zoneRaw(id), L = layOf(); if (!p || p.deck || !L.w || !L.w.length) return []; const m = wallMap(), out = [], ks = new Set(), a = p.r * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+    for (const e of zoneEdges(id, p.x, p.z, p.r).es) { const k = wKey(e[0], e[1], e[2]); if (!m[k]) continue; const [X, Z] = edgeMid(e[0], e[1], e[2]), dx = X - p.x, dz = Z - p.z; out.push([dx * c - dz * s, dx * s + dz * c, m[k]]); ks.add(k); }
+    L.w = L.w.filter((q) => !ks.has(wKey(q[0], q[1], q[2]))); return out; }
+  function zoneWallsPut(x, z, r, list) { const L = layOf(); L.w = L.w || []; const m = wallMap();
+    for (const [lx, lz, t] of list) { const [X, Z] = qxf(x, z, r, lx, lz), e = wallEdgeAt(X, Z); if (!e || e.d > 0.3 || m[e.k] || wallTest(e.o, e.i, e.j)) continue; L.w.push([e.o, e.i, e.j, t]); m[e.k] = t; } }
+  function wallStarter(id, Lz, evict) {
+    const g = wallGrid(), L = layOf(); L.w = L.w || []; const { i0, i1, j0, j1, es } = zoneEdges(id, Lz.x, Lz.z, Lz.r);
+    if (i1 - i0 < 1 || j1 - j0 < 1 || !es.length) return 0;
     const mi = Math.floor((i0 + i1 - 1) / 2), mj = Math.floor((j0 + j1 - 1) / 2), mid = { f: [0, mi, j1], b: [0, mi, j0], l: [1, i0, mj], r: [1, i1, mj] };
-    const cxm = -g.w / 2 + (i0 + i1) / 2 * WG, czm = g.d / 2 - (j0 + j1) / 2 * WG, dir = czm > -g.d * 0.15 ? 'f' : 'b', typ = {}; void cxm;
+    const [fx, fz] = qxf(0, 0, Lz.r, 0, -1), dir = fz < -0.5 ? 'f' : fz > 0.5 ? 'b' : fx < -0.5 ? 'l' : 'r', typ = {};
     typ[mid[dir].join()] = 'door';
     for (const k of ['f', 'b', 'l', 'r']) { if (k === dir) continue; const e = mid[k], onB = (e[0] === 0 && e[2] === 0) || (e[0] === 1 && (e[1] === 0 || e[1] === g.NU)); if (!onB) typ[e.join()] = 'win'; }
     let n = 0;
     if (evict) for (const e of es) { const R2 = wallRect(e[0], e[1], e[2]); for (let i = L.f.length - 1; i >= 0; i--) { const f = L.f[i]; if (furnLocal(f[0]).rug || (f[4] || 0) > 0.05) continue; if (rHit(R2, rRot(furnLocal(f[0]).r, f[1], f[2], f[3]), 0.02)) { L.f.splice(i, 1); n++; } } }
-    for (const e of es) if (!wallTest(e[0], e[1], e[2])) L.w.push([e[0], e[1], e[2], typ[e.join()] || 'wall']);
+    const m = wallMap(); for (const e of es) if (!m[wKey(e[0], e[1], e[2])] && !wallTest(e[0], e[1], e[2])) L.w.push([e[0], e[1], e[2], typ[e.join()] || 'wall']);
     return n;
   }
   function wallSnap(id, cx, cz) {
@@ -3485,24 +3492,30 @@
   }
   function zonePos(id) {
     if (ed.hold && ed.hold.kind === 'zone' && ed.hold.id === id) return null;
-    if (zoneOwned(id) && !(id === 'living' && onDeck())) { const L = layOf(), p = L.z[id]; if (p === undefined) L.z[id] = zoneAuto(id) || (ZONE_FIX[id] ? zoneDef(id) : null); }
+    if (zoneOwned(id) && !(id === 'living' && onDeck())) { const L = layOf(), p = L.z[id]; if (p === undefined) { const q = L.z[id] = zoneAuto(id) || (ZONE_FIX[id] ? zoneDef(id) : null); if (q && (L.wv || 0) >= 3) { const n = wallStarter(id, { x: q[0], z: q[1], r: q[2] }, true); if (n) home.evict = (home.evict || 0) + n; } } }
     return zoneRaw(id);
   }
   // Lage im Wohnbereich: Abstand von seiner hinteren linken Ecke (wie früher von der Hallenecke)
   function livXf(ox, oz) { const Lz = zonePos('living'), Z = Hangars.ZONES.living; if (!Lz) return [0, 0]; return qxf(Lz.x, Lz.z, Lz.r, -Z.w / 2 + ox, Z.d / 2 + oz); }
   // der Wohnbereich liegt auf dem Wandraster, damit seine Wände genau passen
-  function livSnap(x, z, r) { const S = home.g.userData.hangar.S, Z = Hangars.ZONES.living, hw = (r % 2 ? Z.d : Z.w) / 2, hd = (r % 2 ? Z.w : Z.d) / 2, x0 = -S.w / 2 + hw, z0 = S.d / 2 - hd;
+  function livSnap(x, z, r) { return zSnap('living', x, z, r); }
+  function zSnap(id, x, z, r) { const S = home.g.userData.hangar.S, Z = Hangars.ZONES[id], hw = (r % 2 ? Z.d : Z.w) / 2, hd = (r % 2 ? Z.w : Z.d) / 2, x0 = -S.w / 2 + hw, z0 = S.d / 2 - hd;
     return [x0 + Math.round((x - x0) / WG) * WG, z0 - Math.round((z0 - z) / WG) * WG]; }
-  function livGrid() { const L = layOf(), p = L.z.living; if (!p || onDeck()) return; const S = home.g.userData.hangar.S, Z = Hangars.ZONES.living, o = rRot([-9.3, 9.3, -5.25, 5.25], p[0], p[1], p[2]), hw = (p[2] % 2 ? Z.d : Z.w) / 2, hd = (p[2] % 2 ? Z.w : Z.d) / 2;
-    const sx = -S.w / 2 + Math.round((o[0] + S.w / 2) / WG) * WG, sz = S.d / 2 - Math.round((S.d / 2 - o[3]) / WG) * WG, x = sx + hw, z = sz - hd; if (x === p[0] && z === p[1]) return;
-    const c = placeCtx('zone', 'living'); c.planes = []; c.fr = []; if (!placeTest(c, 'zone', 'living', x, z, p[2])) { p[0] = x; p[1] = z; } }
+  function livGrid() { zoneGrid('living', 18.6, 10.5); }
+  // ein Bereich aus der Zeit vor dem Raster: in derselben Ecke aufs Raster, mit der neuen Größe
+  function zoneGrid(id, ow, od) { const L = layOf(), p = L.z[id]; if (!p || (id === 'living' && onDeck())) return; const S = home.g.userData.hangar.S, Z = Hangars.ZONES[id], o = rRot([-ow / 2, ow / 2, -od / 2, od / 2], p[0], p[1], p[2]), hw = (p[2] % 2 ? Z.d : Z.w) / 2, hd = (p[2] % 2 ? Z.w : Z.d) / 2;
+    const sx = -S.w / 2 + Math.round((o[0] + S.w / 2) / WG) * WG, sz = S.d / 2 - Math.round((S.d / 2 - o[3]) / WG) * WG, x = sx + hw, z = sz - hd;
+    const c = placeCtx('zone', id), cs = []; c.fr = [];   // Möbel darin ziehen mit um; was im Weg einer Wand steht, kommt ins Lager
+    for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) cs.push([x + i * WG, z + j * WG, i * i + j * j]); cs.sort((a, b) => a[2] - b[2]);
+    for (const q of cs) if (!placeTest(c, 'zone', id, q[0], q[1], p[2])) { p[0] = q[0]; p[1] = q[1]; return; }
+    const q = zoneAuto(id); if (q) L.z[id] = q; else { L.z[id] = null; home.zstore = (home.zstore || 0) + 1; } }
   function livDefault() { const L = layOf(), Lz = zonePos('living'); if (!Lz) return; const c = placeCtx('furn', null, -1);
     for (const [id, ox, oz, r0] of LIV_DEF) { if (!FURN_BY[id] || L.f.filter((q) => q[0] === id).length >= invN(id)) continue; const [x, z] = livXf(ox, oz), r = ((r0 + Lz.r) % 4 + 4) % 4, e = [id, x, z, r]; if (Lz.y) e.push(Lz.y);
       if (Lz.y || isWallIt(id) || !placeTest(c, 'furn', id, x, z, r)) { L.f.push(e); c.fr = furnRects(-1); } } }
-  function zoneDef(id) { const S = home.g.userData.hangar.S, w = S.w, d = S.d, Z = Hangars.ZONES[id];
+  function zoneDef(id) { const S = home.g.userData.hangar.S, w = S.w, d = S.d, Z = Hangars.ZONES[id], sn = (q) => { const [x, z] = zSnap(id, q[0], q[1], q[2]); return [x, z, q[2]]; };
     if (id === 'living') return [-w / 2 + Z.w / 2, d / 2 - Z.d / 2, 0];
-    if (id === 'work') return [w / 2 - Z.d / 2, -d / 2 + 2.65 + Z.w / 2, 1];
-    if (id === 'tuning') return [-w / 2 + Z.d / 2, -d / 2 + 12.8 + Z.w / 2, 3];
+    if (id === 'work') return sn([w / 2 - Z.d / 2, -d / 2 + 6.5 + Z.w / 2, 1]);
+    if (id === 'tuning') return sn([-w / 2 + Z.d / 2, -d / 2 + 14 + Z.w / 2, 3]);
     return null; }
   // fest Eingebautes: Pult, Planungstafel, Treppe, Empore, Torschwelle
   function homeObst() {
@@ -3515,22 +3528,24 @@
   }
   function bayRect(S, span, len) { const bw = Math.min(S.doorW, Math.max(20, span + 4)), bl = Math.max(16, len + 5.5); return [-bw / 2, bw / 2, -S.d / 2 + 0.5, -S.d / 2 + 0.5 + bl]; }
   // Platz der Flugzeuge: Startbucht (groß genug für jedes eigene, das hineinpasst) und die Stellplätze
+  // reservierte Stellplätze der Flugzeuge, die in die Halle gehören, auch wenn sie gerade nicht dastehen
+  function parkRes() { const H = homeSave(), L = layOf(), out = []; L.pk = L.pk || {}; for (const k in L.pk) { if (!((H.park || []).includes(k) || k === P.key) || !save.owned[k] || !PLANES[k]) continue; const D = dimsFor(k); if (!D) continue; const p = L.pk[k]; out.push([p[0], p[0] + D.span + 2.4, p[1], p[1] + D.len + 3.2]); } return out; }
   function planeRects() {
     const S = home.g.userData.hangar.S, cd = !spec().airship && fitsMain(P.key) ? dimsFor(P.key) : null;
-    const b = bayRect(S, cd ? cd.span : 0, cd ? cd.len : 0); b[2] = -S.d / 2; b[3] = Math.min(b[3], S.d / 2 - 12.5); const out = [b];
-    for (const r of home.parkR || []) out.push(r); return out;
+    const b = bayRect(S, cd ? cd.span : 16, cd ? cd.len : 12); b[2] = -S.d / 2; b[3] = Math.min(b[3], S.d / 2 - 12.5); const out = [b];
+    for (const r of home.parkR || []) out.push(r); for (const r of parkRes()) out.push(r); return out;
   }
   const zoneRects = (skip) => { const out = []; for (const id of ZONE_IDS) { if (id === skip) continue; const p = zoneRaw(id); if (p && !p.deck) { const r = rRot(zLocal(id), p.x, p.z, p.r); r.id = id; out.push(r); } } return out; };
   const furnRects = (skip) => { const out = []; layOf().f.forEach((f, i) => { if (i === skip || (ed.hold && ed.hold.kind === 'furn' && ed.hold.idx === i)) return; const r = rRot(furnLocal(f[0]).r, f[1], f[2], f[3]); r.i = i; out.push(r); }); return out; };
-  function placeCtx(kind, id, skip) { return { obst: homeObst(), planes: planeRects(), zr: kind === 'zone' ? zoneRects(id) : [], zs: kind === 'zone' ? [] : (home.zsol || []), fr: furnRects(kind === 'furn' ? skip : -1), wr: kind === 'furn' ? wallRects() : [] }; }
+  function placeCtx(kind, id, skip) { return { obst: homeObst(), planes: planeRects(), zr: kind === 'zone' ? zoneRects(id) : [], zs: kind === 'zone' ? [] : (home.zsol || []), fr: furnRects(kind === 'furn' ? skip : -1), wr: wallRects() }; }
   function placeTest(c, kind, id, x, z, r) {
     const S = home.g.userData.hangar.S, w = S.w, d = S.d, R = rRot(kind === 'zone' ? zLocal(id) : furnLocal(id).r, x, z, r), m = kind === 'zone' ? -0.01 : 0.32;
     if (kind === 'furn' && furnLocal(id).wall) { for (const o of c.obst) if (rHit(R, o, 0.05)) return o.t; for (const o of c.planes) if (rHit(R, o, 0.1)) return 'plane'; return ''; }
     if (R[0] < -w / 2 + m || R[1] > w / 2 - m || R[2] < -d / 2 + 2.5 || R[3] > d / 2 - m) return 'wall';
     for (const o of c.obst) if (rHit(R, o, 0.05)) return o.t;
     for (const o of c.planes) if (rHit(R, o, 0.1)) return 'plane';
-    for (const o of c.wr || []) if (rHit(R, o, 0.02)) return 'wallb';
-    for (const o of c.zr) if (rHit(R, o, 0.15)) return 'zone';
+    { const RR = kind === 'zone' ? [R[0] + 0.3, R[1] - 0.3, R[2] + 0.3, R[3] - 0.3] : R; for (const o of c.wr || []) if (rHit(RR, o, 0.02)) return 'wallb'; }
+    for (const o of c.zr) if (rHit(R, o, kind === 'zone' ? -0.05 : 0.15)) return 'zone';   // Bereiche dürfen sich berühren: eine Wand zwischen zwei Räumen
     for (const o of c.zs) if (rHit(R, o, 0.05)) return 'zone';
     const rg = kind === 'furn' && furnLocal(id).rug;
     for (const o of c.fr) { if (kind === 'furn' && (rg || furnLocal(layOf().f[o.i][0]).rug)) continue; if (rHit(R, o, kind === 'zone' ? 0.05 : 0.02)) return 'furn'; }
@@ -3542,8 +3557,8 @@
     if (df && !placeTest(c, 'zone', id, df[0], df[1], df[2])) return df;
     let best = null;
     for (const r of [0, 1, 3]) { const hw = (r % 2 ? Z.d : Z.w) / 2, hd = (r % 2 ? Z.w : Z.d) / 2, xs = [], zs = [];
-      for (let x = -w / 2 + hw; x <= w / 2 - hw + 1e-6; x += 1) xs.push(x); xs.push(w / 2 - hw);
-      for (let z = d / 2 - hd; z >= -d / 2 + 2.5 + hd - 1e-6; z -= 1) zs.push(z);
+      for (let x = -w / 2 + hw; x <= w / 2 - hw + 1e-6; x += WG) xs.push(x);
+      for (let z = d / 2 - hd; z >= -d / 2 + 2.5 + hd - 1e-6; z -= WG) zs.push(z);
       for (const z of zs) for (const x of xs) { const back = r === 0 ? d / 2 - (z + hd) : r === 1 ? w / 2 - (x + hw) : (x - hw) + w / 2, sc = back * 3 + (d / 2 - z) * 0.05;
         if (best && sc >= best.sc) continue; if (!placeTest(c, 'zone', id, x, z, r)) best = { sc, p: [x, z, r] }; } }
     return best ? best.p : null;
@@ -3572,7 +3587,8 @@
     const put = (b, px, py, pz, r, zone, id) => {
       b.group.position.set(px, py, pz); b.group.rotation.y = r * Math.PI / 2; G.add(b.group);
       const sol = b.solids.slice(); if (!zone && !sol.length && !furnLocal(id).rug) { const q = furnLocal(id).r; sol.push([q[0] + 0.05, q[1] - 0.05, q[2] + 0.05, q[3] - 0.05]); }
-      for (const s2 of sol) { const q = rRot(s2, px, pz, r); if (zone) home.zsol.push(q.slice()); const W = [q[0] + hg.x, q[1] + hg.x, q[2] + hg.z, q[3] + hg.z]; W.lay = 1;
+      for (let s2 of sol) { if (zone) { const Z = Hangars.ZONES[id], c2 = [Math.max(s2[0], -Z.w / 2 + 0.25), Math.min(s2[1], Z.w / 2 - 0.25), Math.max(s2[2], -Z.d / 2 + 0.25), Math.min(s2[3], Z.d / 2 - 0.25)]; if (c2[0] >= c2[1] || c2[2] >= c2[3]) continue; if (s2.yb !== undefined) { c2.yb = s2.yb; c2.yt = s2.yt; } s2 = c2; }
+        const q = rRot(s2, px, pz, r); if (zone) home.zsol.push(q.slice()); const W = [q[0] + hg.x, q[1] + hg.x, q[2] + hg.z, q[3] + hg.z]; W.lay = 1;
         if (py > 0.05) { W.yb = py + (s2.yb !== undefined ? s2.yb : 0); W.yt = py + (s2.yt !== undefined ? s2.yt : 2.6); } else if (s2.yb !== undefined) { W.yb = s2.yb; W.yt = s2.yt; } g.userData.solids.push(W); }
       for (const sp of b.spots) { const [x, z] = qxf(px, pz, r, sp.x, sp.z), o = Object.assign({}, sp, { x: x + hg.x, z: z + hg.z, sy: py });
         if (sp.seat) { const a = qxf(px, pz, r, sp.seat[0], sp.seat[1]), l = qxf(px, pz, r, sp.look[0], sp.look[1]); o.seat = [a[0] + hg.x, a[1] + hg.z]; o.look = [l[0] + hg.x, l[1] + hg.z]; } home.zspots.push(o); } };
@@ -3580,13 +3596,19 @@
     if (!L.fx2) { L.fx2 = 1; const old = L.fxv; delete L.fxv;
       if (old) { const out = []; for (const f of L.f) { if (!isFx(f[0])) { out.push(f); continue; } const k = f[0].slice(3), id = FX_OLD.includes(k) ? fxOldId(H, k) : k; if (id && FURN_BY[id]) { f[0] = id; out.push(f); } } L.f = out; }
       else { L.f = L.f.filter((f) => !isFx(f[0])); livDefault(); } }
-    if ((L.wv || 0) < 2) { const old = !!L.wv; L.wv = 2; L.w = []; let Lz = zonePos('living'); if (Lz && !Lz.deck) { if (old) livGrid(); Lz = zonePos('living'); const n = wallStarter(Lz, true); if (n && old) home.evict = n; } }
+    const wv0 = L.wv;
+    if ((L.wv || 0) < 2) { const old = !!L.wv; L.wv = 2; L.w = []; let Lz = zonePos('living'); if (Lz && !Lz.deck) { if (old) livGrid(); Lz = zonePos('living'); const n = wallStarter('living', Lz, true); if (n && old) { home.evict = n; home.evictT = 'The walls are bigger now: 4 m pieces. The living quarters got new walls. '; } } }
+    if ((L.wv || 0) < 3) { const old = wv0 !== undefined; L.wv = 3; let n = 0; const OLD = { work: [13.4, 2.8], tuning: [5.2, 2.8], office: [8, 6], gym: [7.5, 6], bar: [10, 7] };
+      for (const id of ZONE_IDS) { if (id === 'living') continue; const p0 = L.z[id]; if (!p0 || !zoneOwned(id)) continue; if (old) zoneGrid(id, OLD[id][0], OLD[id][1]); else { const [x, z] = zSnap(id, p0[0], p0[1], p0[2]); p0[0] = x; p0[1] = z; }
+        const p = L.z[id]; n += wallStarter(id, { x: p[0], z: p[1], r: p[2] }, true); }
+      if (old) { if (n) home.evict = (home.evict || 0) + n; if (ZONE_IDS.some((id) => id !== 'living' && L.z[id] && zoneOwned(id))) home.zmig = 1; } }
     if (L.fresh) { delete L.fresh; const used = {}; const c = placeCtx('furn', null, -1);
       for (const fs of Hangars.floorSlots(S)) { const i = +fs.key.slice(1), id = H.decor['f' + i] || Hangars.FLOOR_DEF[i]; if (!id || id === 'none' || !FURN_BY[id] || (used[id] || 0) >= (H.inv[id] || 0)) continue;
         const r = ((Math.round(fs.ry / (Math.PI / 2)) % 4) + 4) % 4; if (!placeTest(c, 'furn', id, fs.x, fs.z, r)) { L.f.push([id, fs.x, fs.z, r]); used[id] = (used[id] || 0) + 1; c.fr = furnRects(-1); } } }
     L.f.forEach((f, i) => { if (ed.hold && ed.hold.kind === 'furn' && ed.hold.idx === i) return; if (!FURN_BY[f[0]]) return; put(itemB(f[0]), f[1], f[4] || 0, f[2], f[3], false, f[0]); });
     homeWallBuild(); home.dispSig = '';
-    if (home.evict) { const n = home.evict; home.evict = 0; setTimeout(() => say('The walls are bigger now: 4 m pieces. The living quarters got new walls; ' + n + (n > 1 ? ' pieces of furniture that stood in the way are' : ' piece of furniture that stood in the way is') + ' in the store.', 'HANGAR', 6), 800); }
+    if (home.evict || home.zmig || home.zstore) { const n = home.evict || 0, zs = home.zstore || 0, t0 = home.zmig ? 'The workshop, the gym, the bar and the other areas now sit on the wall grid and have walls of their own, with a door. ' : home.evictT || ''; home.evict = 0; home.zmig = 0; home.zstore = 0; home.evictT = '';
+      setTimeout(() => say(t0 + (n ? n + (n > 1 ? ' pieces of furniture that stood where the walls go are' : ' piece of furniture that stood where the walls go is') + ' in the store.' : '') + (zs ? ' ' + (zs > 1 ? zs + ' areas found' : 'One area found') + ' no room on the grid: put ' + (zs > 1 ? 'them' : 'it') + ' back from the inventory.' : ''), 'HANGAR', 7), 800); }
   }
   const homeSpot = (id) => (home.zspots || []).find((q) => q.id === id);
   /* ----- Ausstellung: alle anderen eigenen Flugzeuge stehen in den Ausstellungshallen ----- */
@@ -3613,6 +3635,7 @@
     const ins = w >= 50 ? 5 : 2; let fr = [[L0 + ins, w / 2 - ins, -d / 2 + 1.5, BK]];
     const obs = [[bay[0] - 1.5, bay[1] + 1.5, -d / 2, bay[3] + 1.5]].concat(homeObst().filter((q) => q.t !== 'door'), zoneRects(null), furnRects(-1), wallRects());
     for (const o of obs) fr = freeSub(fr, [o[0] - 0.4, o[1] + 0.4, o[2] - 0.4, o[3] + 0.4], 6);
+    { const q = L.pk && L.pk[P.key], D = q && fitsMain(P.key) && dimsFor(P.key); if (D) fr = freeSub(fr, [q[0], q[0] + D.span + 2.4, q[1], q[1] + D.len + 3.2], 6); }   // Platz des Flugzeugs, das gerade unterwegs ist
     const slots = [], left = [], order = H.park.filter((k) => k !== P.key && save.owned[k] && PLANES[k] && fitsMain(k)).sort((a, b) => { const A = dimsFor(a), B = dimsFor(b); return B.span * B.len - A.span * A.len; });
     const inside = (r) => fr.some((f) => f[0] <= r[0] + 1e-6 && f[1] >= r[1] - 1e-6 && f[2] <= r[2] + 1e-6 && f[3] >= r[3] - 1e-6);
     const place = (k, D, r) => { slots.push({ k, D, n: 0, r, x: (r[0] + r[1]) / 2, z: r[2] + 1.6 + D.len / 2 }); fr = freeSub(fr, r, 4); L.pk[k] = [r[0], r[2]]; };
@@ -3621,7 +3644,7 @@
     for (const k of rest) { const D = dimsFor(k), fw = D.span + 2.4, fd = D.len + 3.2; let best = null;
       for (const f of fr) { const rw = f[1] - f[0], rd = f[3] - f[2]; if (fw > rw || fd > rd) continue; const sc = Math.min(rw - fw, rd - fd) + (f[2] + d / 2) * 0.01; if (!best || sc < best.sc) best = { f, sc }; }
       if (!best) { left.push(k); continue; } const f = best.f, x0 = (f[0] + f[1]) / 2 > 0 ? f[1] - fw : f[0]; place(k, D, [x0, x0 + fw, f[2], f[2] + fd]); }
-    for (const k in L.pk) if (!slots.find((q) => q.k === k)) delete L.pk[k];
+    for (const k in L.pk) if (!slots.find((q) => q.k === k) && !((H.park.includes(k) || k === P.key) && save.owned[k] && PLANES[k] && fitsMain(k))) delete L.pk[k];
     slots.sort((a, b) => (a.r[2] - b.r[2]) || (a.r[0] - b.r[0])).forEach((q, i) => { q.n = i + 2; });   // nummeriert von vorn nach hinten
     return { bay, slots, left, free: fr };
   }
@@ -3716,6 +3739,7 @@
     fade.style.opacity = 1; Snd.click();
     setTimeout(() => {
       if (k !== P.key) { const old = P.key, inMain = P.onGround && inHangar(A, P.pos.x, P.pos.z, 1) === A.hg, i = H.park.indexOf(k);
+        { const Lp = layOf(); Lp.pk = Lp.pk || {}; if (inMain && fitsMain(old) && Lp.pk[k] && !Lp.pk[old]) { Lp.pk[old] = Lp.pk[k]; delete Lp.pk[k]; } }
         if (inMain && fitsMain(old)) { if (i >= 0) H.park[i] = old; else if (!H.park.includes(old)) H.park.push(old); } else if (i >= 0) H.park.splice(i, 1);
         const j = H.park.indexOf(k); if (j >= 0) H.park.splice(j, 1);
         setPlane(k); applyPlane(); home.dispSig = ''; }
@@ -4132,7 +4156,7 @@
   function invDo(act, it) { const L = layOf(), H = homeSave();
     if (act === 'place') { if (it.kind === 'zone') edFrom('zone', it.id); else if (it.kind === 'furn') edFrom('furn', it.id); else { invBack(); edSetTool(it.id, true); } return; }
     if (act === 'move') { const i = L.f.findIndex((q) => q[0] === it.id); if (i >= 0) edFrom('furn', it.id, i); return; }
-    if (act === 'store') { if (it.kind === 'zone') L.z[it.id] = null; else { const i = L.f.findIndex((q) => q[0] === it.id); if (i >= 0) L.f.splice(i, 1); } homeLayBuild(); persist(); homeDisplay(); Snd.click(); shopSay(it.name + ' is in the store now.'); }
+    if (act === 'store') { if (it.kind === 'zone') { zoneWallsTake(it.id); L.z[it.id] = null; } else { const i = L.f.findIndex((q) => q[0] === it.id); if (i >= 0) L.f.splice(i, 1); } homeLayBuild(); persist(); homeDisplay(); Snd.click(); shopSay(it.name + ' is in the store now.'); }
     else if (act === 'sell') { const v = Math.floor(it.price / 2); if (SH.conf !== it.key) { SH.conf = it.key; SH.confT = performance.now() + 4000; Snd.click(); shopSay('Click Sell again to sell one for ● ' + v + '. It is gone then.'); return; }
       SH.conf = ''; H.inv[it.id] = Math.max(0, (H.inv[it.id] || 0) - 1); save.coins += v; updateCoins(); Snd.coin(); persist(); shopSay(it.name + ' sold for ● ' + v + '.'); }
     else if (act === 'shopbuy') { openShop('all', it.key); return; }
@@ -4336,7 +4360,7 @@
   function edRows() { return []; }
   function edTake(kind, id) {
     if (ed.hold) edCancel(); if (ed.tool) { ed.tool = null; edWGhost(); }
-    if (kind === 'zone') { const p = zoneRaw(id); if (p && p.deck) { say('The living quarters are up on the lounge deck. Bring them down in the pad shop.', 'HANGAR', 4); Snd.knock(); return; } ed.hold = { kind, id, r: p ? p.r : 0, idx: -1 }; }
+    if (kind === 'zone') { const p = zoneRaw(id); if (p && p.deck) { say('The living quarters are up on the lounge deck. Bring them down in the pad shop.', 'HANGAR', 4); Snd.knock(); return; } ed.hold = { kind, id, r: p ? p.r : 0, idx: -1, from: p ? [p.x, p.z, p.r] : null, zw: p ? zoneWallsTake(id) : null }; }
     else { const n = invN(id), pl = layOf().f.filter((q) => q[0] === id).length;
       if (pl >= n) { say('All of them are already out in the hangar.', 'HANGAR', 2.5); Snd.knock(); return; } ed.hold = { kind, id, r: 0, idx: -1 }; }
     Snd.click(); homeLayBuild(); edGhost(); edMarks(); }
@@ -4359,7 +4383,7 @@
   function edSnap() {
     if (ed.hold.kind === 'furn' && furnLocal(ed.hold.id).wall) { const w = wallSnap(ed.hold.id, ed.cur[0], ed.cur[1]); ed.wall = !!w; if (w) { ed.hold.r = w[2]; return [w[0], w[1]]; } return [ed.cur[0], ed.cur[1]]; }
     ed.wall = true;
-    if (ed.hold.kind === 'zone' && ed.hold.id === 'living') return livSnap(ed.cur[0], ed.cur[1], ed.hold.r);
+    if (ed.hold.kind === 'zone') return zSnap(ed.hold.id, ed.cur[0], ed.cur[1], ed.hold.r);
     const S = home.g.userData.hangar.S, h = ed.hold, st = h.kind === 'zone' ? 0.5 : 0.25; let x = Math.round(ed.cur[0] / st) * st, z = Math.round(ed.cur[1] / st) * st;
     const R = rRot(h.kind === 'zone' ? zLocal(h.id) : furnLocal(h.id).r, x, z, h.r), m = h.kind === 'zone' ? 0 : 0.35, sn = h.kind === 'zone' ? 1.4 : 0.6;
     if (Math.abs(R[0] - (-S.w / 2 + m)) < sn) x += -S.w / 2 + m - R[0]; else if (Math.abs(R[1] - (S.w / 2 - m)) < sn) x += S.w / 2 - m - R[1];
@@ -4367,12 +4391,12 @@
     return [x, z]; }
   function edPlace() { const h = ed.hold, [x, z] = edSnap(), why = !ed.wall ? 'nowall' : placeTest(placeCtx(h.kind, h.id, h.idx), h.kind, h.id, x, z, h.r);
     if (why) { Snd.knock(); ed.msg = 'Not there: ' + ED_WHY[why] + '.'; ed.msgT = 3; return; }
-    const L = layOf(); if (h.kind === 'zone') L.z[h.id] = [x, z, h.r]; else if (h.idx >= 0) L.f[h.idx] = [h.id, x, z, h.r]; else L.f.push([h.id, x, z, h.r]);
+    const L = layOf(); if (h.kind === 'zone') { L.z[h.id] = [x, z, h.r]; if (h.zw) zoneWallsPut(x, z, h.r, h.zw); else { const n = wallStarter(h.id, { x, z, r: h.r }, true); if (n) home.evict = (home.evict || 0) + n; } } else if (h.idx >= 0) L.f[h.idx] = [h.id, x, z, h.r]; else L.f.push([h.id, x, z, h.r]);
     ed.hold = null; edGhost(); homeLayBuild(); persist(); Snd.knock(); homeDisplay(); edMarks(); ed.msg = ''; }
-  function edCancel() { if (!ed.hold) return; ed.hold = null; edGhost(); homeLayBuild(); homeDisplay(); edMarks(); }
+  function edCancel() { if (!ed.hold) return; const h = ed.hold; ed.hold = null; if (h.kind === 'zone' && h.zw && h.from) zoneWallsPut(h.from[0], h.from[1], h.from[2], h.zw); edGhost(); homeLayBuild(); homeDisplay(); edMarks(); }
   function edStore() { const h = ed.hold, L = layOf();
     if (!h && ed.tool) { edRight(); return; }
-    if (!h) { edCur(); const q = edPickAt(ed.cur[0], ed.cur[1]); if (q && q.kind === 'wall') { L.w = L.w.filter((w) => wKey(w[0], w[1], w[2]) !== q.e.k); homeWallBuild(); persist(); home.dispSig = ''; homeDisplay(); edMarks(); ed.hov = ''; ed.hq = null; edHL(null); Snd.click(); ed.msg = WALL_T[q.id] + ' taken down.'; ed.msgT = 3; return; } if (q && q.kind === 'zone' && edCanStore('zone', q.id)) { layOf().z[q.id] = null; homeLayBuild(); persist(); Snd.click(); homeDisplay(); edMarks(); ed.hq = null; ed.hov = ''; edHL(null); ed.msg = Hangars.ZONES[q.id].name + ' is in the store.'; ed.msgT = 3; return; }
+    if (!h) { edCur(); const q = edPickAt(ed.cur[0], ed.cur[1]); if (q && q.kind === 'wall') { L.w = L.w.filter((w) => wKey(w[0], w[1], w[2]) !== q.e.k); homeWallBuild(); persist(); home.dispSig = ''; homeDisplay(); edMarks(); ed.hov = ''; ed.hq = null; edHL(null); Snd.click(); ed.msg = WALL_T[q.id] + ' taken down.'; ed.msgT = 3; return; } if (q && q.kind === 'zone' && edCanStore('zone', q.id)) { zoneWallsTake(q.id); layOf().z[q.id] = null; homeLayBuild(); persist(); Snd.click(); homeDisplay(); edMarks(); ed.hq = null; ed.hov = ''; edHL(null); ed.msg = Hangars.ZONES[q.id].name + ' is in the store.'; ed.msgT = 3; return; }
       if (q && q.kind === 'furn') { L.f.splice(q.idx, 1); homeLayBuild(); persist(); Snd.click(); homeDisplay(); edMarks(); ed.msg = edName('furn', q.id) + ' carried back to the store.'; ed.msgT = 3; } return; }
     if (h.kind === 'zone') L.z[h.id] = null;
     else if (h.idx >= 0) L.f.splice(h.idx, 1);
@@ -4429,7 +4453,7 @@
     if (ed.conf !== key || performance.now() > ed.confT) { ed.conf = key; ed.confT = performance.now() + 4000; ed.msg = 'Sell the ' + edName(t.kind, t.id).toLowerCase() + ' for ● ' + val + '? Click Sell again (or Del) to confirm.'; ed.msgT = 4; Snd.click(); return; }
     ed.conf = ''; const H = homeSave(), L = layOf();
     if (t.kind === 'furn') { H.inv[t.id] = Math.max(0, (H.inv[t.id] || 0) - 1); if (t.idx >= 0) L.f.splice(t.idx, 1); }
-    else { H.zown[t.id] = 0; delete L.z[t.id]; }
+    else { if (!t.held) zoneWallsTake(t.id); H.zown[t.id] = 0; delete L.z[t.id]; }
     save.coins += val; updateCoins(); Snd.coin(); ed.hold = null; ed.hq = null; ed.hov = ''; edHL(null); edGhost(); homeLayBuild(); persist(); homeDisplay(); edMarks();
     ed.msg = edName(t.kind, t.id) + ' sold for ● ' + val + '. It is gone.'; ed.msgT = 4; }
   function edBtn(b) {
@@ -5402,6 +5426,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

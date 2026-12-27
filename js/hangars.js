@@ -546,11 +546,11 @@ const Hangars = (function () {
   /* ---------- Bereiche der eigenen Halle: abgetrennte Module, frei platzierbar (Mitte = Ursprung, Rückwand bei +z, offen nach −z) ---------- */
   const ZONES = {
     living: { w: 12, d: 8, name: 'Living quarters', desc: 'Warm floorboards: the floor of your home, three wall pieces long and two deep. Build walls around it with the hangar editor (wall, wall with a door, wall with a window); once it is closed on all four sides it gets a roof and a lamp. Kitchen, beds, seats and the rest are furniture you place inside, or anywhere, as many as you like.' },
-    work: { w: 13.4, d: 2.8, name: 'Workshop', desc: 'Workbench, tool chest, compressor, tyres and drums.' },
-    tuning: { w: 5.2, d: 2.8, name: 'Tuning shop', desc: 'Paint, loadout and engine work for the aircraft in the hangar.', price: 400 },
-    office: { w: 8, d: 6, name: 'Office', desc: 'A real desk with a computer: contracts, repairs and the shop, like the living-room desk.', price: 260 },
-    gym: { w: 7.5, d: 6, name: 'Gym', desc: 'Bench, weights and a heavy bag. Long winters need it.', price: 180 },
-    bar: { w: 10, d: 7, name: 'Bar and pool room', desc: 'A bar with stools, a pool table and a dart board.', price: 320 }
+    work: { w: 12, d: 4, name: 'Workshop', desc: 'Workbench, tool chest, compressor, tyres and drums.' },
+    tuning: { w: 8, d: 4, name: 'Tuning shop', desc: 'Paint, loadout and engine work for the aircraft in the hangar.', price: 400 },
+    office: { w: 8, d: 8, name: 'Office', desc: 'A real desk with a computer: contracts, repairs and the shop, like the living-room desk. A floor on the 4 m wall grid; it comes with walls and a door, which you can swap or take down to join it to other rooms.', price: 260 },
+    gym: { w: 8, d: 8, name: 'Gym', desc: 'Bench, weights and a heavy bag. Long winters need it. A floor on the 4 m wall grid; it comes with walls and a door, which you can swap or take down to join it to other rooms.', price: 180 },
+    bar: { w: 12, d: 8, name: 'Bar and pool room', desc: 'A bar with stools, a pool table and a dart board. A floor on the 4 m wall grid; it comes with walls and a door, which you can swap or take down to join it to other rooms.', price: 320 }
   };
   const PW_ = { em: 0.16, tex: 'fab', id: 'paint' };
   // Trennwände: hinten und an beiden Seiten, oben mit Leiste; vorn offen
@@ -563,10 +563,9 @@ const Hangars = (function () {
     for (let x = -w / 2 + 1.2; x < w / 2 - 0.6; x += 2.4) b.box(0.06, h, 0.04, col || 0x3a2a1e, x, h / 2, d / 2 - t - 0.02, 0, 0, 0, { em: 0.12 });
   }
   function zoneLamp(b, x, z, c) { b.cyl(0.01, 0.01, 0.8, 4, 0x2a2a2a, x, 3.1, z); b.cyl(0.08, 0.3, 0.18, 10, 0x2a3a2a, x, 2.65, z, 0, 0, 0, { em: 0.2 }); b.sph(0.08, c || 0xffe0a8, x, 2.56, z, 1, 1, 1, { b: true }); b.glow(c || 0xffd08a, 5, x, 2.4, z); }
-  function zoneSign(b, text, w, d, sty) { sign(b, text, 0, 2.35, d / 2 - 0.14, PI, Math.min(w * 0.5, 4.2), sty || 'dark'); }
+  function zoneSign(b, text, w, d, sty) { sign(b, text, 0, 2.35, d / 2 - 0.24, PI, Math.min(w * 0.5, 4.2), sty || 'dark'); }
   function zoneItem(id, S, opt) {
-    const b = Builder(), Z = ZONES[id], w = Z.w, d = Z.d, rnd = rngOf(id.length * 77 + 3), walls = id !== 'living' && (!opt || opt.walls !== false);
-    if (walls) zoneWalls(b, w, d);
+    const b = Builder(), Z = ZONES[id], w = Z.w, d = Z.d, rnd = rngOf(id.length * 77 + 3), walls = false; void opt; void walls;
     if (id === 'living') { const L0 = -w / 2, BK = d / 2 - 0.6;
     // Holzdielen über dem Beton im Wohnbereich (hinten), Werkstatt vorn rechts
     b.box(w - 0.3, 0.012, d - 0.3, 0x8a6a48, 0, 0.124, 0, 0, 0, 0, { em: 0.16, tex: 'fab' });
@@ -576,8 +575,8 @@ const Hangars = (function () {
     else if (id === 'work') {
       b.box(w - 0.3, 0.012, 0.18, 0xd9b02a, 0, 0.128, -d / 2 + 0.12, 0, 0, 0, { em: 0.35 }); for (let x = -w / 2 + 0.5; x < w / 2 - 0.3; x += 0.7) b.box(0.3, 0.014, 0.17, 0x1a1a1a, x, 0.13, -d / 2 + 0.12, 0, 0.6, 0);
       P.bench(b, -4.4, d / 2 - 0.75, PI, 3.6, rnd); P.toolchest(b, -1.9, d / 2 - 0.85, PI);
-      b.at(2.2, 0, d / 2 - 0.9, PI / 2, () => P.compressor(b, 0, 0)); P.extinguisher(b, 0.6, 1.1, d / 2 - 0.3); P.tires(b, 5.9, d / 2 - 0.9, 3);
-      for (let k = 0; k < 3; k++) P.drum(b, 3.9 + k * 0.62, d / 2 - 0.7 - (k % 2) * 0.55, [0x2a4a7a, 0xa83a26, 0x3a5a3a][k]);
+      b.at(2.2, 0, d / 2 - 0.9, PI / 2, () => P.compressor(b, 0, 0)); P.extinguisher(b, 0.6, 1.1, d / 2 - 0.3); P.tires(b, 5.2, d / 2 - 0.9, 3);
+      for (let k = 0; k < 3; k++) P.drum(b, 3.3 + k * 0.6, d / 2 - 0.7 - (k % 2) * 0.55, [0x2a4a7a, 0xa83a26, 0x3a5a3a][k]);
       for (let k = 0; k < 4; k++) b.box(0.9, 0.04, 0.3, 0x5a4632, -4.4 + (k % 2) * 1.0, 1.9 + Math.floor(k / 2) * 0.45, d / 2 - 0.3, 0, 0, 0, { em: 0.15 });
       zoneLamp(b, -4.4, 0.2); zoneLamp(b, 3.2, 0.2); zoneSign(b, 'WORKSHOP', w, d);
     }
@@ -586,7 +585,7 @@ const Hangars = (function () {
       for (let k = 0; k < 14; k++) b.box(0.05, 0.08 + (k % 3) * 0.1, 0.05, [0xa02a20, 0x2a2a2a, 0xd9b02a, 0x8a8e90][k % 4], 0.6 - 1.2 + Math.floor(k / 4) * 0.7, 1.0 + (k % 4) * 0.35, d / 2 - 0.36);
       for (let k = 0; k < 3; k++) { b.cyl(0.05, 0.05, 0.25, 6, 0x8a8e90, 1.5 - k * 0.25, 1.3, d / 2 - 0.5, PI / 2, 0, 0); b.cyl(0.07, 0.07, 0.12, 8, [0xa02a20, 0x2a5a8a, 0xf0ead8][k], 1.5 - k * 0.25, 1.45, d / 2 - 0.5); }
       b.box(0.6, 0.9, 0.7, 0x3a3e42, -1.9, 0.45, d / 2 - 1.0, 0, 0, 0, { em: 0.12, tex: 'metal' }); b.box(0.5, 0.36, 0.04, 0x2a5a3a, -1.9, 1.15, d / 2 - 1.32, -0.3, 0, 0, { b: true }); b.solid(-2.25, -1.55, d / 2 - 1.4, d / 2 - 0.6);
-      b.box(2.6, 0.6, 0.03, 0xa02a20, 0, 2.75, d / 2 - 0.16, 0, 0, 0, { em: 0.3 }); sign(b, 'TUNING · PAINT · LOADOUT', 0, 2.75, d / 2 - 0.19, PI, 2.4, 'red');
+      b.box(2.6, 0.6, 0.03, 0xa02a20, 0, 2.75, d / 2 - 0.26, 0, 0, 0, { em: 0.3 }); sign(b, 'TUNING · PAINT · LOADOUT', 0, 2.75, d / 2 - 0.29, PI, 2.4, 'red');
       for (const dx of [-0.9, 0.9]) b.box(0.12, 0.012, 0.9, 0xd9b02a, dx, 0.13, -d / 2 + 0.3, 0, 0, 0, { em: 0.4 });
       zoneLamp(b, 0.6, 0, 0xffe8d0);
       b.spot({ id: 'tuning', x: -1.0, z: -0.4, label: 'open the tuning shop (paint, loadout, engine)' });
@@ -602,7 +601,7 @@ const Hangars = (function () {
       for (let k = 0; k < 3; k++) { const x = -w / 2 + 0.6 + k * 0.62; b.box(0.55, 1.3, 0.6, 0x6a7078, x, 0.65, d / 2 - 0.45, 0, 0, 0, { em: 0.12, tex: 'metal' }); for (let j = 0; j < 3; j++) b.box(0.3, 0.04, 0.02, 0xd8d0c0, x, 0.3 + j * 0.4, d / 2 - 0.76); }
       b.solid(-w / 2 + 0.25, -w / 2 + 2.1, d / 2 - 0.8, d / 2);
       b.box(0.8, 0.9, 0.7, 0x2a2e30, w / 2 - 0.65, 0.45, d / 2 - 0.5, 0, 0, 0, { em: 0.1, tex: 'metal' }); b.cyl(0.12, 0.12, 0.04, 12, 0xb08d4a, w / 2 - 0.65, 0.55, d / 2 - 0.86, PI / 2, 0, 0, { em: 0.4 }); b.solid(w / 2 - 1.1, w / 2 - 0.2, d / 2 - 0.9, d / 2);
-      { const me = poster(b, 'map', 1.8, 1.7, d / 2 - 0.14, PI, 1.8); } b.box(1.5, 1.2, 0.03, 0x3a2a1a, 1.8, 1.7, d / 2 - 0.12);
+      { const me = poster(b, 'map', 1.8, 1.7, d / 2 - 0.24, PI, 1.8); } b.box(1.5, 1.2, 0.03, 0x3a2a1a, 1.8, 1.7, d / 2 - 0.22);
       b.cyl(0.25, 0.2, 0.4, 10, 0x8a4a2a, w / 2 - 0.6, 0.2, -d / 2 + 0.7, 0, 0, 0, { em: 0.15 }); b.sph(0.5, 0x2a5a30, w / 2 - 0.6, 0.85, -d / 2 + 0.7, 1, 1.3, 1, { em: 0.12 }); b.solid(w / 2 - 0.95, w / 2 - 0.25, -d / 2 + 0.35, -d / 2 + 1.05);
       b.cyl(0.03, 0.03, 1.7, 6, 0x3a2a1a, -w / 2 + 0.6, 0.85, -d / 2 + 0.7); b.sph(0.2, 0x5a3a2a, -w / 2 + 0.6, 1.7, -d / 2 + 0.7, 1, 0.5, 1, { em: 0.15 }); b.box(0.4, 0.7, 0.2, 0x6a2a20, -w / 2 + 0.75, 1.3, -d / 2 + 0.7, 0, 0, 0, { em: 0.2, tex: 'fab' });
       zoneLamp(b, 0, 0.4); zoneSign(b, 'OFFICE', w, d);
@@ -616,7 +615,7 @@ const Hangars = (function () {
       b.solid(-2.3, -0.9, -0.5, 1.0);
       // Hantelregal an der Rückwand, Spiegel
       b.box(2.0, 0.6, 0.45, 0x2a2a2a, 1.4, 0.3, d / 2 - 0.4, 0, 0, 0, { tex: 'metal', em: 0.1 }); for (let k = 0; k < 8; k++) b.cyl(0.07 + k * 0.006, 0.07 + k * 0.006, 0.25, 8, 0x3a3a3a, 0.55 + k * 0.24, 0.68, d / 2 - 0.4, 0, 0, PI / 2); b.solid(0.4, 2.4, d / 2 - 0.65, d / 2);
-      b.box(2.4, 1.6, 0.03, 0xc8d8e0, -1.4, 1.6, d / 2 - 0.15, 0, 0, 0, { em: 0.4 });
+      b.box(2.4, 1.6, 0.03, 0xc8d8e0, -1.4, 1.6, d / 2 - 0.25, 0, 0, 0, { em: 0.4 });
       // Sandsack am Galgen
       b.box(0.1, 2.6, 0.1, 0x2a2a2a, w / 2 - 0.5, 1.3, -0.8); b.box(1.2, 0.1, 0.1, 0x2a2a2a, w / 2 - 1.05, 2.6, -0.8); b.cyl(0.01, 0.01, 0.5, 4, 0x8a8a8a, w / 2 - 1.5, 2.3, -0.8);
       b.cyl(0.24, 0.24, 1.1, 12, 0x6a2a1a, w / 2 - 1.5, 1.5, -0.8, 0, 0, 0, { em: 0.2, tex: 'fab' }); b.solid(w / 2 - 1.8, w / 2 - 0.4, -1.1, -0.5);
@@ -639,9 +638,9 @@ const Hangars = (function () {
         b.cyl(0.01, 0.01, 1.0, 4, 0x2a2a2a, px, 3.0, pz); b.box(1.6, 0.12, 0.4, 0x1e3a2a, px, 2.5, pz, 0, 0, 0, { em: 0.2 }); b.box(1.5, 0.02, 0.3, 0xfff0c0, px, 2.43, pz, 0, 0, 0, { b: true }); b.glow(0xffe8b0, 5, px, 2.2, pz);
         b.spot({ id: 'pool', x: px, z: pz - 1.3, label: 'play a frame of pool' }); }
       // Dartscheibe an der linken Wand, Leuchtschild
-      b.cyl(0.25, 0.25, 0.04, 16, 0x1a1a1a, -w / 2 + 0.16, 1.7, 1.6, 0, 0, PI / 2); for (const [r, c] of [[0.2, 0xd8c8a0], [0.12, 0xa02a20], [0.04, 0x2a6a3a]]) b.cyl(r, r, 0.045, 16, c, -w / 2 + 0.17, 1.7, 1.6, 0, 0, PI / 2, { em: 0.3 });
+      b.cyl(0.25, 0.25, 0.04, 16, 0x1a1a1a, -w / 2 + 0.26, 1.7, 1.6, 0, 0, PI / 2); for (const [r, c] of [[0.2, 0xd8c8a0], [0.12, 0xa02a20], [0.04, 0x2a6a3a]]) b.cyl(r, r, 0.045, 16, c, -w / 2 + 0.27, 1.7, 1.6, 0, 0, PI / 2, { em: 0.3 });
       b.spot({ id: 'darts', x: -w / 2 + 2.6, z: 1.6, label: 'throw a few darts' });
-      b.box(1.6, 0.4, 0.04, 0x1a1a1a, 1.8, 2.45, d / 2 - 0.16); b.box(1.4, 0.24, 0.02, 0xff5a8a, 1.8, 2.45, d / 2 - 0.19, 0, 0, 0, { b: true }); b.glow(0xff5a8a, 3.4, 1.8, 2.45, d / 2 - 0.5);
+      b.box(1.6, 0.4, 0.04, 0x1a1a1a, 1.8, 2.45, d / 2 - 0.26); b.box(1.4, 0.24, 0.02, 0xff5a8a, 1.8, 2.45, d / 2 - 0.29, 0, 0, 0, { b: true }); b.glow(0xff5a8a, 3.4, 1.8, 2.45, d / 2 - 0.5);
       zoneLamp(b, 1.8, bz - 0.4); zoneLamp(b, 3.8, -1.6);
       b.spot({ id: 'bar', x: 1.8, z: bz - 1.3, label: 'pour yourself something warm' });
     }
