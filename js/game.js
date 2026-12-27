@@ -2897,6 +2897,7 @@
   function enterWalk() {
     const inn = ensureInner(); if (!inn || !inn.data) return;
     const s = inn.data.start;
+    if (P.onGround && P.speed < 0.6) P.throttle = 0;   // am Boden: Motor aus, bevor man aufsteht
     cockpit = false; laser.act = false;
     Object.assign(walk, { on: true, x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: -0.05, sit: null, back: null, ladder: null, cd: 0, bob: 0, gy: 0, gp: 0 });
     walk.zone = zoneAt(s.x, s.z, s.y);
@@ -3435,7 +3436,9 @@
   }
   // in der Halle abgestellt oder ausgestiegen: Motor aus, Ruhe
   function engineQuiet() {
-    if (foot.on) return true; if (!P.onGround || P.throttle > 0.02 || P.speed > 0.6) return false;
+    if (foot.on) return true; if (!P.onGround) return false;
+    if (walk.on && P.speed < 0.6) return true;   // gelandet und im Rumpf unterwegs: Motor aus, egal wo
+    if (P.throttle > 0.02 || P.speed > 0.6) return false;
     const A = airCtxHere(); return !!(A && inHangar(A, P.pos.x, P.pos.z, 2));
   }
   // in der Halle drehen: Nase zum Tor, mittig, hinten Platz
