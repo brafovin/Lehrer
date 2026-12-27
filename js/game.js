@@ -189,7 +189,7 @@
   let stormK = 0, borderK = 0, stormT = 0, lightT = 3, stormWarned = false;
   let mode = 'title'; // title | docked | flying | dead
   let paused = false, T = 0, started = false;
-  let model = null, mission = null, lastDock = null, dockLock = false, cockpit = false, invertY = false, showMap = false;
+  let model = null, mission = null, lastDock = null, dockLock = false, cockpit = false, invertY = false, invertM = false, showMap = false;
   const camQuat = new THREE.Quaternion();
   const keys = {}, KEYS = keys;
 
@@ -656,16 +656,16 @@
     if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
     if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
     if (foot.on && (plan.open || ui.open)) return;
-    if (foot.on) { foot.yaw -= (e.movementX || 0) * 0.0026; foot.pitch = Math.max(-1.35, Math.min(1.35, foot.pitch - (e.movementY || 0) * 0.0026 * (invertY ? -1 : 1))); return; }
+    if (foot.on) { foot.yaw -= (e.movementX || 0) * 0.0026; foot.pitch = Math.max(-1.35, Math.min(1.35, foot.pitch - (e.movementY || 0) * 0.0026 * (invertM ? -1 : 1))); return; }
     if (walk.on) {
-      const mx = (e.movementX || 0) * 0.0026, my = (e.movementY || 0) * 0.0026 * (invertY ? -1 : 1), s = walk.sit;
+      const mx = (e.movementX || 0) * 0.0026, my = (e.movementY || 0) * 0.0026 * (invertM ? -1 : 1), s = walk.sit;
       if (s && s.type === 'gun') { walk.gy = Math.max(-s.yawR, Math.min(s.yawR, walk.gy - mx)); walk.gp = Math.max(s.p0, Math.min(s.p1, walk.gp - my)); }
       else { walk.yaw -= mx; if (s) walk.yaw = Math.max(-1.9, Math.min(1.9, walk.yaw)); walk.pitch = Math.max(-1.35, Math.min(1.35, walk.pitch - my)); }
       return;
     }
     if (laser.act) { laser.cy -= (e.movementX || 0) * 0.0015; laser.cp -= (e.movementY || 0) * 0.0015; if (e.movementX || e.movementY) laser.moved = true; }
-    else if (spec().heli) { P.yaw -= (e.movementX || 0) * (spec().airship ? 0.0008 : 0.0032); if (spec().airship) auto.yaw = P.yaw; look.p -= (e.movementY || 0) * 0.0032; look.y *= 0.9; }
-    else { look.y -= (e.movementX || 0) * 0.0032; look.p -= (e.movementY || 0) * 0.0032; }
+    else if (spec().heli) { P.yaw -= (e.movementX || 0) * (spec().airship ? 0.0008 : 0.0032); if (spec().airship) auto.yaw = P.yaw; look.p -= (e.movementY || 0) * 0.0032 * (invertM ? -1 : 1); look.y *= 0.9; }
+    else { look.y -= (e.movementX || 0) * 0.0032; look.p -= (e.movementY || 0) * 0.0032 * (invertM ? -1 : 1); }
     look.p = Math.max(-0.7, Math.min(1.25, look.p));
     if (look.y > Math.PI) look.y -= 2 * Math.PI; if (look.y < -Math.PI) look.y += 2 * Math.PI;
   });
@@ -702,6 +702,10 @@
     const lab = () => { b.textContent = 'INVERT PITCH: ' + (invertY ? 'ON' : 'OFF'); b.style.background = invertY ? 'rgba(106,240,192,.25)' : 'rgba(0,0,0,.3)'; };
     b.addEventListener('click', (e) => { e.stopPropagation(); invertY = !invertY; save.invY = invertY; persist(); lab(); Snd.click(); });
     $('pause').appendChild(b); setTimeout(() => { invertY = !!save.invY; lab(); }, 0); }
+  { const b = document.createElement('div'); b.id = 'invMBtn'; b.style.cssText = 'margin:22px 0 0 14px;display:inline-block;padding:10px 18px;border:1px solid rgba(255,255,255,.45);border-radius:8px;cursor:pointer;font:14px Courier New,monospace;letter-spacing:.1em;pointer-events:auto';
+    const lab = () => { b.textContent = 'INVERT MOUSE LOOK: ' + (invertM ? 'ON' : 'OFF'); b.style.background = invertM ? 'rgba(106,240,192,.25)' : 'rgba(0,0,0,.3)'; };
+    b.addEventListener('click', (e) => { e.stopPropagation(); invertM = !invertM; save.invM = invertM; persist(); lab(); Snd.click(); });
+    $('pause').appendChild(b); setTimeout(() => { invertM = !!save.invM; lab(); }, 0); }
   // Entwickler: kompletter Neustart, alles auf null (zweimal klicken)
   { const b = document.createElement('div'); b.id = 'wipeBtn'; let arm = 0, tm = null; b.style.cssText = 'margin:22px 0 0 14px;display:inline-block;padding:10px 18px;border:1px solid rgba(255,110,90,.55);border-radius:8px;cursor:pointer;font:14px Courier New,monospace;letter-spacing:.1em;pointer-events:auto;background:rgba(60,0,0,.3);color:#ffb0a0';
     const lab = () => { b.textContent = arm ? 'CLICK AGAIN: WIPE EVERYTHING' : 'DEV: RESET PROGRESS'; b.style.background = arm ? 'rgba(200,40,30,.55)' : 'rgba(60,0,0,.3)'; };
@@ -5542,7 +5546,7 @@
       laser.on = false; laser.act = false;
       model.group.visible = mode !== 'dead';
       camQuat.slerp(P.quat, 1 - Math.exp(-7 * dt));
-      const lq = camQuat.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.p, look.y, 0, 'YXZ')));
+      const lq = camQuat.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-look.p, look.y, 0, 'YXZ')));   // Maus hoch: Kamera fährt hoch
       const off = new THREE.Vector3(0, sp.camUp, sp.camDist).applyQuaternion(lq);
       camera.position.copy(P.pos).add(off);
       camera.quaternion.copy(lq); camera.rotateX(-0.09);
