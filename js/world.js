@@ -544,6 +544,7 @@ const World = (function () {
 
   /* ---------- Farben ---------- */
   let faceRock = 0;
+  const GROUND_U = { value: 0 };   // Schneeboden: +1 ganz weiß (am Boden, auch nachts), −1 ganz schwarz (in der Höhe)
   const SNOW_U = { value: 0 };   // 1 = dunkler Fels, den das Tageslicht in Richtung Schnee aufhellt
   function faceColor(avgH, ny, x, z, rnd, out) {
     let r, g, b; faceRock = 0;
@@ -599,10 +600,11 @@ const World = (function () {
     terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     // Tagsüber liegt Schnee auf dem Fels: markierte Felsflächen werden zur Schneefarbe gezogen (nachts bleibt der Fels dunkel)
     terrainMat.onBeforeCompile = (sh) => {
-      sh.uniforms.uSnow = SNOW_U;
+      sh.uniforms.uSnow = SNOW_U; sh.uniforms.uGround = GROUND_U;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rock;\nvarying float vRock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = rock;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow;\nvarying float vRock;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat sw = uSnow * vRock * 0.8;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.86, 0.9), sw);')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow;\nuniform float uGround;\nvarying float vRock;\nfloat gSnowM;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat sw = uSnow * vRock * 0.8;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.86, 0.9), sw);\ngSnowM = max(smoothstep(0.5, 0.8, dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))), vRock * 0.85);')
+        .replace('#include <fog_fragment>', 'if (uGround > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.9, 0.92, 0.95), uGround * gSnowM);\nelse gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.0), -uGround * gSnowM);\n#include <fog_fragment>')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uSnow * 0.32;');   // Streulicht im Whiteout: Schatten auf Schnee bleiben hell
     };
     cabinGeo = mergeColored([
@@ -2060,5 +2062,6 @@ const World = (function () {
 
   plan();
   const setSnow = (k) => { SNOW_U.value = k; };
-  return { setSnow, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
+  const setGround = (k) => { GROUND_U.value = k; };
+  return { setSnow, setGround, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
 })();

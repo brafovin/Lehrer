@@ -6154,16 +6154,10 @@
       World.setSnow(dk); hangarGlow(dk); hemi.color.copy(NIGHT.hemiS).lerp(DAY.hemiS, dk); hemi.groundColor.copy(NIGHT.hemiG).lerp(DAY.hemiG, dk); hemi.intensity = 1.0 + dk * 0.3; if (ed.on) { hemi.intensity += 0.9; hemi.groundColor.lerp(hemi.color, 0.6); }
       sun.color.copy(NIGHT.sun).lerp(DAY.sun, dk); sun.intensity = 0.5 + dk * 0.06; if (WT.dark > 0) { hemi.intensity *= 1 - WT.dark * 0.62; sun.intensity *= 1 - WT.dark * 0.75; }
       skyMat.uniforms.glow.value.copy(NIGHT.glow).lerp(DAY.glow, dk);
-      flakes.material.color.setHex(0xeef1ff).lerp(_c2.setHex(0xfff4e6), dk);
-      // Schnee ist nur nahe an einer Piste weiß; weiter weg oder hoch oben fällt er schwarz, wie Asche
-      { const cp = camera.position; snowNearT -= dt; if (snowNearT <= 0) { snowNearT = 0.5; const ap = World.nearestAirport(cp.x, cp.z, 3000); snowNearD = ap ? Math.hypot(ap.x - cp.x, ap.z - cp.z) : 9999; }
-        const agl = cp.y - World.surfaceAt(cp.x, cp.z), wk = (1 - Math.min(1, Math.max(0, (snowNearD - 700) / 1600))) * (1 - Math.min(1, Math.max(0, (agl - 60) / 260)));
-        if (isFinite(wk)) snowWk += (wk - snowWk) * Math.min(1, dt * 0.8); if (!isFinite(snowWk)) snowWk = 1;
-        // nachts an der Piste: Schnee und Umgebung bleiben weiß (wie im Lampenlicht), weiter weg wird es schwarz
-        const nn = snowWk * (1 - dk) * (1 - WT.dark);
-        flakes.material.color.lerp(_c2.setHex(0xffffff), 1 - dk).multiplyScalar(snowWk);
-        if (nn > 0.01) World.setSnow(Math.max(dk, nn * 0.92));
-        if (nn > 0.01 && !ed.on) { scene.fog.color.lerp(_c2.setHex(0x9ea6b0), nn * 0.6); hemi.intensity += nn * 0.9; hemi.color.lerp(_c2.setHex(0xe8eef6), nn * 0.7); hemi.groundColor.lerp(_c2.setHex(0xd8dee6), nn * 0.7); } }
+      flakes.material.color.setHex(0xffffff);   // fallender Schnee: immer weiß
+      // Schneeboden: am Boden immer weiß (auch nachts), ab etwa 300 m über Grund schwarz
+      { const cp = camera.position, agl = cp.y - World.surfaceAt(cp.x, cp.z), gk = isFinite(agl) ? 1 - 2 * Math.min(1, Math.max(0, (agl - 80) / 240)) : 1;
+        snowWk += (gk - snowWk) * Math.min(1, dt * 1.5); World.setGround(ed.on ? 0 : snowWk); }
       scene.background.copy(scene.fog.color);
       const fogK = Math.max(bm.fog, bm.storm * 0.95);
       sky.position.copy(camera.position); skyMat.uniforms.hor.value.copy(scene.fog.color);
