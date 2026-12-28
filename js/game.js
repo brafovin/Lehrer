@@ -667,7 +667,7 @@
     if (laser.act) { laser.cy -= (e.movementX || 0) * 0.0015; laser.cp -= (e.movementY || 0) * 0.0015; if (e.movementX || e.movementY) laser.moved = true; }
     else if (spec().heli) { P.yaw -= (e.movementX || 0) * (spec().airship ? 0.0008 : 0.0032); if (spec().airship) auto.yaw = P.yaw; look.p -= (e.movementY || 0) * 0.0032 * (invertM ? -1 : 1); look.y *= 0.9; }
     else { look.y -= (e.movementX || 0) * 0.0032; look.p -= (e.movementY || 0) * 0.0032 * (invertM ? -1 : 1); }
-    look.p = Math.max(-0.7, Math.min(1.25, look.p));
+    look.p = Math.max(-1.25, Math.min(0.7, look.p));
     if (look.y > Math.PI) look.y -= 2 * Math.PI; if (look.y < -Math.PI) look.y += 2 * Math.PI;
   });
   addEventListener('wheel', (e) => {
@@ -4383,7 +4383,7 @@
       if (fit) { noseOut(A, m); P.throttle = 0; foot.ox = P.pos.x; foot.oz = P.pos.z; home.dispSig = '';
         if (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < Math.max(D.span, D.len) * 0.5) { const sp = m.spots.find((q) => q.id === 'fleet'); if (sp) { const [x, z] = apW(ap, sp.x, sp.z); foot.x = x; foot.z = z; } }
         home.dispSig = ''; homeDisplay(); const lost = home.park && home.park.left.length ? ' There was no bay left for the ' + home.park.left.map((q) => PLANES[q].name).join(', ') + '; she goes to the collection.' : '';
-        if (board === 'seat') { if (walk.on) exitWalk(true); if (foot.on) footOff(); fp = false; cockpit = false; look.y = 0; look.p = 0.15; dockLock = true; lookBlock = performance.now() + 300; lockPtr(); say('You are in the seat of the ' + spec().name + ', in bay 1, nose to the door. Throttle up and roll out.' + gone + lost, 'HANGAR', 5); }
+        if (board === 'seat') { if (walk.on) exitWalk(true); if (foot.on) footOff(); fp = false; cockpit = false; look.y = 0; look.p = 0; dockLock = true; lookBlock = performance.now() + 300; lockPtr(); say('You are in the seat of the ' + spec().name + ', in bay 1, nose to the door. Throttle up and roll out.' + gone + lost, 'HANGAR', 5); }
         else if (board && hasInner(k) && ensureInner()) { if (foot.on) footOff(); enterWalk(); say('You climb aboard the ' + spec().name + ' in bay 1. Take the controls when you are ready.' + gone + lost, 'HANGAR', 5); }
         else say('The ' + spec().name + ' is towed to bay 1 and turned nose to the door. She is ready.' + gone + lost, 'HANGAR', 5); }
       else { toRunway(board !== 'seat'); say('The ' + spec().name + ' is too big for the main hangar. The ground crew has her waiting on the runway, and you are already aboard.', 'HOME', 6); }
@@ -5694,13 +5694,13 @@
       model.group.visible = mode !== 'dead' && false;
       const off = new THREE.Vector3(sp.eye[0], sp.eye[1], sp.eye[2]).applyQuaternion(P.quat);
       camera.position.copy(P.pos).add(off);
-      camera.quaternion.copy(P.quat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-look.p * 0.8, -look.y * 0.8, 0, 'YXZ')));
+      camera.quaternion.copy(P.quat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.p * 0.8, -look.y * 0.8, 0, 'YXZ')));
     } else {
       if (model.inner) innerShow('');
       laser.on = false; laser.act = false;
       model.group.visible = mode !== 'dead';
       camQuat.slerp(P.quat, 1 - Math.exp(-7 * dt));
-      const lq = camQuat.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-look.p, look.y, 0, 'YXZ')));   // Maus hoch: Kamera fährt hoch
+      const lq = camQuat.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.p, look.y, 0, 'YXZ')));   // Maus hoch: Blick hoch (wie zu Fuß)
       const off = new THREE.Vector3(0, sp.camUp, sp.camDist).applyQuaternion(lq);
       camera.position.copy(P.pos).add(off);
       camera.quaternion.copy(lq); camera.rotateX(-0.09);
