@@ -2532,39 +2532,82 @@
   const WT_LOCK = ['ACCESS DENIED.', 'YOU ARE TRESPASSING.', 'THE ROOF IS LISTENING.', 'SEVEN OF YOU CAME. ONE OF YOU IS SITTING THERE.', 'THE SNOW WAS NEVER SNOW.', 'COUNTING. COUNTING. 4. 4. 4. 4.', 'WE KEPT YOUR SEAT WARM.', 'DO NOT LOOK AT THE GROUND. IT IS LOOKING BACK.', 'THE NUMBER YOU HAVE DIALLED IS YOU.', 'LIGHT IS A KIND OF HUNGER.', 'YOUR SHADOW LEFT BEFORE YOU DID.', 'THERE IS A DOOR IN THE SKY. YOU ARE NOT THE KEY.', 'I REMEMBER YOU FROM TOMORROW.', 'NO. NO. NO. YES.', 'THE MOTHS ARE COMING HOME.', 'WHO IS FLYING. WHO IS FLYING. WHO IS FLYING.', 'IT IS ALWAYS 3:12 HERE.', 'SAY YOUR NAME BACKWARDS AND IT IS MINE.', 'THE HORN IS FOR YOU. THE HORN WAS ALWAYS FOR YOU.', 'BREATHE OUT. KEEP IT. IT IS OURS NOW.', '01001000 01001111 01001100 01000100', 'TOWER TO NOBODY. TOWER TO NOBODY.', 'THE BIRDS ALL FACE THE SAME WAY NOW.', 'EVERYTHING BELOW IS A PAINTING OF BELOW.'];
   const WT_LOST = ['...', 'WHERE.', 'THAT WAS NOT YOUR HEART.', 'THE FIRE IS LYING.', 'COLD. COLD. WARM. COLD.'];
   const wtEl = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;right:0;top:22%;text-align:center;z-index:24;pointer-events:none;font:bold 30px Courier New,monospace;letter-spacing:.32em;color:#ff3a2a;text-shadow:0 0 18px rgba(255,40,20,.85),3px 0 rgba(0,220,255,.35),-3px 0 rgba(255,0,60,.4);opacity:0;transition:opacity .25s;white-space:pre-wrap;padding:0 6vw'; document.body.appendChild(d); return d; })();
-  const wtWash = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:23;pointer-events:none;background:radial-gradient(ellipse at 50% 30%,rgba(235,245,255,.75),rgba(200,220,255,.25) 45%,rgba(0,0,0,0) 80%);opacity:0;mix-blend-mode:screen'; document.body.appendChild(d); return d; })();
+  const wtWash = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:23;pointer-events:none;background:radial-gradient(ellipse at 50% 30%,rgba(235,245,255,.75),rgba(200,220,255,.25) 45%,rgba(0,0,0,0) 80%);opacity:0'; document.body.appendChild(d); return d; })();
   let wtMsgT = 0; const _wtDk = new THREE.Color(0x090c12); const _wtBk = new THREE.Color(0x000000); WT.dark = 0; WT.black = 0; WT.rain = 0;
   setTimeout(() => { try { wtBuild(); } catch (e) { /* später */ } }, 0);   // Licht gleich anlegen: sonst ruckelt es beim ersten Auftauchen (Shader neu)
   function wtSay(t, hold) { wtEl.textContent = t; wtEl.style.opacity = 1; wtMsgT = hold || 3; Snd.data(6 + Math.floor(Math.random() * 6));
     try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(t.toLowerCase().replace(/\./g, '. ')); u.pitch = 0.05; u.rate = 0.72; u.volume = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); } } catch (e) { /* keine Stimme */ } }
   function wtBuild() {
     if (WT.g) return; const g = new THREE.Group();
-    const cone = (r, op, col) => { const geo = new THREE.CylinderGeometry(0.004, r, 1, 40, 1, true); geo.translate(0, -0.5, 0); const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; return m; };
-    const outer = cone(1, 0.07, 0xcfe0ff), inner = cone(0.45, 0.12, 0xffffff), halo = cone(2.4, 0.03, 0x9ab4ff); g.add(halo); g.add(outer); g.add(inner); WT.halo = halo;
-    const glow = Models.glowSprite(0xe8f0ff, 420); glow.material.fog = false; glow.material.depthWrite = false; g.add(glow);
-    const spot = Models.glowSprite(0xdfe8ff, 1); spot.material.fog = false; spot.material.opacity = 0.55; scene.add(spot);
+    // nur zwei Kegel, je eine Seite (kein echtes Licht: ein SpotLight baut beim Einschalten alle Shader neu = Hänger)
+    const cone = (r, op, col) => { const geo = new THREE.CylinderGeometry(0.004, r, 1, 28, 1, true); geo.translate(0, -0.5, 0); const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide, fog: false })); m.frustumCulled = false; return m; };
+    const outer = cone(1, 0.3, 0xdbe6ff), inner = cone(0.32, 0.6, 0xffffff); g.add(outer); g.add(inner); WT.halo = null;
+    const glow = Models.glowSprite(0xf4f8ff, 700); glow.material.fog = false; glow.material.depthWrite = false; g.add(glow);
+    const spot = Models.glowSprite(0xeef4ff, 1); spot.material.fog = false; spot.material.opacity = 0.9; scene.add(spot);
     g.visible = false; spot.visible = false; scene.add(g); WT.g = g; WT.outer = outer; WT.inner = inner; WT.glow = glow; WT.spot = spot;
-    WT.light = new THREE.SpotLight(0xe8f0ff, 0, 9000, 0.05, 0.5, 0.6); WT.light.visible = false; scene.add(WT.light); scene.add(WT.light.target);
   }
   function wtSpawn() {
     if (WT.on || mode !== 'flying') return; wtBuild();
     const a = Math.random() * Math.PI * 2, r = 900 + Math.random() * 600;
     Object.assign(WT, { on: true, ph: 'siren', t: 0, lock: 0, conf: 0, zero: 0, sayT: 0, fade: 0, said: {}, seen: 0 });
-    WT.src.set(P.pos.x + Math.cos(a) * r, Math.max(P.pos.y + 1900, 2600), P.pos.z + Math.sin(a) * r);
+    WT.sx = Math.cos(a) * 180; WT.sz = Math.sin(a) * 180; WT.src.set(P.pos.x + WT.sx, Math.max(P.pos.y + 1900, 2600), P.pos.z + WT.sz);
     WT.off.set((Math.random() - 0.5) * 1400, 0, (Math.random() - 0.5) * 1400); WT.aim.copy(P.pos).add(WT.off);
     Snd.siren(true); say('A siren, somewhere far below. It is broken. It keeps going anyway.', 'RADIO', 6);
   }
   function wtEnd(how) {
     if (!WT.on) return; WT.on = false; WT.ph = 'off'; WT.nextT = 600 + Math.random() * 600; Snd.siren(false, how !== 'banish');
-    if (WT.g) WT.g.visible = false; if (WT.spot) WT.spot.visible = false; if (WT.light) { WT.light.intensity = 0; WT.light.visible = false; }
+    if (WT.g) WT.g.visible = false; if (WT.spot) WT.spot.visible = false;
     wtWash.style.opacity = 0;
     WT.rain = 0; flakes.visible = true;
+    wtShots.length = 0;
     if (how === 'banish') { wtSay('...EMPTY CHAIR.\nCLOSE THE BOOK.', 4); Snd.lockTone(false); setTimeout(() => { if (mode === 'flying') say('The light went out. The siren wound down to nothing. You let out a breath you had been holding for ten seconds.', 'RADIO', 6); }, 4200); }
     else { wtEl.style.opacity = 0; wtMsgT = 0; }
+  }
+  // Verzerrung, solange er dich hat: Bild ruckt, kippt, Zeilen reißen
+  const wtTear = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:22;pointer-events:none;opacity:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 1px,transparent 1px 3px),linear-gradient(0deg,transparent 0 40%,rgba(255,30,20,.12) 40% 43%,transparent 43% 70%,rgba(40,230,255,.1) 70% 72%,transparent 72%)'; document.body.appendChild(d); return d; })();
+  let wtDist = 0;
+  function wtDistort(k, dt) {
+    if (k < 0.01) { if (wtDist) { wtDist = 0; canvas.style.transform = ''; canvas.style.filter = ''; wtTear.style.opacity = 0; } return; }
+    wtDist = k; const j = Math.random() < 0.18 ? 1 : 0.25, dx = (Math.random() - 0.5) * 18 * k * j, dy = (Math.random() - 0.5) * 8 * k * j, sk = (Math.random() - 0.5) * 4 * k * j;
+    canvas.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) skewX(' + sk.toFixed(2) + 'deg) scale(' + (1 + 0.03 * k).toFixed(3) + ')';
+    { const f = Math.random() < 0.05 * k ? 'invert(1) contrast(1.6)' : k > 0.5 ? 'contrast(1.35) saturate(0.45)' : ''; if (f !== canvas.style.filter) canvas.style.filter = f; }   // nur bei Wechsel setzen (Filter neu aufbauen kostet)
+    wtTear.style.opacity = (0.5 + Math.random() * 0.5) * k; wtTear.style.backgroundPosition = '0 ' + Math.floor(Math.random() * 400) + 'px';
+  }
+  // Railgun: das Geschoss selbst sieht man nicht, nur die Schallringe, die es hinter sich herzieht
+  const wtShots = [], wtRings = [], _wtRG = new THREE.RingGeometry(0.82, 1, 36), _wtZ = new THREE.Vector3(0, 0, 1);
+  function wtRing(pos, dir, big) {
+    let r = wtRings.find((q) => !q.on);
+    if (!r) { if (wtRings.length > 160) return; const m = new THREE.Mesh(_wtRG, new THREE.MeshBasicMaterial({ color: 0xe6f0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; scene.add(m); r = { m, on: false, t: 0, big: 1 }; wtRings.push(r); }
+    r.on = true; r.t = 0; r.big = big || 1; r.m.visible = true; r.m.position.copy(pos); r.m.quaternion.setFromUnitVectors(_wtZ, dir);
+  }
+  function wtFire() {
+    const tof = WT.src.distanceTo(P.pos) / 1050, aim = P.pos.clone().addScaledVector(P.vel, tof * (0.75 + Math.random() * 0.4));
+    aim.x += (Math.random() - 0.5) * 44; aim.y += (Math.random() - 0.5) * 26; aim.z += (Math.random() - 0.5) * 44;
+    const dir = aim.sub(WT.src).normalize();
+    wtShots.push({ pos: WT.src.clone(), dir, v: 1050, t: 0, near: 1e9, cracked: false, rt: 0 });
+    Snd.wtRail(tof); if (WT.glow) WT.glow.scale.setScalar(1400);
+    for (let k = 0; k < 4; k++) wtRing(WT.src.clone().addScaledVector(dir, 20 + k * 25), dir, 4 - k * 0.6);
+  }
+  const _wtA = new THREE.Vector3();
+  function updateWtShots(dt) {
+    for (let i = wtShots.length - 1; i >= 0; i--) {
+      const q = wtShots[i]; q.t += dt; _wtA.copy(q.pos); q.pos.addScaledVector(q.dir, q.v * dt);
+      // Ringe entlang der Bahn
+      q.rt -= dt; if (q.rt <= 0) { q.rt = 0.016; wtRing(q.pos, q.dir, 1); }
+      // Abstand der Bahn zur Maschine in diesem Bild
+      const ab = q.v * dt, rel = P.pos.clone().sub(_wtA), u = Math.max(0, Math.min(ab, rel.dot(q.dir))), d = rel.addScaledVector(q.dir, -u).length();
+      if (mode === 'flying' && d < 15) { Snd.wtImpact(true); hurt = 1; gunKick = 1; explode(P.pos.clone().addScaledVector(q.dir, -6), 10, false, 0, true); damagePlayer(P.maxHp * 0.1, 'watchtower'); wtShots.splice(i, 1); continue; }
+      if (!q.cracked && d < 140 && rel.dot(q.dir) < 0) { q.cracked = true; Snd.wtImpact(false); }
+      if (q.pos.y < World.surfaceAt(q.pos.x, q.pos.z) || q.t > 6) { if (q.t <= 6) { explode(q.pos.clone(), 14, false, 0, true); Snd.explosion(false, camera.position.distanceTo(q.pos)); } wtShots.splice(i, 1); }
+    }
+    for (const r of wtRings) { if (!r.on) continue; r.t += dt; const k = r.t / 0.6; if (k >= 1) { r.on = false; r.m.visible = false; continue; }
+      r.m.scale.setScalar((4 + k * 22) * r.big); r.m.material.opacity = 0.7 * (1 - k) * (1 - k); }
+    if (WT.glow && WT.glow.scale.x > 700) WT.glow.scale.setScalar(Math.max(700, WT.glow.scale.x - dt * 3000));
   }
   function wtFlare(pos) { if (!WT.on || WT.ph === 'siren') return; WT.conf = 2.1; WT.cpos.copy(pos); if (WT.lock > 0) { WT.lock = 0; wtSay(WT_LOST[Math.floor(Math.random() * WT_LOST.length)], 1.8); } }
   const _wtD = new THREE.Vector3(), _wtQ = new THREE.Quaternion(), _wtUp = new THREE.Vector3(0, -1, 0);
   function updateWatchtower(dt) {
+    updateWtShots(dt); wtDistort(WT.on && WT.lock > 0 && WT.conf <= 0 ? Math.min(1, WT.lock * 0.8) : 0, dt);
     if (!WT.pre && started) { WT.pre = 1; Snd.sirenPreload(); }
     WT.black += ((WT.on && WT.lock > 0 && WT.conf <= 0 ? 1 : 0) - WT.black) * Math.min(1, dt * (WT.lock > 0 ? 3 : 0.8));
     WT.rain = WT.on ? 1 : 0; if (WT.on) flakes.visible = false;
@@ -2581,11 +2624,12 @@
     if (P.throttle <= 0.02 && WT.ph !== 'siren') { WT.zero += dt; if (WT.zero > 5 && !WT.said.fade) { WT.said.fade = 1; wtSay('THE HUM IS GOING.\nTHE HUM WAS YOU.', 2.6); } if (WT.zero >= 10) { wtEnd('banish'); return; } }
     else { if (WT.zero > 5) { WT.said.fade = 0; wtSay('THERE.', 1.6); WT.lock = Math.max(WT.lock, 0.01); WT.off.multiplyScalar(0.2); } WT.zero = 0; }
     // Sirene: erst nach ein paar Sekunden kommt das Licht durch die Wolken
-    if (WT.ph === 'siren') { if (WT.t > 7) { WT.ph = 'search'; WT.g.visible = true; WT.spot.visible = true; WT.light.visible = true; wtSay('CURFEW.\nTHE LIGHTS ARE COUNTING.', 3); Snd.horn(3.6, 52); } return; }
+    if (WT.ph === 'siren') { if (WT.t > 7) { WT.ph = 'search'; WT.g.visible = true; WT.spot.visible = true; wtSay('CURFEW.\nTHE LIGHTS ARE COUNTING.', 3); Snd.horn(3.6, 52); } return; }
     WT.fade = Math.min(1, WT.fade + dt * 0.5);
     // Quelle wandert langsam mit, bleibt hoch über dir in den Wolken
-    _wtD.set(P.pos.x + (WT.src.x - P.pos.x) * 0.999, Math.max(P.pos.y + 1900, 2600), P.pos.z + (WT.src.z - P.pos.z) * 0.999); WT.src.lerp(_wtD, Math.min(1, dt * 0.05));
-    { const hx = WT.src.x - P.pos.x, hz = WT.src.z - P.pos.z, hd = Math.hypot(hx, hz); if (hd > 1600) { WT.src.x = P.pos.x + hx / hd * 1600; WT.src.z = P.pos.z + hz / hd * 1600; } }
+    // Quelle steht immer fast senkrecht über dir: höher steigen bringt nichts, sie steigt mit
+    WT.src.x += (P.pos.x + WT.sx - WT.src.x) * Math.min(1, dt * 1.5); WT.src.z += (P.pos.z + WT.sz - WT.src.z) * Math.min(1, dt * 1.5); WT.src.y = Math.max(P.pos.y + 1900, 2600);
+    { const hx = WT.src.x - P.pos.x, hz = WT.src.z - P.pos.z, hd = Math.hypot(hx, hz); if (hd > 320) { WT.src.x = P.pos.x + hx / hd * 320; WT.src.z = P.pos.z + hz / hd * 320; } }
     const L0 = WT.src.distanceTo(P.pos), R = Math.max(30, L0 * 0.036);   // Strahlradius an deiner Stelle
     if (WT.conf > 0) { WT.conf -= dt; WT.aim.lerp(WT.cpos, Math.min(1, dt * 6)); if (WT.conf <= 0) WT.off.set((Math.random() - 0.5) * 500, 0, (Math.random() - 0.5) * 500); }
     else if (WT.lock > 0) { WT.aim.lerp(P.pos, Math.min(1, dt * 9)); WT.off.set(0, 0, 0); }
@@ -2598,15 +2642,16 @@
     if (inBeam && WT.lock <= 0) { WT.lock = 0.01; Snd.lockTone(true); wtSay(WT.seen++ ? WT_LOCK[Math.floor(Math.random() * WT_LOCK.length)] : 'ACCESS DENIED.\nYOU ARE TRESPASSING.', 3); Snd.horn(2.6, 46); WT.sayT = 3.6;
       if (!WT.hint) { WT.hint = true; setTimeout(() => { if (WT.on) say('...it hears the engine. Cut it. Ten seconds, all the way to nothing. Climb first. — written in pencil inside the cockpit door', 'RADIO', 8); }, 6000); } }
     if (WT.lock > 0) { WT.lock += dt; WT.sayT -= dt; if (WT.sayT <= 0) { WT.sayT = 3.4 + Math.random() * 1.6; wtSay(WT_LOCK[Math.floor(Math.random() * WT_LOCK.length)], 3); }
-      if (WT.lock > 3) damagePlayer(P.maxHp * 0.045 * dt, 'watchtower'); hurt = Math.max(hurt, 0.12); }
+      if (WT.lock > 3) damagePlayer(P.maxHp * 0.02 * dt, 'watchtower'); hurt = Math.max(hurt, 0.12);
+      if (WT.lock > 1.5) { WT.gunT = (WT.gunT || 0) - dt; if (WT.gunT <= 0) { WT.gunT = 0.5; wtFire(); } } }
     wtWash.style.opacity = WT.lock > 0 ? (0.22 + Math.random() * 0.1) * WT.fade * (1 - WT.black * 0.8) : inBeam ? 0.3 : Math.max(0, 0.35 - perp / R * 0.12) * WT.fade;
     // Strahl ausrichten, bis zum Boden hinunter
     const dirv = WT.aim.clone().sub(WT.src).normalize(), gy = World.surfaceAt(WT.aim.x, WT.aim.z), len = Math.max(400, (WT.src.y - gy) / Math.max(0.2, -dirv.y)), Rb = len * 0.036;
     WT.g.position.copy(WT.src); _wtQ.setFromUnitVectors(_wtUp, dirv); WT.g.quaternion.copy(_wtQ);
-    WT.outer.scale.set(Rb, len, Rb); WT.inner.scale.set(Rb, len, Rb); WT.halo.scale.set(Rb, len, Rb); WT.halo.material.opacity = 0.05 * WT.fade * (1 - WT.black); const fl = 0.85 + Math.random() * 0.15;
-    const bk = 1 - WT.black * 0.85; WT.outer.material.opacity = 0.14 * WT.fade * fl * bk; WT.inner.material.opacity = 0.22 * WT.fade * fl * bk;
+    WT.outer.scale.set(Rb, len, Rb); WT.inner.scale.set(Rb, len, Rb); const fl = 0.88 + Math.random() * 0.12;
+    const cr = camera.position.clone().sub(WT.src), ca = cr.dot(dirv), cp = cr.addScaledVector(dirv, -ca).length(), cin = ca > 0 && cp < ca * 0.036 * 1.05;   // Kamera im Kegel: von innen nur ein Schimmer
+    const bk = (1 - WT.black * 0.35) * (cin ? 0.12 : 1); WT.outer.material.opacity = 0.3 * WT.fade * fl * bk; WT.inner.material.opacity = 0.6 * WT.fade * fl * bk;
     const hit = WT.src.clone().addScaledVector(dirv, len); WT.spot.position.copy(hit); WT.spot.position.y += 2; WT.spot.scale.setScalar(Rb * 2.6);
-    WT.light.position.copy(WT.src); WT.light.target.position.copy(hit); WT.light.angle = 0.045; WT.light.intensity = 9 * WT.fade * fl; WT.light.distance = len * 1.3;
   }
   function updatePhantom(dt) {
     if (!phantom) return;
@@ -3142,7 +3187,7 @@
       hwy: { title: 'ON THE OLD ROAD', sub: 'The highway lies under four metres of snow. The cars down there had waited years for company.', last: ['Nobody has driven the old road since the light went out. Tonight something came to rest on it after all.', 'One tail light on the buried road still blinks red. Now there are two.'] },
       shrieker: { title: 'THE SHRIEKER', sub: 'The radio was still playing when the engine stopped.', last: ['The aircraft came down far from any road. Inside, there was blood on the seat, on the canopy and across the instruments. There was no body. Nobody ever found the wreck, so nobody ever knew.', 'The wreck still lies where it fell. The harness is buckled. There is blood on the glass and on the seat, but no one in it. No search party ever came close enough to see.', 'Nobody found the aircraft. Had anyone looked inside, they would have found the cockpit dark with blood, the radio dial turned all the way up, and no pilot. Not a bone.'] },
       site: { title: 'SO FAR FROM ANYWHERE', sub: 'Of all the places to come down, it came down at the one place somebody had built something.', last: ['Nobody came for a long time. When they did, they found the wreck already dusted with snow, as if it had always been part of the place.', 'The place is on the maps now with a small cross beside it. Pilots give it a wide berth and do not say why.'] },
-      watchtower: { title: 'THE WATCHTOWER', sub: 'ACCESS DENIED. The light did not move once it had found you.', last: ['The searchlight held the wreck for a long time after it stopped burning. Then it went out, and the siren wound down, and the valley was dark and quiet as if nothing had ever been up there.', 'Nobody found the aircraft. People in the valley say that on clear nights the light still comes down through the clouds and stops on the same patch of snow, and holds it, and waits.', 'The record was closed at 03:12. Subject: one. Status: retained. Nobody knows who keeps the record.'] },
+      watchtower: { title: 'RETAINED', sub: 'THE LIGHT FOUND YOU. THE LIGHT KEPT YOU.', last: ['The searchlight held the wreck long after the fire went out. The rain kept falling only where the light was. Then the siren stopped in the middle of a note, as if somebody had put a hand over it.', 'Nobody found the aircraft. On clear nights the light still comes down through the clouds and stops on the same patch of ground, and holds it, and counts.', 'RECORD 0312. SUBJECT: ONE. STATUS: RETAINED. THE SEAT IS STILL WARM.', 'The last thing the radio picked up was a horn, very far away, and a voice saying the same word over and over. Nobody could agree on what the word was.'] },
       mountain: { title: 'THE MOUNTAIN STOOD STILL', sub: 'It was there before the sun went out, and it will be there long after.', last: ['A rescue team climbed for three days. They left a flag at the top and came down in silence.', 'The cloud closed around the summit as if pulling a blanket up over it.'] }
     };
     deathStory.S = null;
@@ -3217,7 +3262,7 @@
       const D = $('dead');
       D.classList.add('ending');
       D.innerHTML = '<div class="endText"><h1 class="e1">' + end.title + '</h1><p class="sub e2">' + end.sub + '</p><p class="e3">' + end.last + '</p><button class="big e4" id="btnRespawn">RETURN TO THE AIRFIELD</button></div>';
-      Ending.start(D, { plane: P.key, scene: end.scene, bg: end.bg, creature: reason === 'creature', platform: reason === 'platform' });
+      Ending.start(D, { plane: P.key, scene: end.scene, bg: end.bg, creature: reason === 'creature', platform: reason === 'platform', tower: reason === 'watchtower' });
       D.classList.remove('hidden');
       $('fade').style.transition = 'opacity 5s'; $('fade').style.opacity = 0;
       Snd.deathWind(true);
@@ -6195,6 +6240,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, wtSpawn, wtEnd, WT, openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, wtSpawn, wtEnd, WT, wtFire, wtShots, openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

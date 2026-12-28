@@ -250,6 +250,28 @@ const Snd = (function () {
     s.out.gain.cancelScheduledValues(t); s.out.gain.setValueAtTime(s.out.gain.value, t); s.out.gain.linearRampToValueAtTime(0, t + d);
     try { s.lfo.stop(t + d + 0.2); } catch (e) { /* schon aus */ }
   }
+  // Watchtower-Railgun: ein Kreischen, das von oben heranrast (Tonhöhe steigt bis zum Einschlag), metallisch und verzerrt
+  function wtRailSnd(tof) {
+    if (!ctx) return; boomChain(); const t = ctx.currentTime + 0.02, L = Math.max(0.6, Math.min(3, tof || 1.6));
+    const sh = ctx.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 9); } sh.curve = cv;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.2; bp.frequency.setValueAtTime(1400, t); bp.frequency.exponentialRampToValueAtTime(4800, t + L);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.15); g.gain.exponentialRampToValueAtTime(0.32, t + L); g.gain.exponentialRampToValueAtTime(0.0001, t + L + 0.25);
+    const pre = ctx.createGain(); pre.gain.value = 0.6;
+    for (const [m, ty] of [[1, 'sawtooth'], [1.059, 'sawtooth'], [1.5, 'square'], [0.71, 'sawtooth']]) { const o = ctx.createOscillator(); o.type = ty; o.frequency.setValueAtTime(620 * m, t); o.frequency.exponentialRampToValueAtTime(2900 * m, t + L);
+      const fm = ctx.createOscillator(), fg = ctx.createGain(); fm.type = 'square'; fm.frequency.setValueAtTime(37 + Math.random() * 10, t); fm.frequency.linearRampToValueAtTime(140, t + L); fg.gain.value = 260 * m; fm.connect(fg); fg.connect(o.frequency); fm.start(t); fm.stop(t + L + 0.3);
+      o.connect(pre); o.start(t); o.stop(t + L + 0.3); }
+    const n = noiseSource(false), nf = ctx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 3000; const ng = ctx.createGain(); ng.gain.value = 0.5; n.connect(nf); nf.connect(ng); ng.connect(pre); noisePlay(n, t, L + 0.3);
+    pre.connect(sh); sh.connect(bp); bp.connect(g); g.connect(master); const w = ctx.createGain(); w.gain.value = 0.45; g.connect(w); w.connect(boomVerb);
+    // fernes Abfeuern oben in den Wolken
+    { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.6); og.gain.setValueAtTime(0.18, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.8); o.connect(og); og.connect(boomVerb); o.start(t); o.stop(t + 0.9); }
+  }
+  function wtImpactSnd(hit) {
+    if (!ctx) return; boomChain(); const t = ctx.currentTime;
+    nb(t, 0.06, hit ? 0.9 : 0.55, 'highpass', 2500, 1200, 0.7);
+    nb(t, hit ? 0.9 : 0.45, hit ? 0.5 : 0.25, 'bandpass', 900, 120, 1.4);
+    { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(hit ? 110 : 160, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.5); og.gain.setValueAtTime(hit ? 0.8 : 0.4, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.6); o.connect(og); og.connect(master); const w = ctx.createGain(); w.gain.value = 0.6; og.connect(w); w.connect(boomVerb); o.start(t); o.stop(t + 0.65); }
+    if (hit) ring(t, 410 + Math.random() * 60, 1.4, 0.08);
+  }
   // Kriegshorn: tief, schmutzig, verzerrt, mit Hall von weit her; am Ende sackt der Ton ab
   function warHorn(len, pitch) {
     if (!ctx) return; boomChain(); const t = ctx.currentTime + 0.05, L = len || 3.2, f0 = pitch || 58;
@@ -752,6 +774,8 @@ const Snd = (function () {
     siren(on, fast) { if (on) sirenStart(on === true ? 3 : on); else sirenStop(fast); },
     data(n) { dataChirp(n); },
     horn(len, pitch) { warHorn(len, pitch); },
+    wtRail(tof) { wtRailSnd(tof); },
+    wtImpact(hit) { wtImpactSnd(hit); },
     sirenPreload() { sirFetch(); },
     lockTone(on) { if (!ctx) return; tone(on ? 220 : 165, ctx.currentTime, 0.9, 0.05, 'sawtooth'); tone(on ? 233 : 155, ctx.currentTime, 0.9, 0.04, 'sawtooth'); },
     beep(hi) { if (!ctx) return; tone(hi ? 1320 : 880, ctx.currentTime, hi ? 0.5 : 0.12, 0.045, 'sine'); },

@@ -433,7 +433,7 @@ const Ending = (function () {
     }
     drawExtra(c);
   }
-  let platformBg = false, bgKind = '';
+  let platformBg = false, bgKind = ''; let tower = false;
   // Zusätzliche Kulissen je nach Unglücksort
   function drawExtra(c) {
     const k = bgKind;
@@ -650,6 +650,7 @@ const Ending = (function () {
       c.fillStyle = 'rgba(235,241,246,' + (0.08 + gust * 0.12) + ')';
       for (let i = 0; i < 40; i++) { const x = ((i * 53.7 + t * (40 + gust * 90)) % (W + 40)) - 20, y = groundY(Math.max(0, Math.min(W - 1, Math.round(x))), t) - 1 - (i % 5); c.fillRect(Math.round(x), Math.round(y), 6 + (i % 4) * 3, 1); }
     }
+    if (tower) { drawTower(c, t); present(t); return; }
     const fc = scene === 'crater' ? '150,135,125,' : '240,245,250,';
     for (const f of flakes) { c.fillStyle = 'rgba(' + fc + f.a + ')'; c.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s); }
     const fg = c.createLinearGradient(0, 0, 0, H); fg.addColorStop(0, 'rgba(120,132,145,.25)'); fg.addColorStop(0.7, 'rgba(150,162,174,' + (0.1 + gust * 0.12) + ')'); fg.addColorStop(1, 'rgba(150,162,174,0)');
@@ -658,6 +659,33 @@ const Ending = (function () {
     if (scene === 'crater' && t < 3) { c.fillStyle = 'rgba(255,250,240,' + (1 - t / 3) + ')'; c.fillRect(0, 0, W, H); }
     if (scene === 'runway' && t < 0.6) { c.fillStyle = 'rgba(255,220,170,' + (0.7 * (1 - t / 0.6)) + ')'; c.fillRect(0, 0, W, H); }
     present(t);   // to the screen: pixelated, very slow zoom
+  }
+
+  // Watchtower: alles schwarz, harter Regen, ein Lichtkegel von oben hält das Wrack fest, Störtext
+  const TW_TXT = ['ACCESS DENIED', 'RETAINED', 'SUBJECT: ONE', 'CLOSE THE BOOK', '03:12', 'STAY', 'WE KEPT YOUR SEAT', 'NO. NO. NO. YES.'];
+  function drawTower(c, t) {
+    const flick = 0.85 + 0.15 * Math.sin(t * 37) * Math.sin(t * 11.3), on = t > 1.2;
+    c.fillStyle = 'rgba(0,0,0,' + Math.min(0.9, 0.55 + t * 0.08) + ')'; c.fillRect(0, 0, W, H);
+    if (on) {
+      const sway = Math.sin(t * 0.21) * 3, top = AX + sway, a = Math.min(1, (t - 1.2) / 1.5) * flick;
+      const gr = c.createLinearGradient(0, 0, 0, GROUND + 6); gr.addColorStop(0, 'rgba(240,246,255,' + 0.55 * a + ')'); gr.addColorStop(1, 'rgba(210,225,255,' + 0.22 * a + ')');
+      c.globalCompositeOperation = 'lighter'; c.fillStyle = gr;
+      c.beginPath(); c.moveTo(top - 3, 0); c.lineTo(top + 3, 0); c.lineTo(AX + 46, GROUND + 6); c.lineTo(AX - 46, GROUND + 6); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,255,255,' + 0.35 * a + ')'; c.beginPath(); c.moveTo(top - 1, 0); c.lineTo(top + 1, 0); c.lineTo(AX + 16, GROUND + 4); c.lineTo(AX - 16, GROUND + 4); c.closePath(); c.fill();
+      const sp = c.createRadialGradient(AX, GROUND + 2, 2, AX, GROUND + 2, 58); sp.addColorStop(0, 'rgba(230,240,255,' + 0.5 * a + ')'); sp.addColorStop(1, 'rgba(230,240,255,0)'); c.fillStyle = sp; c.fillRect(AX - 60, GROUND - 40, 120, 60);
+      c.globalCompositeOperation = 'source-over';
+    }
+    // Regen: hart und schräg, im Lichtkegel hell
+    for (let i = 0; i < 170; i++) { const x = (i * 97.3 + t * 40) % (W + 30) - 15, y = ((i * 53.1 + t * 260) % (H + 20)) - 10, inL = Math.abs(x - AX) < 6 + (y / GROUND) * 44;
+      c.fillStyle = inL && on ? 'rgba(235,242,255,.75)' : 'rgba(120,130,150,.28)'; c.fillRect(Math.round(x), Math.round(y), 1, 5); c.fillRect(Math.round(x - 1), Math.round(y + 5), 1, 2); }
+    // Störung: verschobene Zeilen
+    if (Math.random() < 0.08) { const y = Math.floor(Math.random() * H), h = 2 + Math.floor(Math.random() * 8); const im = c.getImageData(0, y, W, h); c.putImageData(im, Math.floor((Math.random() - 0.5) * 24), y); }
+    // roter Text, kurz und kaputt
+    const k = Math.floor(t / 2.6), ph = (t % 2.6) / 2.6;
+    if (t > 3 && ph < 0.7 && Math.sin(t * 23) > -0.7) { const s2 = TW_TXT[(k * 5 + 3) % TW_TXT.length]; c.font = 'bold 8px monospace'; c.textAlign = 'center';
+      c.fillStyle = 'rgba(255,40,30,' + (0.55 + 0.3 * Math.random()) + ')'; c.fillText(s2, W / 2 + (Math.random() < 0.15 ? (Math.random() - 0.5) * 8 : 0), 26 + (k % 3) * 12);
+      c.fillStyle = 'rgba(40,220,255,.25)'; c.fillText(s2, W / 2 + 1.5, 26 + (k % 3) * 12); c.textAlign = 'left'; }
+    if (t < 1.2) { c.fillStyle = 'rgba(255,255,255,' + Math.max(0, 0.9 - t) + ')'; c.fillRect(0, 0, W, H); }
   }
 
   /* ================= der Engel: die schönere Form, ganz nah ================= */
@@ -1242,7 +1270,7 @@ const Ending = (function () {
   function start(host, opts) {
     stop();
     opts = opts || {};
-    plane = WRECKS[opts.plane] ? opts.plane : 'prop'; scene = opts.scene || 'wild'; creature = !!opts.creature; platformBg = !!opts.platform; bgKind = opts.bg || '';
+    plane = WRECKS[opts.plane] ? opts.plane : 'prop'; scene = opts.scene || 'wild'; creature = !!opts.creature; platformBg = !!opts.platform; tower = !!opts.tower; bgKind = opts.bg || '';
     seed = 1 + Math.floor(Math.random() * 100000); lightsOut = []; skip = opts.skip || 0;
     low = mk(W, H); lc = low.getContext('2d');
     if (scene === 'angel') { angelBg(); motes = []; feathers = []; } else if (scene === 'seat') seatBuild(); else { drawBg(); drawWreck(); }
