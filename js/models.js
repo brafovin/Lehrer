@@ -1305,12 +1305,12 @@ const Models = (function () {
     const asph = lam(0x2e3239, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     const flat = (w, d, mat, x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.set(-Math.PI / 2, 0, ry || 0); m.position.set(x, 0.18, z); inner.add(m); return m; };
     if (strip && ap.own && ap.site && ap.site.surf >= 1) {
-      const rw = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd), new THREE.MeshLambertMaterial({ map: runwayTexture(ap.site.surf >= 2), color: ap.site.surf >= 2 ? 0xc4c8ce : 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const rw = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd), new THREE.MeshLambertMaterial({ map: runwayTexture(true), color: ap.site.surf >= 2 ? 0xc4c8ce : 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       rw.rotation.x = -Math.PI / 2; rw.position.y = 0.19; inner.add(rw);
     } else if (strip) {
       // festgefahrene Schneepiste, nur mit Markierungen am Rand
-      flat(L, Wd, lam(0xb7b6b1, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 0);
-      flat(L * 0.96, Wd * 0.45, lam(0x9d9b96, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0, 0);
+      flat(L, Wd, lam(ap.own ? 0x6e6a63 : 0xb7b6b1, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 0);   // eigene Piste: geräumt dunkler, gefrorener Grund
+      flat(L * 0.96, Wd * 0.45, lam(ap.own ? 0x5c5852 : 0x9d9b96, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0, 0);
     } else if (!maw) {
       const rw = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd), new THREE.MeshLambertMaterial({ map: runwayTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       rw.rotation.x = -Math.PI / 2; rw.position.y = 0.25; inner.add(rw);
@@ -1476,7 +1476,7 @@ const Models = (function () {
       }
       const dr = Hangars.dressAirport(ap, L, Wd, size, halls[0], halls); inner.add(dr.group);
       for (const o of dr.spots) halls[0].spots.push(o);
-      if (ap.own) { const hx = Hangars.homeSite(ap, L, Wd, halls, runwayTexture(ap.site && ap.site.surf >= 2)); inner.add(hx.group); for (const o of hx.spots) halls[0].spots.push(o); for (const f of hx.ticks) extraTick.push(f); sol.push(...hx.solids); g.userData.site = hx; hgl.push(...(hx.group.userData.glows || [])); }
+      if (ap.own) { const hx = Hangars.homeSite(ap, L, Wd, halls, runwayTexture(true)); inner.add(hx.group); for (const o of hx.spots) halls[0].spots.push(o); for (const f of hx.ticks) extraTick.push(f); sol.push(...hx.solids); g.userData.site = hx; hgl.push(...(hx.group.userData.glows || [])); }
       g.userData.hangar = halls[0]; g.userData.halls = halls;
       g.userData.solids = sol.concat(hsol, dr.solids); g.userData.floors = hfl;
       g.userData.hglows = hgl.concat(dr.group.userData.glows || []);

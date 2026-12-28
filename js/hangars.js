@@ -866,7 +866,7 @@ const Hangars = (function () {
   /* ---------- Schneefeld auf der eigenen Piste ---------- */
   function snowField(len, wid, nx, nz) {
     const g = new THREE.PlaneGeometry(len, wid * (nz + 2) / nz, nx, nz + 2); g.rotateX(-PI / 2);
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xf2f5f8, flatShading: false, emissive: 0x2a2e34, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xf2f5f8, flatShading: false, emissive: 0x2a2e34, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));   // nur leicht vorziehen: sonst gewinnt geräumter (abgesenkter) Schnee trotzdem gegen die Piste
     const pos = g.attributes.position, cols = nx + 1;
     // Tiefe je Zelle → Höhe je Eckpunkt (Mittel der angrenzenden Zellen); Randreihen sind die Wälle neben der Piste
     function set(depth, berm) {
@@ -874,7 +874,7 @@ const Hangars = (function () {
         let v;
         if (j === 0 || j === nz + 2) v = -0.35;
         else if (j === 1 || j === nz + 1) { const s = j === 1 ? 0 : 1, bi = Math.min(nx - 1, i), bv = berm ? (berm[s][bi] + berm[s][Math.max(0, i - 1)]) * 0.5 : 0; v = 0.12 + bv * 0.9 + Math.sin(i * 1.7) * 0.05; }
-        else { let sum = 0, c = 0; for (const di of [-1, 0]) for (const dj of [-2, -1]) { const ci = i + di, cj = j + dj; if (ci < 0 || ci >= nx || cj < 0 || cj >= nz) continue; sum += depth[cj * nx + ci]; c++; } const dd = c ? sum / c : 0; v = dd < 0.12 ? -0.12 : 0.04 + dd * 0.55; }
+        else { let sum = 0, c = 0; for (const di of [-1, 0]) for (const dj of [-2, -1]) { const ci = i + di, cj = j + dj; if (ci < 0 || ci >= nx || cj < 0 || cj >= nz) continue; sum += depth[cj * nx + ci]; c++; } const dd = c ? sum / c : 0; v = dd < 0.12 ? -0.7 : 0.04 + dd * 0.55; }
         pos.setY(j * cols + i, v);
       }
       pos.needsUpdate = true; g.computeVertexNormals();

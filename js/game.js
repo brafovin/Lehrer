@@ -6158,7 +6158,12 @@
       // Schnee ist nur nahe an einer Piste weiß; weiter weg oder hoch oben fällt er schwarz, wie Asche
       { const cp = camera.position; snowNearT -= dt; if (snowNearT <= 0) { snowNearT = 0.5; const ap = World.nearestAirport(cp.x, cp.z, 3000); snowNearD = ap ? Math.hypot(ap.x - cp.x, ap.z - cp.z) : 9999; }
         const agl = cp.y - World.surfaceAt(cp.x, cp.z), wk = (1 - Math.min(1, Math.max(0, (snowNearD - 700) / 1600))) * (1 - Math.min(1, Math.max(0, (agl - 60) / 260)));
-        if (isFinite(wk)) snowWk += (wk - snowWk) * Math.min(1, dt * 0.8); if (!isFinite(snowWk)) snowWk = 1; flakes.material.color.multiplyScalar(snowWk); }
+        if (isFinite(wk)) snowWk += (wk - snowWk) * Math.min(1, dt * 0.8); if (!isFinite(snowWk)) snowWk = 1;
+        // nachts an der Piste: Schnee und Umgebung bleiben weiß (wie im Lampenlicht), weiter weg wird es schwarz
+        const nn = snowWk * (1 - dk) * (1 - WT.dark);
+        flakes.material.color.lerp(_c2.setHex(0xffffff), 1 - dk).multiplyScalar(snowWk);
+        if (nn > 0.01) World.setSnow(Math.max(dk, nn * 0.92));
+        if (nn > 0.01 && !ed.on) { scene.fog.color.lerp(_c2.setHex(0x9ea6b0), nn * 0.6); hemi.intensity += nn * 0.9; hemi.color.lerp(_c2.setHex(0xe8eef6), nn * 0.7); hemi.groundColor.lerp(_c2.setHex(0xd8dee6), nn * 0.7); } }
       scene.background.copy(scene.fog.color);
       const fogK = Math.max(bm.fog, bm.storm * 0.95);
       sky.position.copy(camera.position); skyMat.uniforms.hor.value.copy(scene.fog.color);
