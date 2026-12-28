@@ -2529,11 +2529,11 @@
      Erfasst er dich, spricht er wie ein Rechner. Fackeln verwirren ihn für etwa zwei Sekunden.
      Loswerden nur so: zehn Sekunden ohne Schub. Er hört den Motor. Vorher Höhe gewinnen. ----- */
   const WT = { on: false, ph: 'off', t: 0, src: new THREE.Vector3(), aim: new THREE.Vector3(), off: new THREE.Vector3(), lock: 0, conf: 0, cpos: new THREE.Vector3(), zero: 0, sayT: 0, nextT: 360 + Math.random() * 420, g: null, light: null, fade: 0, said: {}, seen: 0, hint: false };
-  const WT_LOCK = ['ACCESS DENIED.', 'YOU ARE TRESPASSING.', 'THIS AIRSPACE IS CLOSED. IT HAS ALWAYS BEEN CLOSED.', 'IDENTIFY YOURSELF.  ...NO. I ALREADY KNOW.', 'SUBJECT LOCATED. SUBJECT WILL REMAIN LOCATED.', 'CLEARANCE: NONE. PURPOSE: NONE. VALUE: NONE.', 'I HAVE WATCHED THIS SKY SINCE THE SUN WENT OUT.', 'THERE IS NO ONE ELSE UP HERE. I CHECKED. I CHECK EVERY NIGHT.', 'COUNTING HEARTBEATS. 1. 1. 1. 1.', 'RETURN TO THE GROUND. THE GROUND IS PATIENT.', 'YOUR ENGINE IS VERY LOUD.', 'PERMISSION TO EXIST: PENDING.', 'I DO NOT SLEEP. I DO NOT BLINK. I DO NOT FORGET.', 'YOU WERE NOT INVITED. NOBODY IS INVITED.', 'ERROR 0: SUBJECT STILL BREATHING.', 'I COULD KEEP YOU HERE FOREVER. I HAVE THE TIME.'];
-  const WT_LOST = ['SIGNAL LOST.', '...WHERE DID YOU GO.', 'SEARCHING.', 'THAT WAS NOT YOU. THAT WAS FIRE.', 'RE-ACQUIRING.'];
+  const WT_LOCK = ['ACCESS DENIED.', 'YOU ARE TRESPASSING.', 'THE ROOF IS LISTENING.', 'SEVEN OF YOU CAME. ONE OF YOU IS SITTING THERE.', 'THE SNOW WAS NEVER SNOW.', 'COUNTING. COUNTING. 4. 4. 4. 4.', 'WE KEPT YOUR SEAT WARM.', 'DO NOT LOOK AT THE GROUND. IT IS LOOKING BACK.', 'THE NUMBER YOU HAVE DIALLED IS YOU.', 'LIGHT IS A KIND OF HUNGER.', 'YOUR SHADOW LEFT BEFORE YOU DID.', 'THERE IS A DOOR IN THE SKY. YOU ARE NOT THE KEY.', 'I REMEMBER YOU FROM TOMORROW.', 'NO. NO. NO. YES.', 'THE MOTHS ARE COMING HOME.', 'WHO IS FLYING. WHO IS FLYING. WHO IS FLYING.', 'IT IS ALWAYS 3:12 HERE.', 'SAY YOUR NAME BACKWARDS AND IT IS MINE.', 'THE HORN IS FOR YOU. THE HORN WAS ALWAYS FOR YOU.', 'BREATHE OUT. KEEP IT. IT IS OURS NOW.', '01001000 01001111 01001100 01000100', 'TOWER TO NOBODY. TOWER TO NOBODY.', 'THE BIRDS ALL FACE THE SAME WAY NOW.', 'EVERYTHING BELOW IS A PAINTING OF BELOW.'];
+  const WT_LOST = ['...', 'WHERE.', 'THAT WAS NOT YOUR HEART.', 'THE FIRE IS LYING.', 'COLD. COLD. WARM. COLD.'];
   const wtEl = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;right:0;top:22%;text-align:center;z-index:24;pointer-events:none;font:bold 30px Courier New,monospace;letter-spacing:.32em;color:#ff3a2a;text-shadow:0 0 18px rgba(255,40,20,.85),3px 0 rgba(0,220,255,.35),-3px 0 rgba(255,0,60,.4);opacity:0;transition:opacity .25s;white-space:pre-wrap;padding:0 6vw'; document.body.appendChild(d); return d; })();
   const wtWash = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:23;pointer-events:none;background:radial-gradient(ellipse at 50% 30%,rgba(235,245,255,.75),rgba(200,220,255,.25) 45%,rgba(0,0,0,0) 80%);opacity:0;mix-blend-mode:screen'; document.body.appendChild(d); return d; })();
-  let wtMsgT = 0; const _wtDk = new THREE.Color(0x090c12); WT.dark = 0;
+  let wtMsgT = 0; const _wtDk = new THREE.Color(0x090c12); const _wtBk = new THREE.Color(0x000000); WT.dark = 0; WT.black = 0; WT.rain = 0;
   setTimeout(() => { try { wtBuild(); } catch (e) { /* später */ } }, 0);   // Licht gleich anlegen: sonst ruckelt es beim ersten Auftauchen (Shader neu)
   function wtSay(t, hold) { wtEl.textContent = t; wtEl.style.opacity = 1; wtMsgT = hold || 3; Snd.data(6 + Math.floor(Math.random() * 6));
     try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(t.toLowerCase().replace(/\./g, '. ')); u.pitch = 0.05; u.rate = 0.72; u.volume = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); } } catch (e) { /* keine Stimme */ } }
@@ -2552,18 +2552,24 @@
     Object.assign(WT, { on: true, ph: 'siren', t: 0, lock: 0, conf: 0, zero: 0, sayT: 0, fade: 0, said: {}, seen: 0 });
     WT.src.set(P.pos.x + Math.cos(a) * r, Math.max(P.pos.y + 1900, 2600), P.pos.z + Math.sin(a) * r);
     WT.off.set((Math.random() - 0.5) * 1400, 0, (Math.random() - 0.5) * 1400); WT.aim.copy(P.pos).add(WT.off);
-    Snd.siren(true); say('A siren, somewhere far below. Then another, closer. Nobody has maintained a siren out here in years.', 'RADIO', 6);
+    Snd.siren(true); say('A siren, somewhere far below. It is broken. It keeps going anyway.', 'RADIO', 6);
   }
   function wtEnd(how) {
     if (!WT.on) return; WT.on = false; WT.ph = 'off'; WT.nextT = 600 + Math.random() * 600; Snd.siren(false, how !== 'banish');
     if (WT.g) WT.g.visible = false; if (WT.spot) WT.spot.visible = false; if (WT.light) { WT.light.intensity = 0; WT.light.visible = false; }
     wtWash.style.opacity = 0;
-    if (how === 'banish') { wtSay('...NO SIGNATURE. NO SUBJECT.\nRECORD DELETED.', 4); Snd.lockTone(false); setTimeout(() => { if (mode === 'flying') say('The light went out. The siren wound down to nothing. You let out a breath you had been holding for ten seconds.', 'RADIO', 6); }, 4200); }
+    WT.rain = 0; flakes.visible = true;
+    if (how === 'banish') { wtSay('...EMPTY CHAIR.\nCLOSE THE BOOK.', 4); Snd.lockTone(false); setTimeout(() => { if (mode === 'flying') say('The light went out. The siren wound down to nothing. You let out a breath you had been holding for ten seconds.', 'RADIO', 6); }, 4200); }
     else { wtEl.style.opacity = 0; wtMsgT = 0; }
   }
   function wtFlare(pos) { if (!WT.on || WT.ph === 'siren') return; WT.conf = 2.1; WT.cpos.copy(pos); if (WT.lock > 0) { WT.lock = 0; wtSay(WT_LOST[Math.floor(Math.random() * WT_LOST.length)], 1.8); } }
   const _wtD = new THREE.Vector3(), _wtQ = new THREE.Quaternion(), _wtUp = new THREE.Vector3(0, -1, 0);
   function updateWatchtower(dt) {
+    if (!WT.pre && started) { WT.pre = 1; Snd.sirenPreload(); }
+    WT.black += ((WT.on && WT.lock > 0 && WT.conf <= 0 ? 1 : 0) - WT.black) * Math.min(1, dt * (WT.lock > 0 ? 3 : 0.8));
+    WT.rain = WT.on ? 1 : 0; if (WT.on) flakes.visible = false;
+    { const hide = WT.black > 0.5 && !U.scan; if (hide !== WT.hid) { WT.hid = hide; for (const k of ['mini', 'radar', 'horizon']) { const e = $(k); if (e) e.style.visibility = hide ? 'hidden' : ''; } } if (hide) hudGlitch = Math.max(hudGlitch, 0.3); }
+    if (WT.on && WT.ph !== 'siren') { WT.hornT = (WT.hornT === undefined ? 14 : WT.hornT) - dt; if (WT.hornT <= 0) { WT.hornT = 16 + Math.random() * 16; Snd.horn(2.4 + Math.random() * 2.2, 42 + Math.random() * 18); } }
     WT.dark += ((WT.on && WT.ph !== 'off' ? Math.min(1, WT.t / 7) : 0) - WT.dark) * Math.min(1, dt * (WT.on ? 0.5 : 0.35));
     if (wtMsgT > 0) { wtMsgT -= dt; if (wtMsgT <= 0) wtEl.style.opacity = 0; }
     if (!WT.on) {
@@ -2572,10 +2578,10 @@
     if (mode !== 'flying') { wtEnd('gone'); return; }
     WT.t += dt;
     // ohne Schub: er verliert dich
-    if (P.throttle <= 0.02 && WT.ph !== 'siren') { WT.zero += dt; if (WT.zero > 5 && !WT.said.fade) { WT.said.fade = 1; wtSay('ENGINE SIGNATURE FADING.\n...WHERE IS THE NOISE.', 2.6); } if (WT.zero >= 10) { wtEnd('banish'); return; } }
-    else { if (WT.zero > 5) { WT.said.fade = 0; wtSay('THERE YOU ARE.', 1.6); WT.lock = Math.max(WT.lock, 0.01); WT.off.multiplyScalar(0.2); } WT.zero = 0; }
+    if (P.throttle <= 0.02 && WT.ph !== 'siren') { WT.zero += dt; if (WT.zero > 5 && !WT.said.fade) { WT.said.fade = 1; wtSay('THE HUM IS GOING.\nTHE HUM WAS YOU.', 2.6); } if (WT.zero >= 10) { wtEnd('banish'); return; } }
+    else { if (WT.zero > 5) { WT.said.fade = 0; wtSay('THERE.', 1.6); WT.lock = Math.max(WT.lock, 0.01); WT.off.multiplyScalar(0.2); } WT.zero = 0; }
     // Sirene: erst nach ein paar Sekunden kommt das Licht durch die Wolken
-    if (WT.ph === 'siren') { if (WT.t > 7) { WT.ph = 'search'; WT.g.visible = true; WT.spot.visible = true; WT.light.visible = true; wtSay('CURFEW IN EFFECT.\nSEARCHING.', 3); } return; }
+    if (WT.ph === 'siren') { if (WT.t > 7) { WT.ph = 'search'; WT.g.visible = true; WT.spot.visible = true; WT.light.visible = true; wtSay('CURFEW.\nTHE LIGHTS ARE COUNTING.', 3); Snd.horn(3.6, 52); } return; }
     WT.fade = Math.min(1, WT.fade + dt * 0.5);
     // Quelle wandert langsam mit, bleibt hoch über dir in den Wolken
     _wtD.set(P.pos.x + (WT.src.x - P.pos.x) * 0.999, Math.max(P.pos.y + 1900, 2600), P.pos.z + (WT.src.z - P.pos.z) * 0.999); WT.src.lerp(_wtD, Math.min(1, dt * 0.05));
@@ -2589,16 +2595,16 @@
     // erfasst? Abstand der Maschine zur Strahlachse
     _wtD.copy(WT.aim).sub(WT.src).normalize(); const rel = P.pos.clone().sub(WT.src), along = rel.dot(_wtD), perp = rel.addScaledVector(_wtD, -along).length();
     const inBeam = WT.conf <= 0 && along > 0 && perp < R * 0.8;
-    if (inBeam && WT.lock <= 0) { WT.lock = 0.01; Snd.lockTone(true); wtSay(WT.seen++ ? WT_LOCK[Math.floor(Math.random() * WT_LOCK.length)] : 'ACCESS DENIED.\nYOU ARE TRESPASSING.', 3); WT.sayT = 3.6;
+    if (inBeam && WT.lock <= 0) { WT.lock = 0.01; Snd.lockTone(true); wtSay(WT.seen++ ? WT_LOCK[Math.floor(Math.random() * WT_LOCK.length)] : 'ACCESS DENIED.\nYOU ARE TRESPASSING.', 3); Snd.horn(2.6, 46); WT.sayT = 3.6;
       if (!WT.hint) { WT.hint = true; setTimeout(() => { if (WT.on) say('...it hears the engine. Cut it. Ten seconds, all the way to nothing. Climb first. — written in pencil inside the cockpit door', 'RADIO', 8); }, 6000); } }
     if (WT.lock > 0) { WT.lock += dt; WT.sayT -= dt; if (WT.sayT <= 0) { WT.sayT = 3.4 + Math.random() * 1.6; wtSay(WT_LOCK[Math.floor(Math.random() * WT_LOCK.length)], 3); }
       if (WT.lock > 3) damagePlayer(P.maxHp * 0.045 * dt, 'watchtower'); hurt = Math.max(hurt, 0.12); }
-    wtWash.style.opacity = WT.lock > 0 ? (0.55 + Math.random() * 0.12) * WT.fade : inBeam ? 0.3 : Math.max(0, 0.35 - perp / R * 0.12) * WT.fade;
+    wtWash.style.opacity = WT.lock > 0 ? (0.22 + Math.random() * 0.1) * WT.fade * (1 - WT.black * 0.8) : inBeam ? 0.3 : Math.max(0, 0.35 - perp / R * 0.12) * WT.fade;
     // Strahl ausrichten, bis zum Boden hinunter
     const dirv = WT.aim.clone().sub(WT.src).normalize(), gy = World.surfaceAt(WT.aim.x, WT.aim.z), len = Math.max(400, (WT.src.y - gy) / Math.max(0.2, -dirv.y)), Rb = len * 0.036;
     WT.g.position.copy(WT.src); _wtQ.setFromUnitVectors(_wtUp, dirv); WT.g.quaternion.copy(_wtQ);
-    WT.outer.scale.set(Rb, len, Rb); WT.inner.scale.set(Rb, len, Rb); WT.halo.scale.set(Rb, len, Rb); WT.halo.material.opacity = 0.05 * WT.fade; const fl = 0.85 + Math.random() * 0.15;
-    WT.outer.material.opacity = 0.14 * WT.fade * fl; WT.inner.material.opacity = 0.22 * WT.fade * fl;
+    WT.outer.scale.set(Rb, len, Rb); WT.inner.scale.set(Rb, len, Rb); WT.halo.scale.set(Rb, len, Rb); WT.halo.material.opacity = 0.05 * WT.fade * (1 - WT.black); const fl = 0.85 + Math.random() * 0.15;
+    const bk = 1 - WT.black * 0.85; WT.outer.material.opacity = 0.14 * WT.fade * fl * bk; WT.inner.material.opacity = 0.22 * WT.fade * fl * bk;
     const hit = WT.src.clone().addScaledVector(dirv, len); WT.spot.position.copy(hit); WT.spot.position.y += 2; WT.spot.scale.setScalar(Rb * 2.6);
     WT.light.position.copy(WT.src); WT.light.target.position.copy(hit); WT.light.angle = 0.045; WT.light.intensity = 9 * WT.fade * fl; WT.light.distance = len * 1.3;
   }
@@ -5730,7 +5736,7 @@
   rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   let rainK = 0;
   function updateRain(dt) {
-    rainK = mode === 'title' ? 0 : World.rainAt(P.pos.x, P.pos.z);
+    rainK = mode === 'title' ? 0 : Math.max(World.rainAt(P.pos.x, P.pos.z), WT.rain || 0);
     rain.visible = rainK > 0.03; flakes.material.opacity = 0.85 * (1 - 0.7 * rainK);
     if (!rain.visible) return;
     rain.material.opacity = 0.6 * Math.min(1, rainK * 1.4);
@@ -6128,6 +6134,7 @@
       { const far = 9000 + 6000 * World.quarryK(P.pos.x, P.pos.z); if (Math.abs(camera.far - far) > 50) { camera.far = far; camera.updateProjectionMatrix(); } }   // Sichtweite für den riesigen Steinbruch   // klare Luft über dem Steinbruch
       scene.fog.near = (150 - Math.max(fogK * 0.9, stormK * 0.6) * 135) * (1 - dk * 0.92);
       if (ed.on && ui.open) { scene.fog.near = Math.max(scene.fog.near, ed.D * 0.9); scene.fog.far = Math.max(scene.fog.far, ed.D * 2.6 + 200); }
+      if (WT.black > 0.01) { const k = WT.black; scene.fog.far += (55 - scene.fog.far) * k; scene.fog.near *= 1 - k; scene.fog.color.lerp(_wtBk, k); scene.background.copy(scene.fog.color); skyMat.uniforms.hor.value.copy(scene.fog.color); skyMat.uniforms.top.value.lerp(_wtBk, k); hemi.intensity *= 1 - k * 0.9; sun.intensity *= 1 - k * 0.95; }
       if (ui.open && ui.o && ui.o.bird && ui.cam) { const hh = ui.cam.y - (homeAp() ? homeAp().h : 0); scene.fog.near = Math.max(scene.fog.near, hh * 0.9); scene.fog.far = Math.max(scene.fog.far, hh * 2.6 + 300); }   // Lageplan: klare Sicht von oben
       cnApplyDark();
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';

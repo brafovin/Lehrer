@@ -209,8 +209,20 @@ const Snd = (function () {
   }
   /* ---------- Watchtower: Warnsirene über dem Tal (an- und abschwellendes Heulen, sich drehender Trichter, Hall von den Bergen) ---------- */
   let sir = null;
+  // echte Aufnahme (audio/wt_siren.mp3), in Schleife mit Überblendung; bis sie geladen ist, die synthetische
+  let sirBuf = null, sirLoad = null;
+  function sirFetch() { if (sirLoad || !ctx) return; sirLoad = fetch('audio/wt_siren.mp3?v=1').then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then((buf) => { sirBuf = buf; }).catch(() => { sirLoad = null; }); }
+  function sirenFile() {
+    boomChain(); const out = ctx.createGain(), t0 = ctx.currentTime; out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(0.85, t0 + 2.5);
+    const dry = ctx.createGain(); dry.gain.value = 0.7; out.connect(dry); dry.connect(master);
+    const wet = ctx.createGain(); wet.gain.value = 0.55; out.connect(wet); wet.connect(boomVerb);
+    const st = { out, srcs: [], next: 0, timer: null, kind: 'file' }, D = sirBuf.duration, X = 2.2;
+    const play = (t) => { const s = ctx.createBufferSource(); s.buffer = sirBuf; const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + X); g.gain.setValueAtTime(1, t + D - X); g.gain.linearRampToValueAtTime(0, t + D); s.connect(g); g.connect(out); s.start(t); s.stop(t + D + 0.05); st.srcs.push(s); if (st.srcs.length > 3) st.srcs.shift(); st.next = t + D - X; };
+    play(t0); const tick = () => { if (sir !== st) return; if (ctx.currentTime > st.next - 1.5) play(st.next); st.timer = setTimeout(tick, 500); }; st.timer = setTimeout(tick, 500);
+    sir = st;
+  }
   function sirenStart(cycles) {
-    if (!ctx || sir) return; boomChain(); const t0 = ctx.currentTime, C = cycles || 3, up = 7, hold = 9, dn = 8, per = up + hold + dn, end = t0 + C * per + 1;
+    if (!ctx || sir) return; sirFetch(); if (sirBuf) { sirenFile(); return; } boomChain(); const t0 = ctx.currentTime, C = cycles || 3, up = 7, hold = 9, dn = 8, per = up + hold + dn, end = t0 + C * per + 1;
     const out = ctx.createGain(); out.gain.value = 0; out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(0.16, t0 + 3);
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.7;
     const bp = ctx.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = 900; bp.gain.value = 6;
@@ -233,9 +245,28 @@ const Snd = (function () {
   }
   function sirenStop(fast) {
     if (!ctx || !sir) return; const t = ctx.currentTime, d = fast ? 1.2 : 6, s = sir; sir = null;
+    if (s.kind === 'file') { clearTimeout(s.timer); s.out.gain.cancelScheduledValues(t); s.out.gain.setValueAtTime(s.out.gain.value, t); s.out.gain.linearRampToValueAtTime(0, t + d); for (const q of s.srcs) { try { q.playbackRate.setValueAtTime(1, t); q.playbackRate.linearRampToValueAtTime(fast ? 0.9 : 0.55, t + d); q.stop(t + d + 0.1); } catch (e) { /* schon aus */ } } return; }
     for (const [o] of s.oscs) { try { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(o.frequency.value, t); o.frequency.exponentialRampToValueAtTime(30, t + d); o.stop(t + d + 0.2); } catch (e) { /* schon aus */ } }
     s.out.gain.cancelScheduledValues(t); s.out.gain.setValueAtTime(s.out.gain.value, t); s.out.gain.linearRampToValueAtTime(0, t + d);
     try { s.lfo.stop(t + d + 0.2); } catch (e) { /* schon aus */ }
+  }
+  // Kriegshorn: tief, schmutzig, verzerrt, mit Hall von weit her; am Ende sackt der Ton ab
+  function warHorn(len, pitch) {
+    if (!ctx) return; boomChain(); const t = ctx.currentTime + 0.05, L = len || 3.2, f0 = pitch || 58;
+    const sh = ctx.createWaveShaper(), cv = new Float32Array(2048); for (let i = 0; i < 2048; i++) { const x = i / 1023.5 - 1; cv[i] = Math.tanh(x * 6) * 0.9 + Math.sign(x) * 0.1 * (Math.abs(x) > 0.4 ? 1 : 0); } sh.curve = cv; sh.oversample = '2x';
+    const pre = ctx.createGain(); pre.gain.value = 0.55; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3.5;
+    lp.frequency.setValueAtTime(180, t); lp.frequency.exponentialRampToValueAtTime(1100, t + 0.7); lp.frequency.setValueAtTime(1100, t + L - 0.8); lp.frequency.exponentialRampToValueAtTime(160, t + L + 0.6);
+    const body = ctx.createBiquadFilter(); body.type = 'peaking'; body.frequency.value = 420; body.Q.value = 1.4; body.gain.value = 7;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22, t + 0.45); g.gain.setValueAtTime(0.22, t + L - 0.3); g.gain.linearRampToValueAtTime(0, t + L + 0.9);
+    for (const [m, dt, v] of [[1, 0, 0.5], [1.007, 0, 0.4], [0.993, 0, 0.4], [1.5, 0, 0.18], [2, 0, 0.14], [0.5, 0, 0.35]]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; const f = o.frequency; f.setValueAtTime(f0 * m * 0.82, t); f.exponentialRampToValueAtTime(f0 * m, t + 0.35); f.setValueAtTime(f0 * m, t + L - 0.6); f.exponentialRampToValueAtTime(f0 * m * 0.78, t + L + 0.9);
+      const vib = ctx.createOscillator(); vib.frequency.value = 4.5 + Math.random(); const vg = ctx.createGain(); vg.gain.value = f0 * m * 0.012; vib.connect(vg); vg.connect(f); vib.start(t); vib.stop(t + L + 1);
+      const og = ctx.createGain(); og.gain.value = v; o.connect(og); og.connect(pre); o.start(t + dt); o.stop(t + L + 1); }
+    // Atem und Rasseln im Horn
+    const n = noiseSource(false), nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 700; nf.Q.value = 0.8; const ng = ctx.createGain(); ng.gain.value = 0.25; n.connect(nf); nf.connect(ng); ng.connect(pre); noisePlay(n, t, L + 1);
+    pre.connect(sh); sh.connect(lp); lp.connect(body); body.connect(g);
+    const dry = ctx.createGain(); dry.gain.value = 0.45; g.connect(dry); dry.connect(master);
+    const wet = ctx.createGain(); wet.gain.value = 1.1; g.connect(wet); wet.connect(boomVerb);
+    const ec = ctx.createDelay(3); ec.delayTime.value = 2.3; const eg = ctx.createGain(); eg.gain.value = 0.3; g.connect(ec); ec.connect(eg); eg.connect(boomVerb); eg.connect(ec);
   }
   // Rechner-Geräusch: kurze, kalte Datentöne
   function dataChirp(n) { if (!ctx) return; let t = ctx.currentTime; for (let i = 0; i < (n || 7); i++) { tone([1760, 2349, 1175, 3136, 880][Math.floor(Math.random() * 5)], t, 0.07, 0.035, 'square'); t += 0.045 + Math.random() * 0.05; } }
@@ -720,6 +751,8 @@ const Snd = (function () {
     },
     siren(on, fast) { if (on) sirenStart(on === true ? 3 : on); else sirenStop(fast); },
     data(n) { dataChirp(n); },
+    horn(len, pitch) { warHorn(len, pitch); },
+    sirenPreload() { sirFetch(); },
     lockTone(on) { if (!ctx) return; tone(on ? 220 : 165, ctx.currentTime, 0.9, 0.05, 'sawtooth'); tone(on ? 233 : 155, ctx.currentTime, 0.9, 0.04, 'sawtooth'); },
     beep(hi) { if (!ctx) return; tone(hi ? 1320 : 880, ctx.currentTime, hi ? 0.5 : 0.12, 0.045, 'sine'); },
     land() { burst(0.25, 0.3, 500, 80, 'lowpass'); },
