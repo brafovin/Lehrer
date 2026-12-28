@@ -708,6 +708,13 @@
     b.addEventListener('click', (e) => { e.stopPropagation(); invertM = !invertM; save.invM = invertM; persist(); lab(); Snd.click(); });
     $('pause').appendChild(b); setTimeout(() => { invertM = !!save.invM; lab(); }, 0); }
   // Entwickler: kompletter Neustart, alles auf null (zweimal klicken)
+  // DEV: Watchtower sofort rufen (zum Testen); im Flug erscheint er, sobald das Menü zu ist
+  { const b = document.createElement('div'); b.id = 'wtBtn'; b.style.cssText = 'margin:22px 0 0 14px;display:inline-block;padding:10px 18px;border:1px solid rgba(255,70,50,.6);border-radius:8px;cursor:pointer;font:14px Courier New,monospace;letter-spacing:.1em;pointer-events:auto;background:rgba(60,0,0,.3);color:#ff8a7a';
+    b.textContent = 'DEV: SPAWN WATCHTOWER';
+    b.addEventListener('click', (e) => { e.stopPropagation(); Snd.click();
+      if (mode !== 'flying' || P.onGround) { b.textContent = 'TAKE OFF FIRST, THEN CLICK'; setTimeout(() => { b.textContent = 'DEV: SPAWN WATCHTOWER'; }, 2500); return; }
+      if (WT.on) wtEnd('gone'); togglePause(); setTimeout(() => wtSpawn(), 300); });
+    $('pause').appendChild(b); }
   { const b = document.createElement('div'); b.id = 'wipeBtn'; let arm = 0, tm = null; b.style.cssText = 'margin:22px 0 0 14px;display:inline-block;padding:10px 18px;border:1px solid rgba(255,110,90,.55);border-radius:8px;cursor:pointer;font:14px Courier New,monospace;letter-spacing:.1em;pointer-events:auto;background:rgba(60,0,0,.3);color:#ffb0a0';
     const lab = () => { b.textContent = arm ? 'CLICK AGAIN: WIPE EVERYTHING' : 'DEV: RESET PROGRESS'; b.style.background = arm ? 'rgba(200,40,30,.55)' : 'rgba(60,0,0,.3)'; };
     b.addEventListener('click', (e) => { e.stopPropagation(); Snd.click();
