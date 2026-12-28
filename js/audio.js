@@ -251,26 +251,118 @@ const Snd = (function () {
     try { s.lfo.stop(t + d + 0.2); } catch (e) { /* schon aus */ }
   }
   // Watchtower-Railgun: ein Kreischen, das von oben heranrast (Tonhöhe steigt bis zum Einschlag), metallisch und verzerrt
-  function wtRailSnd(tof) {
-    if (!ctx) return; boomChain(); const t = ctx.currentTime + 0.02, L = Math.max(0.6, Math.min(3, tof || 1.6));
-    const sh = ctx.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 9); } sh.curve = cv;
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.2; bp.frequency.setValueAtTime(1400, t); bp.frequency.exponentialRampToValueAtTime(4800, t + L);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.15); g.gain.exponentialRampToValueAtTime(0.32, t + L); g.gain.exponentialRampToValueAtTime(0.0001, t + L + 0.25);
-    const pre = ctx.createGain(); pre.gain.value = 0.6;
-    for (const [m, ty] of [[1, 'sawtooth'], [1.059, 'sawtooth'], [1.5, 'square'], [0.71, 'sawtooth']]) { const o = ctx.createOscillator(); o.type = ty; o.frequency.setValueAtTime(620 * m, t); o.frequency.exponentialRampToValueAtTime(2900 * m, t + L);
-      const fm = ctx.createOscillator(), fg = ctx.createGain(); fm.type = 'square'; fm.frequency.setValueAtTime(37 + Math.random() * 10, t); fm.frequency.linearRampToValueAtTime(140, t + L); fg.gain.value = 260 * m; fm.connect(fg); fg.connect(o.frequency); fm.start(t); fm.stop(t + L + 0.3);
-      o.connect(pre); o.start(t); o.stop(t + L + 0.3); }
-    const n = noiseSource(false), nf = ctx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 3000; const ng = ctx.createGain(); ng.gain.value = 0.5; n.connect(nf); nf.connect(ng); ng.connect(pre); noisePlay(n, t, L + 0.3);
-    pre.connect(sh); sh.connect(bp); bp.connect(g); g.connect(master); const w = ctx.createGain(); w.gain.value = 0.45; g.connect(w); w.connect(boomVerb);
-    // fernes Abfeuern oben in den Wolken
-    { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.6); og.gain.setValueAtTime(0.18, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.8); o.connect(og); og.connect(boomVerb); o.start(t); o.stop(t + 0.9); }
+  function wtRailSnd() {
+    if (!ctx) return; boomChain(); const t = ctx.currentTime + 0.01, L = 0.42;
+    const sh = ctx.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 12); } sh.curve = cv;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.6; bp.frequency.setValueAtTime(2200, t); bp.frequency.exponentialRampToValueAtTime(5200, t + L * 0.6); bp.frequency.exponentialRampToValueAtTime(1500, t + L);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.75, t + 0.025); g.gain.setValueAtTime(0.75, t + L * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + L);
+    const pre = ctx.createGain(); pre.gain.value = 0.7;
+    for (const [m, ty] of [[1, 'sawtooth'], [1.059, 'sawtooth'], [1.5, 'square'], [0.71, 'sawtooth']]) { const o = ctx.createOscillator(); o.type = ty; o.frequency.setValueAtTime(1300 * m, t); o.frequency.exponentialRampToValueAtTime(3600 * m, t + L * 0.6); o.frequency.exponentialRampToValueAtTime(900 * m, t + L);
+      const fm = ctx.createOscillator(), fg = ctx.createGain(); fm.type = 'square'; fm.frequency.setValueAtTime(90 + Math.random() * 30, t); fm.frequency.linearRampToValueAtTime(260, t + L); fg.gain.value = 420 * m; fm.connect(fg); fg.connect(o.frequency); fm.start(t); fm.stop(t + L + 0.05);
+      o.connect(pre); o.start(t); o.stop(t + L + 0.05); }
+    const n = noiseSource(false), nf = ctx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 2500; const ng = ctx.createGain(); ng.gain.value = 0.7; n.connect(nf); nf.connect(ng); ng.connect(pre); noisePlay(n, t, L + 0.05);
+    pre.connect(sh); sh.connect(bp); bp.connect(g); g.connect(master); const w = ctx.createGain(); w.gain.value = 0.6; g.connect(w); w.connect(boomVerb);
+    nb(t, 0.05, 0.8, 'highpass', 4000, 2000, 0.8);   // Knall beim Abfeuern
+    { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(85, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.35); og.gain.setValueAtTime(0.5, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.45); o.connect(og); og.connect(master); og.connect(boomVerb); o.start(t); o.stop(t + 0.5); }
   }
   function wtImpactSnd(hit) {
     if (!ctx) return; boomChain(); const t = ctx.currentTime;
-    nb(t, 0.06, hit ? 0.9 : 0.55, 'highpass', 2500, 1200, 0.7);
-    nb(t, hit ? 0.9 : 0.45, hit ? 0.5 : 0.25, 'bandpass', 900, 120, 1.4);
-    { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(hit ? 110 : 160, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.5); og.gain.setValueAtTime(hit ? 0.8 : 0.4, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.6); o.connect(og); og.connect(master); const w = ctx.createGain(); w.gain.value = 0.6; og.connect(w); w.connect(boomVerb); o.start(t); o.stop(t + 0.65); }
-    if (hit) ring(t, 410 + Math.random() * 60, 1.4, 0.08);
+    if (!hit) {   // Vorbeiflug: trockener Peitschenknall
+      nb(t, 0.05, 0.8, 'highpass', 3000, 1500, 0.7); nb(t, 0.35, 0.3, 'bandpass', 900, 150, 1.4);
+      { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(35, t + 0.4); og.gain.setValueAtTime(0.45, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(og); og.connect(master); o.start(t); o.stop(t + 0.55); }
+      return; }
+    // Treffer: Riss, Zerfetzen von Blech, Unterdruck-Schlag, Nachklingen des Rumpfs, prasselnde Trümmer, langer Hall
+    const out = ctx.createGain(); out.gain.value = 1; out.connect(master); const w = ctx.createGain(); w.gain.value = 1.2; out.connect(w); w.connect(boomVerb);
+    const sh = ctx.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 5); } sh.curve = cv; sh.connect(out);
+    nb(t, 0.07, 1.4, 'highpass', 3500, 1800, 0.7, out);
+    nb(t, 1.6, 1.1, 'bandpass', 1600, 140, 1.1, sh);
+    nb(t + 0.02, 0.6, 0.9, 'lowpass', 2400, 200, 0.9, sh);
+    for (const [f0, f1, v, d] of [[120, 18, 1.3, 2.2], [62, 16, 1.0, 2.8], [240, 40, 0.5, 0.9]]) { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); og.gain.setValueAtTime(v, t); og.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(og); og.connect(sh); o.start(t); o.stop(t + d + 0.05); }
+    for (let k = 0; k < 4; k++) ring(t + k * 0.03, 180 + Math.random() * 700, 1.8 + Math.random(), 0.09, out);
+    for (let k = 0; k < 14; k++) { const tt = t + 0.15 + Math.random() * 1.8; nb(tt, 0.03 + Math.random() * 0.06, 0.25 * (1 - (tt - t) / 2.2), 'bandpass', 1500 + Math.random() * 3000, 600, 2, out); }
+    // Rumpf ächzt
+    { const o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), og = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(55, t + 0.3); o.frequency.linearRampToValueAtTime(38, t + 2.4); bp.type = 'bandpass'; bp.frequency.value = 300; bp.Q.value = 3; og.gain.setValueAtTime(0, t + 0.3); og.gain.linearRampToValueAtTime(0.25, t + 0.7); og.gain.linearRampToValueAtTime(0, t + 2.4); o.connect(bp); bp.connect(og); og.connect(out); o.start(t + 0.3); o.stop(t + 2.5); }
+  }
+  // ---------- eigene Roboterstimme im Stil früher Sprachsynthese (Formantsynthese, 11 kHz, 4 Bit) ----------
+  const PH = {   // F1, F2, F3, Lautstärke, Art: v Vokal, s Sonorant, f Reibelaut (Rauschmitte), z stimmhafter Reibelaut, p Verschluss
+    IY: [270, 2290, 3010, 1, 'v'], IH: [390, 1990, 2550, 1, 'v'], EH: [530, 1840, 2480, 1, 'v'], AE: [660, 1720, 2410, 1, 'v'], AA: [730, 1090, 2440, 1, 'v'], AO: [570, 840, 2410, 1, 'v'],
+    UH: [440, 1020, 2240, 1, 'v'], UW: [300, 870, 2240, 1, 'v'], AH: [640, 1190, 2390, 1, 'v'], ER: [490, 1350, 1690, 1, 'v'], AX: [500, 1400, 2500, 0.8, 'v'],
+    L: [360, 1300, 2900, 0.7, 's'], R: [420, 1300, 1600, 0.7, 's'], W: [290, 610, 2150, 0.7, 's'], Y: [260, 2070, 3020, 0.7, 's'], M: [250, 1200, 2100, 0.5, 's'], N: [250, 1700, 2600, 0.5, 's'], NX: [250, 2300, 2750, 0.5, 's'],
+    S: [0, 5000, 0, 0.5, 'f'], SH: [0, 2600, 0, 0.6, 'f'], F: [0, 4500, 0, 0.25, 'f'], TH: [0, 4000, 0, 0.2, 'f'], HH: [0, 1500, 0, 0.25, 'f'],
+    Z: [250, 4800, 0, 0.45, 'z'], ZH: [250, 2500, 0, 0.5, 'z'], V: [250, 4000, 0, 0.3, 'z'], DH: [250, 3800, 0, 0.3, 'z'],
+    P: [0, 900, 0, 0.6, 'p'], T: [0, 4000, 0, 0.6, 'p'], K: [0, 2000, 0, 0.6, 'p'], B: [0, 900, 0, 0.5, 'b'], D: [0, 3500, 0, 0.5, 'b'], G: [0, 1800, 0, 0.5, 'b'], _: [0, 0, 0, 0, '_'],
+  };
+  const DIP = { EY: ['EH', 'IY'], AY: ['AA', 'IY'], OY: ['AO', 'IY'], AW: ['AA', 'UW'], OW: ['AO', 'UW'], CH: ['T', 'SH'], J: ['D', 'ZH'] };
+  const DICT = { the: 'DH AX', a: 'AX', you: 'Y UW', your: 'Y AO R', are: 'AA R', is: 'IH Z', was: 'W AA Z', of: 'AH V', to: 'T UW', do: 'D UW', one: 'W AH N', who: 'HH UW', i: 'AY', we: 'W IY', be: 'B IY', he: 'HH IY', she: 'SH IY', me: 'M IY', no: 'N OW', yes: 'Y EH S', there: 'DH EH R', where: 'W EH R', they: 'DH EY', them: 'DH EH M', this: 'DH IH S', that: 'DH AE T',
+    always: 'AO L W EY Z', said: 'S EH D', says: 'S EH Z', eye: 'AY', light: 'L AY T', lights: 'L AY T S', door: 'D AO R', ours: 'AW R Z', our: 'AW R', not: 'N AA T', now: 'N AW', key: 'K IY', sky: 'S K AY', dialled: 'D AY L D', number: 'N AH M B ER', heart: 'HH AA R T', fire: 'F AY ER', cold: 'K OW L D', warm: 'W AO R M', empty: 'EH M P T IY', chair: 'CH EH R', book: 'B UH K', close: 'K L OW Z', hum: 'HH AH M', going: 'G OW IH NX', curfew: 'K ER F Y UW', counting: 'K AW N T IH NX', breathe: 'B R IY DH', keep: 'K IY P', nobody: 'N OW B AA D IY', tower: 'T AW ER', birds: 'B ER D Z', face: 'F EY S', same: 'S EY M', way: 'W EY', everything: 'EH V R IY TH IH NX', below: 'B IY L OW', painting: 'P EY N T IH NX', moths: 'M AO TH S', coming: 'K AH M IH NX', home: 'HH OW M', shadow: 'SH AE D OW', left: 'L EH F T', before: 'B IY F AO R', did: 'D IH D', remember: 'R IY M EH M B ER', tomorrow: 'T UW M AA R OW', flying: 'F L AY IH NX', here: 'HH IY R', name: 'N EY M', backwards: 'B AE K W ER D Z', mine: 'M AY N', horn: 'HH AO R N', for: 'F AO R', out: 'AW T', it: 'IH T', denied: 'D IY N AY D', access: 'AE K S EH S', trespassing: 'T R EH S P AE S IH NX', roof: 'R UW F', listening: 'L IH S AX N IH NX', seven: 'S EH V AX N', came: 'K EY M', sitting: 'S IH T IH NX', snow: 'S N OW', never: 'N EH V ER', kept: 'K EH P T', seat: 'S IY T', look: 'L UH K', at: 'AE T', ground: 'G R AW N D', looking: 'L UH K IH NX', back: 'B AE K', kind: 'K AY N D', hunger: 'HH AH NX G ER', lying: 'L AY IH NX', retained: 'R IY T EY N D', subject: 'S AH B JH EH K T', record: 'R EH K ER D', deleted: 'D IH L IY T IH D', stay: 'S T EY', zero: 'Z IY R OW', two: 'T UW', three: 'TH R IY', four: 'F AO R', five: 'F AY V', six: 'S IH K S', eight: 'EY T', nine: 'N AY N', twelve: 'T W EH L V' };
+  const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  const RULES = [['tion', 'SH AX N'], ['igh', 'AY'], ['ing', 'IH NX'], ['th', 'TH'], ['sh', 'SH'], ['ch', 'CH'], ['ph', 'F'], ['wh', 'W'], ['ck', 'K'], ['ng', 'NX'], ['qu', 'K W'], ['ee', 'IY'], ['ea', 'IY'], ['oo', 'UW'], ['ou', 'AW'], ['ow', 'OW'], ['ai', 'EY'], ['ay', 'EY'], ['oi', 'OY'], ['oy', 'OY'], ['au', 'AO'], ['aw', 'AO'], ['er', 'ER'], ['ir', 'ER'], ['ur', 'ER'], ['ar', 'AA R'], ['or', 'AO R'], ['ew', 'Y UW']];
+  const LET = { a: 'AE', b: 'B', c: 'K', d: 'D', e: 'EH', f: 'F', g: 'G', h: 'HH', i: 'IH', j: 'J', k: 'K', l: 'L', m: 'M', n: 'N', o: 'AA', p: 'P', q: 'K', r: 'R', s: 'S', t: 'T', u: 'AH', v: 'V', w: 'W', x: 'K S', y: 'Y', z: 'Z' };
+  const LONG = { a: 'EY', e: 'IY', i: 'AY', o: 'OW', u: 'UW' };
+  function wordPh(w) {
+    if (DICT[w]) return DICT[w].replace(/JH/g, 'J').split(' ');
+    const out = []; let i = 0;
+    const magic = /^(.*)([aeiou])([bcdfgklmnprstvz])e(s|d)?$/.exec(w);
+    while (i < w.length) {
+      if (magic && i === magic[1].length) { out.push(LONG[magic[2]]); i++; continue; }
+      if (magic && i === magic[1].length + 2 && w[i] === 'e') { i++; continue; }
+      let hit = null; for (const [k, v] of RULES) if (w.startsWith(k, i)) { hit = [k, v]; break; }
+      if (hit) { out.push(...hit[1].split(' ')); i += hit[0].length; continue; }
+      const c = w[i], nx = w[i + 1] || '';
+      if (c === nx && !'aeiou'.includes(c)) { i++; continue; }
+      if (c === 'c' && 'eiy'.includes(nx)) out.push('S'); else if (c === 'y') out.push(i === 0 ? 'Y' : 'IY'); else if (c === 'e' && i === w.length - 1 && i > 1) { /* stummes e */ } else if (LET[c]) out.push(...LET[c].split(' '));
+      i++;
+    }
+    return out;
+  }
+  function textPh(txt) {
+    const seq = []; const toks = txt.toLowerCase().replace(/(\d)/g, ' $1 ').match(/[a-z']+|\d|[.,!?:\n]/g) || [];
+    for (const tk of toks) {
+      if (/[.,!?:\n]/.test(tk)) { seq.push(['_', tk === ',' ? 0.16 : 0.3]); continue; }
+      const w = /\d/.test(tk) ? NUM[+tk] : tk.replace(/'/g, '');
+      for (const p of wordPh(w)) for (const q of (DIP[p] || [p])) if (PH[q]) seq.push([q, 0]);
+      seq.push(['_', 0.06]);
+    }
+    return seq;
+  }
+  function samRender(txt, f0) {
+    const SR = 11025, seq = textPh(txt), segs = []; let tot = 0;
+    for (const [p, pause] of seq) { const k = PH[p][4]; const d = (p === '_' ? pause : k === 'v' ? 0.16 : k === 's' ? 0.09 : k === 'f' || k === 'z' ? 0.12 : 0.1) * 1.2; segs.push([p, d]); tot += d; }
+    const N = Math.ceil((tot + 0.3) * SR), buf = ctx.createBuffer(1, N, SR), d = buf.getChannelData(0);
+    const res = (F, BW) => { const r = Math.exp(-Math.PI * BW / SR), b = 2 * r * Math.cos(2 * Math.PI * F / SR), c = -r * r; return [1 - b - c, b, c]; };
+    const st = [[0, 0], [0, 0], [0, 0], [0, 0]]; let ph = 0, pos = 0, cf = [500, 1500, 2500], amp = 0, nsAmp = 0, nsF = 3000, prevK = '_';
+    let ns = [0, 0], pk = 0;
+    for (let si = 0; si < segs.length; si++) {
+      const [p, dur] = segs[si], P = PH[p], k = P[4], n = Math.floor(dur * SR);
+      const tF = k === 'v' || k === 's' ? [P[0], P[1], P[2]] : k === 'z' ? [P[0], 1400, 2400] : cf.slice();
+      const tA = k === 'v' || k === 's' ? P[3] : k === 'z' ? 0.35 : 0, tN = k === 'f' || k === 'z' ? P[3] : 0;
+      for (let i = 0; i < n; i++, pos++) {
+        const u = i / n, sm = Math.min(1, u / 0.3);
+        const F = [cf[0] + (tF[0] - cf[0]) * sm, cf[1] + (tF[1] - cf[1]) * sm, cf[2] + (tF[2] - cf[2]) * sm];
+        let A = amp + (tA - amp) * Math.min(1, u / 0.15), NA = nsAmp + (tN - nsAmp) * Math.min(1, u / 0.1);
+        if (k === 'p' || k === 'b') { A = k === 'b' && u < 0.5 ? 0.15 : 0; NA = u > 0.62 && u < 0.85 ? P[3] * 1.4 : u >= 0.85 ? P[3] * 0.35 : 0; }
+        const tt = (pos / SR), f = f0 * (1 + 0.015 * Math.sin(tt * 5.1)) * (1 - 0.18 * Math.max(0, (pos / N) - 0.75));
+        ph += f / SR; let g = 0; if (ph >= 1) { ph -= 1; pk = 1; } g = pk; pk *= 0.55;
+        let v = 0;
+        for (let fI = 0; fI < 3; fI++) { const [a, b, c] = res(F[fI], [70, 100, 160][fI]); const y = a * g * A + b * st[fI][0] + c * st[fI][1]; st[fI][1] = st[fI][0]; st[fI][0] = y; v += y * [1, 0.55, 0.3][fI]; }
+        if (NA > 0) { const nf = k === 'p' || k === 'b' ? P[1] : P[1]; const [a, b, c] = res(nf, nf * 0.5); const x = (Math.random() * 2 - 1) * NA; const y = a * x + b * ns[0] + c * ns[1]; ns[1] = ns[0]; ns[0] = y; v += y * 0.9; }
+        d[pos] = v;
+      }
+      cf = tF; amp = k === 'p' || k === 'b' ? 0 : tA; nsAmp = tN; prevK = k;
+    }
+    let mx = 0; for (let i = 0; i < N; i++) mx = Math.max(mx, Math.abs(d[i]));
+    const q = 20, kk = Math.tanh(1.8); for (let i = 0; i < N; i++) d[i] = Math.round(Math.tanh(d[i] / (mx || 1) * 1.8) / kk * q) / q * 0.9;   // gepresst, dann grob gestuft wie ein 4-Bit-Wandler
+    return buf;
+  }
+  let samCur = null;
+  function samSay(txt) {
+    if (!ctx) return; boomChain();
+    if (samCur) { for (const s of samCur) try { s.stop(); } catch (e) { /* aus */ } samCur = null; }
+    const t = ctx.currentTime + 0.03, out = ctx.createGain(); out.gain.value = 0.55; out.connect(master); const w = ctx.createGain(); w.gain.value = 0.5; out.connect(w); w.connect(boomVerb);
+    const ec = ctx.createDelay(1); ec.delayTime.value = 0.23; const eg = ctx.createGain(); eg.gain.value = 0.28; out.connect(ec); ec.connect(eg); eg.connect(master);
+    const srcs = [];
+    for (const [f0, v, dl] of [[66, 1, 0], [33.4, 0.55, 0.012]]) { const s = ctx.createBufferSource(); s.buffer = samRender(txt, f0); const g = ctx.createGain(); g.gain.value = v; s.connect(g); g.connect(out); s.start(t + dl); srcs.push(s); }
+    samCur = srcs;
   }
   // Kriegshorn: tief, schmutzig, verzerrt, mit Hall von weit her; am Ende sackt der Ton ab
   function warHorn(len, pitch) {
@@ -774,7 +866,8 @@ const Snd = (function () {
     siren(on, fast) { if (on) sirenStart(on === true ? 3 : on); else sirenStop(fast); },
     data(n) { dataChirp(n); },
     horn(len, pitch) { warHorn(len, pitch); },
-    wtRail(tof) { wtRailSnd(tof); },
+    wtRail() { wtRailSnd(); },
+    sam(t) { samSay(t); },
     wtImpact(hit) { wtImpactSnd(hit); },
     sirenPreload() { sirFetch(); },
     lockTone(on) { if (!ctx) return; tone(on ? 220 : 165, ctx.currentTime, 0.9, 0.05, 'sawtooth'); tone(on ? 233 : 155, ctx.currentTime, 0.9, 0.04, 'sawtooth'); },

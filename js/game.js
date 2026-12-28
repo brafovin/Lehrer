@@ -2536,7 +2536,7 @@
   let wtMsgT = 0; const _wtDk = new THREE.Color(0x090c12); const _wtBk = new THREE.Color(0x000000); WT.dark = 0; WT.black = 0; WT.rain = 0;
   setTimeout(() => { try { wtBuild(); } catch (e) { /* später */ } }, 0);   // Licht gleich anlegen: sonst ruckelt es beim ersten Auftauchen (Shader neu)
   function wtSay(t, hold) { wtEl.textContent = t; wtEl.style.opacity = 1; wtMsgT = hold || 3; Snd.data(6 + Math.floor(Math.random() * 6));
-    try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(t.toLowerCase().replace(/\./g, '. ')); u.pitch = 0.05; u.rate = 0.72; u.volume = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); } } catch (e) { /* keine Stimme */ } }
+    Snd.sam(t); }
   function wtBuild() {
     if (WT.g) return; const g = new THREE.Group();
     // nur zwei Kegel, je eine Seite (kein echtes Licht: ein SpotLight baut beim Einschalten alle Shader neu = Hänger)
@@ -2596,7 +2596,7 @@
       q.rt -= dt; if (q.rt <= 0) { q.rt = 0.016; wtRing(q.pos, q.dir, 1); }
       // Abstand der Bahn zur Maschine in diesem Bild
       const ab = q.v * dt, rel = P.pos.clone().sub(_wtA), u = Math.max(0, Math.min(ab, rel.dot(q.dir))), d = rel.addScaledVector(q.dir, -u).length();
-      if (mode === 'flying' && d < 15) { Snd.wtImpact(true); hurt = 1; gunKick = 1; explode(P.pos.clone().addScaledVector(q.dir, -6), 10, false, 0, true); damagePlayer(P.maxHp * 0.1, 'watchtower'); wtShots.splice(i, 1); continue; }
+      if (mode === 'flying' && d < 15) { Snd.wtImpact(true); Snd.explosion(true, 30); hurt = 1; gunKick = 1; explode(P.pos.clone().addScaledVector(q.dir, -6), 10, false, 0, true); damagePlayer(P.maxHp * 0.1, 'watchtower'); wtShots.splice(i, 1); continue; }
       if (!q.cracked && d < 140 && rel.dot(q.dir) < 0) { q.cracked = true; Snd.wtImpact(false); }
       if (q.pos.y < World.surfaceAt(q.pos.x, q.pos.z) || q.t > 6) { if (q.t <= 6) { explode(q.pos.clone(), 14, false, 0, true); Snd.explosion(false, camera.position.distanceTo(q.pos)); } wtShots.splice(i, 1); }
     }
