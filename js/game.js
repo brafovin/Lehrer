@@ -2536,7 +2536,7 @@
   let wtMsgT = 0; const _wtDk = new THREE.Color(0x090c12); const _wtBk = new THREE.Color(0x000000); WT.dark = 0; WT.black = 0; WT.rain = 0;
   setTimeout(() => { try { wtBuild(); } catch (e) { /* später */ } }, 0);   // Licht gleich anlegen: sonst ruckelt es beim ersten Auftauchen (Shader neu)
   function wtSay(t, hold) { wtEl.textContent = t; wtEl.style.opacity = 1; wtMsgT = hold || 3; Snd.data(6 + Math.floor(Math.random() * 6));
-    Snd.sam(t); }
+    if (!Snd.sam(t)) { try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(t.toLowerCase()); u.pitch = 0.05; u.rate = 0.72; speechSynthesis.cancel(); speechSynthesis.speak(u); } } catch (e) { /* keine Stimme */ } } }
   function wtBuild() {
     if (WT.g) return; const g = new THREE.Group();
     // nur zwei Kegel, je eine Seite (kein echtes Licht: ein SpotLight baut beim Einschalten alle Shader neu = Hänger)

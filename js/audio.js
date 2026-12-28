@@ -328,7 +328,7 @@ const Snd = (function () {
   function samRender(txt, f0) {
     const SR = 11025, seq = textPh(txt), segs = []; let tot = 0;
     for (const [p, pause] of seq) { const k = PH[p][4]; const d = (p === '_' ? pause : k === 'v' ? 0.16 : k === 's' ? 0.09 : k === 'f' || k === 'z' ? 0.12 : 0.1) * 1.2; segs.push([p, d]); tot += d; }
-    const N = Math.ceil((tot + 0.3) * SR), buf = ctx.createBuffer(1, N, SR), d = buf.getChannelData(0);
+    const N = Math.ceil((tot + 0.3) * SR), d = new Float32Array(N);
     const res = (F, BW) => { const r = Math.exp(-Math.PI * BW / SR), b = 2 * r * Math.cos(2 * Math.PI * F / SR), c = -r * r; return [1 - b - c, b, c]; };
     const st = [[0, 0], [0, 0], [0, 0], [0, 0]]; let ph = 0, pos = 0, cf = [500, 1500, 2500], amp = 0, nsAmp = 0, nsF = 3000, prevK = '_';
     let ns = [0, 0], pk = 0;
@@ -345,24 +345,30 @@ const Snd = (function () {
         ph += f / SR; let g = 0; if (ph >= 1) { ph -= 1; pk = 1; } g = pk; pk *= 0.55;
         let v = 0;
         for (let fI = 0; fI < 3; fI++) { const [a, b, c] = res(F[fI], [70, 100, 160][fI]); const y = a * g * A + b * st[fI][0] + c * st[fI][1]; st[fI][1] = st[fI][0]; st[fI][0] = y; v += y * [1, 0.55, 0.3][fI]; }
-        if (NA > 0) { const nf = k === 'p' || k === 'b' ? P[1] : P[1]; const [a, b, c] = res(nf, nf * 0.5); const x = (Math.random() * 2 - 1) * NA; const y = a * x + b * ns[0] + c * ns[1]; ns[1] = ns[0]; ns[0] = y; v += y * 0.9; }
+        if (P[1] && (k === 'f' || k === 'z' || k === 'p' || k === 'b')) nsF = P[1];   // Pause/Vokal: Rauschfilter bleibt auf dem letzten Reibelaut (Frequenz 0 = instabil)
+        if (NA > 0) { const nf = nsF; const [a, b, c] = res(nf, nf * 0.5); const x = (Math.random() * 2 - 1) * NA; const y = a * x + b * ns[0] + c * ns[1]; ns[1] = ns[0]; ns[0] = y; v += y * 0.9; }
         d[pos] = v;
       }
       cf = tF; amp = k === 'p' || k === 'b' ? 0 : tA; nsAmp = tN; prevK = k;
     }
-    let mx = 0; for (let i = 0; i < N; i++) mx = Math.max(mx, Math.abs(d[i]));
+    let mx = 0; { const a = []; for (let i = 0; i < N; i += 3) a.push(Math.abs(d[i])); a.sort((x, y) => x - y); mx = a[Math.floor(a.length * 0.998)] * 1.1 || 1; }
     const q = 20, kk = Math.tanh(1.8); for (let i = 0; i < N; i++) d[i] = Math.round(Math.tanh(d[i] / (mx || 1) * 1.8) / kk * q) / q * 0.9;   // gepresst, dann grob gestuft wie ein 4-Bit-Wandler
+    // in die Abtastrate des Geräts halten (Safari nimmt keine 11-kHz-Puffer); das Halten erhält den groben Klang
+    const OR = ctx.sampleRate, M = Math.ceil(N * OR / SR), buf = ctx.createBuffer(1, M, OR), o = buf.getChannelData(0);
+    for (let i = 0; i < M; i++) o[i] = d[Math.min(N - 1, Math.floor(i * SR / OR))];
     return buf;
   }
   let samCur = null;
   function samSay(txt) {
-    if (!ctx) return; boomChain();
+    if (!ctx) return; if (ctx.state === 'suspended') ctx.resume(); boomChain();
     if (samCur) { for (const s of samCur) try { s.stop(); } catch (e) { /* aus */ } samCur = null; }
-    const t = ctx.currentTime + 0.03, out = ctx.createGain(); out.gain.value = 0.55; out.connect(master); const w = ctx.createGain(); w.gain.value = 0.5; out.connect(w); w.connect(boomVerb);
+    const t = ctx.currentTime + 0.03, out = ctx.createGain(); out.gain.value = 1.5; out.connect(master); const w = ctx.createGain(); w.gain.value = 0.5; out.connect(w); w.connect(boomVerb);
     const ec = ctx.createDelay(1); ec.delayTime.value = 0.23; const eg = ctx.createGain(); eg.gain.value = 0.28; out.connect(ec); ec.connect(eg); eg.connect(master);
     const srcs = [];
     for (const [f0, v, dl] of [[66, 1, 0], [33.4, 0.55, 0.012]]) { const s = ctx.createBufferSource(); s.buffer = samRender(txt, f0); const g = ctx.createGain(); g.gain.value = v; s.connect(g); g.connect(out); s.start(t + dl); srcs.push(s); }
     samCur = srcs;
+    // Sirene weicht der Stimme aus, solange sie spricht
+    if (sir && sir.out) { const d = srcs[0].buffer.duration, g = sir.out.gain, v = g.value || 0.5; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.linearRampToValueAtTime(v * 0.25, t + 0.12); g.setValueAtTime(v * 0.25, t + d); g.linearRampToValueAtTime(v, t + d + 0.8); }
   }
   // Kriegshorn: tief, schmutzig, verzerrt, mit Hall von weit her; am Ende sackt der Ton ab
   function warHorn(len, pitch) {
@@ -867,7 +873,10 @@ const Snd = (function () {
     data(n) { dataChirp(n); },
     horn(len, pitch) { warHorn(len, pitch); },
     wtRail() { wtRailSnd(); },
-    sam(t) { samSay(t); },
+    sam(t) { try { samSay(t); return true; } catch (e) { console.warn('voice', e); return false; } },
+    _meter() { if (!ctx) return null; if (!this._an) { this._an = ctx.createAnalyser(); this._an.fftSize = 2048; master.connect(this._an); } const a = new Float32Array(2048); this._an.getFloatTimeDomainData(a); let r = 0; for (const v of a) r += v * v; return +(Math.sqrt(r / 2048)).toFixed(4) + "/" + master.gain.value.toFixed(2); },
+    _samRms(t) { const b = samRender(t, 66), d = b.getChannelData(0); let r = 0, z = 0; for (let i = 0; i < d.length; i++) { r += d[i] * d[i]; if (d[i] === 0) z++; } return [+(Math.sqrt(r / d.length)).toFixed(3), +(z / d.length).toFixed(2)]; },
+    _samPeak(t) { const b = samRender(t, 66), d = b.getChannelData(0); let m = 0; for (let i = 0; i < d.length; i += 7) m = Math.max(m, Math.abs(d[i])); return [b.sampleRate, b.duration.toFixed(2), m.toFixed(2)]; },
     wtImpact(hit) { wtImpactSnd(hit); },
     sirenPreload() { sirFetch(); },
     lockTone(on) { if (!ctx) return; tone(on ? 220 : 165, ctx.currentTime, 0.9, 0.05, 'sawtooth'); tone(on ? 233 : 155, ctx.currentTime, 0.9, 0.04, 'sawtooth'); },
