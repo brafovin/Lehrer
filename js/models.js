@@ -1262,8 +1262,9 @@ const Models = (function () {
     return s;
   }
   let runwayTex = null;
-  function runwayTexture() {
-    if (runwayTex) return runwayTex;
+  let runwayTexC = null;
+  function runwayTexture(clean) {
+    if (clean ? runwayTexC : runwayTex) return clean ? runwayTexC : runwayTex;
     const c = document.createElement('canvas'); c.width = 1024; c.height = 96;
     const x = c.getContext('2d');
     x.fillStyle = '#2a2f37'; x.fillRect(0, 0, 1024, 96);
@@ -1272,6 +1273,9 @@ const Models = (function () {
     x.fillRect(0, 4, 1024, 3); x.fillRect(0, 89, 1024, 3);
     for (let i = 0; i < 12; i++) x.fillRect(120 + i * 70, 45, 38, 6);
     for (let i = 0; i < 8; i++) { x.fillRect(14, 12 + i * 10, 56, 5); x.fillRect(954, 12 + i * 10, 56, 5); }
+    if (clean) {   // geheizt: kein Schnee, nasser dunkler Belag mit Dampfschlieren
+      for (let i = 0; i < 60; i++) { x.fillStyle = 'rgba(10,14,20,' + (0.12 + Math.random() * 0.2) + ')'; x.fillRect(Math.random() * 1024, Math.random() * 96, 30 + Math.random() * 120, 2 + Math.random() * 5); }
+      runwayTexC = new THREE.CanvasTexture(c); return runwayTexC; }
     for (let i = 0; i < 40; i++) { x.fillStyle = 'rgba(235,242,250,' + (0.15 + Math.random() * 0.3) + ')'; x.beginPath(); x.ellipse(Math.random() * 1024, Math.random() * 96, 20 + Math.random() * 60, 5 + Math.random() * 12, 0, 0, 6.3); x.fill(); }
     runwayTex = new THREE.CanvasTexture(c);
     return runwayTex;
@@ -1301,7 +1305,7 @@ const Models = (function () {
     const asph = lam(0x2e3239, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     const flat = (w, d, mat, x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.set(-Math.PI / 2, 0, ry || 0); m.position.set(x, 0.18, z); inner.add(m); return m; };
     if (strip && ap.own && ap.site && ap.site.surf >= 1) {
-      const rw = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd), new THREE.MeshLambertMaterial({ map: runwayTexture(), color: ap.site.surf >= 2 ? 0x9aa0a8 : 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const rw = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd), new THREE.MeshLambertMaterial({ map: runwayTexture(ap.site.surf >= 2), color: ap.site.surf >= 2 ? 0xc4c8ce : 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       rw.rotation.x = -Math.PI / 2; rw.position.y = 0.19; inner.add(rw);
     } else if (strip) {
       // festgefahrene Schneepiste, nur mit Markierungen am Rand
@@ -1472,7 +1476,7 @@ const Models = (function () {
       }
       const dr = Hangars.dressAirport(ap, L, Wd, size, halls[0], halls); inner.add(dr.group);
       for (const o of dr.spots) halls[0].spots.push(o);
-      if (ap.own) { const hx = Hangars.homeSite(ap, L, Wd, halls, runwayTexture()); inner.add(hx.group); for (const o of hx.spots) halls[0].spots.push(o); for (const f of hx.ticks) extraTick.push(f); sol.push(...hx.solids); g.userData.site = hx; hgl.push(...(hx.group.userData.glows || [])); }
+      if (ap.own) { const hx = Hangars.homeSite(ap, L, Wd, halls, runwayTexture(ap.site && ap.site.surf >= 2)); inner.add(hx.group); for (const o of hx.spots) halls[0].spots.push(o); for (const f of hx.ticks) extraTick.push(f); sol.push(...hx.solids); g.userData.site = hx; hgl.push(...(hx.group.userData.glows || [])); }
       g.userData.hangar = halls[0]; g.userData.halls = halls;
       g.userData.solids = sol.concat(hsol, dr.solids); g.userData.floors = hfl;
       g.userData.hglows = hgl.concat(dr.group.userData.glows || []);
