@@ -1779,7 +1779,7 @@
     P.flareCd = 0.12;   // kein echter Cooldown: im Notfall darf man Fackeln spammen
     const g = Models.glowSprite(0xffe0a0, 90); g.position.copy(P.pos).addScaledVector(forward(new THREE.Vector3()), -12);
     scene.add(g);
-    flares.push({ g, v: forward(new THREE.Vector3()).multiplyScalar(P.speed * 0.4).add(new THREE.Vector3(0, -6, 0)), t: 0 });
+    flares.push({ g, v: forward(new THREE.Vector3()).multiplyScalar(P.speed * 0.4).add(new THREE.Vector3(0, -6, 0)), t: 0 }); wtFlare(g.position);
     Snd.flare();
     if (spec().angelFlr) { angelFlares(); return; }
     if (cn.active) cnFlare();
@@ -2518,6 +2518,83 @@
     scene.add(g);
     say(bagPick('echo', LINES.echo), 'RADIO', 5);
   }
+  /* ----- THE WATCHTOWER: Sirene über dem Land, dann ein riesiger Suchscheinwerfer von oben durch Wolken und Nebel.
+     Erfasst er dich, spricht er wie ein Rechner. Fackeln verwirren ihn für etwa zwei Sekunden.
+     Loswerden nur so: zehn Sekunden ohne Schub. Er hört den Motor. Vorher Höhe gewinnen. ----- */
+  const WT = { on: false, ph: 'off', t: 0, src: new THREE.Vector3(), aim: new THREE.Vector3(), off: new THREE.Vector3(), lock: 0, conf: 0, cpos: new THREE.Vector3(), zero: 0, sayT: 0, nextT: 360 + Math.random() * 420, g: null, light: null, fade: 0, said: {}, seen: 0, hint: false };
+  const WT_LOCK = ['ACCESS DENIED.', 'YOU ARE TRESPASSING.', 'THIS AIRSPACE IS CLOSED. IT HAS ALWAYS BEEN CLOSED.', 'IDENTIFY YOURSELF.  ...NO. I ALREADY KNOW.', 'SUBJECT LOCATED. SUBJECT WILL REMAIN LOCATED.', 'CLEARANCE: NONE. PURPOSE: NONE. VALUE: NONE.', 'I HAVE WATCHED THIS SKY SINCE THE SUN WENT OUT.', 'THERE IS NO ONE ELSE UP HERE. I CHECKED. I CHECK EVERY NIGHT.', 'COUNTING HEARTBEATS. 1. 1. 1. 1.', 'RETURN TO THE GROUND. THE GROUND IS PATIENT.', 'YOUR ENGINE IS VERY LOUD.', 'PERMISSION TO EXIST: PENDING.', 'I DO NOT SLEEP. I DO NOT BLINK. I DO NOT FORGET.', 'YOU WERE NOT INVITED. NOBODY IS INVITED.', 'ERROR 0: SUBJECT STILL BREATHING.', 'I COULD KEEP YOU HERE FOREVER. I HAVE THE TIME.'];
+  const WT_LOST = ['SIGNAL LOST.', '...WHERE DID YOU GO.', 'SEARCHING.', 'THAT WAS NOT YOU. THAT WAS FIRE.', 'RE-ACQUIRING.'];
+  const wtEl = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;right:0;top:22%;text-align:center;z-index:24;pointer-events:none;font:bold 30px Courier New,monospace;letter-spacing:.32em;color:#ff3a2a;text-shadow:0 0 18px rgba(255,40,20,.85),3px 0 rgba(0,220,255,.35),-3px 0 rgba(255,0,60,.4);opacity:0;transition:opacity .25s;white-space:pre-wrap;padding:0 6vw'; document.body.appendChild(d); return d; })();
+  const wtWash = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:23;pointer-events:none;background:radial-gradient(ellipse at 50% 30%,rgba(235,245,255,.75),rgba(200,220,255,.25) 45%,rgba(0,0,0,0) 80%);opacity:0;mix-blend-mode:screen'; document.body.appendChild(d); return d; })();
+  let wtMsgT = 0; const _wtDk = new THREE.Color(0x090c12); WT.dark = 0;
+  setTimeout(() => { try { wtBuild(); } catch (e) { /* später */ } }, 0);   // Licht gleich anlegen: sonst ruckelt es beim ersten Auftauchen (Shader neu)
+  function wtSay(t, hold) { wtEl.textContent = t; wtEl.style.opacity = 1; wtMsgT = hold || 3; Snd.data(6 + Math.floor(Math.random() * 6));
+    try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(t.toLowerCase().replace(/\./g, '. ')); u.pitch = 0.05; u.rate = 0.72; u.volume = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); } } catch (e) { /* keine Stimme */ } }
+  function wtBuild() {
+    if (WT.g) return; const g = new THREE.Group();
+    const cone = (r, op, col) => { const geo = new THREE.CylinderGeometry(0.004, r, 1, 40, 1, true); geo.translate(0, -0.5, 0); const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; return m; };
+    const outer = cone(1, 0.07, 0xcfe0ff), inner = cone(0.45, 0.12, 0xffffff), halo = cone(2.4, 0.03, 0x9ab4ff); g.add(halo); g.add(outer); g.add(inner); WT.halo = halo;
+    const glow = Models.glowSprite(0xe8f0ff, 420); glow.material.fog = false; glow.material.depthWrite = false; g.add(glow);
+    const spot = Models.glowSprite(0xdfe8ff, 1); spot.material.fog = false; spot.material.opacity = 0.55; scene.add(spot);
+    g.visible = false; spot.visible = false; scene.add(g); WT.g = g; WT.outer = outer; WT.inner = inner; WT.glow = glow; WT.spot = spot;
+    WT.light = new THREE.SpotLight(0xe8f0ff, 0, 9000, 0.05, 0.5, 0.6); WT.light.visible = false; scene.add(WT.light); scene.add(WT.light.target);
+  }
+  function wtSpawn() {
+    if (WT.on || mode !== 'flying') return; wtBuild();
+    const a = Math.random() * Math.PI * 2, r = 900 + Math.random() * 600;
+    Object.assign(WT, { on: true, ph: 'siren', t: 0, lock: 0, conf: 0, zero: 0, sayT: 0, fade: 0, said: {}, seen: 0 });
+    WT.src.set(P.pos.x + Math.cos(a) * r, Math.max(P.pos.y + 1900, 2600), P.pos.z + Math.sin(a) * r);
+    WT.off.set((Math.random() - 0.5) * 1400, 0, (Math.random() - 0.5) * 1400); WT.aim.copy(P.pos).add(WT.off);
+    Snd.siren(true); say('A siren, somewhere far below. Then another, closer. Nobody has maintained a siren out here in years.', 'RADIO', 6);
+  }
+  function wtEnd(how) {
+    if (!WT.on) return; WT.on = false; WT.ph = 'off'; WT.nextT = 600 + Math.random() * 600; Snd.siren(false, how !== 'banish');
+    if (WT.g) WT.g.visible = false; if (WT.spot) WT.spot.visible = false; if (WT.light) { WT.light.intensity = 0; WT.light.visible = false; }
+    wtWash.style.opacity = 0;
+    if (how === 'banish') { wtSay('...NO SIGNATURE. NO SUBJECT.\nRECORD DELETED.', 4); Snd.lockTone(false); setTimeout(() => { if (mode === 'flying') say('The light went out. The siren wound down to nothing. You let out a breath you had been holding for ten seconds.', 'RADIO', 6); }, 4200); }
+    else { wtEl.style.opacity = 0; wtMsgT = 0; }
+  }
+  function wtFlare(pos) { if (!WT.on || WT.ph === 'siren') return; WT.conf = 2.1; WT.cpos.copy(pos); if (WT.lock > 0) { WT.lock = 0; wtSay(WT_LOST[Math.floor(Math.random() * WT_LOST.length)], 1.8); } }
+  const _wtD = new THREE.Vector3(), _wtQ = new THREE.Quaternion(), _wtUp = new THREE.Vector3(0, -1, 0);
+  function updateWatchtower(dt) {
+    WT.dark += ((WT.on && WT.ph !== 'off' ? Math.min(1, WT.t / 7) : 0) - WT.dark) * Math.min(1, dt * (WT.on ? 0.5 : 0.35));
+    if (wtMsgT > 0) { wtMsgT -= dt; if (wtMsgT <= 0) wtEl.style.opacity = 0; }
+    if (!WT.on) {
+      if (mode === 'flying' && !P.onGround && started && !eat && !(U.mode === 'angel')) { const agl = P.pos.y - World.surfaceAt(P.pos.x, P.pos.z); if (agl > 60) { WT.nextT -= dt; if (WT.nextT <= 0) { WT.nextT = 500 + Math.random() * 500; if (Math.random() < 0.6) wtSpawn(); } } }
+      return; }
+    if (mode !== 'flying') { wtEnd('gone'); return; }
+    WT.t += dt;
+    // ohne Schub: er verliert dich
+    if (P.throttle <= 0.02 && WT.ph !== 'siren') { WT.zero += dt; if (WT.zero > 5 && !WT.said.fade) { WT.said.fade = 1; wtSay('ENGINE SIGNATURE FADING.\n...WHERE IS THE NOISE.', 2.6); } if (WT.zero >= 10) { wtEnd('banish'); return; } }
+    else { if (WT.zero > 5) { WT.said.fade = 0; wtSay('THERE YOU ARE.', 1.6); WT.lock = Math.max(WT.lock, 0.01); WT.off.multiplyScalar(0.2); } WT.zero = 0; }
+    // Sirene: erst nach ein paar Sekunden kommt das Licht durch die Wolken
+    if (WT.ph === 'siren') { if (WT.t > 7) { WT.ph = 'search'; WT.g.visible = true; WT.spot.visible = true; WT.light.visible = true; wtSay('CURFEW IN EFFECT.\nSEARCHING.', 3); } return; }
+    WT.fade = Math.min(1, WT.fade + dt * 0.5);
+    // Quelle wandert langsam mit, bleibt hoch über dir in den Wolken
+    _wtD.set(P.pos.x + (WT.src.x - P.pos.x) * 0.999, Math.max(P.pos.y + 1900, 2600), P.pos.z + (WT.src.z - P.pos.z) * 0.999); WT.src.lerp(_wtD, Math.min(1, dt * 0.05));
+    { const hx = WT.src.x - P.pos.x, hz = WT.src.z - P.pos.z, hd = Math.hypot(hx, hz); if (hd > 1600) { WT.src.x = P.pos.x + hx / hd * 1600; WT.src.z = P.pos.z + hz / hd * 1600; } }
+    const L0 = WT.src.distanceTo(P.pos), R = Math.max(30, L0 * 0.036);   // Strahlradius an deiner Stelle
+    if (WT.conf > 0) { WT.conf -= dt; WT.aim.lerp(WT.cpos, Math.min(1, dt * 6)); if (WT.conf <= 0) WT.off.set((Math.random() - 0.5) * 500, 0, (Math.random() - 0.5) * 500); }
+    else if (WT.lock > 0) { WT.aim.lerp(P.pos, Math.min(1, dt * 9)); WT.off.set(0, 0, 0); }
+    else { // suchen: ein schwankender Kreis, der sich zuzieht
+      const sh = Math.max(0, WT.off.length() - dt * 55); WT.off.setLength(sh || 0.001); const sw = Math.sin(WT.t * 0.7) * R * 1.4, sw2 = Math.cos(WT.t * 0.53) * R * 1.4;
+      _wtD.copy(P.pos).add(WT.off); _wtD.x += sw; _wtD.z += sw2; WT.aim.lerp(_wtD, Math.min(1, dt * 1.6)); }
+    // erfasst? Abstand der Maschine zur Strahlachse
+    _wtD.copy(WT.aim).sub(WT.src).normalize(); const rel = P.pos.clone().sub(WT.src), along = rel.dot(_wtD), perp = rel.addScaledVector(_wtD, -along).length();
+    const inBeam = WT.conf <= 0 && along > 0 && perp < R * 0.8;
+    if (inBeam && WT.lock <= 0) { WT.lock = 0.01; Snd.lockTone(true); wtSay(WT.seen++ ? WT_LOCK[Math.floor(Math.random() * WT_LOCK.length)] : 'ACCESS DENIED.\nYOU ARE TRESPASSING.', 3); WT.sayT = 3.6;
+      if (!WT.hint) { WT.hint = true; setTimeout(() => { if (WT.on) say('...it hears the engine. Cut it. Ten seconds, all the way to nothing. Climb first. — written in pencil inside the cockpit door', 'RADIO', 8); }, 6000); } }
+    if (WT.lock > 0) { WT.lock += dt; WT.sayT -= dt; if (WT.sayT <= 0) { WT.sayT = 3.4 + Math.random() * 1.6; wtSay(WT_LOCK[Math.floor(Math.random() * WT_LOCK.length)], 3); }
+      if (WT.lock > 3) damagePlayer(P.maxHp * 0.045 * dt, 'watchtower'); hurt = Math.max(hurt, 0.12); }
+    wtWash.style.opacity = WT.lock > 0 ? (0.55 + Math.random() * 0.12) * WT.fade : inBeam ? 0.3 : Math.max(0, 0.35 - perp / R * 0.12) * WT.fade;
+    // Strahl ausrichten, bis zum Boden hinunter
+    const dirv = WT.aim.clone().sub(WT.src).normalize(), gy = World.surfaceAt(WT.aim.x, WT.aim.z), len = Math.max(400, (WT.src.y - gy) / Math.max(0.2, -dirv.y)), Rb = len * 0.036;
+    WT.g.position.copy(WT.src); _wtQ.setFromUnitVectors(_wtUp, dirv); WT.g.quaternion.copy(_wtQ);
+    WT.outer.scale.set(Rb, len, Rb); WT.inner.scale.set(Rb, len, Rb); WT.halo.scale.set(Rb, len, Rb); WT.halo.material.opacity = 0.05 * WT.fade; const fl = 0.85 + Math.random() * 0.15;
+    WT.outer.material.opacity = 0.14 * WT.fade * fl; WT.inner.material.opacity = 0.22 * WT.fade * fl;
+    const hit = WT.src.clone().addScaledVector(dirv, len); WT.spot.position.copy(hit); WT.spot.position.y += 2; WT.spot.scale.setScalar(Rb * 2.6);
+    WT.light.position.copy(WT.src); WT.light.target.position.copy(hit); WT.light.angle = 0.045; WT.light.intensity = 9 * WT.fade * fl; WT.light.distance = len * 1.3;
+  }
   function updatePhantom(dt) {
     if (!phantom) return;
     phantom.t += dt;
@@ -3052,6 +3129,7 @@
       hwy: { title: 'ON THE OLD ROAD', sub: 'The highway lies under four metres of snow. The cars down there had waited years for company.', last: ['Nobody has driven the old road since the light went out. Tonight something came to rest on it after all.', 'One tail light on the buried road still blinks red. Now there are two.'] },
       shrieker: { title: 'THE SHRIEKER', sub: 'The radio was still playing when the engine stopped.', last: ['The aircraft came down far from any road. Inside, there was blood on the seat, on the canopy and across the instruments. There was no body. Nobody ever found the wreck, so nobody ever knew.', 'The wreck still lies where it fell. The harness is buckled. There is blood on the glass and on the seat, but no one in it. No search party ever came close enough to see.', 'Nobody found the aircraft. Had anyone looked inside, they would have found the cockpit dark with blood, the radio dial turned all the way up, and no pilot. Not a bone.'] },
       site: { title: 'SO FAR FROM ANYWHERE', sub: 'Of all the places to come down, it came down at the one place somebody had built something.', last: ['Nobody came for a long time. When they did, they found the wreck already dusted with snow, as if it had always been part of the place.', 'The place is on the maps now with a small cross beside it. Pilots give it a wide berth and do not say why.'] },
+      watchtower: { title: 'THE WATCHTOWER', sub: 'ACCESS DENIED. The light did not move once it had found you.', last: ['The searchlight held the wreck for a long time after it stopped burning. Then it went out, and the siren wound down, and the valley was dark and quiet as if nothing had ever been up there.', 'Nobody found the aircraft. People in the valley say that on clear nights the light still comes down through the clouds and stops on the same patch of snow, and holds it, and waits.', 'The record was closed at 03:12. Subject: one. Status: retained. Nobody knows who keeps the record.'] },
       mountain: { title: 'THE MOUNTAIN STOOD STILL', sub: 'It was there before the sun went out, and it will be there long after.', last: ['A rescue team climbed for three days. They left a flag at the top and came down in silence.', 'The cloud closed around the summit as if pulling a blanket up over it.'] }
     };
     deathStory.S = null;
@@ -3886,7 +3964,13 @@
   function homeRevert() { if (!home.prev) return; const s = home.prev.slot; home.prev = null; homeDecor(s); }
   /* ----- Bereiche und Möbel: ein Layout je Hallengröße (Hallenkoordinaten, r = Vierteldrehungen) ----- */
   const ZONE_IDS = ['living', 'work', 'tuning', 'office', 'gym', 'bar'], ZONE_FIX = { living: 1, work: 1 };
-  const zoneOwned = (id) => { const H = homeSave(); return !!ZONE_FIX[id] || (id === 'tuning' ? !!H.tuning : !!(H.zown && H.zown[id])); };
+  const ZX_BASE = ['living', 'work', 'office', 'gym', 'bar'], ZX_PRICE = { living: 260, work: 160 };
+  const zBase = (id) => String(id).split('~')[0];
+  // zusätzliche Bereiche: 'gym~2' usw.; sie teilen sich Maße und Inhalt mit dem ersten
+  function zxSync() { const H = homeSave(); H.zx = H.zx || []; for (const id of H.zx) { if (!ZONE_IDS.includes(id)) ZONE_IDS.push(id); Hangars.ZONES[id] = Hangars.ZONES[zBase(id)]; } }
+  function zxNew(base) { const H = homeSave(); zxSync(); let n = 2; while (H.zx.includes(base + '~' + n)) n++; const id = base + '~' + n; H.zx.push(id); zxSync(); return id; }
+  const zxName = (id) => Hangars.ZONES[zBase(id)].name + (id.includes('~') ? ' ' + id.split('~')[1] : '');
+  const zoneOwned = (id) => { const H = homeSave(); if (String(id).includes('~')) return !!(H.zx && H.zx.includes(id)); return !!ZONE_FIX[id] || (id === 'tuning' ? !!H.tuning : !!(H.zown && H.zown[id])); };
   const qxf = (px, pz, r, lx, lz) => { const a = r * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return [px + lx * c + lz * s, pz - lx * s + lz * c]; };
   const rRot = (q, px, pz, r) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, z] of [[q[0], q[2]], [q[1], q[2]], [q[0], q[3]], [q[1], q[3]]]) { const [X, Z] = qxf(px, pz, r, x, z); a = Math.min(a, X); b = Math.max(b, X); c = Math.min(c, Z); d = Math.max(d, Z); } return [a, b, c, d]; };
   const rHit = (a, b, m) => { m = m || 0; return a[0] < b[1] + m && a[1] > b[0] - m && a[2] < b[3] + m && a[3] > b[2] - m; };
@@ -4006,7 +4090,7 @@
     if (!best) return null; const r = ((Math.round(Math.atan2(-best.nx, -best.nz) / (Math.PI / 2)) % 4) + 4) % 4, off = furnLocal(id).rz + best.o;
     return [best.px + best.nx * off, best.pz + best.nz * off, r]; }
   function layOf() {
-    const H = homeSave(); H.lay = H.lay || {}; H.zown = H.zown || {};
+    const H = homeSave(); H.lay = H.lay || {}; H.zown = H.zown || {}; zxSync();
     if (!H.inv) { H.inv = {}; const n = (id) => { if (id && id !== 'none' && FURN_BY[id]) H.inv[id] = (H.inv[id] || 0) + 1; };
       for (let i = 0; i < 14; i++) n(Hangars.FLOOR_DEF[i]); for (const k in H.own) { const m = /^f\d+:(\w+)$/.exec(k); if (m) n(m[1]); } }
     if (!H.fx2) fxMigrate(H);
@@ -4776,7 +4860,7 @@
   const SH = { cat: 'all', sel: '', q: '', flt: 'all', sort: 'cat', msg: '', msgT: 0, built: false, conf: '', mode: 'shop', cats: SHOP_CATS };
   const INV_CATS = [['all', 'Everything', 'All you own, in one list.'], ['areas', 'Areas', 'Floors and rooms: the living quarters, the workshop and the rooms you bought.'], ['home', 'Home furniture', 'Kitchens, beds, seats, stoves, pets, pictures: everything for the rooms, as many of each as you own.'], ['hangar', 'Hangar pieces', 'Engines, crates and old vehicles.'], ['walls', 'Walls', 'Build rooms and corridors. Free, as many as you like.']];
   function invItems() { const H = homeSave(), out = [];
-    for (const id of ['living', 'work', 'office', 'gym', 'bar', 'tuning']) { if (!zoneOwned(id)) continue; const Z = Hangars.ZONES[id]; out.push({ key: 'z:' + id, cat: 'areas', kind: 'zone', id, name: Z.name, desc: Z.desc + ZONE_TXT[id], size: [Z.w, Z.d] }); }
+    zxSync(); for (const id of ['living', 'work', 'office', 'gym', 'bar', 'tuning'].concat(H.zx)) { if (!zoneOwned(id)) continue; const Z = Hangars.ZONES[id]; out.push({ key: 'z:' + id, cat: 'areas', kind: 'zone', id, name: zxName(id), desc: Z.desc + (ZONE_TXT[zBase(id)] || ''), size: [Z.w, Z.d] }); }
     for (const f of Hangars.FURN) { if (!(H.inv[f[0]] > 0)) continue; const q = furnLocal(f[0]).r; out.push({ key: 'f:' + f[0], cat: f[3] === 'living' ? 'home' : 'hangar', kind: 'furn', id: f[0], name: capF(f[1]), price: f[2], group: f[5], desc: furnTxt(f), size: [q[1] - q[0], q[3] - q[2]], use: FURN_USE[f[0]] }); }
     for (const t of WALL_K) out.push({ key: 'w:' + t, cat: 'walls', kind: 'wall', id: t, name: WALL_T[t], desc: WALL_TXT[t] + ' Walls sit on a 4 m grid: three along the long side of the living quarters, two along the short side. A room closed on all four sides gets a roof and a lamp.', size: [WG, 0.14] });
     return out; }
@@ -4829,6 +4913,7 @@
     const H = homeSave(), out = [];
     if (it.kind === 'zone') {
       if (!st.own) out.push(['buy', 'Buy · ' + priceTxt(it.price), 1]);
+      else if (ZX_BASE.includes(it.id)) out.push(['buymore', 'Buy another one · ' + priceTxt(it.price || ZX_PRICE[it.id]), 1]);
       if (it.id === 'living' && H.lounge && H.main === 2) out.push(['deck', H.living === 'lounge' ? 'Bring it down to the floor' : 'Carry it up to the deck']);
       if (st.own) out.push(['edit', 'Arrange it in the hangar editor', !st.fix && !zoneRaw(it.id) ? 1 : 0]); }
     else if (it.kind === 'furn') { if (st.lock) { out.push(['', 'Locked: ' + st.rw.name, 0, 1]); return out; } out.push(['buy', 'Buy one · ' + priceTxt(it.price), 1]); out.push(['buyplace', 'Buy and place it now']); if (st.free > 0) out.push(['place', 'Place one from the store']); }
@@ -4850,6 +4935,7 @@
   function shopSay(t) { SH.msg = t; SH.msgT = 5; }
   function shopDo(act, it) {
     const H = homeSave(); if (!it || !act) return; layOf(); if (SH.mode === 'inv') { invDo(act, it); return; }
+    if (act === 'buymore' && it.kind === 'zone') { const pr = it.price || ZX_PRICE[it.id] || 0; if (!buy(pr, 'another ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } const nid = zxNew(it.id); homeLayBuild(); persist(); shopSay(zxName(nid) + ' bought. ' + (zoneRaw(nid) ? 'It went up where there was room; move it with the hangar editor.' : 'It is in the store: place it with the hangar editor.')); return; }
     if (act === 'buy') {
       if (it.kind === 'zone') { if (it.id === 'tuning') { homeBuyItem('tuning'); } else { if (!buy(it.price, 'the ' + it.name.toLowerCase())) { shopSay('Not enough coins.'); return; } H.zown[it.id] = 1; homeLayBuild(); persist(); }
         shopSay(zoneRaw(it.id) ? it.name + ' bought. It went up where there was room; move it with the hangar editor.' : it.name + ' bought. It is in the store for now: make room with the hangar editor.'); }
@@ -5088,9 +5174,9 @@
     if (ed.hold && ed.ghost) { const [x, z] = edSnap(), why = !ed.wall ? 'nowall' : placeTest(placeCtx(ed.hold.kind, ed.hold.id, ed.hold.idx), ed.hold.kind, ed.hold.id, x, z, ed.hold.r);
       ed.ghost.position.set(x, 0, z); ed.ghost.rotation.y = ed.hold.r * Math.PI / 2; ed.gfoot.material.color.setHex(why ? 0xff4a3a : 0x3aff8a); if (why !== ed.ok) { ed.ok = why; uiDraw(); } }
     const q = ed.hold || ed.tool ? null : edPickAt(ed.cur[0], ed.cur[1]), key = q ? q.kind + ':' + (q.kind === 'furn' ? q.idx : q.kind === 'wall' ? q.e.k : q.id) : ''; if (key !== ed.hov) { ed.hov = key; edHL(q); ed.hq = q; uiDraw(); } }
-  const edName = (kind, id) => kind === 'plane' ? 'the ' + PLANES[id].name : kind === 'wall' ? WALL_T[id] : kind === 'zone' ? Hangars.ZONES[id].name : capF(FURN_BY[id][1]);
-  const edSellVal = (kind, id) => kind === 'plane' ? 0 : Math.floor((kind === 'zone' ? Hangars.ZONES[id].price || 0 : FURN_BY[id][2]) / 2);
-  const edCanSell = (kind, id) => kind === 'furn' || id === 'office' || id === 'gym' || id === 'bar';
+  const edName = (kind, id) => kind === 'plane' ? 'the ' + PLANES[id].name : kind === 'wall' ? WALL_T[id] : kind === 'zone' ? zxName(id) : capF(FURN_BY[id][1]);
+  const edSellVal = (kind, id) => kind === 'plane' ? 0 : Math.floor((kind === 'zone' ? Hangars.ZONES[id].price || ZX_PRICE[zBase(id)] || 0 : FURN_BY[id][2]) / 2);
+  const edCanSell = (kind, id) => kind === 'furn' || id === 'office' || id === 'gym' || id === 'bar' || String(id).includes('~');
   const edCanStore = () => true;
   // was gerade gemeint ist: das Stück in der Hand, sonst das unter der Maus
   function edTarget() { if (ed.hold) return { kind: ed.hold.kind, id: ed.hold.id, idx: ed.hold.idx, held: 1 }; if (ed.hq) return { kind: ed.hq.kind, id: ed.hq.id, idx: ed.hq.kind === 'furn' ? ed.hq.idx : -1 }; return null; }
@@ -5103,7 +5189,7 @@
     if (ed.conf !== key || performance.now() > ed.confT) { ed.conf = key; ed.confT = performance.now() + 4000; ed.msg = 'Sell the ' + edName(t.kind, t.id).toLowerCase() + ' for ● ' + val + '? Click Sell again (or Del) to confirm.'; ed.msgT = 4; Snd.click(); return; }
     ed.conf = ''; const H = homeSave(), L = layOf();
     if (t.kind === 'furn') { H.inv[t.id] = Math.max(0, (H.inv[t.id] || 0) - 1); if (t.idx >= 0) L.f.splice(t.idx, 1); }
-    else { if (!t.held) zoneWallsTake(t.id); H.zown[t.id] = 0; delete L.z[t.id]; }
+    else { if (!t.held) zoneWallsTake(t.id); if (String(t.id).includes('~')) H.zx = (H.zx || []).filter((q) => q !== t.id); else H.zown[t.id] = 0; delete L.z[t.id]; }
     save.coins += val; updateCoins(); Snd.coin(); ed.hold = null; ed.hq = null; ed.hov = ''; edHL(null); edGhost(); homeLayBuild(); persist(); homeDisplay(); edMarks();
     ed.msg = edName(t.kind, t.id) + ' sold for ● ' + val + '. It is gone.'; ed.msgT = 4; }
   function edBtn(b) {
@@ -5982,7 +6068,7 @@
         if (danger < 0.25 && !eat) { evT -= dt; if (evT <= 0) { evT = 170 + Math.random() * 160; if (Math.random() < 0.75) directEvent(); } }
       }
       hudGlitch = Math.max(0, hudGlitch - dt); if (hand.t > 0) hand.t -= dt;
-      updateSmile(dt); updateLights(dt); updatePhantom(dt); updateDev(dt);
+      updateSmile(dt); updateLights(dt); updatePhantom(dt); updateDev(dt); updateWatchtower(dt);
       gunKick = Math.max(0, gunKick - dt * 2.5);
       updateCamera(dt, dangerSm * dangerSm * 3.5 + stormK * stormK * 6 + gunKick * 1.2 + (speer.on ? Math.pow(speer.t / SPEER.T, 2) * 2.5 : 0) + (mode === 'flying' && !P.onGround ? 0.06 : 0));
       World.update(P.pos.x, P.pos.z, T, false);
@@ -6005,15 +6091,15 @@
       }
       const dc = dayCycle(), dk = dc.k;
       _c1.copy(NIGHT.fogB).lerp(DAY.fogB, dk);
-      scene.fog.color.copy(NIGHT.fog).lerp(DAY.fog, dk).lerp(new THREE.Color(0x2a1a1e), dangerSm * 0.55).lerp(_c1, bm.fog * 0.5).lerp(new THREE.Color(0x141820), stormK * 0.8);
+      scene.fog.color.copy(NIGHT.fog).lerp(DAY.fog, dk).lerp(new THREE.Color(0x2a1a1e), dangerSm * 0.55).lerp(_c1, bm.fog * 0.5).lerp(new THREE.Color(0x141820), stormK * 0.8).lerp(_wtDk, WT.dark * 0.88);
       World.setSnow(dk); hangarGlow(dk); hemi.color.copy(NIGHT.hemiS).lerp(DAY.hemiS, dk); hemi.groundColor.copy(NIGHT.hemiG).lerp(DAY.hemiG, dk); hemi.intensity = 1.0 + dk * 0.3; if (ed.on) { hemi.intensity += 0.9; hemi.groundColor.lerp(hemi.color, 0.6); }
-      sun.color.copy(NIGHT.sun).lerp(DAY.sun, dk); sun.intensity = 0.5 + dk * 0.06;
+      sun.color.copy(NIGHT.sun).lerp(DAY.sun, dk); sun.intensity = 0.5 + dk * 0.06; if (WT.dark > 0) { hemi.intensity *= 1 - WT.dark * 0.62; sun.intensity *= 1 - WT.dark * 0.75; }
       skyMat.uniforms.glow.value.copy(NIGHT.glow).lerp(DAY.glow, dk);
       flakes.material.color.setHex(0xeef1ff).lerp(_c2.setHex(0xfff4e6), dk);
       scene.background.copy(scene.fog.color);
       const fogK = Math.max(bm.fog, bm.storm * 0.95);
       sky.position.copy(camera.position); skyMat.uniforms.hor.value.copy(scene.fog.color);
-      skyMat.uniforms.top.value.copy(NIGHT.top).lerp(DAY.top, dk).lerp(scene.fog.color, Math.min(1, 0.1 + fogK * 0.7 + stormK * 0.8 + dangerSm * 0.5));
+      skyMat.uniforms.top.value.copy(NIGHT.top).lerp(DAY.top, dk).lerp(scene.fog.color, Math.min(1, 0.1 + fogK * 0.7 + stormK * 0.8 + dangerSm * 0.5)); if (WT.dark > 0) skyMat.uniforms.top.value.lerp(_wtDk, WT.dark * 0.9);
       skyMat.uniforms.gk.value = Math.max(0, 1 - Math.max(fogK, stormK, dangerSm) * 1.2) * (0.45 + dk * 0.3);
       stars.position.copy(camera.position); stars.material.opacity = 0.85 * (1 - dk) * Math.max(0, 1 - Math.max(fogK, stormK) * 1.5);
       stars.visible = stars.material.opacity > 0.02;
@@ -6095,6 +6181,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, openFleetBig, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, wtSpawn, wtEnd, WT, openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

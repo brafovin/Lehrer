@@ -565,6 +565,7 @@ const Hangars = (function () {
   function zoneLamp(b, x, z, c) { b.cyl(0.01, 0.01, 0.8, 4, 0x2a2a2a, x, 3.1, z); b.cyl(0.08, 0.3, 0.18, 10, 0x2a3a2a, x, 2.65, z, 0, 0, 0, { em: 0.2 }); b.sph(0.08, c || 0xffe0a8, x, 2.56, z, 1, 1, 1, { b: true }); b.glow(c || 0xffd08a, 5, x, 2.4, z); }
   function zoneSign(b, text, w, d, sty) { sign(b, text, 0, 2.35, d / 2 - 0.24, PI, Math.min(w * 0.5, 4.2), sty || 'dark'); }
   function zoneItem(id, S, opt) {
+    id = String(id).split('~')[0];
     const b = Builder(), Z = ZONES[id], w = Z.w, d = Z.d, rnd = rngOf(id.length * 77 + 3), walls = false; void opt; void walls;
     if (id === 'living') { const L0 = -w / 2, BK = d / 2 - 0.6;
     // Holzdielen über dem Beton im Wohnbereich (hinten), Werkstatt vorn rechts

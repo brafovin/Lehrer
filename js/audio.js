@@ -207,6 +207,38 @@ const Snd = (function () {
     }
     boomVerb = ctx.createConvolver(); boomVerb.buffer = ir; boomVerb.connect(boomBus);
   }
+  /* ---------- Watchtower: Warnsirene über dem Tal (an- und abschwellendes Heulen, sich drehender Trichter, Hall von den Bergen) ---------- */
+  let sir = null;
+  function sirenStart(cycles) {
+    if (!ctx || sir) return; boomChain(); const t0 = ctx.currentTime, C = cycles || 3, up = 7, hold = 9, dn = 8, per = up + hold + dn, end = t0 + C * per + 1;
+    const out = ctx.createGain(); out.gain.value = 0; out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(0.16, t0 + 3);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.7;
+    const bp = ctx.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = 900; bp.gain.value = 6;
+    // Drehung des Trichters: Lautstärke und Klang schwanken langsam
+    const rot = ctx.createGain(); rot.gain.value = 0.65; const lfo = ctx.createOscillator(); lfo.frequency.value = 0.11; const lg = ctx.createGain(); lg.gain.value = 0.35; lfo.connect(lg); lg.connect(rot.gain);
+    const lfo2 = ctx.createGain(); lfo2.gain.value = 500; lfo.connect(lfo2); lfo2.connect(lp.frequency);
+    const oscs = []; const mk = (type, mul, vol) => { const o = ctx.createOscillator(); o.type = type; const g = ctx.createGain(); g.gain.value = vol; o.connect(g); g.connect(lp); oscs.push([o, mul]); return o; };
+    mk('sawtooth', 1, 0.5); mk('sawtooth', 1.26, 0.35); mk('triangle', 0.5, 0.5); mk('square', 1.498, 0.12);
+    for (const [o, mul] of oscs) { const f = o.frequency; f.setValueAtTime(70 * mul, t0);
+      for (let c = 0; c < C; c++) { const s = t0 + c * per; f.setValueAtTime(70 * mul, s); f.exponentialRampToValueAtTime(445 * mul, s + up); f.setValueAtTime(445 * mul, s + up); f.linearRampToValueAtTime(452 * mul, s + up + hold * 0.5); f.linearRampToValueAtTime(440 * mul, s + up + hold); f.exponentialRampToValueAtTime(70 * mul, s + per); }
+      o.start(t0); o.stop(end); }
+    lp.connect(bp); bp.connect(rot); rot.connect(out);
+    // weit weg: trocken leise, viel Hall, dazu ein spätes Echo
+    const dry = ctx.createGain(); dry.gain.value = 0.55; out.connect(dry); dry.connect(master);
+    const wet = ctx.createGain(); wet.gain.value = 0.9; out.connect(wet); wet.connect(boomVerb);
+    const ec = ctx.createDelay(3); ec.delayTime.value = 1.7; const eg = ctx.createGain(); eg.gain.value = 0.35; out.connect(ec); ec.connect(eg); eg.connect(master); eg.connect(ec);
+    lfo.start(t0); lfo.stop(end);
+    sir = { out, end, oscs, lfo };
+    setTimeout(() => { if (sir && sir.out === out) sir = null; }, (end - t0) * 1000 + 200);
+  }
+  function sirenStop(fast) {
+    if (!ctx || !sir) return; const t = ctx.currentTime, d = fast ? 1.2 : 6, s = sir; sir = null;
+    for (const [o] of s.oscs) { try { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(o.frequency.value, t); o.frequency.exponentialRampToValueAtTime(30, t + d); o.stop(t + d + 0.2); } catch (e) { /* schon aus */ } }
+    s.out.gain.cancelScheduledValues(t); s.out.gain.setValueAtTime(s.out.gain.value, t); s.out.gain.linearRampToValueAtTime(0, t + d);
+    try { s.lfo.stop(t + d + 0.2); } catch (e) { /* schon aus */ }
+  }
+  // Rechner-Geräusch: kurze, kalte Datentöne
+  function dataChirp(n) { if (!ctx) return; let t = ctx.currentTime; for (let i = 0; i < (n || 7); i++) { tone([1760, 2349, 1175, 3136, 880][Math.floor(Math.random() * 5)], t, 0.07, 0.035, 'square'); t += 0.045 + Math.random() * 0.05; } }
   let boomLive = []; const EXPV = 0.2;
   let boomIn = null;
   function explosion(big, dist) {
@@ -686,6 +718,9 @@ const Snd = (function () {
       });
       burst(sec, 0.05, 300, 6000, 'bandpass');
     },
+    siren(on, fast) { if (on) sirenStart(on === true ? 3 : on); else sirenStop(fast); },
+    data(n) { dataChirp(n); },
+    lockTone(on) { if (!ctx) return; tone(on ? 220 : 165, ctx.currentTime, 0.9, 0.05, 'sawtooth'); tone(on ? 233 : 155, ctx.currentTime, 0.9, 0.04, 'sawtooth'); },
     beep(hi) { if (!ctx) return; tone(hi ? 1320 : 880, ctx.currentTime, hi ? 0.5 : 0.12, 0.045, 'sine'); },
     land() { burst(0.25, 0.3, 500, 80, 'lowpass'); },
     scare() { burst(1.6, 0.35, 1800, 90, 'bandpass'); if (ctx) thump(ctx.currentTime, 0.8); },
