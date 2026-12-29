@@ -60,8 +60,29 @@ const World = (function () {
   const ISL = [{ x: 0, z: 30000, r: 3600, h: 130, main: true }, { x: 0, z: 0, r: 380, h: 30 }];
   function coastX(z) { return -15500 + 2300 * Math.sin(z / 5200 + 1) + 1500 * Math.sin(z / 1900) + (fbm(z * 0.00012 + 7, 3.3, 3) - 0.5) * 3500; }
   ISL[0].x = coastX(ISL[0].z) - 14500; ISL[1].x = ISL[0].x - 4300; ISL[1].z = ISL[0].z + 2900;
+  // Buchten und Fjorde, die von der Küste ins Land greifen (nicht an Flussmündung und Bahnanfang)
+  function bayAt(x, z) {
+    const u = x - coastX(z); if (u < -60 || u > 4800) return 0;
+    const n = fbm(z * 0.00042 + x * 0.00005 + 19.3, 4.1 + x * 0.00002, 3); let k = sstep(0.55, 0.68, n); if (k <= 0) return 0;
+    k *= Math.min(sstep(3500, 5500, Math.abs(z + 9000)), sstep(2600, 4400, Math.abs(z - 7400)));
+    return k * 4300 * (0.62 + 0.38 * fbm(x * 0.0011 + 4, z * 0.0011, 2));
+  }
+  function coastU(x, z) { const u = x - coastX(z); return u > 4800 ? u : u - bayAt(x, z); }
+  // Inselwelt: dichte Schären vor der Küste, weiter draußen einzelne Inseln, ganz draußen kaum noch Land
+  const ARCH_KEEP = () => [[PLATFORM_X(), PLATFORM.z, 3200], [ISL[0].x, ISL[0].z, ISL[0].r + 2600], [ISL[1].x, ISL[1].z, 1600], [MEGA.x, MEGA.z, 12500]];
+  function archH(x, z) {
+    const d = -coastU(x, z); if (d < -80) return -1e9;
+    const th = d < 14000 ? 0.53 + 0.08 * d / 14000 : d < 50000 ? 0.61 + 0.06 * (d - 14000) / 36000 : 0.67 + 0.08 * sstep(50000, 90000, d);
+    let n = fbm(x * 0.00034 + 71, z * 0.00034 - 13, 4) + (fbm(x * 0.0016, z * 0.0016 + 9, 2) - 0.5) * 0.08;
+    for (const q of ARCH_KEEP()) { const dd = Math.hypot(x - q[0], z - q[1]); if (dd < q[2] + 1500) n -= 0.3 * (1 - sstep(q[2], q[2] + 1500, dd)); }
+    const ed = Math.min(BORDER - Math.abs(x), BORDER - Math.abs(z)); if (ed < 4000) n -= 0.3 * (1 - sstep(1500, 4000, ed));
+    const t = (n - th) / (1 - th); if (t <= -0.02) return -1e9;
+    const peak = 18 + 170 * Math.pow(fbm(x * 0.00021 + 3, z * 0.00021, 2), 1.6);
+    return -7 + 15.5 * sstep(-0.02, 0.05, t) + peak * sstep(0.04, 0.55, t) * (0.45 + 0.75 * fbm(x * 0.004 + 8, z * 0.004, 2));
+  }
+  function PLATFORM_X() { return coastX(PLATFORM.z) - 3300; }
   function islandH(x, z) {
-    let best = -1e9;
+    let best = archH(x, z);
     for (const I of ISL) {
       const dx = x - I.x, dz = z - I.z; if (Math.abs(dx) > I.r * 1.3 || Math.abs(dz) > I.r * 1.3) continue;
       const d = Math.hypot(dx, dz) * (0.88 + 0.24 * vnoise(x * 0.0011 + I.r, z * 0.0011)), t = 1 - d / I.r;
@@ -115,7 +136,7 @@ const World = (function () {
     let h = hills + m * ridge + 20 + (coarse ? 6 : fbm(x * 0.01, z * 0.01, 2) * 12);
     const lk = fbm(x * 0.0005 + 90, z * 0.0005 - 40, 3);
     if (lk < 0.37) h -= (0.37 - lk) * 700;
-    const u = x - coastX(z);
+    const u = coastU(x, z);
     if (u < 0) { const sb = Math.max(-30, SEA_H + u * 0.05), ih = islandH(x, z); return ih > sb ? ih : sb; }   // Meeresgrund oder Insel
     if (h < LAKE) h = LAKE - 0.6 - Math.min(16, (LAKE - h) * 0.12);   // Seebecken: unter der Wasserlinie
     return LAKE + (h - LAKE) * sstep(0, 2300, u);            // flache Küste
@@ -171,7 +192,7 @@ const World = (function () {
       for (let k = 0; k < 90; k++) {
         const a = hash2(n, k, 11) * 6.283, r = k === 0 ? 0 : Math.sqrt(hash2(n, k, 12)) * R;
         const x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r;
-        if (!isl && x - coastX(z) < S.fo + 600) continue;
+        if (!isl && coastU(x, z) < S.fo + 600) continue;
         if (Math.abs(x) > BORDER - 2500 || Math.abs(z) > BORDER - 2500) continue;
         const h = rawHeight(x, z, true); if (h < LAKE + 6) continue;
         if (RIVER.ready && distToRiver(x, z) < S.fo + 500) continue;
@@ -382,7 +403,7 @@ const World = (function () {
       const x = x0 + (k % W) * C, z = z0 + Math.floor(k / W) * C;
       let h = rawHeight(x, z, true); h += h > LAKE + 1 ? spireAdd(x, z) : 0;
       let p = 0;
-      if ((x - coastX(z) < 300 && !(river && Math.hypot(x - b[0], z - b[1]) < 1500)) || Math.abs(x) > BORDER - 600 || Math.abs(z) > BORDER - 600) p += 1e6;
+      if ((coastU(x, z) < 300 && !(river && Math.hypot(x - b[0], z - b[1]) < 1500)) || Math.abs(x) > BORDER - 600 || Math.abs(z) > BORDER - 600) p += 1e6;
       if (river) { hh[k] = h; pen[k] = p + Math.max(0, h) * 0.012 + (h < LAKE + 4 ? 5 : 0); return; }
       if (h < LAKE + 1) p += 9;                                         // Seen nur ungern queren
       if (RIVER.ready && distToRiver(x, z) < 60) p += road ? 6 : hwy ? 3 : 4;
@@ -451,7 +472,7 @@ const World = (function () {
       t.river = !!(rq && rq.d < rq.w + 40);
       if (t.river) lb[i] = rq.wl + 11;
       if (g[i] < LAKE + 0.5) lb[i] = Math.max(lb[i], LAKE + 7);
-      t.skip = t.x - coastX(t.z) < 150;
+      t.skip = coastU(t.x, t.z) < 150;
       for (const st of TRACK.stations) if (Math.hypot(t.x - st.x, t.z - st.z) < 500) lb[i] = Math.max(lb[i], g[i] - 3);
     }
     const G = 0.03 * TSTEP;
@@ -560,18 +581,19 @@ const World = (function () {
   function faceColor(avgH, ny, x, z, rnd, out) {
     let r, g, b; faceRock = 0;
     const v = 0.94 + rnd * 0.12;
-    const fk = forestK(x, z), sk = spireK(x, z), cu = x - coastX(z);
+    const fk = forestK(x, z), sk = spireK(x, z), cu = coastU(x, z);
     if (Q.ready && Math.abs(x - Q.x) < Q.r * 2 && Math.abs(z - Q.z) < Q.r * 2 && qe(x, z) < 1.1) { const qv = 0.92 + rnd * 0.16; out[0] = 0.5 * qv; out[1] = 0.48 * qv; out[2] = 0.46 * qv; if (ny < 0.6) { out[0] = 0.36 * qv; out[1] = 0.34 * qv; out[2] = 0.33 * qv; } return; }
     if (avgH < WATER_Y - 0.2) { out[0] = 0.12; out[1] = 0.3; out[2] = 0.38; return; }                 // Meeres- oder Seegrund (unter Wasser)
     if (RIVER.ready && cu > 0) { const rq = riverQuery(x, z); if (rq && rq.d - rq.w < 22 && avgH < rq.wl + 3.5) { const gv = 0.9 + rnd * 0.2; out[0] = 0.5 * gv; out[1] = 0.5 * gv; out[2] = 0.49 * gv; return; } }   // Kiesufer
     if (TRACK.ready && cu > 0) { const tq = trackQuery(x, z); if (tq && tq.d < 6.5) { out[0] = 0.4; out[1] = 0.38; out[2] = 0.36; return; } }
-    if (cu < 170 && avgH < 14 && ny > 0.8) { out[0] = 0.93; out[1] = 0.97; out[2] = 0.98; return; }            // Brandung / Schaumkante
+    if (cu < 0 && avgH < 10.5 && ny > 0.55) { const sv = 0.9 + rnd * 0.15; if (avgH < 8.6) { out[0] = 0.93; out[1] = 0.97; out[2] = 0.98; } else { out[0] = 0.36 * sv; out[1] = 0.35 * sv; out[2] = 0.36 * sv; } return; }   // Inselufer: Schaum, dann dunkler Kies
+    if (cu >= 0 && cu < 170 && avgH < 14 && ny > 0.8) { out[0] = 0.93; out[1] = 0.97; out[2] = 0.98; return; }            // Brandung / Schaumkante
     if (avgH <= LAKE + 0.6 && ny > 0.97) {
       r = 0.6; g = 0.66; b = 0.72;                                                      // Eis
     }
     else if (ny < 0.6) { if (rnd > 0.55 && ny > 0.4) { r = 0.86; g = 0.87; b = 0.9; } else { r = 0.31; g = 0.29; b = 0.3; faceRock = 1; if (sk > 0.3) { r = 0.21; g = 0.19; b = 0.21; faceRock = 0.85; } } }   // Schnee klebt auch in den Wänden
     else if (ny < 0.72) { if (rnd > 0.35) { r = 0.88; g = 0.89; b = 0.92; } else { r = 0.58; g = 0.56; b = 0.57; faceRock = 0.8; if (sk > 0.3) { r = 0.38; g = 0.36; b = 0.38; faceRock = 0.8; } } }
-    else if (cu < 650 && avgH < 60) { r = 0.82; g = 0.76; b = 0.62; }                     // Sandstrand (dunkel gegen Schnee)
+    else if (cu >= 0 && cu < 650 && avgH < 60) { r = 0.82; g = 0.76; b = 0.62; }                     // Sandstrand (dunkel gegen Schnee)
     else if (sk > 0.35) { r = 0.48; g = 0.46; b = 0.48; faceRock = 0.7; }                               // Zackengrat
     else if (fk > 0.25) { r = 0.62 + (1 - fk) * 0.24; g = 0.66 + (1 - fk) * 0.2; b = 0.66 + (1 - fk) * 0.22; } // dichter Wald (verschneiter Boden)
     else if (avgH < 520 && forestMask(x, z) > 0.52) { r = 0.84; g = 0.85; b = 0.87; }
@@ -806,7 +828,7 @@ const World = (function () {
       else g.userData.tick && g.userData.tick(t);
     }
     updateWater(px, pz, t);
-    updateSeaShips(px, pz, t);
+    updateSeaShips(px, pz, t); updateIce(px, pz, t);
     updateFixed(px, pz, t);
     if (trackG) { const tr = 5200 + quarryK(px, pz) * 5000; for (const im of trackG.userData.cells) im.visible = Math.abs(im.userData.cx - px) < tr && Math.abs(im.userData.cz - pz) < tr; }
     const dmd = RIVER.dam ? Math.hypot(px - RIVER.dam.x, pz - RIVER.dam.z) : 1e9;
@@ -867,13 +889,13 @@ const World = (function () {
   // Seewasser nur in echten Seebecken (nicht im Steinbruch oder in tiefen Einschnitten)
   function lakeWater(x, z) { return rawHeight(x, z, true) < LAKE + 2 && !(Q.ready && Math.abs(x - Q.x) < Q.r * 2.2 && Math.abs(z - Q.z) < Q.r * 2.2 && qe(x, z) < 1.3); }
   function waterAt(x, z) {
-    if (x - coastX(z) < 0) return islandH(x, z) < WATER_Y - 0.2;
+    if (coastU(x, z) < 0) return islandH(x, z) < WATER_Y - 0.2;
     if (lakeWater(x, z) && heightAt(x, z) < WATER_Y - 0.2) return true;
     if (RIVER.ready) { const rq = riverQuery(x, z); if (rq && rq.d < rq.w) return true; }
     return false;
   }
   function surfaceAt(x, z) {
-    if (x - coastX(z) < 0) { const ih = islandH(x, z); if (ih < WATER_Y) return WATER_Y + waveAt(x, z, waveT); }
+    if (coastU(x, z) < 0) { const ih = islandH(x, z); if (ih < WATER_Y) return WATER_Y + waveAt(x, z, waveT); }
     const h = meshHeight(x, z);
     if (h < WATER_Y && lakeWater(x, z)) return WATER_Y + 0.3 * Math.sin(x * 0.012 + waveT * 0.8);
     if (RIVER.ready) { const rq = riverQuery(x, z); if (rq && rq.d < rq.w && rq.wl > h) return rq.wl; }
@@ -892,7 +914,7 @@ const World = (function () {
   // Die Wasserfläche wandert mit dem Spieler; abseits von Meer und Seen wird sie unter den Boden gezogen
   function wNeed(ix, iz, S) {
     const key = ix * 1048576 + iz; let v = wMask.get(key);
-    if (v === undefined) { const x = ix * S, z = iz * S; v = x - coastX(z) < 500 || rawHeight(x, z, true) < LAKE + 26; if (Q.ready && v && qe(x, z) < 1.3) v = false; wMask.set(key, v); }
+    if (v === undefined) { const x = ix * S, z = iz * S; v = coastU(x, z) < 500 || rawHeight(x, z, true) < LAKE + 26; if (Q.ready && v && qe(x, z) < 1.3) v = false; wMask.set(key, v); }
     return v;
   }
   function updateWater(px, pz, t) {
@@ -913,7 +935,7 @@ const World = (function () {
     const key = i + ',' + j; if (seaCache.has(key)) return seaCache.get(key);
     let c = null;
     const r = hash2(i, j, 301), x = (i + 0.15 + 0.7 * hash2(i, j, 302)) * SEA_S, z = (j + 0.15 + 0.7 * hash2(i, j, 303)) * SEA_S;
-    if (x - coastX(z) < -1100 && islandH(x, z) < -6.5 && Math.hypot(x - ISL[0].x, z - ISL[0].z) > ISL[0].r + 700 && Math.hypot(x - ISL[1].x, z - ISL[1].z) > 900 && Math.abs(x) < BORDER - 1500 && Math.abs(z) < BORDER - 1500 && Math.hypot(x - MEGA.x, z - MEGA.z) > 9500 && Math.hypot(x - PLATFORM.x, z - PLATFORM.z) > 800 && POI.every((p) => Math.abs(p.x - x) > p.r + 400 || Math.abs(p.z - z) > p.r + 400)) {
+    if (coastU(x, z) < -1100 && islandH(x, z) < -6.5 && Math.hypot(x - ISL[0].x, z - ISL[0].z) > ISL[0].r + 700 && Math.hypot(x - ISL[1].x, z - ISL[1].z) > 900 && Math.abs(x) < BORDER - 1500 && Math.abs(z) < BORDER - 1500 && Math.hypot(x - MEGA.x, z - MEGA.z) > 9500 && Math.hypot(x - PLATFORM.x, z - PLATFORM.z) > 800 && POI.every((p) => Math.abs(p.x - x) > p.r + 400 || Math.abs(p.z - z) > p.r + 400)) {
       const ang = hash2(i, j, 304) * 6.283;
       if (r < 0.3) c = { kind: 'fish', x, z, ang, id: key };
       else if (r < 0.335) c = { kind: 'tanker', x, z, ang, id: key };
@@ -937,6 +959,37 @@ const World = (function () {
       if (o.g.userData.tick) o.g.userData.tick(t);
     }
   }
+  // Eisfelder: Packeis aus vielen flachen Schollen, in kalten Meeresstrichen zwischen den Inseln
+  const ICE_S = 3200, iceCache = new Map(), iceOn = new Map(); let iceGeo = null, iceMat = null;
+  function iceCell(i, j) {
+    const key = i + ',' + j; if (iceCache.has(key)) return iceCache.get(key);
+    const x = (i + 0.5) * ICE_S, z = (j + 0.5) * ICE_S, d = -coastU(x, z); let c = null;
+    if (d > 4000 && Math.abs(x) < BORDER - 3000 && Math.abs(z) < BORDER - 3000 && Math.hypot(x - MEGA.x, z - MEGA.z) > 13000 && Math.hypot(x - PLATFORM_X(), z - PLATFORM.z) > 4000) {
+      const n = fbm(i * 0.11 + 40, j * 0.11 - 20, 3) + 0.06 * Math.min(1, d / 40000);
+      if (n > 0.7) c = { key, x, z, k: Math.min(1, (n - 0.7) / 0.07) };
+    }
+    iceCache.set(key, c); return c;
+  }
+  function iceBuild(c) {
+    if (!iceGeo) { const g = new THREE.CylinderGeometry(1, 1, 1, 7); const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { const a = Math.atan2(pa.getZ(i), pa.getX(i)), r = Math.hypot(pa.getX(i), pa.getZ(i)); if (r > 0.01) { const f = 0.75 + 0.5 * (Math.sin(a * 3 + 1) * 0.5 + 0.5) * 0.6; pa.setX(i, pa.getX(i) * f); pa.setZ(i, pa.getZ(i) * f); } } g.computeVertexNormals(); iceGeo = g;
+      iceMat = new THREE.MeshLambertMaterial({ color: 0xdde8ee, flatShading: true }); }
+    const N = Math.round(60 + c.k * 160), im = new THREE.InstancedMesh(iceGeo, iceMat, N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), e = new THREE.Euler();
+    const sd = (k) => hash2(Math.floor(c.x / 100) + k * 13, Math.floor(c.z / 100) - k * 7, 707); let n = 0;
+    for (let k = 0; k < N * 3 && n < N; k++) {
+      const a = sd(k) * 6.283, r = Math.sqrt(sd(k + 5000)) * ICE_S * 0.5, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+      if (islandH(x, z) > WATER_Y - 3) continue;
+      const big = sd(k + 9000) < 0.12, rad = big ? 40 + sd(k + 1) * 90 : 6 + sd(k + 2) * 26 * (0.6 + c.k);
+      ps.set(x, WATER_Y + 0.25, z); e.set(0, sd(k + 3) * 6.283, 0); q.setFromEuler(e); sc.set(rad, big ? 2.2 : 0.9 + sd(k + 4) * 0.8, rad * (0.55 + sd(k + 6) * 0.45));
+      m.compose(ps, q, sc); im.setMatrixAt(n++, m);
+    }
+    im.count = n; im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; return im;
+  }
+  function updateIce(px, pz, t) {
+    const R = 7000, i0 = Math.floor((px - R) / ICE_S), i1 = Math.floor((px + R) / ICE_S), j0 = Math.floor((pz - R) / ICE_S), j1 = Math.floor((pz + R) / ICE_S);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = iceCell(i, j); if (!c || iceOn.has(c.key)) continue; if (Math.hypot(c.x - px, c.z - pz) > R) continue; const g = iceBuild(c); scene.add(g); iceOn.set(c.key, { g, c }); }
+    for (const [k, o] of Array.from(iceOn)) { if (Math.hypot(o.c.x - px, o.c.z - pz) > R + 2500) { scene.remove(o.g); o.g.dispose(); iceOn.delete(k); continue; } o.g.position.y = Math.sin(t * 0.4 + o.c.x * 0.001) * 0.12; }
+  }
+  function iceAt(x, z) { const c = iceCell(Math.floor(x / ICE_S), Math.floor(z / ICE_S)); return c ? c.k : 0; }
   function shipMimicNear(x, z, range) {
     for (const o of seaShips.values()) {
       if (!o.c.mimic || o.c.dead) continue;
@@ -953,7 +1006,7 @@ const World = (function () {
     const d = Math.hypot(x - PLATFORM.x, z - PLATFORM.z);
     return Math.max(1 - sstep(1500, 4800, d), 0.6 * regionK(B.storm, x, z), stormProfile(x, z));
   }
-  function waterKind(x, z) { if (x - coastX(z) < 0) return 'sea'; if (RIVER.ready) { const rq = riverQuery(x, z); if (rq && rq.d < rq.w + 8) return 'river'; } return 'lake'; }
+  function waterKind(x, z) { if (coastU(x, z) < 0) return 'sea'; if (RIVER.ready) { const rq = riverQuery(x, z); if (rq && rq.d < rq.w + 8) return 'river'; } return 'lake'; }
   function settleNear(x, z, r) { let b = null, bd = r; for (const S of SETTLE) { const d = Math.hypot(S.x - x, S.z - z); if (d < bd) { bd = d; b = S; } } return b; }
   // Was wurde getroffen? Liefert den Grund für den Absturz oder null
   function hitWhat(x, y, z) {
@@ -1410,7 +1463,7 @@ const World = (function () {
   }
   function slopeH(x, z, r) { const h = heightAt(x, z); return Math.max(Math.abs(heightAt(x + r, z) - h), Math.abs(heightAt(x - r, z) - h), Math.abs(heightAt(x, z + r) - h), Math.abs(heightAt(x, z - r) - h)); }
   function siteOK(x, z, minSep) {
-    if (x - coastX(z) < 450 || Math.abs(x) > BORDER - 1500 || Math.abs(z) > BORDER - 1500) return null;
+    if (coastU(x, z) < 450 || Math.abs(x) > BORDER - 1500 || Math.abs(z) > BORDER - 1500) return null;
     const h = heightAt(x, z); if (h < LAKE + 3 || h > 470) return null;
     const s = slopeH(x, z, 70); if (s > 15) return null;
     if (RIVER.ready && distToRiver(x, z) < 260) return null;
@@ -1544,7 +1597,7 @@ const World = (function () {
     add('frozen', 2, 380, 420, ['Vessel 41', 'Agnetha'], (p) => { p.ht = 4; });
     add('sub', 1, 70, 70, ['Boat without a flag']);
     add('wreck', 7, 70, 120, ['MS Margarethe', 'Northern Pride', 'Kittiwake', 'Saint Brendan', 'Halvard Moe', 'Oriel', 'Cold Harbour IX']);
-    add('berg', 38, 60, 320, null, (p, k) => { p.ht = 22 + rnd(k, 77) * 80 * Math.min(1, p.r / 160); p.pin = rnd(k, 78) < 0.45; });
+    add('berg', 70, 60, 320, null, (p, k) => { p.ht = 22 + rnd(k, 77) * 80 * Math.min(1, p.r / 160); p.pin = rnd(k, 78) < 0.45; });
     add('raft', 3, 12, 12, ['Lantern raft']);
     add('buoy', 10, 6, 6, null);
   }
@@ -2010,7 +2063,7 @@ const World = (function () {
     let best = null, bs = 1e12;
     for (let k = 0; k < 420; k++) {
       const a = hash2(k, 7, 9191) * 6.283, r = 10000 + hash2(k, 8, 9191) * 9000, x = HOME.x + Math.cos(a) * r, z = HOME.z + Math.sin(a) * r;
-      if (x - coastX(z) < S.fo + 900 || Math.abs(x) > BORDER - 4000 || Math.abs(z) > BORDER - 4000) continue;
+      if (coastU(x, z) < S.fo + 900 || Math.abs(x) > BORDER - 4000 || Math.abs(z) > BORDER - 4000) continue;
       const h = rawHeight(x, z, true); if (h < LAKE + 10 || h > 420) continue;
       if (RIVER.ready && distToRiver(x, z) < S.fo + 600) continue;
       if (TRACK.ready) { const tq = trackQuery(x, z); if (tq && tq.d < S.fo + 500) continue; }
@@ -2075,5 +2128,5 @@ const World = (function () {
   plan();
   const setSnow = (k) => { SNOW_U.value = k; };
   const setGround = (k) => { GROUND_U.value = k; };
-  return { setSnow, setGround, onRw2, refreshTerrain, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
+  return { iceAt, coastU, archH, setSnow, setGround, onRw2, refreshTerrain, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
 })();
