@@ -793,6 +793,7 @@
     woodpecker: { cat: 'small', tag: 'TRANSMITTER', col: '#ff7a6a', name: 'Silence the Choir', kind: 'visit', base: 30, site: 'radar', act: 'console' },
     genpart: { cat: 'large', tag: 'MAGNETO', col: '#ff9a7a', name: 'Lights for Halloway', kind: 'visit', base: 28, site: 'fair', act: 'gen' },
     bury: { cat: 'bomb', tag: 'WAR ECHO', col: '#e07070', name: 'Bury the Trenches', kind: 'strike', base: 22, targets: 6 },
+    ghosts: { cat: 'passenger', tag: 'THE WAITING ONES', col: '#a8c8ff', name: 'The Waiting Ones', kind: 'ghosts', base: 0 },   // nur an den Phantomlichtern
     call: { cat: 'small', tag: 'RADIO CALL', col: '#9ad0ff', name: 'A Voice You Know', kind: 'deliver', base: 0 },   // nur über den Funk
     phantom: { cat: 'shoot', tag: 'THE LOST SQUADRON', col: '#7affb0', name: 'Fly With Them Once More', kind: 'strike', base: 0, targets: 6, sq: true },   // nur über die Seherin
     sos: { cat: 'bomb', tag: 'MAYDAY', col: '#ff5040', name: 'Mayday from Lantern Field', kind: 'strike', base: 60, targets: 11, sos: true },   // kommt nur über Funk, nie an der Tafel
@@ -922,6 +923,7 @@
       case 'damparts': return ['A turbine bearing for the dam.', 'The crew have lit fire barrels on the crest. Drop it beside them (B), then land at ' + d + '.'];
       case 'stores': return ['Winter stores for ' + S.name + '.', 'Flour, lamp oil, seed potatoes. Drop over the orange cross (B), then land at ' + d + '.'];
       case 'platform': return ['Pump parts for the oil platform.', 'If the pumps stop, the flare goes out. Land on the helideck.'];
+      case 'ghosts': return ['Grey passengers from a field with the wrong lights.', 'They want to go home. Home is somewhere that is not there any more.'];
       case 'call': return ['A voice on the radio that sounded like someone you know.', 'They asked you to land at ' + d + '. You said you would come.'];
       case 'phantom': return ['The shadows of the old guns near ' + S.name + '.', 'Four Raiders never reached them. Fly with them once more, silence all six, then land at ' + d + '.'];
       case 'echo': return ['Old gun positions near ' + S.name + ' have woken up.', 'Nobody built them. Nobody remembers the war that did. Silence all four, then land at ' + d + '.'];
@@ -1090,6 +1092,7 @@
     L.forEach((t, i) => setTimeout(() => say(t, i === 1 ? 'YOU' : 'HOME', 5.5), i * 5600));
   }
   function clearMission() {
+    woClear();
     if (mission) for (const t of mission.targets) scene.remove(t.mesh);
     while (mGroup.children.length) mGroup.remove(mGroup.children[0]);
     for (const c of crates) scene.remove(c.g); crates.length = 0;
@@ -1100,6 +1103,7 @@
   function objective() {
     if (!mission) return null;
     const m = mission, P2 = (x, z, h) => new THREE.Vector3(x, h === undefined ? World.heightAt(x, z) + 20 : h, z);
+    if (m.ghost && m.ghost.st !== 'done') { const G = m.ghost; return G.st === 'pick' ? { pos: P2(G.S.x, G.S.z), label: 'THE LIGHTS', hint: 'land at ' + G.S.name } : { pos: P2(G.V.x, G.V.z), label: G.V.name.toUpperCase(), hint: 'fly low over ' + G.V.name }; }
     if (targetsLeft() > 0) { let b = null, bd = 1e9; for (const t of m.targets) if (t.alive) { const d = t.pos.distanceTo(P.pos); if (d < bd) { bd = d; b = t; } } return m.mv.sos ? { pos: b.pos, label: 'ON THE FIELD', hint: 'bomb everything on and around Lantern Field' } : { pos: b.pos, label: 'TARGET', hint: 'destroy the positions' }; }
     if (m.prey && !m.prey.gone) return { pos: P2(m.prey.x, m.prey.z, m.prey.h + 20), label: m.prey.name.toUpperCase(), hint: 'destroy the false airfield' };
     if (m.wps) { const w = m.wps.find((q) => !q.done); if (w) return m.type === 'survey' ? { pos: P2(w.x, w.z), label: 'PHOTOGRAPH ' + w.name.toUpperCase(), hint: 'fly past ' + w.name + ' (' + m.wps.filter((q) => q.done).length + '/' + m.wps.length + ')' } : { pos: P2(w.x, w.z), label: 'BEACON ' + w.name.toUpperCase(), hint: 'fly past the beacon (' + m.wps.filter((q) => q.done).length + '/3)' }; }
@@ -1129,7 +1133,7 @@
   }
   let flareFx = null;
   function updateMission(dt) {
-    sosTick(dt); sqTick(dt); callTick(dt);
+    sosTick(dt); sqTick(dt); callTick(dt); woTick(dt);
     for (let i = crates.length - 1; i >= 0; i--) {
       const c = crates[i]; c.t += dt;
       const open = c.t > 1.4; c.ch.visible = open; for (const l of c.ch.userData.lines) l.visible = open;
@@ -4429,6 +4433,106 @@
       { t: 'Will it help against... things?', f: () => dlgShow('DEX MARLOW', 'Will it kill them? No. Will it make one stop and think for a second, while you run to your car? Absolutely. And who rents cars? Ha. I am a whole ecosystem.', [{ t: 'Back.', f: () => marlowGuns(back) }]) },
       { t: 'Back.', f: back }]);
   }
+  /* ================= Die Wartenden: graue Passagiere an einem Feld mit falschen Lichtern ================= */
+  const WO_OK = ['courier', 'galaxy', 'airship', 'cessna'];   // nur wo Passagiere wirklich Platz haben
+  const WO_M = new THREE.MeshBasicMaterial({ color: 0xc8d8ff, transparent: true, opacity: 0.55, depthWrite: false });
+  const wo = { g: null, seated: [], cine: null, gone: false };
+  function woClear() { if (wo.g) { scene.remove(wo.g); wo.g = null; } for (const f of wo.seated) f.removeFromParent(); wo.seated = []; if (wo.cine) { for (const q of wo.cine.objs) scene.remove(q); wo.cine = null; } }
+  function woGhost(o) { const m = npcMesh(o); m.traverse((q) => { if (q.isMesh) q.material = WO_M; }); return m; }
+  function woDog() { const d = dogMesh(); d.traverse((q) => { if (q.isMesh) q.material = WO_M; }); return d; }
+  function woField(S) {   // das Phantomfeld: Lichter in astralen Farben, ein Turm, der nicht da ist
+    const g = new THREE.Group(), W = (lx, lz) => World.siteWorld(S, lx, lz), H = (x, z) => World.meshHeight(x, z);
+    const sheet = new THREE.MeshBasicMaterial({ color: 0x8a6aff, transparent: true, opacity: 0.16, depthWrite: false });
+    { const [x, z] = W(0, 0); const st = new THREE.Mesh(new THREE.BoxGeometry(880, 0.3, 30), sheet); st.position.set(x, H(x, z) + 0.4, z); st.rotation.y = S.ang; g.add(st); }
+    for (let lx = -440; lx <= 440; lx += 55) for (const lz of [-17, 17]) { const [x, z] = W(lx, lz), q = Models.glowSprite((lx / 55) % 2 ? 0x7af0ff : 0xc890ff, 7); q.position.set(x, H(x, z) + 1.2, z); g.add(q); }
+    const ast = new THREE.MeshBasicMaterial({ color: 0x9ab0ff, transparent: true, opacity: 0.28, depthWrite: false });
+    { const [x, z] = W(-120, -40), y = H(x, z); const t = new THREE.Mesh(new THREE.BoxGeometry(5, 16, 5), ast); t.position.set(x, y + 8, z); g.add(t); const c = new THREE.Mesh(new THREE.BoxGeometry(8, 4, 8), ast); c.position.set(x, y + 18, z); g.add(c); const b = Models.glowSprite(0xaaffff, 26); b.position.set(x, y + 21, z); g.add(b); }
+    { const [x, z] = W(60, -42), y = H(x, z); const h = new THREE.Mesh(new THREE.BoxGeometry(30, 10, 18), ast); h.position.set(x, y + 5, z); h.rotation.y = S.ang; g.add(h); }
+    const figs = [{ coat: 0x6a6a6a, h: 0.6, hair: 0x8a6a3a, hat: 0x5a5a5a }, { coat: 0x6a6a6a, scarf: 0x888888 }, { coat: 0x5a5a5a, hat: 0x4a4a4a, mous: true }, { coat: 0x7a7a7a, belly: true }];
+    wo.figs = figs.map((o, i) => { const f = woGhost(o), [x, z] = W(-30 + i * 3, -26); f.position.set(x, H(x, z), z); f.rotation.y = S.ang + Math.PI; g.add(f); return { f, o, x, z }; });
+    scene.add(g); return g;
+  }
+  function woStart(S) {
+    const V = World.SETTLE.filter((q) => q.kind === 'buried').concat(World.SETTLE.filter((q) => q.kind === 'village')).map((q) => ({ q, d: Math.hypot(q.x - S.x, q.z - S.z) })).filter((o) => o.d > 3000 && o.d < 26000).sort((a, b) => (a.q.kind === 'buried' ? 0 : 1) - (b.q.kind === 'buried' ? 0 : 1) || a.d - b.d)[0];
+    if (!V) return false; const vq = V.q, dest = World.AIRPORTS.filter((a) => !a.mimic && !a.gone).sort((a, b) => Math.hypot(a.x - vq.x, a.z - vq.z) - Math.hypot(b.x - vq.x, b.z - vq.z))[0];
+    startMission({ v: 'ghosts', cat: 'passenger', dest, origin: dest, dist: V.d, reward: 60 }, dest);
+    mission.ghost = { st: 'pick', S, V: vq, t: 0 }; wo.g = woField(S); wo.gone = false;
+    Snd.radioHiss(2); say('Ahead, at ' + S.name + ', the runway lights are on. Nobody has lit them in years. They are the wrong colour.', '', 7);
+    setTimeout(() => say('There are people standing by the strip. Grey coats. One of them is very small. They are waiting for a plane.', '', 6), 7500);
+    return true;
+  }
+  function woTick(dt) {
+    if (!mission) {   // selten, abends, nur mit einem Flugzeug, in dem man sitzen kann
+      if (mode !== 'flying' || P.onGround || !started || WT.on || cr.active || sq.on || dlg.open || !WO_OK.includes(P.key)) return;
+      if (dayCycle().k > 0.5) return; if (save.woCd === undefined) save.woCd = 1000 + Math.random() * 1200; save.woCd -= dt; if (save.woCd > 0) return;
+      save.woCd = 2200 + Math.random() * 2400; const S = World.SITES.filter((q) => q.strip !== false && q.ext && q.ext[1] - q.ext[0] > 900).map((q) => ({ q, d: Math.hypot(q.x - P.pos.x, q.z - P.pos.z) })).filter((o) => o.d > 3000 && o.d < 15000).sort((a, b) => a.d - b.d)[0];
+      if (S) woStart(S.q); return;
+    }
+    const G = mission.ghost; if (!G) return; G.t += dt;
+    if (G.st === 'pick') {
+      for (const q of wo.figs || []) { const f = q.f; if (!f.visible) continue; f.userData.head.rotation.y = Math.sin(T * 0.3 + q.x) * 0.2; }
+      const dS = Math.hypot(P.pos.x - G.S.x, P.pos.z - G.S.z);
+      if (P.onGround && P.speed < 4 && dS < 700 && mode === 'flying') {
+        if (!WO_OK.includes(P.key)) { if (!G.no) { G.no = 1; say('They look at your aircraft, and then at each other. There is no room for them in it. They wait for the next one.', '', 6); } return; }
+        if (!G.walk) { G.walk = 0.001; say('They walk to the aircraft without a sound. The door opens before anyone touches it.', '', 6); }
+      }
+      if (G.walk) { G.walk += dt; let all = true;
+        for (const q of wo.figs) { const f = q.f; if (!f.visible) continue; const dx = P.pos.x - f.position.x, dz = P.pos.z - f.position.z, d = Math.hypot(dx, dz);
+          if (d > 6) { all = false; f.position.x += dx / d * 3.6 * dt; f.position.z += dz / d * 3.6 * dt; f.position.y = World.meshHeight(f.position.x, f.position.z); f.rotation.y = Math.atan2(dx, dz); const u = f.userData; u.legs[0].rotation.x = Math.sin(T * 5) * 0.5; u.legs[1].rotation.x = -u.legs[0].rotation.x; }
+          else f.visible = false; }
+        if (all || G.walk > 40) { woSeat(); G.st = 'ride'; G.lift = false; setTimeout(() => say('They sit very straight, the way people sit when they are going home.', '', 5), 600);
+          setTimeout(() => say('The smallest one says one word, very quietly: "' + G.V.name + '."', '', 6), 6500); }
+      }
+      return;
+    }
+    if (G.st === 'ride') {
+      if (!wo.gone && wo.g && !P.onGround && Math.hypot(P.pos.x - G.S.x, P.pos.z - G.S.z) > 300) { wo.gone = true; const g = wo.g; let k = 0; const fl = setInterval(() => { g.visible = !g.visible; if (++k > 7) { clearInterval(fl); scene.remove(g); if (wo.g === g) wo.g = null; } }, 110);
+        say('Behind you, the lights at ' + G.S.name + ' go out all at once. When you look back, there is only the old strip under the snow.', '', 7); }
+      if (!WO_OK.includes(P.key)) return;
+      const dV = Math.hypot(P.pos.x - G.V.x, P.pos.z - G.V.z), agl = P.pos.y - World.surfaceAt(P.pos.x, P.pos.z);
+      if (dV < 1400 && !G.near) { G.near = 1; say('Below: ' + G.V.name + '. Or the place where it was. Roofs under the snow, and one chimney.', '', 6); }
+      if (dV < 650 && agl < 450 && !P.onGround && mode === 'flying') { G.st = 'home'; woHome(G); }
+      return;
+    }
+    if (G.st === 'home') woCineTick(dt);
+  }
+  function woSeat() {
+    for (const f of wo.seated) f.removeFromParent(); wo.seated = [];
+    const figs = (wo.figs || []).map((q) => q.o), inn = Interiors.has && Interiors.has(P.key) ? ensureInner() : null, sp = inn && inn.data ? inn.data.spots.filter((q) => q.type === 'seat' && !/radio|navigator|engineer|chart/i.test(q.label || '')) : [];
+    const put = (o, x, y, z, yaw, par) => { const f = woGhost(o), u = f.userData; u.legs[0].rotation.x = u.legs[1].rotation.x = -1.45; f.position.set(x, y, z); f.rotation.y = yaw; par.add(f); wo.seated.push(f); f.userData.child = (o.h || 1) < 0.8; };
+    if (sp.length && inn.data.group) { const pick = sp.slice(Math.floor(sp.length * 0.3)).filter((q, i) => i % 2 === 0).slice(0, figs.length);
+      figs.forEach((o, i) => { const q = pick[i] || sp[i]; if (!q) return; const k = o.h || 1; put(o, q.x, q.y + 0.45 - 0.86 * k, q.z, q.yaw + Math.PI, inn.data.group); }); }
+    else { const e = model.eye || [0, 1.4, -1]; const sl = [[0.35, e[2]], [-0.32, e[2] + 0.95], [0.32, e[2] + 0.95]]; figs.slice(0, 3).forEach((o, i) => { const k = o.h || 1; put(o, e[0] + sl[i][0], e[1] - 0.75 - 0.86 * k + 0.45, sl[i][1], Math.PI, model.group); }); }
+  }
+  function woHome(G) {
+    msgQ.length = 0; const S = G.V, x = (S.dz && S.dz.x) || S.x, z = (S.dz && S.dz.z) || S.z, y = World.meshHeight(x, z);
+    const ch = woGhost({ coat: 0x6a6a6a, h: 0.6, hair: 0x8a6a3a, hat: 0x5a5a5a }); ch.position.set(x, y, z); scene.add(ch);
+    const a = Math.random() * 6.283, dog = woDog(); dog.position.set(x + Math.cos(a) * 30, World.meshHeight(x + Math.cos(a) * 30, z + Math.sin(a) * 30), z + Math.sin(a) * 30); dog.scale.setScalar(1.15); scene.add(dog);
+    const glow = Models.glowSprite(0xc8d8ff, 6); glow.position.set(x, y + 1, z); glow.material.opacity = 0.5; scene.add(glow);
+    wo.cine = { t: 0, ch, dog, glow, objs: [ch, dog, glow], x, z, y, said: {} };
+    for (const f of wo.seated) if (f.userData.child) f.visible = false;
+  }
+  function woCineTick(dt) {
+    const C = wo.cine; if (!C) return; C.t += dt; grace = Math.max(grace, 0.5); const t = C.t, u = C.ch.userData, du = C.dog.userData;
+    { const gy = World.surfaceAt(P.pos.x, P.pos.z); if (P.pos.y < gy + 160) P.pos.y += (gy + 160 - P.pos.y) * Math.min(1, dt * 2); }
+    const once = (k, s, d) => { if (!C.said[k]) { C.said[k] = 1; say(s, '', d); } };
+    once('a', 'She is down there before you have landed. A small grey shape in the snow, where the street used to be.', 5);
+    const dx = C.x - C.dog.position.x, dz = C.z - C.dog.position.z, d = Math.hypot(dx, dz);
+    if (t > 2.5) { once('b', 'Something comes running through the snow, ears flapping. A dog. It has been waiting a very long time.', 5);
+      if (d > 1.2) { const sp = Math.min(7, d) * dt; C.dog.position.x += dx / d * sp; C.dog.position.z += dz / d * sp; C.dog.position.y = World.meshHeight(C.dog.position.x, C.dog.position.z); C.dog.rotation.y = Math.atan2(dx, dz); for (let i = 0; i < 4; i++) du.legs[i].rotation.x = Math.sin(T * 14 + i * Math.PI) * 0.7; }
+      else { for (let i = 0; i < 4; i++) du.legs[i].rotation.x = 0; C.dog.position.y = World.meshHeight(C.dog.position.x, C.dog.position.z) + Math.abs(Math.sin(T * 6)) * 0.25; }
+      du.tail.rotation.y = Math.sin(T * 18) * 0.8; C.ch.rotation.y = Math.atan2(C.dog.position.x - C.x, C.dog.position.z - C.z); }
+    if (d < 1.4) { once('c', 'She kneels down in the snow and puts her arms around its neck.', 5); u.legs[0].rotation.x = u.legs[1].rotation.x = -1.2; u.body.position.y = 0.95; u.arms[0].rotation.x = u.arms[1].rotation.x = -1.3; C.ch.position.y = C.y - 0.25; }
+    if (t > 9) { once('d', 'Then the snow is empty, and there are no tracks at all.', 5); WO_M.opacity = Math.max(0, 0.55 - (t - 9) * 0.25); C.glow.position.y += dt * 4; }
+    if (t > 12) { WO_M.opacity = 0.55; for (const q of C.objs) scene.remove(q); wo.cine = null; for (const f of wo.seated) f.removeFromParent(); wo.seated = [];
+      mission.ghost.st = 'done'; save.keep = (save.keep || []).concat([['mitten', 'A child\'s grey mitten, knitted too big. It was on the seat when you looked back.', mission.ghost.V.name]]); save.woDone = (save.woDone || 0) + 1; persist();
+      say('Behind you, the seats are empty. On one of them, a child\'s mitten.', '', 6); setTimeout(() => say('The others are gone as well. They got off somewhere along the way, wherever they needed to. Land at ' + mission.dest.name + '.', '', 7), 6500); }
+  }
+  function woCam() {
+    const C = wo.cine; if (!C) return false; const t = C.t, a = 0.6 + t * 0.05;
+    camera.position.set(C.x + Math.sin(a) * 15, Math.max(C.y + 6, World.meshHeight(C.x + Math.sin(a) * 15, C.z + Math.cos(a) * 15) + 2.5), C.z + Math.cos(a) * 15); camera.lookAt(C.x, C.y + 0.6, C.z);
+    if (camera.fov !== 50) { camera.fov = 50; camera.near = 0.5; camera.updateProjectionMatrix(); } return true;
+  }
   /* ================= Die Stimme im Funk: jemand, den du kennst, bittet dich zu landen ================= */
   const call = { t: 0 };
   function callPeople() {   // nur Menschen, die man schon getroffen hat
@@ -6635,6 +6739,7 @@
   }
   function updateCamera(dt, shake) {
     if (sq.cine && sqCam()) return;
+    if (wo.cine && woCam()) return;
     const sp = model;
     const hc = !!spec().heliCam, ac = !!spec().camgun, tgt = cockpit && (spec().laser || spec().gunship || hc || ac || spec().speer || spec().ucam) && mode === 'flying', side = !!spec().gunship;
     const fov = tgt && !walk.on && !foot.on ? (spec().zoom ? [34, 16, 8][U.zoom] : 34) : 68, near = walk.on || foot.on || (fp && !tgt) ? 0.15 : 1;
@@ -7178,6 +7283,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
