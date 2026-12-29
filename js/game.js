@@ -4606,13 +4606,15 @@
   }
   function notesDraw() {
     const L = notesList(), sec = (t, a) => '<div class="nh">' + t + '</div>' + (a.length ? a.map((q) => '<div class="ni">' + q[1] + '</div>').join('') : '<div class="ni dim">Nothing for now.</div>');
-    notes.el.innerHTML = '<div class="nw"><div class="nt">NOTES <span>Tab / Esc: close</span></div>' + sec('THE STORY', L.main) + sec('CONTRACT', L.con) + sec('THINGS TO DO', L.side) +
-      (L.done.length ? '<div class="nh">DONE</div>' + L.done.map((t) => '<div class="ni done">' + t + '</div>').join('') : '') + '</div>';
+    notes.el.innerHTML = '<div class="nw"><div class="nt">NOTES <span>Tab / Esc: close</span></div><div class="nb">' + sec('THE STORY', L.main) + sec('CONTRACT', L.con) + sec('THINGS TO DO', L.side) +
+      (L.done.length ? '<div class="nh">DONE</div>' + L.done.map((t) => '<div class="ni done">' + t + '</div>').join('') : '') + '</div></div>';
   }
   function notesOpen(on) { notes.open = on; if (!notes.el) { notes.el = document.createElement('div'); notes.el.id = 'notes'; document.body.appendChild(notes.el); } if (on) { notesDraw(); Snd.click(); } notes.el.style.display = on ? 'flex' : 'none'; }
   addEventListener('keydown', (e) => { if (!started || ui.open || bag.open || dlg.open) return;
     if (e.code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); notesOpen(!notes.open); return; }
     if (notes.open && e.code === 'Escape') { notesOpen(false); e.stopImmediatePropagation(); } }, true);
+  addEventListener('keydown', (e) => { if (!notes.open || !notes.el) return; const d = { ArrowDown: 80, ArrowUp: -80, PageDown: 500, PageUp: -500 }[e.code]; if (d) { notes.el.scrollTop += d; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  addEventListener('wheel', (e) => { if (notes.open && notes.el) notes.el.scrollTop += e.deltaY; }, { passive: true });
 
   /* ================= Erwachende Abwehr: eine Vorkriegs-Flakstellung schaltet sich wieder ein ================= */
   const aa = { g: null, lamp: null, dish: null, guns: [], cd: 0, warn: 0, lock: 0, near: false };
