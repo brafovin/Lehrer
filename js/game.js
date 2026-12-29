@@ -793,6 +793,7 @@
     woodpecker: { cat: 'small', tag: 'TRANSMITTER', col: '#ff7a6a', name: 'Silence the Choir', kind: 'visit', base: 30, site: 'radar', act: 'console' },
     genpart: { cat: 'large', tag: 'MAGNETO', col: '#ff9a7a', name: 'Lights for Halloway', kind: 'visit', base: 28, site: 'fair', act: 'gen' },
     bury: { cat: 'bomb', tag: 'WAR ECHO', col: '#e07070', name: 'Bury the Trenches', kind: 'strike', base: 22, targets: 6 },
+    ice: { cat: 'small', tag: 'UNDER THE ICE', col: '#7ae0ff', name: 'The Knocking', kind: 'ice', base: 0 },
     ghosts: { cat: 'passenger', tag: 'THE WAITING ONES', col: '#a8c8ff', name: 'The Waiting Ones', kind: 'ghosts', base: 0 },   // nur an den Phantomlichtern
     call: { cat: 'small', tag: 'RADIO CALL', col: '#9ad0ff', name: 'A Voice You Know', kind: 'deliver', base: 0 },   // nur über den Funk
     phantom: { cat: 'shoot', tag: 'THE LOST SQUADRON', col: '#7affb0', name: 'Fly With Them Once More', kind: 'strike', base: 0, targets: 6, sq: true },   // nur über die Seherin
@@ -923,6 +924,7 @@
       case 'damparts': return ['A turbine bearing for the dam.', 'The crew have lit fire barrels on the crest. Drop it beside them (B), then land at ' + d + '.'];
       case 'stores': return ['Winter stores for ' + S.name + '.', 'Flour, lamp oil, seed potatoes. Drop over the orange cross (B), then land at ' + d + '.'];
       case 'platform': return ['Pump parts for the oil platform.', 'If the pumps stop, the flare goes out. Land on the helideck.'];
+      case 'ice': return ['The ice-reader rides with you.', 'Fly low over the frozen lake where something knocked.'];
       case 'ghosts': return ['Grey passengers from a field with the wrong lights.', 'They want to go home. Home is somewhere that is not there any more.'];
       case 'call': return ['A voice on the radio that sounded like someone you know.', 'They asked you to land at ' + d + '. You said you would come.'];
       case 'phantom': return ['The shadows of the old guns near ' + S.name + '.', 'Four Raiders never reached them. Fly with them once more, silence all six, then land at ' + d + '.'];
@@ -1103,6 +1105,7 @@
   function objective() {
     if (!mission) return null;
     const m = mission, P2 = (x, z, h) => new THREE.Vector3(x, h === undefined ? World.heightAt(x, z) + 20 : h, z);
+    if (m.ice && save.ice && save.ice.st === 2) return { pos: P2(save.ice.x, save.ice.z), label: 'THE KNOCKING', hint: 'fly low over the lake' };
     if (m.ghost && m.ghost.st !== 'done') { const G = m.ghost; return G.st === 'pick' ? { pos: P2(G.S.x, G.S.z), label: 'THE LIGHTS', hint: 'land at ' + G.S.name } : { pos: P2(G.V.x, G.V.z), label: G.V.name.toUpperCase(), hint: 'fly low over ' + G.V.name }; }
     if (targetsLeft() > 0) { let b = null, bd = 1e9; for (const t of m.targets) if (t.alive) { const d = t.pos.distanceTo(P.pos); if (d < bd) { bd = d; b = t; } } return m.mv.sos ? { pos: b.pos, label: 'ON THE FIELD', hint: 'bomb everything on and around Lantern Field' } : { pos: b.pos, label: 'TARGET', hint: 'destroy the positions' }; }
     if (m.prey && !m.prey.gone) return { pos: P2(m.prey.x, m.prey.z, m.prey.h + 20), label: m.prey.name.toUpperCase(), hint: 'destroy the false airfield' };
@@ -1567,6 +1570,8 @@
     cr.active = false; cr.cool = 320 + Math.random() * 200; cr.mesh.visible = false; clearEvents();
     let note = '';
     if (mission && mission.type === 'call' && mission.dest.id === ap.id) { note = callArrive(ap); clearMission(); }
+    else if (mission && mission.ice && mission.dest.id === ap.id && save.ice && save.ice.st === 3) { const I = save.ice; save.coins += 120; updateCoins(); Snd.coin(); save.keep = (save.keep || []).concat([['blackice', 'A sliver of black ice from the lake near ' + I.vil + '. It does not melt, and it is warm.', I.vil]]); I.st = 4; persist(); note = 'The ice-reader climbs down and pats the aircraft like a horse. From ' + I.vil + ', 120 coins, and a sliver of black ice that does not melt. It is warm.'; clearMission(); }
+    else if (mission && mission.ice && mission.dest.id === ap.id) { note = 'The ice-reader does not get out. "Not here. The lake."'; }
     else if (mission && mission.dest.id === ap.id) {
       if (!objectivesDone()) note = 'You are at ' + ap.name + ', but the contract is not finished: ' + objective().hint + '.';
       else {
@@ -1989,6 +1994,7 @@
   }
   const boomGeo = new THREE.IcosahedronGeometry(1, 1);
   function explode(pos, radius, big, dmg, quiet) {
+    if (save.aa && save.aa.on && aa.g && Math.hypot(pos.x - save.aa.x, pos.z - save.aa.z) < radius + 30) aaOff('blast');
     const m = new THREE.Mesh(boomGeo, new THREE.MeshBasicMaterial({ color: 0xffa53a, transparent: true, opacity: 1, fog: false }));
     m.position.copy(pos); scene.add(m);
     const g = Models.glowSprite(0xff9040, radius * 5); g.position.copy(pos); scene.add(g);
@@ -3203,6 +3209,8 @@
     spot(World.Q.x, World.Q.z, '#d8d0c0', 'QUARRY', 5);
     spot(World.LIGHTHOUSE.x, World.LIGHTHOUSE.z, '#ffe9a8', 'LIGHTHOUSE', 3, true);
     spot(World.MEGA.x, World.MEGA.z, '#ff5a3a', '???', 5);
+    if (save.aa && save.aa.on) spot(save.aa.x, save.aa.z, '#3aa0ff', save.aa.name.toUpperCase() + ' (ACTIVE)', 5);
+    if (save.ice && save.ice.st >= 1 && save.ice.st < 3) spot(save.ice.x, save.ice.z, '#3aa0ff', 'THE KNOCKING', 4);
     for (const S of World.SITES) spot(S.x, S.z, '#3aa0ff', S.name.toUpperCase(), 5, S.x > World.BORDER * 0.6);   // neue Orte: blauer Punkt
     { const H = World.AIRPORTS.find((a) => a.own); if (H) spot(H.x, H.z, '#3aa0ff', 'LANTERN FIELD (HOME)', 6); }
     drawRoute(c, tf, s, true);
@@ -3998,7 +4006,7 @@
   function enterFoot(A, quiet) {
     if (cn.active) { say('Not now. The radio is still playing.', 'SYSTEM', 3); return; }
     if (A && A.ap) { enterFootAp(A, quiet); return; }
-    const S = World.siteNear(P.pos.x, P.pos.z, 1200); if (!S) { const B = airCtxHere(); if (B) { enterFootAp(B, quiet); return; } if (!World.settleNear(P.pos.x, P.pos.z, 2000)) return; }
+    const S = World.siteNear(P.pos.x, P.pos.z, 1200); if (!S) { const B = airCtxHere(); if (B) { enterFootAp(B, quiet); return; } if (!World.settleNear(P.pos.x, P.pos.z, 2000) && !(save.ice && save.ice.st === 2 && Math.hypot(P.pos.x - save.ice.x, P.pos.z - save.ice.z) < 3400) && !(save.aa && save.aa.on && Math.hypot(P.pos.x - save.aa.x, P.pos.z - save.aa.z) < 1500)) return; }
     const sz = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
     foot.pr = Math.max(4, Math.min(32, Math.max(sz.x, sz.z) * 0.5));
     const off = 3 + foot.pr * 0.15;
@@ -4142,6 +4150,7 @@
   }
   function dlgClose() { dlg.open = false; if (dlg.el) dlg.el.style.display = 'none'; foot.menu = false; if (window.speechSynthesis) speechSynthesis.cancel(); lockPtr(); }
   function dlgPick(i) { const q = dlg.opts[i]; if (!q || q.off) return; Snd.click(); if (q.f) q.f(); else dlgClose(); }
+  addEventListener('keydown', (e) => { if (e.repeat || dlg.open) return; if (e.code === 'KeyL' && iceTap()) { e.stopImmediatePropagation(); return; } if (e.code === 'KeyE' && foot.on && !foot.menu && aaNear() && aaDoor()) e.stopImmediatePropagation(); }, true);
   addEventListener('keydown', (e) => { if (!dlg.open) return; if (e.code === 'Escape') { dlgClose(); e.stopPropagation(); } const m = /^Digit([1-9])$/.exec(e.code); if (m) { dlgPick(+m[1] - 1); e.stopPropagation(); } }, true);
 
   /* ---------- Dex Marlow: verkauft an jedem Flughafen den Wagen für die Gegend ---------- */
@@ -4533,6 +4542,145 @@
     camera.position.set(C.x + Math.sin(a) * 15, Math.max(C.y + 6, World.meshHeight(C.x + Math.sin(a) * 15, C.z + Math.cos(a) * 15) + 2.5), C.z + Math.cos(a) * 15); camera.lookAt(C.x, C.y + 0.6, C.z);
     if (camera.fov !== 50) { camera.fov = 50; camera.near = 0.5; camera.updateProjectionMatrix(); } return true;
   }
+  /* ================= Erwachende Abwehr: eine Vorkriegs-Flakstellung schaltet sich wieder ein ================= */
+  const aa = { g: null, lamp: null, dish: null, guns: [], cd: 0, warn: 0, lock: 0, near: false };
+  const AA_NAMES = ['Grid Seven', 'Battery Wren-Nine', 'The Old Ninth', 'Station Kettle', 'Post Fourteen'];
+  const apNear = (x, z) => World.AIRPORTS.filter((a) => !a.mimic && !a.gone).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+  function aaSave() { return save.aa = save.aa || { on: 0 }; }
+  function aaBuild(A) {
+    const g = new THREE.Group(), L = (c, e) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, emissive: e || 0 }), y = World.meshHeight(A.x, A.z);
+    const con = L(0x6a6c66), dk = L(0x2e3032), rs = L(0x5a4a3a);
+    const add = (geo, m, x, yy, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, yy, z); g.add(o); return o; };
+    add(new THREE.BoxGeometry(16, 5, 10), con, 0, 2.5, 0); add(new THREE.BoxGeometry(17, 0.8, 11), dk, 0, 5.2, 0);
+    add(new THREE.BoxGeometry(2.4, 3.2, 0.3), rs, 0, 1.6, 5.1);   // die Tür mit der Schrift
+    const mast = add(new THREE.CylinderGeometry(0.25, 0.35, 9, 6), dk, -5, 9, 0);
+    const dish = new THREE.Group(); dish.position.set(-5, 13.5, 0); g.add(dish); { const d = new THREE.Mesh(new THREE.CylinderGeometry(3, 0.6, 1.2, 10, 1, true), L(0x8a8c88)); d.material.side = THREE.DoubleSide; d.rotation.x = 1.2; dish.add(d); }
+    const lamp = Models.glowSprite(0xff3020, 10); lamp.position.set(-5, 14.8, 0); g.add(lamp);
+    aa.guns = [];
+    for (const [gx, gz] of [[26, 18], [-24, 20], [4, -28]]) { const gy = World.meshHeight(A.x + gx, A.z + gz) - y; add(new THREE.CylinderGeometry(3.2, 3.6, 1.6, 8), con, gx, gy + 0.8, gz);
+      const tur = new THREE.Group(); tur.position.set(gx, gy + 2.2, gz); g.add(tur); const hd = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 2.6), dk); tur.add(hd);
+      const pv = new THREE.Group(); pv.position.y = 0.4; tur.add(pv); for (const s of [-0.45, 0.45]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 5, 6), dk); b.rotation.x = Math.PI / 2; b.position.set(s, 0, -2.6); pv.add(b); }
+      aa.guns.push({ tur, pv, x: A.x + gx, z: A.z + gz, y: y + gy + 2.6 }); }
+    g.position.set(A.x, y, A.z); scene.add(g); aa.g = g; aa.dish = dish; aa.lamp = lamp; void mast;
+  }
+  function aaClear() { if (aa.g) { scene.remove(aa.g); aa.g = null; } aa.guns = []; }
+  function aaWake() {   // nur auf einer echten Strecke: zwischen hier und dem Ziel
+    const A = aaSave(); if (A.on || !mission || !mission.dest) return false;
+    const d = Math.hypot(mission.dest.x - P.pos.x, mission.dest.z - P.pos.z); if (d < 11000) return false;
+    for (let k = 0; k < 20; k++) { const f = 0.45 + Math.random() * 0.15, x = P.pos.x + (mission.dest.x - P.pos.x) * f + (Math.random() - 0.5) * 900, z = P.pos.z + (mission.dest.z - P.pos.z) * f + (Math.random() - 0.5) * 900;
+      if (World.waterAt && World.waterAt(x, z)) continue; const h = World.meshHeight(x, z); if (h < 20 || Math.abs(World.meshHeight(x + 30, z) - h) > 6 || Math.abs(World.meshHeight(x, z + 30) - h) > 6) continue;
+      { const n2 = apNear(x, z); if (n2 && Math.hypot(n2.x - x, n2.z - z) < 3000) continue; }
+      Object.assign(A, { on: 1, x, z, name: AA_NAMES[Math.floor(Math.random() * AA_NAMES.length)], until: Date.now() + CYCLE * 1000 * (2 + Math.random() * 2), lockT: 0 }); persist();
+      Snd.radio(); say('…all traffic toward ' + mission.dest.name + ': the old defense grid at ' + A.name + ' woke up last night. It is shooting at anything above the trees. Fly around it, or very low. Nobody knows how to switch it off any more.', 'RADIO', 9);
+      return true; }
+    return false;
+  }
+  function aaOff(how) {
+    const A = aaSave(); if (!A.on) return; A.on = 0; A.cd = 1; save.aaCd = 3000 + Math.random() * 3000; persist();
+    if (how === 'code') { if (aa.lamp) aa.lamp.visible = false; Snd.click(); say('The lamp on the mast goes out. One after another, the guns lower their barrels, slowly, like old dogs lying down.', '', 7);
+      setTimeout(() => { aaClear(); }, 9000); save.coins += 90; updateCoins(); Snd.coin(); save.keep = (save.keep || []).concat([['keycard', 'A pre-war key card from ' + A.name + '. Someone wrote "for peace" on it in pencil.', A.name]]); persist();
+      setTimeout(() => say('The route is open again. Somebody at the platform will pay for that: +90 coins.', 'RADIO', 6), 7500); }
+    else { say(A.name + ' goes up in a long, tired fire. The radar mast leans, and falls into the snow.', '', 6); aaClear(); }
+  }
+  function aaTick(dt) {
+    const A = aaSave();
+    if (!A.on) { if (save.aaCd === undefined) save.aaCd = 1200 + Math.random() * 1800; if (mode === 'flying' && !P.onGround && mission && !save.peaceful && !WT.on) { save.aaCd -= dt; if (save.aaCd <= 0) { save.aaCd = 2500 + Math.random() * 3000; if (Math.random() < 0.5) aaWake(); } } return; }
+    if (Date.now() > A.until) { A.on = 0; persist(); aaClear(); say('Word on the radio: ' + A.name + ' has gone quiet again by itself. Nobody knows why it stopped. Nobody knows why it started.', 'RADIO', 7); return; }
+    const d = Math.hypot(P.pos.x - A.x, P.pos.z - A.z);
+    if (d < 7000 && !aa.g) aaBuild(A); if (d > 9000 && aa.g) aaClear(); if (!aa.g) return;
+    aa.dish.rotation.y += dt * 1.4; aa.lamp.visible = (T % 1.2) < 0.6;
+    const tx = foot.on ? foot.x : P.pos.x, tz = foot.on ? foot.z : P.pos.z;
+    for (const q of aa.guns) { const a = Math.atan2(-(tx - q.x), -(tz - q.z)); q.tur.rotation.y += (((a - q.tur.rotation.y + Math.PI) % 6.283 + 6.283) % 6.283 - Math.PI) * Math.min(1, dt * 2); }
+    if (A.lockT > 0) A.lockT -= dt;
+    if (mode !== 'flying' || foot.on || save.peaceful) return;
+    const agl = P.pos.y - World.surfaceAt(P.pos.x, P.pos.z), seen = d < 3800 && agl > 70 + Math.min(80, d / 40);
+    if (d < 5500 && !aa.near) { aa.near = true; Snd.aaTone(); say('A dry warning tone on a frequency nobody uses any more. ' + A.name + ' has found you.', '', 5); } if (d > 6500) aa.near = false;
+    for (const q of aa.guns) { const e = Math.atan2(agl + 40, Math.max(50, d)); q.pv.rotation.x += (e - q.pv.rotation.x) * Math.min(1, dt * 2); }
+    if (d < 260 && agl < 110 && !A.read && !dlg.open) { A.read = 1; aaRadio(); }
+    if (d > 900) A.read = 0;
+    if (!seen) return; aa.cd -= dt; if (aa.cd > 0) return; aa.cd = 0.8 + Math.random() * 1.1;
+    const q = aa.guns[Math.floor(Math.random() * aa.guns.length)], o = new THREE.Vector3(q.x, q.y, q.z), tt = o.distanceTo(P.pos) / 520, aim = P.pos.clone().addScaledVector(P.vel, tt * 0.85), sp = 40 + d / 30, ck = P.cloak ? 5 : 1;
+    aim.x += (Math.random() - 0.5) * sp * ck; aim.y += (Math.random() - 0.5) * sp * 0.6 * ck; aim.z += (Math.random() - 0.5) * sp * ck;
+    const g = Models.glowSprite(0xff5030, 14); g.position.copy(o); scene.add(g); flak.push({ g, v: aim.sub(o).normalize().multiplyScalar(520), life: tt * 1.2 + 0.6 });
+    if (Math.random() < 0.5) Snd.cannon && Snd.cannon();
+  }
+  function aaDoor() {   // zu Fuß an der Tür: ein Vorkriegs-Terminal
+    const A = aaSave(); if (!A.on || !aa.g) return false; const [x, z] = [A.x, A.z + 5.6]; if (Math.hypot(foot.x - x, foot.z - z) > 4) return false;
+    if (A.lockT > 0) { say('The terminal is locked. A red light counts down: ' + Math.ceil(A.lockT) + '.', '', 3); return true; }
+    const codes = ['7-3-1', '1-3-7', '3-7-1', '7-1-3'].sort(() => Math.random() - 0.5);
+    dlgShow(A.name.toUpperCase(), 'A green screen under a layer of frost.<br><b>AUTOMATIC DEFENSE ACTIVE. ENTER STANDBY CODE.</b><br><i>Stencilled on the door, half under the frost: "IN CASE OF PEACE: SEVEN, THEN THREE, THEN ONE."</i>',
+      codes.map((c) => ({ t: 'Enter ' + c, f: () => { dlgClose(); if (c === '7-3-1') aaOff('code'); else { A.lockT = 60; Snd.aaTone(); say('WRONG CODE. LOCKOUT. Above you, three turrets turn toward the door. They do not fire at people. Probably.', '', 6); } } })).concat([{ t: 'Leave it.', f: null }]));
+    return true;
+  }
+  function aaRadio() {   // tief über dem Dach: unter dem Mindestwinkel der Geschütze, und die Schrift auf dem Dach ist lesbar
+    const A = aaSave(); if (A.lockT > 0) { say('The old band only hisses. ' + A.name + ' is not listening yet: ' + Math.ceil(A.lockT) + ' s.', '', 3); return; }
+    const codes = ['7-3-1', '1-3-7', '3-7-1', '7-1-3'].sort(() => Math.random() - 0.5);
+    dlgShow(A.name.toUpperCase(), 'You pass low over the roof, under the guns. Painted on the concrete, half under the frost: <i>"IN CASE OF PEACE: SEVEN, THEN THREE, THEN ONE."</i><br>On a band nobody uses any more, the station is still listening.<br><b>AUTOMATIC DEFENSE ACTIVE. TRANSMIT STANDBY CODE.</b>',
+      codes.map((c) => ({ t: 'Transmit ' + c, f: () => { dlgClose(); if (c === '7-3-1') aaOff('code'); else { A.lockT = 60; Snd.aaTone(); say('WRONG CODE. LOCKOUT. The guns swing round faster than anything that old should move.', '', 6); } } })).concat([{ t: 'Not now.', f: null }]));
+  }
+  function aaNear() { const A = aaSave(); return A.on && aa.g && foot.on && Math.hypot(foot.x - A.x, foot.z - A.z - 5.6) < 4; }
+
+  /* ================= Klopfen unter dem Eis ================= */
+  const ice = { taps: [], last: 0, play: 0, cine: null };
+  function iceSave() { return save.ice = save.ice || { st: 0 }; }
+  const ICE_MAGE = { look: { coat: 0x2a4a5a, scarf: 0x9ad8e8, hair: 0xd8d8e0, pants: 0x22303a, skin: 0xd8c0a8, hat: 0x1a2a34 }, spot: 'hall', anim: 'still', title: 'the ice-reader', v: [0.95, 0.85], hi: [], ask: [] };
+  const onLake = (x, z) => World.meshHeight(x, z) < 9.5 && !(World.waterAt && World.waterAt(x, z)) && World.iceAt(x, z) <= 0;
+  function iceTick(dt) {
+    const I = iceSave();
+    if (I.st === 0) {
+      if (mode !== 'flying' || P.onGround || !started || dayCycle().k > 0.25 || mission) return;
+      if (save.iceCd === undefined) save.iceCd = 600 + Math.random() * 900; save.iceCd -= dt; if (save.iceCd > 0) return;
+      const agl = P.pos.y - World.surfaceAt(P.pos.x, P.pos.z); if (agl > 260 || !onLake(P.pos.x, P.pos.z)) return;
+      save.iceCd = 900;
+      const V = World.SETTLE.filter((q) => q.kind === 'village').sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0]; if (!V) return;
+      Object.assign(I, { st: 1, x: P.pos.x, z: P.pos.z, vil: V.name, pat: [1 + Math.floor(Math.random() * 3), 2 + Math.floor(Math.random() * 3), 1 + Math.floor(Math.random() * 2)] }); persist();
+      Snd.knock(3, 0.5); say('Something knocks. Not on the aircraft. Below it. Under the ice, three slow knocks, loud enough to hear over the engine.', '', 7);
+      setTimeout(() => say('In ' + V.name + ' they say there is a woman who reads the ice. She would know what knocks.', '', 6), 8000); return;
+    }
+    if (I.st === 2 && mission && mission.ice && mode === 'flying' && !P.onGround) {
+      const dI = Math.hypot(P.pos.x - I.x, P.pos.z - I.z), agl = P.pos.y - World.surfaceAt(P.pos.x, P.pos.z);
+      if (dI < 1200 && agl < 160 && !I.told) { I.told = 1; ice.play = 5; say('"Low. Lower. Circle." The ice-reader presses her hands to the floor. "It knocks a question. We answer with light, back to front: that is how the fishers did it, so it knows we are not more of it. Flash the lights with L. Wait between the groups."', 'THE ICE-READER', 11); }
+      if (I.told && dI < 1600 && !ice.cine) { ice.play -= dt;
+        if (ice.play <= 0 && !ice.taps.length) { ice.play = 15; let t = 0; for (const n of I.pat) { setTimeout(() => Snd.knock(n, 0.42), t * 1000); t += n * 0.42 + 1.2; }
+          setTimeout(() => say('Under the ice: ' + I.pat.map((n) => '•'.repeat(n)).join('   '), '', 5), 300); }
+        if (ice.taps.length && performance.now() - ice.last > 3000) iceJudge(); }
+      if (I.told && dI > 2500 && !ice.cine) { I.told = 0; say('"Back," she says. "It cannot hear us from here."', 'THE ICE-READER', 4); }
+    }
+    if (ice.cine) iceCineTick(dt);
+  }
+  function iceTap() { const I = iceSave(); if (!(I.st === 2 && I.told && mode === 'flying' && !foot.on && !ice.cine)) return false; lightsOn = !lightsOn; Interiors.setLights(lightsOn); setTimeout(() => { lightsOn = !lightsOn; Interiors.setLights(lightsOn); }, 180); Snd.click(); ice.taps.push(performance.now()); ice.last = performance.now(); ice.play = 14; return true; }
+  function iceJudge() {
+    const I = iceSave(), g = []; let n = 0, prev = 0; for (const t of ice.taps) { if (prev && t - prev > 900) { g.push(n); n = 0; } n++; prev = t; } g.push(n); ice.taps = []; ice.lastG = g;
+    const want = I.pat.slice().reverse();
+    if (g.join() === want.join()) iceSolved();
+    else { Snd.knock(1, 0.1); say(bagPick('iceWrong', ['Silence. Then the ice cracks, a long white line, very close. "Not like that," she whispers. "Back to front."', 'Nothing answers. The ice-reader shakes her head. "It heard ' + g.join(', ') + '. Listen again."']), 'THE ICE-READER', 5); ice.play = 4; }
+  }
+  function iceSolved() {
+    const I = iceSave(); say('For a long moment, nothing. Then, from very far below, one knock. Gentle. Like a hand on a door.', '', 6); Snd.deep();
+    const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0x0a1a28, transparent: true, opacity: 0, depthWrite: false });
+    for (let i = 0; i < 14; i++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(26 - Math.abs(i - 4) * 1.4, 22), mat); s.rotation.x = -Math.PI / 2; s.position.set(0, 0.25, -i * 21); g.add(s); }
+    const eye = Models.glowSprite(0x7ae0ff, 9); eye.position.set(6, 0.6, 4); g.add(eye);
+    const a = Math.random() * 6.283; g.rotation.y = a; g.scale.setScalar(2.2); g.position.set(I.x - Math.sin(a) * 260, World.meshHeight(I.x, I.z) + 0.4, I.z - Math.cos(a) * 260); scene.add(g);
+    ice.cine = { t: 0, g, mat, eye, a };
+  }
+  function iceCineTick(dt) {
+    const C = ice.cine, I = iceSave(); C.t += dt; const t = C.t;
+    C.mat.opacity = Math.min(0.55, t * 0.12) * (t > 14 ? Math.max(0, 1 - (t - 14) / 3) : 1); C.eye.material.opacity = C.mat.opacity * 1.6;
+    C.g.position.x += Math.sin(C.a) * 22 * dt; C.g.position.z += Math.cos(C.a) * 22 * dt;
+    if (t > 4 && !C.s1) { C.s1 = 1; say('Under the ice, a shadow. It passes beneath your wings, the whole length of the lake. It takes a long time to pass.', '', 7); }
+    if (t > 11 && !C.s2) { C.s2 = 1; say('"It was not knocking to get out," the ice-reader says. "It was counting us. Now it knows we answer."', 'THE ICE-READER', 7); }
+    if (t > 17) { scene.remove(C.g); ice.cine = null; I.st = 3; persist();
+      say('"Take me home now," she says. Then, kinder: "You answered well." Land at ' + (mission ? mission.dest.name : 'the next field') + '.', 'THE ICE-READER', 7); }
+  }
+  function iceTalk(n) {
+    const I = iceSave();
+    if (I.st >= 3) { dlgShow(n.name, bagPick('ice3', ['The ice is quiet this winter. Quiet is not the same as empty.', 'Do not land on the big lakes at night for a while. It is only a feeling.', 'You knocked well. Most people knock like they are in a hurry.']), [{ t: 'Goodbye.', f: null }]); return; }
+    dlgShow(n.name, 'You heard it knocking. I can see it on you, like frost. Fly me there. I will tell it we are only people.', [
+      { t: 'Come with me.', f: () => { dlgClose(); const dest = apNear(I.x, I.z); startMission({ v: 'ice', cat: 'small', dest, origin: dest, dist: Math.hypot(I.x - P.pos.x, I.z - P.pos.z), reward: 0 }, dest); mission.ice = 1; I.st = 2; I.landed = 0; I.told = 0; persist();
+        if (vil.npcs) { const k = vil.npcs.findIndex((q) => q.id === 'icemage'); if (k >= 0) { vil.npcs[k].g.visible = false; } } say('She takes the seat behind you and puts her hands flat on the floor, as if listening to it. Fly low over the lake where you heard the knocking.', '', 7); } },
+      { t: 'What is under the ice?', f: () => dlgShow(n.name, 'Water. Cold. Something that was there before the lakes froze, and does not like to be ignored. That is all I know, and it is more than I would like.', [{ t: 'Come with me.', f: () => iceTalk(n) }, { t: 'Goodbye.', f: null }]) },
+      { t: 'Goodbye.', f: null }]);
+  }
   /* ================= Die Stimme im Funk: jemand, den du kennst, bittet dich zu landen ================= */
   const call = { t: 0 };
   function callPeople() {   // nur Menschen, die man schon getroffen hat
@@ -4784,6 +4932,8 @@
     });
     if (save.sq && (save.sq.st >= 1) && save.sq.vil === S.name) { const [x0, z0] = vilSpot(S, 'hall', 0), L = S.lay, x = x0 + Math.sin(L.ang) * 6, z = z0 + Math.cos(L.ang) * 6, m = npcMesh(SEER.look); m.position.set(x, World.meshHeight(x, z), z); g.add(m); const gl = Models.glowSprite(0xc8b0ff, 3); gl.position.y = 1.2; gl.material.opacity = 0.35; m.add(gl);
       vil.npcs.push({ id: 'seer', R: SEER, name: 'THE SEER', g: m, x, z, ph: 0.3, hx: x, hz: z, u: 0, dir: 1 }); VOX.map['THE SEER'] = { v: voxList()[2] || null, pitch: 1.12, rate: 0.82 }; }
+    if (save.ice && save.ice.st >= 1 && save.ice.st !== 2 && save.ice.vil === S.name) { const [x0, z0] = vilSpot(S, 'hall', 0), L = S.lay, x = x0 - Math.sin(L.ang) * 7, z = z0 - Math.cos(L.ang) * 7, m = npcMesh(ICE_MAGE.look); m.position.set(x, World.meshHeight(x, z), z); g.add(m);
+      vil.npcs.push({ id: 'icemage', R: ICE_MAGE, name: 'THE ICE-READER', g: m, x, z, ph: 0.6, hx: x, hz: z, u: 0, dir: 1 }); VOX.map['THE ICE-READER'] = { v: voxList()[1] || null, pitch: 0.95, rate: 0.85 }; }
     if (S.kind !== 'camp') { const dm = dogMesh(); const [x, z] = vilSpot(S, 'door', 2); dm.position.set(x, World.meshHeight(x, z), z); g.add(dm); vil.dog = { g: dm, x, z, follow: false, t: 0 }; } else vil.dog = null;
   }
   function dogMesh() { const g = new THREE.Group(), fur = new THREE.MeshLambertMaterial({ color: 0x8a6a4a, flatShading: true }), dk = new THREE.MeshLambertMaterial({ color: 0x3a2a1a, flatShading: true });
@@ -4822,6 +4972,7 @@
   }
   function vilTalk(n) {
     if (n.id === 'seer') { dlg.npc = n; seerTalk(n); return; }
+    if (n.id === 'icemage') { dlg.npc = n; iceTalk(n); return; }
     const S = vil.S, V = vilSave(S), k = V[n.id] = (V[n.id] || 0) + 1, R = n.R; persist(); dlg.npc = n;
     const back = () => top(); const opts = () => {
       const o = R.ask.map((q) => ({ t: q[0], f: () => dlgShow(n.name, q[1], [{ t: 'Back.', f: back }]) }));
@@ -7172,7 +7323,7 @@
       gunPose();
       World.update(foot.on ? foot.x : P.pos.x, foot.on ? foot.z : P.pos.z, T, false);
       updateSnow(dt); updateRain(dt);
-      updateMsg(dt); coTick(dt); wdTick(dt); gunTick(dt); skullHome(); if (rc.g && rc.g.visible && !foot.on && Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) > 2500) { rc.g.visible = false; rc.on = false; }
+      updateMsg(dt); coTick(dt); wdTick(dt); gunTick(dt); skullHome(); aaTick(dt); iceTick(dt); if (rc.g && rc.g.visible && !foot.on && Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) > 2500) { rc.g.visible = false; rc.on = false; }
       if (apNpc.ap && !foot.on) apNpcSync(null); if (vil.S && !foot.on) vilFree();
       // Atmosphäre
       const bm = World.biomeAt(P.pos.x, P.pos.z), bdist = Math.max(Math.abs(P.pos.x), Math.abs(P.pos.z));
@@ -7283,6 +7434,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

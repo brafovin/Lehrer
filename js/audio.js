@@ -813,6 +813,20 @@ const Snd = (function () {
     revolver() { if (!ctx) return; const t = ctx.currentTime; thump(t, 0.35); burst(0.09, 0.32, 3200, 700, 'bandpass'); burst(0.7, 0.12, 900, 80, 'lowpass', t + 0.04); },
     rifle() { if (!ctx) return; const t = ctx.currentTime; thump(t, 0.5); burst(0.07, 0.4, 4200, 1200, 'bandpass'); burst(1.4, 0.16, 1100, 60, 'lowpass', t + 0.03); },
     gunClick(n) { if (!ctx) return; const t = ctx.currentTime; for (let i = 0; i < (n || 1); i++) tone(1800 + i * 300, t + i * 0.09, 0.03, 0.06, 'square'); },
+    knock(n, gap) {   // dumpfes Klopfen unter dem Eis: n Schläge
+      if (!ctx) return; gap = gap || 0.42;
+      for (let i = 0; i < n; i++) { const t = ctx.currentTime + i * gap, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.25);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.55, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.45); nb(t, 0.08, 0.18, 'lowpass', 400, 200, 0.8); }
+    },
+    deep() {   // etwas sehr Großes zieht unter dem Eis vorbei
+      if (!ctx) return; const t = ctx.currentTime, g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 2); g.gain.linearRampToValueAtTime(0, t + 9); g.connect(master);
+      for (const f of [27, 31, 41]) { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.8, t + 9); o.connect(g); o.start(t); o.stop(t + 9.2); }
+      nb(t + 1, 6, 0.12, 'lowpass', 160, 60, 0.7);
+    },
+    aaTone() {   // altes Radar: ein trockener Warnton
+      if (!ctx) return; const t = ctx.currentTime;
+      for (let i = 0; i < 3; i++) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 1180; g.gain.setValueAtTime(0, t + i * 0.22); g.gain.linearRampToValueAtTime(0.05, t + i * 0.22 + 0.01); g.gain.linearRampToValueAtTime(0, t + i * 0.22 + 0.12); o.connect(g); g.connect(master); o.start(t + i * 0.22); o.stop(t + i * 0.22 + 0.15); }
+    },
     howl() {   // Wendigo: fernes, hohles Heulen, das in ein Kreischen umschlägt
       if (!ctx) return; const t = ctx.currentTime, g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.8); g.gain.setValueAtTime(0.16, t + 1.8); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2); g.connect(master);
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 3; bp.connect(g);
