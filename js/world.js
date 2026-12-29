@@ -1007,6 +1007,13 @@ const World = (function () {
     return Math.max(1 - sstep(1500, 4800, d), 0.6 * regionK(B.storm, x, z), stormProfile(x, z));
   }
   function waterKind(x, z) { if (coastU(x, z) < 0) return 'sea'; if (RIVER.ready) { const rq = riverQuery(x, z); if (rq && rq.d < rq.w + 8) return 'river'; } return 'lake'; }
+  function settleSolid(S, x, z, pad) {   // Häuser, Halle und Zelte eines Ortes als Hindernisse
+    const L = S && S.lay; if (!L) return false; const p = pad || 0.4;
+    const hit = (cx, cz, w, d, ry) => { const dx = x - cx, dz = z - cz, c = Math.cos(ry), s = Math.sin(ry), u = dx * c - dz * s, v = dx * s + dz * c; return Math.abs(u) < w / 2 + p && Math.abs(v) < d / 2 + p; };
+    for (const q of L.houses) if (hit(q[0], q[1], q[2], q[3], q[4])) return true;
+    if (L.hall && hit(L.hall[0], L.hall[1], 14, 22, L.hall[2])) return true;
+    return false;
+  }
   function settleNear(x, z, r) { let b = null, bd = r; for (const S of SETTLE) { const d = Math.hypot(S.x - x, S.z - z); if (d < bd) { bd = d; b = S; } } return b; }
   // Was wurde getroffen? Liefert den Grund für den Absturz oder null
   function hitWhat(x, y, z) {
@@ -1171,9 +1178,10 @@ const World = (function () {
       g.add(bx(6, 4, 6, m.walls[1], x, h + 1, z));
       for (let k = 0; k < 6; k++) { const [px, pz] = W2(-200 + k * 60, 95), ph = H(px, pz); const p = bx(0.5, 3.5, 0.5, m.wood, px, ph + 1.5, pz); p.rotation.z = (rnd(80 + k) - 0.5) * 0.5; g.add(p); }   // Strommasten, fast versunken
     } else if (S.kind === 'camp') {
+      S.lay = { ang, n: 0, len: 30, houses: [], doors: [], lamps: [], hall: null, mast: null, W2, camp: true };
       for (let i = 0; i < 4; i++) {
         const a = i * 1.6 + rnd(3), [x, z] = [S.x + Math.cos(a) * 18, S.z + Math.sin(a) * 18], h = H(x, z);
-        const t = new THREE.Mesh(new THREE.ConeGeometry(4.2, 5, 4), i % 2 ? m.tent : m.tent2); t.position.set(x, h + 2.4, z); t.rotation.y = a; t.scale.set(1, 1, 1.6); g.add(t);
+        const t = new THREE.Mesh(new THREE.ConeGeometry(4.2, 5, 4), i % 2 ? m.tent : m.tent2); t.position.set(x, h + 2.4, z); t.rotation.y = a; t.scale.set(1, 1, 1.6); g.add(t); S.lay.houses.push([x, z, 6, 9, a, true]);
       }
       const h0 = H(S.x, S.z); g.add(bx(2.2, 0.6, 2.2, m.dark, S.x, h0 + 0.3, S.z)); lights.push([S.x, h0 + 2, S.z]); smokeColumn(g, S.x, h0 + 2, S.z, 5);
       const [vx, vz] = W2(30, 12), vh = H(vx, vz); const cat = new THREE.Group(); cat.add(bx(4, 2.2, 7, m.orange, 0, 2.4, 0), bx(3.4, 1.8, 3, m.dark, 0, 4.4, -1), bx(1.2, 1.4, 8, m.dark, -2, 0.7, 0), bx(1.2, 1.4, 8, m.dark, 2, 0.7, 0)); cat.position.set(vx, vh, vz); cat.rotation.y = ang; g.add(cat);
@@ -1181,26 +1189,28 @@ const World = (function () {
     } else {
       const n = S.kind === 'village' ? 8 + Math.floor(rnd(2) * 6) : 3 + Math.floor(rnd(2) * 3);
       let smokes = 0;
+      S.lay = { ang, n, len: n * 13 + 10, houses: [], doors: [], lamps: [], hall: null, mast: null, W2 };
       for (let i = 0; i < n; i++) {
         const side = i % 2 ? 1 : -1, u = -n * 13 + i * 26 + (rnd(10 + i) - 0.5) * 12, v = side * (20 + rnd(30 + i) * 22);
         const [x, z] = W2(u, v), h = H(x, z); if (h < LAKE + 1) continue;
         const lit = rnd(40 + i) < 0.75, hg = house(m, 9 + rnd(50 + i) * 6, 5.5 + rnd(60 + i) * 4, 8 + rnd(70 + i) * 4, m.walls[i % 6], lit, rnd(80 + i));
         hg.position.set(x, h - 0.4, z); hg.rotation.y = ang + (side > 0 ? Math.PI : 0) + (rnd(90 + i) - 0.5) * 0.25; g.add(hg);
+        { const hw = 9 + rnd(50 + i) * 6, hd = 8 + rnd(70 + i) * 4, ry = hg.rotation.y; S.lay.houses.push([x, z, hw, hd, ry, lit]); S.lay.doors.push([x + Math.sin(ry) * (hd / 2 + 2.6), z + Math.cos(ry) * (hd / 2 + 2.6), ry, lit]); }
         if (lit && smokes < 3 && rnd(100 + i) < 0.6) { const ch = new THREE.Vector3(...hg.userData.chim).applyEuler(hg.rotation).add(hg.position); smokeColumn(g, ch.x, ch.y, ch.z, 5); smokes++; }
         if (lit && i % 3 === 0) lights.push([x, h + 5, z]);
       }
       // Gasse (geräumt) und Laternen
       for (let u = -n * 13 - 10; u <= n * 13 + 10; u += 14) { const [x, z] = W2(u, 0), h = meshHeight(x, z); const r = bx(15, 0.25, 6, m.road, x, h + 0.15, z, ang + Math.PI / 2); g.add(r); }
-      for (let u = -n * 13; u <= n * 13; u += 48) { const [x, z] = W2(u, 6), h = H(x, z); g.add(bx(0.4, 6, 0.4, m.metal, x, h + 3, z)); const l = Models.glowSprite(0xffd090, 14); l.position.set(x, h + 6.3, z); l.userData.detail = true; g.add(l); }
+      for (let u = -n * 13; u <= n * 13; u += 48) { const [x, z] = W2(u, 6), h = H(x, z); S.lay.lamps.push([x, z, u]); g.add(bx(0.4, 6, 0.4, m.metal, x, h + 3, z)); const l = Models.glowSprite(0xffd090, 14); l.position.set(x, h + 6.3, z); l.userData.detail = true; g.add(l); }
       if (S.kind === 'village') {
         const [x, z] = W2(-n * 13 - 40, 0), h = H(x, z), hall = new THREE.Group();
         hall.add(bx(14, 9, 22, m.walls[1], 0, 4.5, 0));
         const rf = new THREE.Mesh(new THREE.ConeGeometry(12, 6, 4), m.roof); rf.rotation.y = Math.PI / 4; rf.scale.set(0.75, 1, 1.25); rf.position.y = 12; hall.add(rf);
         hall.add(bx(6, 22, 6, m.walls[1], 0, 11, -9)); const sp = new THREE.Mesh(new THREE.ConeGeometry(5, 12, 4), m.roof); sp.rotation.y = Math.PI / 4; sp.position.set(0, 28, -9); hall.add(sp);
         const cw = new THREE.Mesh(new THREE.BoxGeometry(2.6, 4.2, 0.3), glowMat); cw.position.set(0, 4.5, 11.1); hall.add(cw);
-        hall.position.set(x, h - 0.4, z); hall.rotation.y = ang + Math.PI / 2; g.add(hall);
+        hall.position.set(x, h - 0.4, z); hall.rotation.y = ang + Math.PI / 2; g.add(hall); S.lay.hall = [x, z, ang + Math.PI / 2];
         // Funkmast mit rotem Blinklicht: das einzige, was noch nach draußen spricht
-        const [mx, mz] = W2(n * 13 + 30, -30), mh = H(mx, mz); g.add(bx(0.6, 26, 0.6, m.metal, mx, mh + 13, mz)); for (const k of [-1, 1]) { const st = bx(0.12, 28, 0.12, m.dark, mx + k * 5, mh + 12, mz); st.rotation.z = -k * 0.19; g.add(st); }
+        const [mx, mz] = W2(n * 13 + 30, -30), mh = H(mx, mz); S.lay.mast = [mx, mz]; g.add(bx(0.6, 26, 0.6, m.metal, mx, mh + 13, mz)); for (const k of [-1, 1]) { const st = bx(0.12, 28, 0.12, m.dark, mx + k * 5, mh + 12, mz); st.rotation.z = -k * 0.19; g.add(st); }
         const bl = Models.glowSprite(0xff3a2a, 12); bl.position.set(mx, mh + 26.5, mz); g.add(bl); g.userData.blink = bl;
       }
     }
@@ -2128,5 +2138,5 @@ const World = (function () {
   plan();
   const setSnow = (k) => { SNOW_U.value = k; };
   const setGround = (k) => { GROUND_U.value = k; };
-  return { iceAt, coastU, archH, setSnow, setGround, onRw2, refreshTerrain, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
+  return { settleSolid, iceAt, coastU, archH, setSnow, setGround, onRw2, refreshTerrain, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
 })();

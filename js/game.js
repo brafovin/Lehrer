@@ -3976,18 +3976,18 @@
     enterFoot(A, true);
     say((note ? note + ' ' : '') + (A.ap.own ? 'Home. You tow her round with the tug, nose to the door. The engine ticks as it cools.' : 'Engine off. The ground crew turns her round, nose to the door. The hangar smells of oil and cold coffee; the board with the long contracts is by the office.'), 'LOGBOOK', note ? 8 : 5);
   }
-  const canStepOut = () => mode === 'flying' && !walk.on && !foot.on && !eat && P.onGround && P.speed < 1.5 && (!!World.siteNear(P.pos.x, P.pos.z, 1200) || !!airCtxHere());
+  const canStepOut = () => mode === 'flying' && !walk.on && !foot.on && !eat && P.onGround && P.speed < 1.5 && (!!World.siteNear(P.pos.x, P.pos.z, 1200) || !!airCtxHere() || !!World.settleNear(P.pos.x, P.pos.z, 2000));
   function enterFoot(A, quiet) {
     if (cn.active) { say('Not now. The radio is still playing.', 'SYSTEM', 3); return; }
     if (A && A.ap) { enterFootAp(A, quiet); return; }
-    const S = World.siteNear(P.pos.x, P.pos.z, 1200); if (!S) { const B = airCtxHere(); if (B) enterFootAp(B, quiet); return; }
+    const S = World.siteNear(P.pos.x, P.pos.z, 1200); if (!S) { const B = airCtxHere(); if (B) { enterFootAp(B, quiet); return; } if (!World.settleNear(P.pos.x, P.pos.z, 2000)) return; }
     const sz = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
     foot.pr = Math.max(4, Math.min(32, Math.max(sz.x, sz.z) * 0.5));
     const off = 3 + foot.pr * 0.15;
     foot.x = P.pos.x - Math.cos(P.yaw) * off; foot.z = P.pos.z + Math.sin(P.yaw) * off;
-    for (let k = 0; k < 12 && World.siteSolid(S, foot.x, foot.z); k++) { foot.x -= Math.cos(P.yaw) * 2; foot.z += Math.sin(P.yaw) * 2; }
+    for (let k = 0; k < 12 && S && World.siteSolid(S, foot.x, foot.z); k++) { foot.x -= Math.cos(P.yaw) * 2; foot.z += Math.sin(P.yaw) * 2; }
     foot.y = World.meshHeight(foot.x, foot.z);
-    foot.A = null; const [cx, cz] = World.siteWorld(S, 0, 180); save.st.sites[S.kind] = 1;
+    foot.A = null; const [cx, cz] = S ? World.siteWorld(S, 0, 180) : [P.pos.x + 1, P.pos.z]; if (S) save.st.sites[S.kind] = 1;
     foot.yaw = Math.atan2(-(cx - foot.x), -(cz - foot.z)); foot.pitch = 0; foot.ox = P.pos.x; foot.oz = P.pos.z; foot.S = S; foot.on = true; foot.near = null;
     P.throttle = 0; cockpit = false; laser.act = false;
     say('You climb down into the snow. It is very quiet out here.', 'SYSTEM', 3);
@@ -4049,6 +4049,7 @@
         if (Math.hypot(nx - foot.ox, nz - foot.oz) > 560) return false;
         if (foot.S && World.siteSolid(foot.S, nx, nz)) return false;
         if (A) { if (!stuck && apSolid(A, nx, nz, foot.y - ah)) return false; const ny = footY(nx, nz); return ny - foot.y <= (foot.air ? 0.05 : L * 1.4 + 0.42); }
+        if (vil.S && World.settleSolid(vil.S, nx, nz)) return false;
         const ny = World.meshHeight(nx, nz); return ny - foot.y <= L * 1.4 + (foot.air ? 0.05 : 0.02) || ny - foot.y < 0.05; };
       const mv = slideMove(dx, dz, ok, A ? A.ap.ang : undefined);
       if (mv) { foot.x += mv[0]; foot.z += mv[1]; if (!foot.air) foot.bob += sp * dt * 2.4 * Math.hypot(mv[0], mv[1]) / Math.hypot(dx, dz); }
@@ -4063,6 +4064,7 @@
     foot.near = null; const S = foot.S;
     if (foot.A) { updateFootAp(dt); return; }
     if (rc.g && !rc.on && Math.hypot(rc.x - foot.x, rc.z - foot.z) < 3.4) foot.near = { id: 'rent', x: 0, z: 0, label: 'get in the car' };
+    vilTick(dt);
     if (S) { let bd = 2.6; for (const q of SITE_SPOTS[S.kind] || []) { const [wx, wz] = World.siteWorld(S, q.x, q.z), d = Math.hypot(wx - foot.x, wz - foot.z); if (d < bd) { bd = d; foot.near = q; } } }
     if (S && S.kind === 'radar' && Math.hypot(foot.x - S.x, foot.z - S.z) < 900) { foot.tap = (foot.tap || 0) - dt; if (foot.tap <= 0) { foot.tn = ((foot.tn || 0) + 1) % 14; foot.tap = foot.tn < 10 ? 0.1 : 1.2; if (foot.tn < 10) Snd.click(); } }
     Snd.hum(!!S && S.kind === 'fair' && !!S.fx.lit && Math.hypot(foot.x - S.x, foot.z - S.z) < 450);
@@ -4083,7 +4085,7 @@
   }
   /* ================= Menschen: Low-Poly-Figuren, Gespräche mit Antworten ================= */
   function npcMesh(o) {   // o: coat, pants, skin, hair, hat, scarf, tie, plaid, belly, h
-    const g = new THREE.Group(), L = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }), k = o.h || 1;
+    const g = new THREE.Group(), L = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, emissive: new THREE.Color(c).multiplyScalar(0.14) }), k = o.h || 1;
     let coat = L(o.coat || 0x5a4a3a);
     if (o.plaid) { const cv = document.createElement('canvas'); cv.width = cv.height = 16; const x = cv.getContext('2d'); x.fillStyle = '#' + o.coat.toString(16).padStart(6, '0'); x.fillRect(0, 0, 16, 16); x.fillStyle = 'rgba(40,20,10,.45)'; x.fillRect(0, 5, 16, 2); x.fillRect(5, 0, 2, 16); x.fillStyle = 'rgba(255,230,140,.35)'; x.fillRect(0, 12, 16, 1); x.fillRect(12, 0, 1, 16);
       const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); coat = new THREE.MeshLambertMaterial({ map: t, flatShading: true }); }
@@ -4194,16 +4196,161 @@
     const h0 = World.meshHeight(rc.x, rc.z), h1 = World.meshHeight(nx + fx * 2 * sg, nz + fz * 2 * sg), steep = (h1 - h0) / 2 > 0.75, wet = World.waterAt(nx + fx * 2.5 * sg, nz + fz * 2.5 * sg);
     const ap = rc.ap, A = ap && apCtx(ap); let solid = false; if (A && Math.hypot(nx - ap.x, nz - ap.z) < 900 && !apSolid(A, rc.x, rc.z, 0.8)) solid = apSolid(A, nx + fx * 2.1 * sg, nz + fz * 2.1 * sg, 0.8);
     rc.why = (steep ? "s" : "") + (wet ? "w" : "") + (solid ? "o" : "");
+    if (vil.S && World.settleSolid(vil.S, nx + fx * 2 * sg, nz + fz * 2 * sg, 0.9)) solid = true;
     if (steep || wet || solid) { if (Math.abs(rc.v) > 4) Snd.knock(); if (wet && Math.abs(rc.v) > 1) say('Black water, right at the bumper. Not today.', '', 2.5); rc.v = 0; rc.yaw = ny; }
     else { rc.x = nx; rc.z = nz; rc.yaw = ny; }
     foot.yaw += dy; rcPose(dt);
     const E = RC.eye, c = Math.cos(rc.yaw), sn = Math.sin(rc.yaw); foot.x = rc.x + c * E[0] + sn * E[2]; foot.z = rc.z - sn * E[0] + c * E[2]; foot.y = rc.y + E[1] - 1.66; foot.bob = 0;
     Snd.diesel(true, Math.min(1, Math.abs(rc.v) / RC.v * 0.8 + (thr ? 0.25 : 0)));
     { const lx = rc.x + fx * 2, lz = rc.z + fz * 2; vehLight.position.set(lx, rc.y + 1.3, lz); vehLight.target.position.set(rc.x + fx * 30, rc.y - 1, rc.z + fz * 30); vehLight.intensity = 3; vehLight.distance = 110; }
-    footLight.intensity = 0; flakes.visible = true; foot.room = null; foot.near = null;
+    footLight.intensity = 0; flakes.visible = true; foot.room = null; foot.near = null; vilTick(dt);
     // unterwegs: Orte in der Nähe melden
     rc.chk = (rc.chk || 0) - dt; if (rc.chk <= 0) { rc.chk = 2; const S = World.siteNear(rc.x, rc.z, 600); if (S && rc.lastS !== S) { rc.lastS = S; say(S.name + '. You can park and walk from here.', '', 3.5); } }
   }
+  /* ================= Dörfer: Leben, Menschen, kleine Momente ================= */
+  const VIL_MOTTO = ['keeps a candle in every window', 'has not missed a Sunday soup in eleven winters', 'shovels the road to the field every morning, just in case', 'counts every plane that passes, and waves at all of them', 'still rings the bell at noon, though nobody remembers who for',
+    'swaps stories for firewood, and firewood for stories', 'has a choir of six, and one of them can sing', 'leaves the hall unlocked for anyone caught out in the cold', 'grows tomatoes under a lamp in the school', 'holds a dance on the longest night'];
+  const VFIRST = ['Ada', 'Bram', 'Cora', 'Dagny', 'Edda', 'Finn', 'Greta', 'Hal', 'Ines', 'Jory', 'Kari', 'Lev', 'Maud', 'Nils', 'Orla', 'Per', 'Runa', 'Sten', 'Tove', 'Ulla', 'Vidar', 'Wren', 'Ylva', 'Otto', 'Pia', 'Mads'];
+  const VROLES = {
+    knit: { look: { coat: 0x7a5a6a, scarf: 0xc8a040, hair: 0xd8d8d0, pants: 0x3a3438, skin: 0xd8a890 }, spot: 'fire', anim: 'warm', title: 'the old woman by the fire', v: [1.25, 0.88],
+      hi: ['Sit, sit. The fire does not mind strangers, and neither do I.', 'There you are. I kept your side of the barrel warm.'],
+      ask: [['How do you get by out here?', 'One stitch at a time. You would be surprised how much of winter is just waiting with your hands busy.'], ['What are you knitting?', 'Socks, mostly. Everyone thinks they have enough socks. Nobody has enough socks.']],
+      gift: [3, 'scarf', 'A grey wool scarf, still warm from the fire.', 'Here. I made it too long, on purpose. Pilots always forget their necks.'] },
+    child: { look: { coat: 0xd04a3a, hat: 0x3a6ac8, pants: 0x2a3a5a, hair: 0x8a5a2a, h: 0.62 }, spot: 'street', anim: 'play', title: 'a child with mittens', v: [1.6, 1.08],
+      hi: ['Are you the plane? I mean, are you from the plane?', 'You came back! I told everyone you would. Nobody believed me except the dog.'],
+      ask: [['What are you building?', 'A snowman. He is guarding the road. He is not very good at it, he has no arms yet.'], ['Do you like planes?', 'Can a plane go high enough to touch the stars? Mum says no. Mum has never been in a plane.']],
+      gift: [2, 'drawing', 'A crayon drawing of your aircraft under a very big sun.', 'I drew you. That is you. That is the sun. It is a bit close, sorry, I ran out of paper.'] },
+    radio: { look: { coat: 0x3a4a3a, pants: 0x2a2a2a, hair: 0x4a3a2a, hat: 0x2a2a2a }, spot: 'mast', anim: 'idle', title: 'the radio keeper', v: [0.85, 0.94],
+      hi: ['Ah. A voice from the sky, in person. Do not mind the crackle, that is just me.', 'Good timing. The static is quiet tonight. Almost polite.'],
+      ask: [['What do you hear on the radio?', 'Weather. Dance music from the south. And sometimes a man reading names and runway numbers. I write them down. I do not know why.'], ['Does anyone answer?', 'Lantern Field used to. Then nobody for years. Then, lately, someone again. That would be you, I suppose.']] },
+    soup: { look: { coat: 0xe8e0d0, pants: 0x4a3a30, hair: 0x6a3a20, belly: true, skin: 0xe0b090 }, spot: 'stall', anim: 'stir', title: 'the soup cook', v: [1.05, 1.0], shop: true,
+      hi: ['Soup! Cabbage today, cabbage yesterday, and if the snow holds, cabbage tomorrow.', 'You look cold. Everyone looks cold. You look specifically cold.'],
+      ask: [['Who pays for all this?', 'Pays? Nobody pays. People bring wood, or a story, or they wash the pot. You can wash the pot.']] },
+    chop: { look: { coat: 0x6a3a2a, plaid: true, pants: 0x2a3040, hair: 0x2a1a10, mous: true }, spot: 'door', anim: 'chop', title: 'the woodcutter', v: [0.8, 0.96],
+      hi: ['Mind the axe. And the wood. And the dog. Mind everything, really.', 'Pilot. Good. You can tell me if the pass is still open.'],
+      ask: [['Is there enough wood?', 'There is never enough wood. There is just enough to get to the next time there is not enough wood.'], ['Have you always lived here?', 'Born in the house with the green door. Will probably die in it too, if I do not fall off the roof first.']] },
+    dance: { look: { coat: 0x4a4a7a, pants: 0x2a2a3a, hair: 0x2a1a10, scarf: 0xc04040 }, spot: 'hall', anim: 'sway', title: 'two people dancing', v: [1.1, 0.95], pair: true, night: true,
+      hi: ['Shh. This is our song. It is the only song the radio plays, so it is always our song.', 'Dance with your engine sometime. It is good for the both of you.'],
+      ask: [['How long have you been together?', 'Since the winter that did not end. So, since a while. It is the one good thing it did.']] },
+    lamp: { look: { coat: 0x2a2a30, hat: 0x1a1a1a, pants: 0x1a1a1a, hair: 0x9a9a9a, prop: 'clip' }, spot: 'walk', anim: 'walk', title: 'the lamplighter', v: [0.75, 0.9],
+      hi: ['Evening. It is always evening for me, in a way.', 'Every lamp on this street. Every night. If one goes out, somebody out there might think we went out too.'],
+      ask: [['Why light them?', 'So the planes can count us. Count the lights, they say on the radio. If one is missing, it is not a village. Do not land. So I do not let one go missing.']] },
+    grey: { look: { coat: 0x8a8a8a, pants: 0x7a7a7a, hair: 0x8a8a8a, skin: 0xb8b8b8 }, spot: 'edge', anim: 'still', title: 'a stranger in a grey coat', v: [0.6, 0.8], night: true, rare: true,
+      hi: ['You are further from home than you think.', 'They wave at you, here. Do you wave back? You should wave back.'],
+      ask: [['Who are you?', 'Somebody who waited for a plane once. It came. I wish it had not.']] }
+  };
+  const vil = { S: null, g: null, npcs: [], dog: null, fire: null, t: 0, said: {} };
+  const vilSave = (S) => { save.vil = save.vil || {}; return save.vil[S.name] = save.vil[S.name] || {}; };
+  function vilCast(S) {   // wer in diesem Ort lebt: fest pro Ort, aus seinem Namen abgeleitet
+    let h = 0; for (const c of S.name) h = (h * 33 + c.charCodeAt(0)) >>> 0; const R = (k) => ((Math.sin(h * 0.001 + k * 12.9898) * 43758.5453) % 1 + 1) % 1;
+    const big = S.kind === 'village', ids = S.kind === 'camp' ? ['knit', 'radio', 'chop'] : big ? ['knit', 'child', 'soup', 'lamp', 'radio', 'chop', 'dance', 'grey'] : ['knit', 'child', 'chop', 'lamp', 'grey'];
+    const pick = ids.filter((id, i) => i < 2 || R(i) < (big ? 0.82 : 0.6));
+    return pick.map((id, i) => ({ id, R: VROLES[id], name: id === 'dance' ? VFIRST[Math.floor(R(40) * VFIRST.length)] + ' & ' + VFIRST[Math.floor(R(41) * VFIRST.length)] : VFIRST[Math.floor(R(20 + i) * VFIRST.length)] }));
+  }
+  function vilSpot(S, role, i) {
+    const L = S.lay, W = L.W2;
+    if (role === 'fire') return W(-L.len * 0.25, 10); if (role === 'stall') return W(L.len * 0.2, 11); if (role === 'street') return W(L.len * 0.45, -9);
+    if (role === 'mast') return L.mast ? [L.mast[0] - 4, L.mast[1] + 3] : W(L.len * 0.6, -14); if (role === 'hall') return L.hall ? [L.hall[0] + Math.sin(L.ang) * 0 + 12 * Math.cos(L.ang), L.hall[1] - 12 * Math.sin(L.ang)] : W(-L.len * 0.6, 8);
+    if (role === 'door') { const d = L.doors[(i * 3 + 1) % Math.max(1, L.doors.length)]; return d ? [d[0], d[1]] : W(0, 14); } if (role === 'edge') return W(-L.len - 26, -6);
+    return W(0, 3);
+  }
+  function vilProps(S, g) {   // gemütliche Kleinigkeiten am Weg
+    const L = S.lay, W = L.W2, M = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }), wood = M(0x6a4a30), dark = M(0x2a2622), snow = M(0xeef2f6), red = M(0xb83a2a);
+    const put = (geo, m, x, y, z, ry) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); if (ry) q.rotation.y = ry; g.add(q); return q; };
+    const at = (u, v) => { const [x, z] = W(u, v); return [x, World.meshHeight(x, z), z]; };
+    // Feuertonne mit Glut, Bänken und Licht
+    { const [x, y, z] = at(-L.len * 0.25 + 2.5, 12); put(new THREE.CylinderGeometry(0.55, 0.5, 1.1, 8), M(0x5a3a28), x, y + 0.55, z); const gl = Models.glowSprite(0xff8a3a, 4); gl.position.set(x, y + 1.4, z); g.add(gl);
+      const pl = new THREE.PointLight(0xff9a50, 2.2, 22); pl.position.set(x, y + 2, z); g.add(pl); vil.fire = { pl, gl, x, z };
+      for (const k of [-1, 1]) { const [bx_, by, bz] = at(-L.len * 0.25 + 2.5 + k * 2.6, 13.5); put(new THREE.BoxGeometry(0.5, 0.45, 2.0), wood, bx_, by + 0.25, bz, L.ang + Math.PI / 2); } }
+    // Suppenstand mit Markise und Laterne
+    { const [x, y, z] = at(L.len * 0.2, 13.2); put(new THREE.BoxGeometry(3.4, 1.0, 1.2), wood, x, y + 0.5, z, L.ang); const aw = put(new THREE.BoxGeometry(3.8, 0.1, 1.8), red, x, y + 2.4, z, L.ang); aw.rotation.x = 0.15;
+      for (const k of [-1, 1]) { const [px, , pz] = at(L.len * 0.2 + k * 1.6, 13.2); put(new THREE.BoxGeometry(0.12, 2.4, 0.12), wood, px, y + 1.2, pz); }
+      put(new THREE.CylinderGeometry(0.4, 0.35, 0.45, 8), dark, x, y + 1.25, z); const gl = Models.glowSprite(0xffc070, 3); gl.position.set(x, y + 2.1, z); g.add(gl); }
+    // Schneemann, Schlitten, Holzstapel, Briefkasten, Wäscheleine
+    { const [x, y, z] = at(L.len * 0.45 + 2, -10.5); put(new THREE.SphereGeometry(0.7, 7, 5), snow, x, y + 0.6, z); put(new THREE.SphereGeometry(0.5, 7, 5), snow, x, y + 1.6, z); put(new THREE.SphereGeometry(0.34, 7, 5), snow, x, y + 2.3, z); put(new THREE.ConeGeometry(0.06, 0.3, 4), M(0xe07a2a), x, y + 2.3, z + 0.38).rotation.x = Math.PI / 2; }
+    { const [x, y, z] = at(L.len * 0.5, -7); put(new THREE.BoxGeometry(0.7, 0.12, 1.6), red, x, y + 0.3, z, L.ang); }
+    L.doors.forEach((d, i) => { if (i % 2) return; const ox = Math.cos(d[2]) * 3.4, oz = -Math.sin(d[2]) * 3.4, x = d[0] + ox, z = d[1] + oz, y = World.meshHeight(x, z);
+      for (let k = 0; k < 3; k++) put(new THREE.CylinderGeometry(0.18, 0.18, 1.8, 6), wood, x, y + 0.2 + k * 0.34, z, d[2]).rotation.z = Math.PI / 2;
+      if (d[3]) { const gl = Models.glowSprite(0xffc27a, 2.4); gl.position.set(d[0], y + 2.6, d[1]); g.add(gl); } });
+    { const [x1, y1, z1] = at(-L.len * 0.55, -12), [x2, , z2] = at(-L.len * 0.55 + 7, -12); for (const [x, z] of [[x1, z1], [x2, z2]]) put(new THREE.BoxGeometry(0.12, 2.2, 0.12), wood, x, y1 + 1.1, z);
+      const cols = [0xd8c8a0, 0x8aa8c8, 0xc87a6a, 0xe8e8e8]; for (let k = 0; k < 4; k++) { const t = (k + 0.7) / 4.6; put(new THREE.BoxGeometry(0.7, 0.9, 0.04), M(cols[k]), x1 + (x2 - x1) * t, y1 + 1.6, z1 + (z2 - z1) * t, L.ang); } }
+    // Lichterkette zwischen den Laternen
+    for (let i = 0; i + 1 < L.lamps.length; i++) { const a = L.lamps[i], b = L.lamps[i + 1], ya = World.meshHeight(a[0], a[1]) + 5.6, yb = World.meshHeight(b[0], b[1]) + 5.6;
+      for (let k = 1; k < 10; k++) { const t = k / 10, sag = Math.sin(t * Math.PI) * 1.2, gl = Models.glowSprite([0xffd08a, 0xff9a7a, 0xa8d8ff][k % 3], 0.9); gl.position.set(a[0] + (b[0] - a[0]) * t, ya + (yb - ya) * t - sag, a[1] + (b[1] - a[1]) * t); g.add(gl); } }
+  }
+  function vilBuild(S) {
+    const g = new THREE.Group(); scene.add(g); vil.S = S; vil.g = g; vil.npcs = []; vil.said = {};
+    vilProps(S, g);
+    const night = dayCycle().k < 0.35;
+    vilCast(S).forEach((c, i) => {
+      if (c.R.night && !night) return; if (c.R.rare && Math.random() < 0.6) return;
+      const [x, z] = vilSpot(S, c.R.spot, i), m = npcMesh(c.R.look); m.position.set(x, World.meshHeight(x, z), z); g.add(m);
+      const n = { id: c.id, R: c.R, name: c.name.toUpperCase(), g: m, x, z, ph: i * 1.7, hx: x, hz: z, u: 0, dir: 1 };
+      if (c.R.pair) { const m2 = npcMesh(Object.assign({}, c.R.look, { coat: 0x8a4a5a, hair: 0x6a4a2a })); m2.position.set(0, 0, 0.55); m2.rotation.y = Math.PI; m.add(m2); n.g2 = m2; }
+      VOX.map[n.name] = { v: (voxList()[(i * 3 + 1) % Math.max(1, voxList().length)]) || null, pitch: c.R.v[0], rate: c.R.v[1] };
+      vil.npcs.push(n);
+    });
+    if (S.kind !== 'camp') { const dm = dogMesh(); const [x, z] = vilSpot(S, 'door', 2); dm.position.set(x, World.meshHeight(x, z), z); g.add(dm); vil.dog = { g: dm, x, z, follow: false, t: 0 }; } else vil.dog = null;
+  }
+  function dogMesh() { const g = new THREE.Group(), fur = new THREE.MeshLambertMaterial({ color: 0x8a6a4a, flatShading: true }), dk = new THREE.MeshLambertMaterial({ color: 0x3a2a1a, flatShading: true });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.8), fur); b.position.y = 0.5; g.add(b); const hd = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.32), fur); hd.position.set(0, 0.72, 0.5); g.add(hd);
+    const sn = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.18), dk); sn.position.set(0, 0.66, 0.72); g.add(sn); for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.06), dk); e.position.set(sx * 0.1, 0.9, 0.42); g.add(e); }
+    const legs = []; for (const [lx, lz] of [[-0.12, 0.3], [0.12, 0.3], [-0.12, -0.3], [0.12, -0.3]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.36, 0.09), fur); l.position.set(lx, 0.18, lz); g.add(l); legs.push(l); }
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.34), fur); tl.position.set(0, 0.66, -0.52); tl.rotation.x = -0.6; g.add(tl); g.userData = { legs, tail: tl, head: hd }; return g; }
+  function vilFree() { if (vil.g) { scene.remove(vil.g); vil.g.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); } vil.S = null; vil.g = null; vil.npcs = []; vil.dog = null; vil.fire = null; }
+  function vilTick(dt) {
+    const on = foot.on || rc.on, px = on ? foot.x : P.pos.x, pz = on ? foot.z : P.pos.z;
+    vil.t -= dt; if (vil.t <= 0) { vil.t = 1; const S = on ? World.settleNear(px, pz, 650) : null, ok = S && S.lay && (S.kind !== 'buried') && S.survivors !== false;
+      if ((ok ? S : null) !== vil.S) { vilFree(); if (ok) { vilBuild(S); const V = vilSave(S); if (!V.seen) { V.seen = 1; let h = 0; for (const c of S.name) h += c.charCodeAt(0); say(S.name + '. A place that ' + VIL_MOTTO[h % VIL_MOTTO.length] + '.', '', 6); persist(); } letterArrive(S); } } }
+    if (!vil.S) return;
+    if (vil.fire) { vil.fire.pl.intensity = 1.8 + Math.sin(T * 13) * 0.3 + Math.sin(T * 7.3) * 0.25; }
+    for (const n of vil.npcs) {
+      const talk = dlg.open && dlg.npc === n, u = n.g.userData, d = Math.hypot(foot.x - n.x, foot.z - n.z);
+      if (n.R.anim === 'walk' && !talk && d > 3) {   // der Laternenanzünder geht die Gasse auf und ab
+        const L = vil.S.lay; n.u += n.dir * dt * 1.1; if (Math.abs(n.u) > L.len * 0.9) n.dir *= -1; const [x, z] = L.W2(n.u, 3.2); n.g.rotation.y = Math.atan2(x - n.x, z - n.z); n.x = x; n.z = z; n.g.position.set(x, World.meshHeight(x, z), z);
+        u.legs[0].rotation.x = Math.sin(T * 5 + n.ph) * 0.5; u.legs[1].rotation.x = -u.legs[0].rotation.x; u.arms[0].rotation.x = -u.legs[0].rotation.x * 0.6; u.arms[1].rotation.x = u.legs[0].rotation.x * 0.6; continue; }
+      if (d < 10 && !talk && n.R.anim !== 'sway') { const want = Math.atan2(foot.x - n.x, foot.z - n.z); let dy = want - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.rotation.y += dy * Math.min(1, dt * 2.5); }
+      else if (n.R.anim === 'warm' && vil.fire) n.g.rotation.y = Math.atan2(vil.fire.x - n.x, vil.fire.z - n.z);
+      npcAnim(n, dt, talk);
+      if (!talk) { const t = T + n.ph;
+        if (n.R.anim === 'warm') { u.arms[0].rotation.x = u.arms[1].rotation.x = -1.1 + Math.sin(t * 1.3) * 0.06; }
+        else if (n.R.anim === 'chop') { const c = (t * 0.8) % 1; u.arms[0].rotation.x = u.arms[1].rotation.x = c < 0.7 ? -2.6 * (c / 0.7) : -2.6 + 3.2 * ((c - 0.7) / 0.3); if (c > 0.97 && d < 40) Snd.knock(); }
+        else if (n.R.anim === 'stir') { u.arms[1].rotation.x = -0.9 + Math.sin(t * 3) * 0.2; u.arms[1].rotation.z = Math.cos(t * 3) * 0.2; }
+        else if (n.R.anim === 'play') { u.body.position.y = 1.24 + Math.abs(Math.sin(t * 3)) * 0.06; u.arms[0].rotation.x = -0.6 + Math.sin(t * 6) * 0.5; }
+        else if (n.R.anim === 'sway') { n.g.rotation.y = n.ph + t * 0.4; n.g.rotation.z = Math.sin(t * 1.6) * 0.05; u.arms[0].rotation.x = u.arms[1].rotation.x = -1.2; } }
+      if (d < 2.6 && (!foot.near || d < 1.6)) foot.near = { id: 'vnpc', npc: n, label: 'talk to ' + n.R.title };
+      if (d < 12 && !vil.said[n.id] && !dlg.open && n.R.anim !== 'sway' && Math.random() < dt * 0.5) { vil.said[n.id] = 1; const V = vilSave(vil.S), k = V[n.id] || 0; if (k > 0) say(['Oh, it is you again.', 'Hello again, pilot.', 'Look who it is.'][k % 3], n.name, 2.5); }
+    }
+    const dg = vil.dog; if (dg) { const u = dg.g.userData, d = Math.hypot(foot.x - dg.x, foot.z - dg.z); if (d < 8 && !dg.follow) dg.follow = true;
+      let mv = 0; if (dg.follow && d > 2.2) { const sp = Math.min(6, (d - 2) * 2) * dt, a = Math.atan2(foot.x - dg.x, foot.z - dg.z); dg.x += Math.sin(a) * sp; dg.z += Math.cos(a) * sp; dg.g.rotation.y = a; mv = 1; }
+      dg.g.position.set(dg.x, World.meshHeight(dg.x, dg.z), dg.z); for (let i = 0; i < 4; i++) u.legs[i].rotation.x = mv ? Math.sin(T * 12 + i * Math.PI) * 0.6 : 0; u.tail.rotation.y = Math.sin(T * (dg.follow ? 14 : 3)) * 0.6;
+      if (d < 1.9 && !foot.near) foot.near = { id: 'dog', label: 'pet the dog' }; }
+  }
+  function vilTalk(n) {
+    const S = vil.S, V = vilSave(S), k = V[n.id] = (V[n.id] || 0) + 1, R = n.R; persist(); dlg.npc = n;
+    const back = () => top(); const opts = () => {
+      const o = R.ask.map((q) => ({ t: q[0], f: () => dlgShow(n.name, q[1], [{ t: 'Back.', f: back }]) }));
+      if (R.shop) o.push({ t: 'A bowl of soup, please. (● 3)', off: save.coins < 3, f: () => { save.coins -= 3; updateCoins(); Snd.coin(); persist(); dlgShow(n.name, bagPick('soup', ['There. Hold it with both hands. That is the rule.', 'Eat slowly. It is the only warm thing for miles, make it last.', 'Extra pepper. You look like an extra pepper person.']), [{ t: 'Thank you.', f: () => { dlgClose(); say('The soup is too hot and exactly right. For a minute, nothing is cold.', '', 5); } }]); } });
+      const out = (save.letters || []).find((l) => l.to === S.name); if (out) o.unshift({ t: 'I have a letter for someone here.', f: () => letterGive(n, out) });
+      if (!(save.letters || []).some((l) => l.from === S.name) && S.kind !== 'camp') o.push({ t: 'Anything you need carried somewhere?', f: () => letterOffer(n) });
+      o.push({ t: 'Goodbye.', f: () => { dlgClose(); } }); return o; };
+    const g = R.gift, keep = save.keep || []; let line = k === 1 ? R.hi[0] : bagPick('hi_' + n.id, R.hi.slice(1).concat(R.hi[0]));
+    if (g && k >= g[0] && !keep.some((q) => q[0] === g[1])) { save.keep = keep.concat([[g[1], g[2], S.name]]); persist(); Snd.ping(); line = g[3]; setTimeout(() => say('Keepsake: ' + g[2], '', 5), 400); }
+    const top = () => dlgShow(n.name, line, opts()); top();
+  }
+  function letterOffer(n) {
+    const S = vil.S, cand = World.SETTLE.filter((o) => o !== S && o.kind !== 'buried' && o.survivors !== false && Math.hypot(o.x - S.x, o.z - S.z) < 30000).sort((a, b) => Math.hypot(a.x - S.x, a.z - S.z) - Math.hypot(b.x - S.x, b.z - S.z));
+    const to = cand[Math.floor(Math.random() * Math.min(4, cand.length))]; if (!to) { dlgShow(n.name, 'Not today. Everyone I would write to is already here.', [{ t: 'Back.', f: () => vilTalk(n) }]); return; }
+    const who = VFIRST[Math.floor(Math.random() * VFIRST.length)], km = Math.hypot(to.x - S.x, to.z - S.z) / 1000;
+    dlgShow(n.name, 'Would you? There is someone in ' + to.name + ', about ' + km.toFixed(0) + ' kilometres from here. ' + who + '. Tell them it is from ' + n.name.split(' ')[0].toLowerCase().replace(/^./, (c) => c.toUpperCase()) + '. They will know.', [
+      { t: 'I will take it.', f: () => { save.letters = (save.letters || []).concat([{ from: S.name, to: to.name, who, by: n.name, pay: Math.round(20 + km * 3) }]); persist(); Snd.click(); dlgClose(); say('A letter, folded twice, for ' + who + ' in ' + to.name + '. It smells faintly of woodsmoke.', '', 5); } },
+      { t: 'Maybe another time.', f: () => vilTalk(n) }]);
+  }
+  function letterGive(n, L) {
+    save.letters = save.letters.filter((q) => q !== L); save.coins += L.pay; updateCoins(); Snd.coin(); save.lettersDone = (save.lettersDone || 0) + 1; persist();
+    dlgShow(n.name, bagPick('letter', ['For ' + L.who + '? I will run it over. Oh, they will cry. The good kind.', 'From ' + L.from + '! We thought the road was the only way. Thank you. Here, it is not much.', L.who + ' has been waiting for this since autumn. I am not even exaggerating. Take this.']) + ' (+' + L.pay + ')', [{ t: 'Glad to help.', f: () => vilTalk(n) }]);
+  }
+  function letterArrive(S) { const L = (save.letters || []).find((l) => l.to === S.name); if (L) say('You have a letter for ' + L.who + ' here. Ask anyone.', '', 4); }
   const HG_TXT = {
     kettle: ['The kettle takes its time. You warm your hands on the mug and watch the snow drift past the door.', 'Coffee, black, in a mug that says WORLD\'S OKAYEST PILOT. Someone left it for whoever came next.', 'Tea, strong. The little window above the sink is all frost ferns.'],
     radio: ['Dance music from the forties, very faint, from somewhere south. You leave it on low.', 'A weather report for the coast: snow, then more snow, then a word the announcer does not finish.', 'A man reading out names and runway numbers, slowly, like a prayer. Then static.', 'Only static, and under it something like a choir. You turn the dial back.'],
@@ -5878,6 +6025,8 @@
     for (const u of CO_UPG) { const l = coLvl(u[0]), full = l >= u[3].length, cost = full ? 0 : u[3][l];
       if (u[0] === 'desk' && l === 0 && cost === 0) { c.upg.desk = 0; }
       h += '<div class="card"><div><h3>' + u[1] + ' <small>Level ' + l + '/' + u[3].length + '</small></h3><small>' + u[2] + '<br>Now: ' + u[4](l) + (full ? '' : ' · next: ' + u[4](l + 1)) + '</small></div><div class="row">' + (full ? '<span>MAX</span>' : '<span class="rw">● ' + cost + '</span><button data-a="coupg" data-v="' + u[0] + '"' + (save.coins < cost ? ' disabled' : '') + '>BUY</button>') + '</div></div>'; }
+    if ((save.letters || []).length) h += '<h4>LETTERS TO CARRY</h4><div class="card"><div><small>' + save.letters.map((l) => 'For ' + l.who + ' in ' + l.to + ', from ' + l.from + ' (● ' + l.pay + ')').join('<br>') + '</small></div></div>';
+    if ((save.keep || []).length) h += '<h4>KEEPSAKES</h4><div class="card"><div><small>' + save.keep.map((q) => q[1] + ' <span style="opacity:.6">(' + q[2] + ')</span>').join('<br>') + '</small></div></div>';
     if (c.log.length) { h += '<h4>THE LOG</h4><div class="card"><div><small>' + c.log.map((q) => '<span style="opacity:.6">' + new Date(q[0]).toTimeString().slice(0, 5) + '</span> ' + q[1]).join('<br>') + '</small></div></div>'; }
     return h;
   }
@@ -6025,6 +6174,8 @@
     if (foot.menu) return;
     if (rc.on) { rcExit(); return; }
     if (!foot.A && foot.near && foot.near.id === 'rent') { rcEnter(); return; }
+    if (!foot.A && foot.near && foot.near.id === 'vnpc') { vilTalk(foot.near.npc); return; }
+    if (!foot.A && foot.near && foot.near.id === 'dog') { Snd.click(); say(bagPick('dog', ['The dog leans its whole weight against your leg and sighs.', 'You scratch behind its ears. Its back leg goes, all on its own.', 'The dog sniffs your gloves very seriously, as if reading a letter.', 'It rolls over in the snow. You are now, apparently, friends.']), '', 4); return; }
     if (foot.drive) { exitCat(); return; }
     if (foot.sitting) { standUp(); Snd.click(); return; }
     if (foot.A) { if (foot.near) footActAp(foot.near); return; }
@@ -6521,7 +6672,7 @@
       World.update(foot.on ? foot.x : P.pos.x, foot.on ? foot.z : P.pos.z, T, false);
       updateSnow(dt); updateRain(dt);
       updateMsg(dt); coTick(dt); if (rc.g && rc.g.visible && !foot.on && Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) > 2500) { rc.g.visible = false; rc.on = false; }
-      if (apNpc.ap && !foot.on) apNpcSync(null);
+      if (apNpc.ap && !foot.on) apNpcSync(null); if (vil.S && !foot.on) vilFree();
       // Atmosphäre
       const bm = World.biomeAt(P.pos.x, P.pos.z), bdist = Math.max(Math.abs(P.pos.x), Math.abs(P.pos.z));
       borderK = mode === 'flying' ? Math.max(0, Math.min(1, (bdist - (World.BORDER - 3000)) / 3000)) : 0;
@@ -6631,6 +6782,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
