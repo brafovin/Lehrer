@@ -207,6 +207,17 @@ const World = (function () {
     al = al > half ? al - half : al < -half ? al + half : 0;
     return Math.hypot(al, lt);
   }
+  // Querwindbahn am eigenen Platz (Hangars.homeSite: Mitte 360/-40, um 0.8 gedreht, 720 × 40 m): Abstand außerhalb des Streifens
+  const RW2 = { cx: 360, cz: -40, a: -0.8, hl: 378, hw: 34 };
+  function rw2Out(ap, x, z) {
+    if (!ap.own || !ap.site || !ap.site.rw2) return 1e9;
+    const dx = x - ap.x, dz = z - ap.z, c = Math.cos(ap.ang), sn = Math.sin(ap.ang), lx = dx * c - dz * sn - RW2.cx, lz = dx * sn + dz * c - RW2.cz;
+    const cr = Math.cos(RW2.a), sr = Math.sin(RW2.a), u = lx * cr - lz * sr, v = lx * sr + lz * cr;
+    return Math.hypot(Math.max(0, Math.abs(u) - RW2.hl), Math.max(0, Math.abs(v) - RW2.hw));
+  }
+  // wie apDist, aber die Querwindbahn zählt mit zum flachen Platz
+  function apDistX(ap, x, z) { const d = apDist(ap, x, z); if (!ap.own) return d; const o = rw2Out(ap, x, z); return o > 1e8 ? d : Math.min(d, ap.fi - 40 + o * (ap.fo - ap.fi + 40) / 320); }
+  let OWN = null; function onRw2(x, z) { if (!OWN) OWN = AIRPORTS.find((a) => a.own) || null; return !!OWN && rw2Out(OWN, x, z) < 6; }
   function airportInCell(i, j) { return i === 0 && j === 0 ? HOME : null; }
   const EXTRA = [];
   function initExtras() {
@@ -515,7 +526,7 @@ const World = (function () {
     for (let k = 0; k < aps.length; k++) {
       const ap = aps[k];
       if (ap.mimic === 'illusion' || ap.sea) continue;
-      const d = apDist(ap, x, z);
+      const d = apDistX(ap, x, z);
       if (d < ap.fo) {
         const s = 1 - sstep(ap.fi, ap.fo, d);
         h += (ap.h - h) * s;
@@ -683,7 +694,7 @@ const World = (function () {
       if (SITES.length && siteClear(x, z) < 40) continue;
       if (Q.ready && Math.abs(x - Q.x) < Q.r * 2.2 && Math.abs(z - Q.z) < Q.r * 2.2 && qe(x, z) < 1.25) continue;
       let ok = true;
-      for (const ap of aps) if (ap.mimic !== 'illusion' && apDist(ap, x, z) < ap.fi + 120) { ok = false; break; }
+      for (const ap of aps) if (ap.mimic !== 'illusion' && apDistX(ap, x, z) < ap.fi + 120) { ok = false; break; }
       if (ok) trees.push([x, h, z, 0.8 + hash2(cx + k, cz, 23) * (0.9 + fkx * 1.0)]);
     }
     if (trees.length) {
@@ -703,7 +714,7 @@ const World = (function () {
       const x = x0 + (0.2 + hash2(cx, cz, 32) * 0.6) * CHUNK, z = z0 + (0.2 + hash2(cx, cz, 33) * 0.6) * CHUNK;
       const h = heightWith(x, z, aps);
       let ok = h > LAKE + 2 && h < 420;
-      for (const ap of aps) if (apDist(ap, x, z) < ap.fi + 200) ok = false;
+      for (const ap of aps) if (apDistX(ap, x, z) < ap.fi + 200) ok = false;
       if (SITES.length && siteClear(x, z) < 300) ok = false;
       if (ok) {
         const g = new THREE.Group();
@@ -720,7 +731,7 @@ const World = (function () {
       const x = x0 + hash2(cx, cz, 42) * CHUNK, z = z0 + hash2(cx, cz, 43) * CHUNK;
       const h = heightWith(x, z, aps);
       let ok = h > LAKE + 1 && h < 600;
-      for (const ap of aps) if (apDist(ap, x, z) < ap.fi + 100) ok = false;
+      for (const ap of aps) if (apDistX(ap, x, z) < ap.fi + 100) ok = false;
       if (ok) {
         const g = new THREE.Group();
         g.add(new THREE.Mesh(figGeo, figMat));
@@ -738,7 +749,7 @@ const World = (function () {
       const x = x0 + (0.15 + hash2(cx, cz, 62) * 0.7) * CHUNK, z = z0 + (0.15 + hash2(cx, cz, 63) * 0.7) * CHUNK;
       const h = heightWith(x, z, aps);
       let ok = h > LAKE + 2 && h < 520;
-      for (const ap of aps) if (ap.mimic !== 'illusion' && apDist(ap, x, z) < ap.fi + 150) ok = false;
+      for (const ap of aps) if (ap.mimic !== 'illusion' && apDistX(ap, x, z) < ap.fi + 150) ok = false;
       if (ok) {
         const w = Models.buildWreck(cx * 7919 + cz * 104729); w.position.set(x, h - 0.5, z); w.rotation.y = hash2(cx, cz, 64) * 6.28;
         scene.add(w); chunk.extras.push(w);
@@ -836,6 +847,7 @@ const World = (function () {
   }
   function airportGroup(id) { return apGroups.get(id); }
   // Anlage neu bauen (z. B. nach einem Ausbau der eigenen Piste): sofort, damit Zeiger gleich wieder gültig sind
+  function refreshTerrain(x, z, r) { for (const key of Array.from(chunks.keys())) { const [cx, cz] = key.split(',').map(Number); if (Math.hypot((cx + 0.5) * CHUNK - x, (cz + 0.5) * CHUNK - z) < r + CHUNK) disposeChunk(key); } update(x, z, 0, true); }
   function rebuildAirport(id) {
     const old = apGroups.get(id), ap = AIRPORTS.find((a) => a.id === id); if (!ap) return null;
     if (old) { scene.remove(old); old.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); apGroups.delete(id); }
@@ -2063,5 +2075,5 @@ const World = (function () {
   plan();
   const setSnow = (k) => { SNOW_U.value = k; };
   const setGround = (k) => { GROUND_U.value = k; };
-  return { setSnow, setGround, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
+  return { setSnow, setGround, onRw2, refreshTerrain, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
 })();

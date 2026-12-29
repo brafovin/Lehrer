@@ -19,8 +19,16 @@ const Models = (function () {
     return mesh(g, mat, x, y, z);
   }
   function wheel(r, w, mat, x, y, z) {
-    const g = new THREE.CylinderGeometry(r, r, w, 8); g.rotateZ(Math.PI / 2);
-    const o = mesh(g, mat, x, y, z); o.userData.tyre = true; return o;
+    const dk = mat && mat.color && !mat.isMeshBasicMaterial && (mat.color.r * 0.3 + mat.color.g * 0.59 + mat.color.b * 0.11) < 0.25;
+    if (!dk || r < 0.12) { const g = new THREE.CylinderGeometry(r, r, w, 10); g.rotateZ(Math.PI / 2); const o = mesh(g, mat, x, y, z); o.userData.tyre = true; return o; }
+    // Reifen: gerundete Lauffläche mit Profil, eingesetzte Felge, Nabe, Bremsscheibe
+    const pts = [[r * 0.62, -w / 2], [r * 0.9, -w / 2], [r * 0.98, -w * 0.38], [r, -w * 0.14], [r, w * 0.14], [r * 0.98, w * 0.38], [r * 0.9, w / 2], [r * 0.62, w / 2]].map(([a, b]) => new THREE.Vector2(a, b));
+    const tg = new THREE.LatheGeometry(pts, 14); tg.rotateZ(Math.PI / 2);
+    const o = mesh(tg, tyreMat(), x, y, z); o.userData.tyre = true;
+    const hg = new THREE.CylinderGeometry(r * 0.64, r * 0.64, w * 0.86, 10); hg.rotateZ(Math.PI / 2); { const hm = mesh(hg, hubMat()); hm.userData.ultKeep = true; o.add(hm); }
+    const ng = new THREE.CylinderGeometry(r * 0.2, r * 0.26, w * 1.02, 8); ng.rotateZ(Math.PI / 2); { const nm = mesh(ng, hubDark()); nm.userData.ultKeep = true; o.add(nm); }
+    for (let k = 0; k < 5; k++) { const a = k * 1.2566; const bo = mesh(new THREE.BoxGeometry(w * 0.9, r * 0.07, r * 0.07), hubDark(), 0, Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42); bo.userData.ultKeep = true; o.add(bo); }   // Radbolzen
+    return o;
   }
   function propeller(n, rad, mat, w) {
     const g = new THREE.Group();
@@ -2405,12 +2413,13 @@ const Models = (function () {
   function tyreMat() {
     if (_tyreM) return _tyreM;
     const c = document.createElement('canvas'); c.width = 64; c.height = 16; const x = c.getContext('2d');
-    x.fillStyle = '#1b1c1d'; x.fillRect(0, 0, 64, 16); x.fillStyle = '#0d0e0e'; for (let i = 0; i < 16; i++) x.fillRect(i * 4, 2, 2, 12);
-    x.fillStyle = '#2a2b2c'; x.fillRect(0, 0, 64, 2); x.fillRect(0, 14, 64, 2);
+    x.fillStyle = '#202122'; x.fillRect(0, 0, 64, 16); x.fillStyle = '#0e0f0f'; for (let i = 0; i < 32; i++) { x.fillRect(i * 2, 5, 1, 6); }   // Profilrillen quer zur Lauffläche
+    x.fillRect(0, 7, 64, 1); x.fillRect(0, 9, 64, 1); x.fillStyle = '#2c2d2e'; x.fillRect(0, 0, 64, 3); x.fillRect(0, 13, 64, 3);   // Flanken etwas heller
     const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
     return (_tyreM = new THREE.MeshLambertMaterial({ color: 0xffffff, map: t, flatShading: true }));
   }
   let _hubM = null; const hubMat = () => _hubM || (_hubM = new THREE.MeshLambertMaterial({ color: 0x6a7076, flatShading: true }));
+  let _hubD = null; const hubDark = () => _hubD || (_hubD = new THREE.MeshLambertMaterial({ color: 0x33373b, flatShading: true }));
   function detailize(g, tile, tex, sel) {
     const cache = new Map(), list = [];
     g.traverse((o) => { if (o.isMesh && !o.isSprite && !o.userData.inner && o.material && !Array.isArray(o.material) && o.material.color && !o.material.map && !o.material.transparent && !o.material.isMeshBasicMaterial && (o.material.isMeshLambertMaterial || o.material.isMeshStandardMaterial || o.material.isMeshPhongMaterial)) list.push(o); });
@@ -2657,42 +2666,73 @@ const Models = (function () {
   }
 
 
-  /* ---------- Raptor (Nighthawk mit „Next Gen“-Paket): Rautenflügel, schräge Doppelseitenleitwerke, zwei Schubdüsen ---------- */
-  function buildRaptor() {   // F-22: Chine-Nase, Rautenflügel, schräge Doppelleitwerke, Seiteneinläufe, rechteckige Schubdüsen
-    const g = new THREE.Group(), body = lamD(0x60676f), dk = lamD(0x4c5259), dark = lam(0x202428), metal = lam(0x7a8086);
-    const glass = new THREE.MeshLambertMaterial({ color: 0x9a7a30, transparent: true, opacity: 0.85, side: THREE.DoubleSide, emissive: 0x1a1004 });
-    const flat = (pts, y, d, mat, x) => { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]); s.closePath(); const geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); geo.rotateX(Math.PI / 2); return mesh(geo, mat, x || 0, y, 0); };
-    // Nase mit scharfer Kante (Chine), dann flacher breiter Rumpf
-    g.add(seLoft([[-11.4, 0.04, 0.04, 0.04, -0.15], [-10.2, 0.55, 0.34, 0.3, -0.12], [-8.4, 1.0, 0.58, 0.48, -0.04], [-6.4, 1.35, 0.76, 0.6, 0], [-5.4, 1.5, 0.8, 0.62, 0]], 16, body, 1.6));
-    g.add(seLoft([[-5.6, 1.45, 0.8, 0.62, 0], [-3.2, 2.0, 0.78, 0.66, 0], [0.5, 2.45, 0.7, 0.66, 0], [4.0, 2.4, 0.62, 0.6, 0], [6.8, 2.0, 0.55, 0.55, 0.02], [8.6, 1.75, 0.5, 0.5, 0.02]], 16, body, 3.6));
-    g.add(seLoft([[-5.0, 0.4, 0.3, 0.1, 0.6], [-2.0, 0.75, 0.38, 0.1, 0.62], [3.0, 0.8, 0.32, 0.1, 0.55], [7.6, 0.5, 0.2, 0.1, 0.48]], 12, dk, 2.6));   // Rückenwulst
-    // rahmenlose goldene Haube
-    const can = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), glass); can.scale.set(0.6, 0.6, 2.1); can.position.set(0, 0.6, -6.5); g.add(can);
-    g.add(box(1.0, 0.06, 0.12, dark, 0, 0.64, -4.45));   // Haubenkante
+  /* ---------- Raptor (Nighthawk mit „Next Gen“-Paket): F-22 in Low-Poly, aus wenigen facettierten Querschnitten ---------- */
+  // Ringe gleicher Punktzahl hintereinander zu einer geschlossenen, flach schattierten Hülle verbinden
+  function ringLoft(secs, mat) {
+    const v = [], n = secs[0][1].length, P = (k, i) => { const [z, r] = secs[k]; return [r[i][0], r[i][1], z]; };
+    const tri = (a, b, c) => v.push(...a, ...b, ...c);
+    for (let k = 0; k < secs.length - 1; k++) for (let i = 0; i < n; i++) { const i2 = (i + 1) % n, a = P(k, i), b = P(k, i2), c = P(k + 1, i), d = P(k + 1, i2); tri(a, c, b); tri(b, c, d); }
+    for (const [k, fl] of [[0, false], [secs.length - 1, true]]) { const r = secs[k][1], z = secs[k][0]; let cx = 0, cy = 0; for (const q of r) { cx += q[0] / n; cy += q[1] / n; } for (let i = 0; i < n; i++) { const a = [cx, cy, z], b = [r[i][0], r[i][1], z], c = [r[(i + 1) % n][0], r[(i + 1) % n][1], z]; if (fl) tri(a, b, c); else tri(a, c, b); } }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.computeVertexNormals(); return new THREE.Mesh(geo, mat);
+  }
+  // Rumpfquerschnitt: oben, Schulter, Chine-Kante (breiteste Stelle, scharf), unten seitlich, Bauch – gespiegelt zu 8 Punkten
+  const fsec = (z, top, sh, ch, lo, bot) => [z, [[0, top], [sh[0], sh[1]], [ch[0], ch[1]], [lo[0], lo[1]], [0, bot], [-lo[0], lo[1]], [-ch[0], ch[1]], [-sh[0], sh[1]]]];
+  function plate(pts, y, th, mat) {   // flache Fläche (Flügel, Leitwerk) mit spitzer Kante: oben und unten je eine leicht geneigte Fläche
+    const v = [], c = pts.reduce((a, q) => [a[0] + q[0] / pts.length, a[1] + q[1] / pts.length], [0, 0]), n = pts.length;
+    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n];
+      v.push(c[0], y + th, c[1], b[0], y, b[1], a[0], y, a[1]);   // oben
+      v.push(c[0], y - th * 0.6, c[1], a[0], y, a[1], b[0], y, b[1]); }   // unten
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.computeVertexNormals(); return new THREE.Mesh(geo, mat);
+  }
+  function buildRaptor() {
+    const g = new THREE.Group(), body = lamD(0x6c747c), dk = lamD(0x596068), edge = lamD(0x7e868e), dark = lam(0x1c2024), metal = lam(0x7a8086), noz = lam(0x3a3e42);
+    const glass = new THREE.MeshLambertMaterial({ color: 0xb08a38, transparent: true, opacity: 0.82, side: THREE.DoubleSide, emissive: 0x241806, flatShading: true });
+    // Rumpf: spitze Nase mit Chine, breiter flacher Mittelteil mit den Einlaufkanälen, schmaler werdendes Heck
+    g.add(ringLoft([
+      fsec(-9.2, 0.02, [0.02, 0.01], [0.05, -0.02], [0.02, -0.04], -0.05),
+      fsec(-8.1, 0.38, [0.3, 0.3], [0.58, -0.02], [0.32, -0.28], -0.36),
+      fsec(-6.8, 0.68, [0.5, 0.56], [0.92, 0.0], [0.56, -0.42], -0.52),
+      fsec(-5.0, 0.84, [0.68, 0.7], [1.25, 0.04], [0.78, -0.52], -0.6),
+      fsec(-3.5, 0.86, [0.8, 0.72], [1.36, 0.06], [0.86, -0.53], -0.63),   // dahinter springt der Rumpf zu den Einläufen auf
+      fsec(-3.4, 0.86, [0.86, 0.72], [2.1, 0.14], [1.9, -0.52], -0.64),
+      fsec(0.0, 0.82, [1.15, 0.66], [2.4, 0.14], [2.15, -0.58], -0.7),
+      fsec(4.2, 0.72, [1.25, 0.6], [2.3, 0.14], [2.0, -0.54], -0.64),
+      fsec(7.2, 0.56, [1.32, 0.5], [1.9, 0.08], [1.7, -0.44], -0.54),
+      fsec(8.9, 0.44, [1.38, 0.42], [1.62, 0.04], [1.48, -0.38], -0.44)], body));
+    // Rückengrat zwischen den Triebwerken
+    g.add(ringLoft([[-3.0, [[0, 0.86], [0.4, 0.8], [-0.4, 0.8]]], [3.0, [[0, 1.0], [0.5, 0.78], [-0.5, 0.78]]], [8.6, [[0, 0.6], [0.3, 0.46], [-0.3, 0.46]]]], dk));
+    // Haube: einteilig, goldgetönt, facettiert
+    const cs = (z, t, w, b) => [z, [[0, t], [w * 0.75, t - 0.12], [w, b], [-w, b], [-w * 0.75, t - 0.12]]];
+    g.add(ringLoft([cs(-7.3, 0.66, 0.06, 0.64), cs(-6.5, 1.08, 0.42, 0.66), cs(-5.5, 1.3, 0.56, 0.74), cs(-4.5, 1.22, 0.5, 0.8), cs(-3.6, 0.92, 0.18, 0.84)], glass));
+    g.add(box(1.04, 0.07, 0.1, dark, 0, 0.78, -3.62));   // Haubenkante hinten
     for (const sx of [-1, 1]) {
-      // Seiteneinläufe: schräg geschnittene Öffnung unter der Kante, Kanal läuft am Rumpf entlang
-      g.add(seLoft([[-5.8, 0.4, 0.36, 0.48, -0.14, sx * 1.42], [-4.8, 0.5, 0.42, 0.52, -0.14, sx * 1.6], [-1.0, 0.55, 0.42, 0.5, -0.1, sx * 1.9], [3.0, 0.45, 0.36, 0.42, -0.05, sx * 1.95]], 10, dk, 5));
-      g.add(box(0.62, 0.66, 0.04, dark, sx * 1.42, -0.18, -5.77));
-      // Rautenflügel: Vorderkante stark gepfeilt, Hinterkante nach vorn gepfeilt
-      g.add(flat([[0, -4.4], [5.1 * sx, 0.6], [5.1 * sx, 2.2], [0, 5.0]], 0.16, 0.16, body, sx * 1.75));
-      g.add(box(4.6, 0.04, 0.1, dark, sx * 4.1, 0.17, 3.45, 0, sx * 0.53, 0));   // Klappenlinie
-      g.add(box(0.12, 0.05, 1.5, dk, sx * 6.82, 0.1, 1.4));                       // Randbogen
-      // Höhenleitwerk mit Kerbe
-      g.add(flat([[0, 6.4], [3.1 * sx, 8.9], [3.1 * sx, 10.0], [1.2 * sx, 10.0], [0.4 * sx, 10.6], [0, 10.4]], 0.08, 0.12, body, sx * 1.55));
-      // schräge Doppelleitwerke, Hinterkante leicht nach vorn
-      fin(g, 2.9, 3.0, 1.3, 0.14, 1.8, body, sx * 1.65, 0.4, 6.6, sx * 0.48);
-      // 2D-Schubdüsen mit Klappen
-      g.add(box(1.25, 0.95, 1.6, dk, sx * 0.85, 0.02, 8.9)); g.add(box(1.05, 0.7, 0.1, dark, sx * 0.85, 0.02, 9.72));
-      g.add(box(1.2, 0.08, 1.0, metal, sx * 0.85, 0.42, 9.95, 0.12, 0, 0)); g.add(box(1.2, 0.08, 1.0, metal, sx * 0.85, -0.38, 9.95, -0.12, 0, 0));
-      g.add(box(0.06, 0.04, 6.4, dark, sx * 0.62, -0.66, -0.3));                  // Waffenschachtklappen
-      g.add(box(0.05, 0.04, 2.4, dark, sx * 2.1, -0.52, 0.2));
+      // Caret-Einlauf: schräg gestellte dunkle Öffnung vor der Rumpfverbreiterung
+      { const sh = new THREE.Shape(); sh.moveTo(1.38, 0.05); sh.lineTo(2.06, 0.12); sh.lineTo(1.86, -0.5); sh.lineTo(0.9, -0.5); sh.closePath();   // Einlauföffnung, genau in der Stufe
+        const geo = new THREE.ShapeGeometry(sh); if (sx < 0) geo.scale(-1, 1, 1); const inl = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x0c0e10, side: THREE.DoubleSide })); inl.position.z = -3.47; g.add(inl); }
+      g.add(box(0.07, 0.68, 0.7, edge, sx * 2.08, -0.19, -3.1, 0, sx * -0.12, 0));   // Einlauflippe außen
+      // Rautenflügel: Vorderkante ~42° gepfeilt, Hinterkante nach vorn
+      g.add(plate([[sx * 2.0, -2.6], [sx * 6.85, 2.7], [sx * 6.85, 4.0], [sx * 2.0, 5.8]], 0.12, 0.14, body));
+      g.add(box(0.1, 0.06, 1.3, edge, sx * 6.86, 0.12, 3.35));                       // Randbogen
+      g.add(box(3.1, 0.03, 0.08, dark, sx * 4.5, 0.17, 4.6, 0, sx * 0.31, 0));        // Klappenlinie
+      // Höhenleitwerk: ebenfalls Raute, mit der Kerbe am Rumpf
+      g.add(plate([[sx * 1.7, 6.2], [sx * 4.55, 8.7], [sx * 4.55, 9.6], [sx * 2.4, 9.9], [sx * 1.7, 9.7]], 0.02, 0.09, body));
+      // Seitenleitwerk: um 28° nach außen gekippt
+      { const fg = new THREE.Group(); fg.position.set(sx * 1.45, 0.5, 0); fg.rotation.z = -sx * 0.49;
+        const sh = new THREE.Shape(); sh.moveTo(4.6, 0); sh.lineTo(6.9, 2.7); sh.lineTo(8.1, 2.7); sh.lineTo(8.7, 0); sh.closePath();
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(0.06, 0, 0);
+        const fm = new THREE.Mesh(geo, body); fg.add(fm); fg.add(box(0.13, 0.08, 1.25, edge, 0, 2.7, 7.5)); g.add(fg); }
+      // 2D-Schubdüse: kastenförmig, Klappen oben und unten
+      g.add(box(1.2, 0.86, 1.2, noz, sx * 0.78, -0.02, 9.4)); g.add(box(0.96, 0.6, 0.08, dark, sx * 0.78, -0.02, 10.02));
+      g.add(box(1.16, 0.07, 0.62, metal, sx * 0.78, 0.36, 10.2, 0.14, 0, 0)); g.add(box(1.16, 0.07, 0.62, metal, sx * 0.78, -0.4, 10.2, -0.14, 0, 0));
+      // Waffenschacht-Fugen, Fahrwerksklappen-Linien
+      g.add(box(0.04, 0.03, 4.4, dark, sx * 0.7, -0.66, 0.6)); g.add(box(0.04, 0.03, 2.2, dark, sx * 2.05, -0.56, -1.4));
     }
-    g.add(box(0.06, 0.04, 6.4, dark, 0, -0.66, -0.3));
-    const abm = new THREE.Group(); for (const sx of [-1, 1]) { const s = glowSprite(0xffa050, 3.2); s.position.set(sx * 0.85, 0, 10.4); abm.add(s); } abm.visible = false; g.add(abm);
-    // Fahrwerk mit Klappen
-    gearAdd(g, box(0.12, 1.4, 0.12, metal, 0, -1.25, -7.4)); gearAdd(g, wheel(0.32, 0.2, dark, 0, -1.9, -7.4)); gearAdd(g, box(0.05, 0.8, 1.4, body, 0.3, -0.9, -7.4));
-    for (const sx of [-1, 1]) { gearAdd(g, box(0.14, 1.45, 0.14, metal, sx * 1.8, -1.12, 1.8)); gearAdd(g, wheel(0.45, 0.3, dark, sx * 1.8, -1.78, 1.8)); gearAdd(g, box(0.05, 0.9, 1.8, body, sx * 2.25, -0.95, 1.8)); }
-    return { group: g, props: [], propSpeed: 0, gearY: 2.2, afterburner: abm, radius: 10, camDist: 34, camUp: 9, eye: [0, 1.15, -6.6] };
+    g.add(box(0.05, 0.03, 4.4, dark, 0, -0.71, 0.6));
+    const abm = new THREE.Group(); for (const sx of [-1, 1]) { const sp = glowSprite(0xffa050, 3.0); sp.position.set(sx * 0.78, 0, 10.5); abm.add(sp); } abm.visible = false; g.add(abm);
+    // Fahrwerk: Bugrad unter dem Cockpit, Hauptfahrwerk in den Einlaufkanälen
+    gearAdd(g, box(0.12, 1.5, 0.12, metal, 0, -1.25, -6.0)); gearAdd(g, wheel(0.3, 0.2, dark, 0, -1.9, -6.0)); gearAdd(g, box(0.05, 0.8, 1.2, body, 0.26, -0.95, -6.0));
+    for (const sx of [-1, 1]) { gearAdd(g, box(0.14, 1.4, 0.14, metal, sx * 1.6, -1.2, 2.0)); gearAdd(g, wheel(0.42, 0.28, dark, sx * 1.6, -1.78, 2.0)); gearAdd(g, box(0.05, 0.9, 1.6, body, sx * 2.05, -1.0, 2.0)); }
+    return { group: g, props: [], propSpeed: 0, gearY: 2.2, afterburner: abm, radius: 10, camDist: 34, camUp: 9, eye: [0, 1.12, -5.4] };
   }
 
 

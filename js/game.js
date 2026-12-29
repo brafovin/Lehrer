@@ -251,7 +251,7 @@
       M('lock', 'Lock-on missiles', 100, 'R: twenty missiles that lock on.', (e) => { e.homing = 20; }),
       M('cam', 'Camera missiles', 100, 'C: twenty missiles you steer through the camera.', (e) => { e.missiles = 20; e.heliCam = true; }) ] },
     courier: { name: 'Sky King', look: 4, mods: [
-      M('clone', 'Clone strike', 240, 'Z: a copy of her is fired ahead like a cannon shell: fast, straight, then dropping. It skips once or twice on flat ground.', (e) => { e.clone = { cd: 30 }; }, 1),
+      M('clone', 'Clone strike', 240, 'Z: a copy of her flies on ahead at your speed, falling like a shell. It skips once or twice on flat ground.', (e) => { e.clone = { cd: 30 }; }, 1),
       M('cruise', 'Cruise missiles', 120, 'Four cruise missiles.', (e) => { e.cruiseMsl = Math.max(e.cruiseMsl || 0, 4); }),
       M('barrage', 'Barrage racks', 80, 'Rocket racks for a barrage.', (e) => { e.missiles = Math.max(e.missiles, 6); e.barrage = true; }),
       M('gbomb', 'Guided bombs', 80, 'C: bombs that follow the laser.', (e) => { e.bombs = Math.max(e.bombs, 12); e.laser = true; }),
@@ -2220,8 +2220,8 @@
     m.group.traverse((o) => { if (o.isMesh) o.material = am; }); m.group.position.copy(P.pos); m.group.quaternion.copy(P.quat); scene.add(m.group);
     // wie eine Kanonenkugel: schnell nach vorn (oder zum Laserpunkt), danach nur noch Schwerkraft – keine Lenkung
     const dir = cockpit && laser.on ? laser.pt.clone().sub(P.pos).normalize() : forward(new THREE.Vector3());
-    U.clones.push({ m, v: dir.multiplyScalar(P.speed + 420), t: 0, hits: 0, cands: homingCands() });
-    say('A copy of her is fired ahead like a shell.', 'SYSTEM', 3); Snd.cloak(true); Snd.explosion(false, 40);
+    U.clones.push({ m, v: dir.multiplyScalar(Math.max(40, P.speed)), t: 0, hits: 0, cands: homingCands() });   // gleiche Geschwindigkeit wie sie selbst, dann nur Schwerkraft
+    say('A copy of her peels away and flies on ahead, falling.', 'SYSTEM', 3); Snd.cloak(true);
   }
   // Begleitjäger (Kraken): starten vom Hangardeck, kreisen um das Schiff und schießen selbst
   function ultEscort() {
@@ -2403,7 +2403,7 @@
       const hitT = c.cands.find((q) => q.pos && q.pos.distanceTo(g.position) < 26), gy = World.surfaceAt(g.position.x, g.position.z);
       if (hitT || g.position.y < gy + 2 || c.t > 25) {
         const p = g.position.clone(); if (p.y < gy + 2) p.y = gy + 2;
-        if (!hitT && c.hits < 2 && c.t < 25 && c.v.length() > 150) {   // flacher Aufschlag: springt wie eine Kanonenkugel weiter
+        if (!hitT && c.hits < 2 && c.t < 25 && c.v.length() > 90 && c.v.y > -0.5 * c.v.length()) {   // flacher Aufschlag: springt wie eine Kanonenkugel weiter
           c.hits++; explode(p, 150, true, 1200); c.v.y = Math.abs(c.v.y) * 0.35 + 8; c.v.multiplyScalar(0.62); g.position.y = gy + 3; continue; }
         scene.remove(g); U.clones.splice(i, 1); explode(p, 260, true, 3000); for (let j = 0; j < 5; j++) explode(p.clone().addScaledVector(c.v.clone().setY(0).normalize(), 40 + j * 45).add(new THREE.Vector3((Math.random() - 0.5) * 60, 8, (Math.random() - 0.5) * 60)), 90, true, 800, true); } }
     for (let i = U.escorts.length - 1; i >= 0; i--) { const c = U.escorts[i], g = c.m.group; c.t += dt; for (const p of c.m.props) p.rotation.z += 40 * dt;
@@ -3400,6 +3400,7 @@
     if (dk) return { h: dk.h, ap: dk, pad: true };
     const st = World.siteStrip(P.pos.x, P.pos.z); if (st) return { h: st.h, ap: null, pad: true };
     const n = World.nearestAirport(P.pos.x, P.pos.z, 900);
+    if (World.onRw2(P.pos.x, P.pos.z)) { const H = World.AIRPORTS.find((q) => q.own); return { h: World.surfaceAt(P.pos.x, P.pos.z), ap: H, pad: true }; }   // Querwindbahn
     return { h: World.surfaceAt(P.pos.x, P.pos.z), ap: n && n.ap, pad: !!(n && !n.ap.sea && n.d < (n.ap.fi || World.FLAT_IN) - 20) };
   }
   function groundCrash() { crash(World.waterAt(P.pos.x, P.pos.z) && !World.deckAt(P.pos.x, P.pos.y, P.pos.z) ? 'water' : 'terrain'); }
@@ -4084,7 +4085,7 @@
   }
   function homeCfgSync() { const H = homeSave(), c = Hangars.homeCfg; c.main = H.main; c.halls = Object.assign({}, H.halls); c.hide = Object.assign({}, H.hide); c.doors = Object.assign({}, H.doors);
     c.lounge = H.lounge ? 1 : 0; c.living = H.lounge && H.main === 2 ? H.living : 'corner'; c.tuning = H.tuning ? 1 : 0;
-    const ap = World.AIRPORTS.find((a) => a.own); if (ap) { const st = H.site, off = st.off || {}; ap.site = Object.assign({}, st); for (const k in off) if (off[k]) ap.site[k] = 0; ap.len = st.len; } }
+    const ap = World.AIRPORTS.find((a) => a.own); if (ap) { const st = H.site, off = st.off || {}; const r2 = ap.site && ap.site.rw2 ? 1 : 0; ap.site = Object.assign({}, st); for (const k in off) if (off[k]) ap.site[k] = 0; ap.len = st.len; if ((ap.site.rw2 ? 1 : 0) !== r2 && homeCfgSync.done) World.refreshTerrain(ap.x, ap.z, 1400); homeCfgSync.done = true; } }   // Querwindbahn neu: Gelände darunter neu einebnen
   const homeAp = () => home.ap || (home.ap = World.AIRPORTS.find((a) => a.own) || null);
   // Die veränderlichen Teile (Schnee, Raupe, Deko, Ausstellung) hängen an der Flughafengruppe; wird sie neu gebaut, hängen wir sie neu an
   function homeAttach() {
@@ -4792,7 +4793,7 @@
     if (ULT[key] && ultLookOn(key)) return;   // im vollen Paket-Look: eigener Lack
     const id = save.tune && save.tune[key] && save.tune[key].paint, P2 = PAINTS.find((q) => q[0] === id); if (!P2 || !P2[3]) return;
     const col = new THREE.Color(P2[3]), cache = new Map();
-    grp.traverse((o) => { if (!o.isMesh || o.userData.inner || !o.material || Array.isArray(o.material)) return; const m = o.material; if (!m.color || m.transparent || m.isMeshBasicMaterial || m.isSpriteMaterial) return;
+    grp.traverse((o) => { if (!o.isMesh || o.userData.inner || o.userData.tyre || o.userData.ultKeep || !o.material || Array.isArray(o.material)) return; const m = o.material; if (!m.color || m.transparent || m.isMeshBasicMaterial || m.isSpriteMaterial) return;
       const L = m.color.r * 0.3 + m.color.g * 0.59 + m.color.b * 0.11; if (L < 0.16) return;
       let q = cache.get(m); if (!q) { q = m.clone(); q.color = m.color.clone().lerp(col, 0.72); cache.set(m, q); } o.material = q; });
   }
