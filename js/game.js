@@ -322,6 +322,7 @@
       M('rod', 'Rod of God', 320, 'C + Space: a rod from orbit where the bombs were.', (e) => { e.bombs = 0; e.speerX = { T: 2.5, R: 500, cd: 20, col: 0xfff2d8, name: 'ROD OF GOD' }; }),
       M('cleanse', 'Cleanse', 700, 'U: the screen turns white, and everything hostile within ten kilometres is gone. Once every two minutes.', (e) => { e.cleanse = { cd: 120, R: 10000 }; }, 1) ] }
   };
+  ULT.jet.mods.find((q) => q.id === 'tele').lock = () => save.wdKill ? '' : 'The shadow does not come for just anyone. It wants a pilot who has made a wendigo stop walking. From the air, they say, and with something that explodes.';
   // Besitz je Mod: save.ult[k] = { m: { id: 1 }, off: { id: 1 } } (alte Komplettpakete werden zu allen Mods)
   function ultRec(k) { save.ult = save.ult || {}; const o = save.ult[k] || (save.ult[k] = {}); if (o.own && !o.m) { o.m = {}; for (const q of ULT[k].mods) o.m[q.id] = 1; o.off2 = {}; if (o.off) for (const q of ULT[k].mods) o.off2[q.id] = 1; delete o.own; delete o.off; } o.m = o.m || {}; o.off2 = o.off2 || {}; return o; }
   const modHas = (k, id) => !!(ULT[k] && save.ult && save.ult[k] && ultRec(k).m[id]);
@@ -635,6 +636,7 @@
     if (plan.open) { planKey(e.code); return; }
     if (e.code === 'KeyO' && started) footKey();
     if (foot.on && e.code === 'KeyF' && !foot.drive && home.g && foot.A && foot.A.ap === homeAp() && !ui.open && !ed.on) { openFleetBig(); return; }
+    if (foot.on && e.code === 'KeyQ' && !foot.menu && !rc.on && !foot.drive) { gunDraw(!gun.drawn); return; }
     if (foot.on) { if (e.code === 'KeyE') footAct(); if (e.code === 'Space') footJump(); if (e.code === 'KeyV' && foot.drive) { foot.tp = !foot.tp; foot.pitch = foot.tp ? -0.25 : -0.12; } if (e.code === 'KeyV' && rc.on) { rc.tp = !rc.tp; foot.pitch = rc.tp ? -0.25 : -0.12; } if (['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV', 'KeyT', 'KeyE', 'KeyH'].includes(e.code)) return; }
     if (e.code === 'KeyT' && mode === 'flying') { if (walk.on) exitWalk(); else if (canDismount()) enterWalk(); else if (hasInner(P.key)) say('Slow down to leave the controls.', 'SYSTEM', 2); }
     if (e.code === 'KeyE' && walk.on) interact();
@@ -701,7 +703,7 @@
     else if (d > 0) { if (P.throttle <= 0.001) brakeT = 0.4; P.throttle = Math.max(0, P.throttle - 0.06); }
   }, { passive: false });
   let mapAim = false;
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused && !ui.open && !mapAim && !dev.open && $('fullmapWrap').classList.contains('hidden')) togglePause(); });
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused && !ui.open && !bag.open && !dlg.open && !wd.killing && !mapAim && !dev.open && $('fullmapWrap').classList.contains('hidden')) togglePause(); });
   $('bigmap').addEventListener('mousedown', (e) => {
     if (!mapAim || mode !== 'flying') return;
     e.preventDefault(); e.stopPropagation();
@@ -1775,6 +1777,7 @@
     for (const ap of World.airportsNear(P.pos.x, P.pos.z, 6500)) if (ap.mimic && !ap.gone && !ap.dead) out.push({ pos: new THREE.Vector3(ap.x, ap.h + 4, ap.z), ref: ap, label: 'MIMIC AIRFIELD' });
     for (const sm of World.shipMimicsNear(P.pos.x, P.pos.z, 6500)) out.push({ pos: new THREE.Vector3(sm.x, sm.h - 14, sm.z), ref: sm.c, label: 'MIMIC SHIP' });
     if (cn.active && cn.phase !== 'quiet' && cn.scare <= 0) out.push({ pos: cn.pos, ref: cn, label: 'SIGNAL' });
+    if (wd.active && wd.g && wd.mode === 'air') out.push({ pos: wd.g.position.clone().setY(wd.g.position.y + 3), ref: wd, label: 'WENDIGO' });
     return out;
   }
   function homingTarget() {
@@ -1990,6 +1993,7 @@
     if (mission) for (const t of mission.targets) if (t.alive && t.pos.distanceTo(pos) < radius + 14) damageTarget(t, dmg || 100);
     if (cr.active && cr.pos.distanceTo(pos) < radius + 150 && radius < 80) damageCreature(Math.min(90, dmg || 90));
     if (cn.active && cn.pos.distanceTo(pos) < radius + 25) cnDamage(radius >= 50 ? 1e6 : (dmg || 100));   // Zielsuchrakete: ein Treffer genügt
+    if (wd.active && wd.g && wd.mode !== 'dead' && wd.g.position.distanceTo(pos) < radius + 10) wdKill('blast');
   }
   function damageTarget(t, d) {
     t.hp -= d;
@@ -2324,6 +2328,7 @@
     if (mission) for (const t of mission.targets) if (t.alive && Math.hypot(t.pos.x - x, t.pos.z - z) < R) { damageTarget(t, 1e6); n++; }
     for (const ap of World.airportsNear(x, z, R)) if (ap.mimic && !ap.gone && !ap.dead) { killMimic(ap); n++; }
     for (const sm of World.shipMimicsNear(x, z, R)) if (!sm.c.dead) { shipHit(new THREE.Vector3(sm.x, sm.h, sm.z), 200, 1e6); n++; }
+    if (wd.active && wd.g && wd.mode !== 'dead' && Math.hypot(wd.g.position.x - x, wd.g.position.z - z) < R) { wdKill('cleanse'); n++; }
     if (cn.active) { cnEnd('kill'); n++; }
     if (cr.active) { cr.active = false; cr.mesh.visible = false; cr.cool = 600; n++; }
     if (eat) { eat.g && eat.g.userData.setOpen && eat.g.userData.setOpen(0); eat = null; }
@@ -4147,6 +4152,7 @@
       ...(rentOK(ap) ? [{ t: 'I would like the car.', f: () => { dlgClose(); rentSpawn(ap, true); } }] : [
         { t: 'A car for the afternoon. (● ' + RENT_DAY + ')', off: save.coins < RENT_DAY, f: () => { save.coins -= RENT_DAY; updateCoins(); Snd.coin(); save.rent = save.rent || {}; save.rent[ap.id] = Date.now(); persist(); dlgShow('DEX MARLOW', 'Two hours, give or take. I am generous with the take. She is parked by the hangar, the blue one. Well. It was blue.', [{ t: 'Thanks, Dex.', f: () => { dlgClose(); rentSpawn(ap, true); } }]); } },
         { t: 'The Motor Club card. Every airfield, forever. (● ' + RENT_CLUB + ')', off: save.coins < RENT_CLUB, f: () => { save.coins -= RENT_CLUB; save.club = 1; updateCoins(); Snd.coin(); persist(); dlgShow('DEX MARLOW', 'A woman of taste. A man of taste. A person of taste! Here is your card. It is laminated. I laminate them myself, at night.', [{ t: 'Where is the car?', f: () => { dlgClose(); rentSpawn(ap, true); } }]); } }]),
+      { t: 'Anything for the cold nights?', f: () => marlowGuns(top) },
       { t: 'Where would I even drive?', f: () => dlgShow('DEX MARLOW', 'Everywhere is somewhere. There is ' + nearbyHint(ap) + '. People live there, believe it or not. They have soup. They have stories. Some of them even pay their debts.', [{ t: 'Back.', f: top }]) },
       { t: 'Is the car... safe?', f: () => dlgShow('DEX MARLOW', 'Safe? She has a heater, four tyres and a blanket in the back. If the heater stops, use the blanket. If the blanket stops, come back to me, I will want to see that.', [{ t: 'Back.', f: top }]) },
       { t: 'Goodbye.', f: () => { dlgClose(); say(bagPick('mbye', MARLOW_BYE), 'DEX MARLOW', 3.5); } }]);
@@ -4213,8 +4219,214 @@
     // unterwegs: Orte in der Nähe melden
     rc.chk = (rc.chk || 0) - dt; if (rc.chk <= 0) { rc.chk = 2; const S = World.siteNear(rc.x, rc.z, 600); if (S && rc.lastS !== S) { rc.lastS = S; say(S.name + '. You can park and walk from here.', '', 3.5); } }
   }
-  /* ================= Die verlorene Staffel: vier Raider aus dem ersten Kriegswinter ================= */
+  /* ================= Inventar (Tasche) und Waffen zu Fuß ================= */
   const V3 = THREE.Vector3;
+  const BAGI = {
+    revolver: { name: 'Revolver', w: 1, ic: 'REV', desc: 'A six-shot revolver, older than you are. It pulls a little to the left. Q: draw it. Click: fire. R: reload.', gun: { mag: 6, cd: 0.42, reload: 2.2, stag: 1.4, ammo: 'rev', spread: 0.018, snd: 'revolver' } },
+    rifle: { name: 'Hunting rifle', w: 2, ic: 'RIFLE', desc: 'A bolt-action hunting rifle with a worn leather sling. Five rounds. It hits hard enough to make almost anything stop for a moment. Q: draw it. Click: fire. R: reload.', gun: { mag: 5, cd: 1.15, reload: 3.0, stag: 3.0, ammo: 'rif', spread: 0.004, snd: 'rifle' } },
+    rev: { name: 'Revolver rounds', w: 1, ic: '.38', stack: 36, desc: 'Revolver rounds in a soft cardboard box.' },
+    rif: { name: 'Rifle rounds', w: 1, ic: '.30', stack: 20, desc: 'Heavy rifle cartridges wrapped in oilcloth.' },
+    skull: { name: 'Wendigo skull', w: 2, ic: 'SKULL', key: true, desc: 'Antlers, long teeth, and a cold that stays in your hands for an hour. It belongs in the hangar. Bring it home.' }
+  };
+  const BAG_W = 4, BAG_H = 2;
+  const bagS = () => { save.bag = save.bag || []; return save.bag; };
+  const bagUsed = () => bagS().reduce((a, q) => a + BAGI[q.id].w, 0);
+  const bagCount = (id) => bagS().filter((q) => q.id === id).reduce((a, q) => a + (q.n || 1), 0);
+  function bagFits(id) { const w = BAGI[id].w; return bagLayout(bagS().concat([{ id, n: 1 }])) !== null && bagUsed() + w <= BAG_W * BAG_H; }
+  function bagAdd(id, n) { const I = BAGI[id], B = bagS(); n = n || 1;
+    if (I.stack) { for (const q of B) if (q.id === id && q.n < I.stack) { const k = Math.min(n, I.stack - q.n); q.n += k; n -= k; } while (n > 0) { if (!bagFits(id)) { persist(); return false; } const k = Math.min(n, I.stack); B.push({ id, n: k }); n -= k; } persist(); return true; }
+    if (!bagFits(id)) return false; B.push({ id, n: 1 }); persist(); return true; }
+  function bagTake(id, n) { const B = bagS(); n = n || 1; for (let i = B.length - 1; i >= 0 && n > 0; i--) if (B[i].id === id) { const k = Math.min(n, B[i].n || 1); B[i].n = (B[i].n || 1) - k; n -= k; if (B[i].n <= 0) B.splice(i, 1); } persist(); }
+  function bagLayout(list) {   // Rasterplätze wie in einem Koffer: breite Dinge brauchen zwei Felder nebeneinander
+    const occ = new Array(BAG_W * BAG_H).fill(-1), out = [];
+    for (let i = 0; i < list.length; i++) { const w = BAGI[list[i].id].w; let ok = -1;
+      for (let c = 0; c < occ.length && ok < 0; c++) { const x = c % BAG_W; if (x + w > BAG_W) continue; let f = true; for (let k = 0; k < w; k++) if (occ[c + k] >= 0) f = false; if (f) ok = c; }
+      if (ok < 0) return null; for (let k = 0; k < w; k++) occ[ok + k] = i; out.push(ok); }
+    return out; }
+  const gun = { drawn: false, cd: 0, rl: 0, kick: 0, vm: null, vmId: '', flash: null, hud: null, was0: false };
+  const gunSave = () => { save.gun = save.gun || { eq: null, mag: {} }; return save.gun; };
+  const bag = { open: false, sel: 0, el: null };
+  function bagOpen(on) {
+    if (on === bag.open) return; bag.open = on;
+    if (!bag.el) { bag.el = document.createElement('div'); bag.el.id = 'bag'; document.body.appendChild(bag.el);
+      bag.el.addEventListener('click', (e) => { const c = e.target.closest('[data-c]'); if (c) { bag.sel = +c.dataset.c; Snd.click(); bagDraw(); return; } const b = e.target.closest('[data-a]'); if (b) bagAct(b.dataset.a); }); }
+    bag.el.style.display = on ? 'flex' : 'none';
+    if (on) { if (foot.on) foot.menu = true; unlockPtr(); Snd.click(); bagDraw(); } else { if (foot.on && !dlg.open) { foot.menu = false; lockPtr(); } }
+  }
+  function bagDraw() {
+    const B = bagS(), L = bagLayout(B) || [], G = gunSave(), cells = new Array(BAG_W * BAG_H).fill(null);
+    B.forEach((q, i) => { cells[L[i]] = i; });
+    let sel = B[bag.sel] ? bag.sel : -1; if (sel < 0 && B.length) { sel = 0; bag.sel = 0; }
+    let g = '';
+    for (let c = 0; c < BAG_W * BAG_H; c++) { const i = cells[c]; if (i === null) { if (B.some((q, j) => L[j] < c && L[j] + BAGI[q.id].w > c)) continue; g += '<div class="bc empty"></div>'; continue; }
+      const q = B[i], I = BAGI[q.id]; g += '<div class="bc' + (i === sel ? ' on' : '') + (G.eq === q.id ? ' eq' : '') + '" data-c="' + i + '" style="grid-column:span ' + I.w + '"><b>' + I.ic + '</b>' + (I.stack ? '<i>' + q.n + '</i>' : '') + (G.eq === q.id ? '<u>E</u>' : '') + '</div>'; }
+    const q = B[sel], I = q && BAGI[q.id];
+    let r = '<div class="bd"><h3>' + (I ? esc(I.name) : 'Empty') + '</h3><p>' + (I ? esc(I.desc) : 'Nothing in the bag. Dex Marlow at most airfields sells things for cold nights.') + '</p>';
+    if (I && I.gun) { const m = G.mag[q.id] || 0; r += '<p class="dim">Loaded: ' + m + ' / ' + I.gun.mag + ' · spare rounds: ' + bagCount(I.gun.ammo) + '</p><button data-a="eq">' + (G.eq === q.id ? 'PUT AWAY' : 'EQUIP') + '</button>'; }
+    if (I && !I.key && !I.gun) r += '<button data-a="drop">THROW AWAY ONE</button>';
+    r += '</div>';
+    const keep = (save.keep || []).map((k) => '<li>' + esc(k[1]) + '</li>').join('');
+    bag.el.innerHTML = '<div class="bw"><div class="bt">INVENTORY <span>' + bagUsed() + ' / ' + BAG_W * BAG_H + '</span></div><div class="bg">' + g + '</div>' + r + '<div class="bk"><h4>KEEPSAKES</h4><ul>' + (keep || '<li class="dim">None yet.</li>') + '</ul></div><div class="bh">Click an item · I or Esc: close · arrow keys: choose</div></div>';
+  }
+  function bagAct(a) { const B = bagS(), q = B[bag.sel]; if (!q) return; const G = gunSave();
+    if (a === 'eq') { if (G.eq === q.id) { G.eq = null; gunDraw(false); } else { G.eq = q.id; if (G.mag[q.id] === undefined) G.mag[q.id] = 0; } persist(); Snd.gunClick(2); }
+    if (a === 'drop') { bagTake(q.id, Math.min(q.n || 1, BAGI[q.id].stack ? 6 : 1)); Snd.click(); }
+    bagDraw(); }
+  addEventListener('keydown', (e) => { if (!started) return;
+    if (e.code === 'KeyI' && !dlg.open && !ui.open && !(foot.menu && !bag.open)) { bagOpen(!bag.open); e.stopPropagation(); return; }
+    if (!bag.open) return; if (e.code === 'Escape') { bagOpen(false); e.stopPropagation(); return; }
+    const n = bagS().length; if (!n) return; if (e.code === 'ArrowRight' || e.code === 'KeyD') bag.sel = (bag.sel + 1) % n; if (e.code === 'ArrowLeft' || e.code === 'KeyA') bag.sel = (bag.sel - 1 + n) % n; if (e.code === 'KeyE' || e.code === 'Enter') bagAct('eq'); bagDraw(); }, true);
+  function gunModel(id) {
+    const g = new THREE.Group(), M = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, emissive: new THREE.Color(c).multiplyScalar(0.25) }), st = M(0x2a2c30), wd = M(0x5a3a22), bx = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+    if (id === 'rifle') { bx(0.04, 0.045, 0.9, st, 0, 0.03, -0.45); bx(0.07, 0.08, 0.3, st, 0, 0, -0.05); bx(0.06, 0.1, 0.55, wd, 0, -0.02, -0.38); bx(0.07, 0.15, 0.35, wd, 0, -0.06, 0.22); bx(0.03, 0.03, 0.2, st, 0, 0.08, -0.12); const bo = bx(0.08, 0.015, 0.015, st, 0.05, 0.03, 0.02); g.userData.bolt = bo; }
+    else { bx(0.032, 0.035, 0.22, st, 0, 0.04, -0.15); const cy = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.07, 6), st); cy.rotation.x = Math.PI / 2; cy.position.set(0, 0.03, -0.02); g.add(cy); bx(0.035, 0.05, 0.08, st, 0, 0.03, 0.04); const gr = bx(0.032, 0.11, 0.05, wd, 0, -0.04, 0.08); gr.rotation.x = -0.35; g.userData.cyl = cy; }
+    const fl = Models.glowSprite(0xffc070, 0.5); fl.position.set(0, 0.04, id === 'rifle' ? -0.95 : -0.3); fl.visible = false; g.add(fl); g.userData.flash = fl;
+    g.traverse((o) => { if (o.material) { o.material.depthTest = false; o.renderOrder = 999; } }); return g;
+  }
+  function gunDraw(on) { const G = gunSave();
+    if (on && !G.eq) { const f = ['rifle', 'revolver'].find((k) => bagCount(k)); if (!f) { say('You have nothing to draw. The bag (I) is where things go.', 'SYSTEM', 3); return; } G.eq = f; if (G.mag[f] === undefined) G.mag[f] = 0; }
+    if (on && !bagCount(G.eq)) { G.eq = null; return; }
+    gun.drawn = on; Snd.gunClick(on ? 2 : 1); if (on && (G.mag[G.eq] || 0) === 0) say('It is empty. R to load it.', 'SYSTEM', 2.5); }
+  function gunTick(dt) {
+    const G = gunSave(), can = foot.on && !rc.on && !foot.drive && !foot.menu && !bag.open && mode === 'flying' && !wd.killing;
+    gun.cd -= dt; gun.kick = Math.max(0, gun.kick - dt * 5);
+    if (!gun.hud) { gun.hud = document.createElement('div'); gun.hud.style.cssText = 'position:fixed;right:22px;bottom:70px;font:12px monospace;letter-spacing:.15em;color:#e8dcc0;text-shadow:0 0 4px #000;pointer-events:none;z-index:6'; document.body.appendChild(gun.hud); }
+    const show = gun.drawn && can && G.eq; gun.hud.style.display = show ? 'block' : 'none';
+    if (gun.vm && (!show || gun.vmId !== G.eq)) { scene.remove(gun.vm); gun.vm = null; }
+    if (!show) { gun.was0 = !!keys.Mouse0; return; }
+    const I = BAGI[G.eq], S = I.gun; gun.hud.textContent = I.name.toUpperCase() + '  ' + (G.mag[G.eq] || 0) + ' / ' + bagCount(S.ammo) + (gun.rl > 0 ? '  · RELOADING' : '');
+    if (gun.rl > 0) { gun.rl -= dt; if (gun.rl <= 0) { const need = S.mag - (G.mag[G.eq] || 0), have = bagCount(S.ammo), k = Math.min(need, have); bagTake(S.ammo, k); G.mag[G.eq] = (G.mag[G.eq] || 0) + k; persist(); Snd.gunClick(3); } }
+    const press = keys.Mouse0 && !gun.was0 && !!document.pointerLockElement; gun.was0 = !!keys.Mouse0;
+    if (press && gun.rl <= 0 && gun.cd <= 0) {
+      if (!(G.mag[G.eq] > 0)) { Snd.gunClick(1); gun.cd = 0.3; return; }
+      G.mag[G.eq]--; gun.cd = S.cd; gun.kick = 1; Snd[S.snd](); persist();
+      const o = camera.position.clone(), d = new V3(0, 0, -1).applyQuaternion(camera.quaternion); d.x += (Math.random() - 0.5) * S.spread; d.y += (Math.random() - 0.5) * S.spread; d.normalize();
+      const end = o.clone().addScaledVector(d, 260); footLight.intensity = 3;
+      if (wd.active && wd.g) { const c = wd.g.position, s = wd.g.scale.x; const body = new V3(c.x, c.y + 2.3 * s, c.z), head = new V3(c.x, c.y + 3.7 * s, c.z);
+        if (segHitsSphere(o, end, body, 0.9 * s) || segHitsSphere(o, end, head, 0.6 * s)) wdStagger(S.stag); }
+      if (!wd.active || wd.mode === 'stalk') { if (Math.random() < 0.3) say(bagPick('gunEcho', ['The shot rolls away across the snow and does not come back.', 'Somewhere far off, a crow lifts and settles again.', 'The echo takes a long time to die.']), '', 2.5); }
+    }
+    if (keys.KeyR && gun.rl <= 0 && (G.mag[G.eq] || 0) < S.mag) { if (bagCount(S.ammo) > 0) { gun.rl = S.reload; Snd.gunClick(1); } else if (!gun.noAmmoSaid) { gun.noAmmoSaid = 1; say('No spare rounds in the bag.', 'SYSTEM', 2.5); setTimeout(() => { gun.noAmmoSaid = 0; }, 4000); } }
+  }
+  function gunPose() {
+    const G = gunSave(); if (!gun.drawn || !G.eq || !foot.on || rc.on || foot.drive || foot.menu || mode !== 'flying' || wd.killing) { if (gun.vm) gun.vm.visible = false; return; }
+    if (!gun.vm) { gun.vm = gunModel(G.eq); gun.vmId = G.eq; scene.add(gun.vm); }
+    const k = gun.kick, rl = gun.rl > 0 ? Math.min(1, gun.rl * 2, (BAGI[G.eq].gun.reload - gun.rl) * 2) : 0, rifle = G.eq === 'rifle';
+    gun.vm.visible = true; gun.vm.position.copy(camera.position).add(_gp.set(rifle ? 0.2 : 0.2, (rifle ? -0.25 : -0.19) - rl * 0.18 + k * 0.03, rifle ? -0.62 + k * 0.06 : -0.42 + k * 0.05).applyQuaternion(camera.quaternion));
+    gun.vm.quaternion.copy(camera.quaternion); gun.vm.rotateX(k * 0.25 + rl * 0.6); gun.vm.userData.flash.visible = k > 0.75;
+    if (gun.vm.userData.cyl && rl > 0) gun.vm.userData.cyl.rotation.y += 0.3;
+  }
+  const _gp = new V3();
+  /* ================= Der Wendigo: selten, nachts, fern vom Licht ================= */
+  const wd = { active: false, mode: '', g: null, t: 0, stag: 0, said: {}, killing: false, kt: 0, v: new V3(), dir: new V3() };
+  function wdMesh() {
+    const g = new THREE.Group(), fur = new THREE.MeshLambertMaterial({ color: 0x3a332c, emissive: 0x0e0c0a, flatShading: true }), bone = new THREE.MeshLambertMaterial({ color: 0xd8d0bc, emissive: 0x2a2620, flatShading: true }), dk = new THREE.MeshLambertMaterial({ color: 0x1a1612, flatShading: true });
+    const bx = (w, h, d, m, x, y, z, rx, par) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); if (rx) o.rotation.x = rx; (par || g).add(o); return o; };
+    const legs = []; for (const sx of [-1, 1]) { const L = new THREE.Group(); L.position.set(sx * 0.32, 2.15, 0); g.add(L); bx(0.24, 1.15, 0.26, fur, 0, -0.55, -0.12, 0.25, L); const sh = new THREE.Group(); sh.position.set(0, -1.1, -0.25); L.add(sh); bx(0.16, 1.1, 0.16, fur, 0, -0.5, 0.18, -0.4, sh); bx(0.22, 0.1, 0.42, dk, 0, -1.02, 0.12, 0, sh); legs.push(L); }
+    const body = new THREE.Group(); body.position.y = 2.2; g.add(body); bx(0.72, 1.3, 0.42, fur, 0, 0.7, -0.12, 0.2, body);
+    for (let k = 0; k < 5; k++) bx(0.78, 0.05, 0.1, bone, 0, 0.35 + k * 0.2, -0.36 + k * 0.03, 0.2, body);   // Rippen
+    bx(0.14, 0.4, 0.14, fur, 0, 1.45, -0.3, 0.6, body);
+    const head = new THREE.Group(); head.position.set(0, 1.62, -0.48); body.add(head);
+    bx(0.36, 0.38, 0.62, bone, 0, 0, -0.12, 0, head); bx(0.26, 0.16, 0.36, bone, 0, -0.14, -0.52, 0, head); bx(0.27, 0.05, 0.3, dk, 0, -0.24, -0.5, 0, head);   // Schädel, Schnauze, Kiefer
+    for (let t = 0; t < 4; t++) bx(0.03, 0.08, 0.03, bone, -0.09 + t * 0.06, -0.3, -0.62, 0, head);
+    for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * 0.15, 0.18, 0.05); a.rotation.z = -sx * 0.5; head.add(a); bx(0.06, 0.9, 0.06, bone, 0, 0.45, 0, 0, a);
+      const t1 = bx(0.05, 0.5, 0.05, bone, sx * 0.1, 0.7, -0.08, 0, a); t1.rotation.z = -sx * 0.7; const t2 = bx(0.05, 0.45, 0.05, bone, -sx * 0.06, 0.9, 0.06, 0, a); t2.rotation.z = sx * 0.5; const t3 = bx(0.04, 0.35, 0.04, bone, sx * 0.05, 0.4, -0.1, 0, a); t3.rotation.x = -0.8; }
+    const eyes = []; for (const sx of [-1, 1]) { const e = Models.glowSprite(0xdfefff, 0.35); e.position.set(sx * 0.11, 0.04, -0.4); head.add(e); eyes.push(e); }
+    const far = Models.glowSprite(0xcfe4ff, 2.2); far.position.set(0, 0.04, -0.42); far.material.opacity = 0.5; head.add(far);
+    const arms = []; for (const sx of [-1, 1]) { const A = new THREE.Group(); A.position.set(sx * 0.46, 1.3, -0.2); body.add(A); bx(0.15, 1.3, 0.15, fur, 0, -0.65, 0, 0, A); const fa = new THREE.Group(); fa.position.y = -1.3; A.add(fa); bx(0.12, 1.2, 0.12, fur, 0, -0.6, 0, 0, fa); for (let f = 0; f < 3; f++) bx(0.03, 0.42, 0.03, bone, (f - 1) * 0.05, -1.35, -0.04, 0.25, fa); A.userData.fa = fa; arms.push(A); }
+    g.userData = { legs, arms, head, body, far }; return g;
+  }
+  function wdFree() { if (wd.g) scene.remove(wd.g); Object.assign(wd, { active: false, mode: '', g: null, t: 0, stag: 0, said: {}, killing: false }); }
+  function wdSpawn(kind, x, z) {
+    wdFree(); wd.active = true; wd.mode = kind; wd.g = wdMesh(); scene.add(wd.g); wd.g.position.set(x, World.meshHeight(x, z), z); wd.t = 0; wd.said = {};
+    if (kind === 'air') { const a = Math.random() * 6.283; wd.dir.set(Math.cos(a), 0, Math.sin(a)); wd.g.scale.setScalar(1.35); } else wd.g.scale.setScalar(1.05);
+  }
+  const wdSafe = () => !foot.on || rc.on;   // im Auto oder im Flugzeug (auch am Boden) kommt es nicht an dich heran
+  function wdQualifies() { const k = dayCycle().k; if (k > 0.22 || save.peaceful || !foot.on || foot.A || foot.S || vil.S || foot.drive || rc.on) return false;
+    const h = World.meshHeight(foot.x, foot.z); return h > 230 && Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) > 60; }
+  function wdTick(dt) {
+    // Begegnung zu Fuß
+    if (!wd.active) {
+      if (wdQualifies()) { if (save.wdCd === undefined) save.wdCd = 90 + Math.random() * 150; save.wdCd -= dt;
+        if (save.wdCd <= 0) { save.wdCd = 900 + Math.random() * 1200; if (Math.random() < 0.7) { const a = Math.atan2(foot.x - P.pos.x, foot.z - P.pos.z) + (Math.random() - 0.5) * 1.6, r = 150; wdSpawn('stalk', foot.x + Math.sin(a) * r, foot.z + Math.cos(a) * r); Snd.howl(); } } }
+      if (mode === 'flying' && !P.onGround && !foot.on && !save.peaceful && dayCycle().k < 0.3) { const agl = P.pos.y - World.surfaceAt(P.pos.x, P.pos.z);
+        if (agl > 60 && agl < 900) { if (save.wdAirCd === undefined) save.wdAirCd = 700 + Math.random() * 900; save.wdAirCd -= dt;
+          if (save.wdAirCd <= 0) { save.wdAirCd = 1100 + Math.random() * 1500; const f = forward(new V3()); f.y = 0; f.normalize(); const x = P.pos.x + f.x * 1500 + f.z * 250, z = P.pos.z + f.z * 1500 - f.x * 250;
+            const h = World.meshHeight(x, z), flat = Math.abs(World.meshHeight(x + 30, z) - h) + Math.abs(World.meshHeight(x, z + 30) - h) < 6; if (!World.waterAt(x, z) && flat && !World.nearestAirport(x, z, 1500)) wdSpawn('air', x, z); } } }
+      return;
+    }
+    const g = wd.g, u = g.userData, p = g.position; wd.t += dt; wd.stag = Math.max(0, wd.stag - dt);
+    const tx = foot.on ? foot.x : P.pos.x, tz = foot.on ? foot.z : P.pos.z, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+    const walkAnim = (sp) => { const ph = T * sp; u.legs[0].rotation.x = Math.sin(ph) * 0.55; u.legs[1].rotation.x = -Math.sin(ph) * 0.55; u.arms[0].rotation.x = -Math.sin(ph) * 0.4; u.arms[1].rotation.x = Math.sin(ph) * 0.4; u.body.rotation.x = 0.15 + Math.min(0.4, sp * 0.03); };
+    const face = (ax, az, k) => { const want = Math.atan2(-ax, -az); let dy = want - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * (k || 3)); };
+    const move = (sp, ax, az) => { const L = Math.hypot(ax, az) || 1; p.x += ax / L * sp * dt; p.z += az / L * sp * dt; p.y = World.meshHeight(p.x, p.z); };
+    const once = (k, t, dur) => { if (!wd.said[k]) { wd.said[k] = 1; say(t, '', dur || 5); } };
+    if (wd.mode === 'dead') { u.body.rotation.x = Math.min(1.5, u.body.rotation.x + dt); g.position.y -= dt * 0.4; if (wd.t > 7) wdFree(); return; }
+    if (wd.mode === 'air') {   // aus der Luft: ein großer Schatten, der über offenes Gelände geht
+      move(3.2, wd.dir.x, wd.dir.z); face(wd.dir.x, wd.dir.z, 1); walkAnim(2.6); u.far.material.opacity = 0.75;
+      const dp = Math.hypot(P.pos.x - p.x, P.pos.z - p.z);
+      if (dp < 1000 && mode === 'flying') once('a', bagPick('wdAir', ['Below, on the open snow: something tall, walking on two legs. It leaves no tracks.', 'Down there, crossing the clearing. Too thin, too tall. It does not look up.', 'Something is walking across the white below you. Its eyes catch your lights.']), 6);
+      if (dp < 450) once('b', 'It stops, and looks up at you, and the antlers turn with it.', 5);
+      if (wd.t > 170 || dp > 6000 || foot.on) wdFree(); return;
+    }
+    if (wd.stag > 0) { u.body.rotation.z = Math.sin(T * 9) * 0.25; u.head.rotation.z = Math.sin(T * 13) * 0.4; u.legs[0].rotation.x = 0.4; u.legs[1].rotation.x = -0.2; return; }
+    u.body.rotation.z = 0; u.head.rotation.z = 0;
+    if (wd.killing) {   // Todesanimation: es ist da
+      wd.kt += dt; const k = wd.kt; face(dx, dz, 8); const want = Math.atan2(-(p.x - foot.x), -(p.z - foot.z)); let dy = want - foot.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); foot.yaw += dy * Math.min(1, dt * 6); foot.pitch += (0.72 - foot.pitch) * Math.min(1, dt * 4);
+      if (d > 1.4) move(9, dx, dz); u.arms[0].rotation.x = u.arms[1].rotation.x = -2.6 * Math.min(1, k * 1.5); u.head.rotation.x = -0.5 + Math.sin(T * 30) * 0.08;
+      if (k > 0.9 && !wd.said.k1) { wd.said.k1 = 1; Snd.scream(); $('flash').style.background = '#3a0000'; $('flash').style.opacity = 0.9; }
+      if (k > 1.5) footDeath(); return; }
+    if (wdSafe()) {   // im Fahrzeug: es umkreist dich und geht
+      if (wd.mode !== 'circle' && wd.mode !== 'flee') { wd.mode = 'circle'; wd.ct = 0; once('safe', rc.on ? 'It reaches the car and stops. It puts one long hand on the roof. Then it walks around you, slowly.' : 'It stops at the aircraft. It does not touch it. It walks around once, very slowly.', 6); }
+      wd.ct += dt; if (wd.mode === 'circle') { const a = Math.atan2(p.x - tx, p.z - tz) + dt * 0.35, R = 14; p.x = tx + Math.sin(a) * R; p.z = tz + Math.cos(a) * R; p.y = World.meshHeight(p.x, p.z); face(Math.cos(a), -Math.sin(a), 3); walkAnim(2);
+        if (wd.ct > 12) { wd.mode = 'flee'; once('gone', 'Then it is just gone. The snow where it stood is smooth.', 5); } return; }
+      move(14, -dx, -dz); face(-dx, -dz, 4); walkAnim(9); if (d > 160) wdFree(); return;
+    }
+    if (wd.mode === 'circle' || wd.mode === 'flee') { wd.mode = 'charge'; wd.said.run = 0; }
+    if (wd.mode === 'stalk') {
+      face(dx, dz, 2); const cam = new V3(0, 0, -1).applyQuaternion(camera.quaternion), seen = (cam.x * -dx + cam.z * -dz) / (Math.hypot(cam.x, cam.z) * d + 1e-6) > 0.9;
+      once('s1', 'Far off between the trees, something very tall is standing still. It is too thin to be a person.', 6);
+      if (!seen && d > 50) { move(5.5, dx, dz); walkAnim(4); if (wd.t > 6) once('s2', 'It has moved. You did not see it move.', 4); } else { u.legs[0].rotation.x = u.legs[1].rotation.x = 0; u.head.rotation.z = Math.sin(T * 0.7) * 0.15; }
+      if (wd.t > 12) once('s3', 'Your car. Your aircraft. How far is it?', 4);
+      if (wd.t > 22 || d < 45) { wd.mode = 'charge'; Snd.howl(); Snd.scare(); }
+      return;
+    }
+    if (wd.mode === 'charge') {
+      once('run', 'It is running. Get to the car or the aircraft. Now.', 4); face(dx, dz, 5); move(11.5, dx, dz); walkAnim(11);
+      if (d < 2.2) { wd.killing = true; wd.kt = 0; unlockPtr(); gun.drawn = false; }
+      if (d > 400) wdFree();
+    }
+  }
+  function wdStagger(s) { if (!wd.active || wd.mode === 'dead' || wd.mode === 'air') { if (wd.mode === 'air') { wd.stag = 0; } return; } wd.stag = Math.max(wd.stag, s); Snd.hit(); if (!wd.said.stag) { wd.said.stag = 1; say('It staggers. It is not hurt. Run.', '', 3.5); } }
+  function wdKill(how) {
+    if (!wd.active || wd.mode === 'dead') return; const air = !foot.on; wd.mode = 'dead'; wd.t = 0; save.wdKill = (save.wdKill || 0) + 1; persist();
+    if (how === 'cleanse') { scene.remove(wd.g); wd.g = new THREE.Group(); const gl = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.25, 10), new THREE.MeshLambertMaterial({ color: 0x8a2a1a, emissive: 0x2a0a04 })); wd.g.add(gl); wd.g.userData = { body: new THREE.Group() }; wd.g.position.copy(new V3(0, 0, 0)); scene.add(wd.g); }
+    say(how === 'cleanse' ? 'The white light passes. Where the wendigo was walking, there is now something that looks a lot like goulash.' : 'It comes apart in the blast. The antlers come down last, turning slowly.', '', 6);
+    if (save.wdKill === 1) { setTimeout(() => say('Something heavy thumps onto the seat behind you. You do not turn around.', 'YOU', 5), 5500);
+      setTimeout(() => { const ok = bagAdd('skull'); say(ok ? 'When you look later, it is a skull. Antlers and all. It is in your bag now, and it is cold. (I)' : 'When you look later, it is a skull, antlers and all. Your bag is full, so it rides on the seat.', '', 7); if (!ok) save.skullSeat = 1;
+        setTimeout(() => say('The Wraith will remember this: the shadow is willing now. (Tuning shop)', 'SYSTEM', 6), 7500); persist(); }, 11000); }
+  }
+  function footDeath() {
+    if (mode === 'dead') return; mode = 'dead'; unlockPtr(); wd.killing = false; foot.on = false; foot.menu = false; gun.drawn = false; Snd.hum(false);
+    $('fade').style.transition = 'opacity .1s'; $('fade').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; $('flash').style.background = ''; }, 200);
+    const L = [['IT WAS HUNGRY', 'Nobody found the pilot. They found the aircraft, cold, with the door open, and tracks that went to it and stopped.', 'The seer in the next village lit a candle that night, and did not say for whom.'],
+      ['TOO FAR FROM THE LIGHT', 'The snow kept falling until the tracks were gone, and then a little longer.', 'Somewhere, a car with the heater still running waited until morning.']][Math.floor(Math.random() * 2)];
+    setTimeout(() => { if (mode !== 'dead') return; wdFree(); const D = $('dead'); D.classList.add('ending');
+      D.innerHTML = '<div class="endText"><h1 class="e1">' + L[0] + '</h1><p class="sub e2">' + L[1] + '</p><p class="e3">' + L[2] + '</p><button class="big e4" id="btnRespawn">RETURN TO THE AIRFIELD</button></div>';
+      Ending.start(D, { plane: P.key, scene: 'tracks' }); D.classList.remove('hidden'); $('fade').style.transition = 'opacity 5s'; $('fade').style.opacity = 0; Snd.deathWind(true);
+      setTimeout(() => { const b = $('btnRespawn'); if (b) b.classList.add('ready'); }, 9500);
+      $('btnRespawn').onclick = () => { Ending.stop(); Snd.deathWind(false); respawn('You woke in the hangar with the blanket over you. Somebody brought you here. Nobody will say who.'); }; }, 2200);
+  }
+  function skullHome() { if (bagCount('skull') && foot.on && foot.A && foot.A.ap.own) { bagTake('skull'); save.wdHome = 1; persist(); setTimeout(() => say('You set the wendigo skull down in the store room. It can stand anywhere in the hangar now (hangar editor).', 'HOME', 6), 600); } if (save.skullSeat && foot.on && foot.A && foot.A.ap.own) { save.skullSeat = 0; save.wdHome = 1; persist(); } }
+  function marlowGuns(back) {
+    const it = (id, n, price, label) => ({ t: label + ' (● ' + price + ')', off: save.coins < price || (!BAGI[id].stack && bagCount(id)) , f: () => { if (!bagAdd(id, n)) { dlgShow('DEX MARLOW', 'Your bag is full, friend. I sell things, I do not sell space. Not yet. Give me a year.', [{ t: 'Back.', f: () => marlowGuns(back) }]); return; }
+      save.coins -= price; updateCoins(); Snd.coin(); persist(); dlgShow('DEX MARLOW', bagPick('mgun', ['Wrapped in newspaper, as tradition demands. Do not read the newspaper, it is from before.', 'A fine choice. Point it away from me. Further. Thank you.', 'Pleasure doing business. If anyone asks, you found it in a drawer.']), [{ t: 'Back.', f: () => marlowGuns(back) }]); } });
+    dlgShow('DEX MARLOW', 'For the long nights? I have a drawer for that. A locked drawer. With a smaller drawer inside it. Have a look, no touching unless you are buying.', [
+      it('revolver', 1, 140, 'Revolver'), it('rifle', 1, 320, 'Hunting rifle'), it('rev', 12, 12, 'Twelve revolver rounds'), it('rif', 10, 20, 'Ten rifle rounds'),
+      { t: 'Will it help against... things?', f: () => dlgShow('DEX MARLOW', 'Will it kill them? No. Will it make one stop and think for a second, while you run to your car? Absolutely. And who rents cars? Ha. I am a whole ecosystem.', [{ t: 'Back.', f: () => marlowGuns(back) }]) },
+      { t: 'Back.', f: back }]);
+  }
+  /* ================= Die verlorene Staffel: vier Raider aus dem ersten Kriegswinter ================= */
   const sq = { on: false, ph: '', t: 0, ships: [], lead: new V3(), dir: new V3(0, 0, -1), v: 62, form: 0, lost: 0, said: {}, hud: null, cine: null, balls: [], callT: 0 };
   const SQ_OFF = [[0, 0, 0], [-45, 4, 34], [45, -4, 34], [90, -8, 68]], SQ_SLOT = [-90, 8, 68], SQ_NEED = 75;
   const sqSave = () => save.sq = save.sq || { st: 0 };
@@ -5046,6 +5258,7 @@
   }
   /* ----- Belohnungen ----- */
   const REWARDS = [
+    { id: 'wendigo', name: 'It Walked on Two Legs', desc: 'Bring a wendigo skull home.', n: () => save.wdHome || 0, goal: 1 },
     { id: 'first', name: 'First Contract', desc: 'Complete a contract.', n: () => save.counter || 0, goal: 1 },
     { id: 'ten', name: 'Regular', desc: 'Complete 10 contracts.', n: () => save.counter || 0, goal: 10 },
     { id: 'hj', name: 'Long Hauler', desc: 'Complete 3 hangar contracts.', n: () => save.st.hj, goal: 3 },
@@ -5248,7 +5461,7 @@
         const U2 = ULT[P.key], pkgTab = U2 && ui.o && ui.o.tab === 0;
         if (pkgTab) { const k = P.key, o = ultRec(k), full = ultLookOn(k);
           const after = (msg) => { delete effCache[k]; persist(); apply(); P.maxHp = spec().maxHp; P.hp = P.maxHp; save.hp[k] = P.hp; refill(); home.dispSig = ''; setTimeout(uiDraw, 0); say(msg + (ultLookOn(k) && !full ? ' She does not look like herself any more: ' + U2.name + '.' : !ultLookOn(k) && full ? ' The ' + U2.name + ' look comes off with it.' : ''), 'TUNING', 4); };
-          const row = (q) => { const own = !!o.m[q.id], on = own && !o.off2[q.id], lk = !own && U2.lock ? U2.lock() : '';
+          const row = (q) => { const own = !!o.m[q.id], on = own && !o.off2[q.id], lk = own ? '' : (U2.lock && U2.lock()) || (q.lock && q.lock()) || '';
             if (lk) return { label: '🔒 ' + q.name, rc: '#8a8494', right: 'LOCKED', sub: lk, act: () => { Snd.click(); say(lk, 'TUNING', 5); } };
             return { label: (q.sig ? '★ ' : '') + q.name, rc: on ? '#9dffb0' : own ? '#a8a0b8' : '#f1d36a', right: !own ? '● ' + q.price : on ? '■ FITTED' : '□ OFF', sub: q.desc + (own ? (on ? '  E: take off (free)' : '  E: fit again (free)') : '  E: buy and fit'),
               act: () => { if (!own) { if (!buy(q.price, q.name.toLowerCase())) return; o.m[q.id] = 1; delete o.off2[q.id]; after(q.name + ' fitted. The crew works through the night.'); }
@@ -6806,9 +7019,10 @@
       updateSmile(dt); updateLights(dt); updatePhantom(dt); updateDev(dt); updateWatchtower(dt);
       gunKick = Math.max(0, gunKick - dt * 2.5);
       updateCamera(dt, dangerSm * dangerSm * 3.5 + stormK * stormK * 6 + gunKick * 1.2 + (speer.on ? Math.pow(speer.t / SPEER.T, 2) * 2.5 : 0) + (mode === 'flying' && !P.onGround ? 0.06 : 0));
+      gunPose();
       World.update(foot.on ? foot.x : P.pos.x, foot.on ? foot.z : P.pos.z, T, false);
       updateSnow(dt); updateRain(dt);
-      updateMsg(dt); coTick(dt); if (rc.g && rc.g.visible && !foot.on && Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) > 2500) { rc.g.visible = false; rc.on = false; }
+      updateMsg(dt); coTick(dt); wdTick(dt); gunTick(dt); skullHome(); if (rc.g && rc.g.visible && !foot.on && Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) > 2500) { rc.g.visible = false; rc.on = false; }
       if (apNpc.ap && !foot.on) apNpcSync(null); if (vil.S && !foot.on) vilFree();
       // Atmosphäre
       const bm = World.biomeAt(P.pos.x, P.pos.z), bdist = Math.max(Math.abs(P.pos.x), Math.abs(P.pos.z));
@@ -6919,6 +7133,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

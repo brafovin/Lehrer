@@ -199,3 +199,22 @@ body.cmLock #gThr{background:#7dff9a!important}
 #npcBox button { display: block; width: 100%; text-align: left; margin: 4px 0 0; padding: 6px 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(240,220,180,.25); color: #efe2c4; font: inherit; cursor: pointer; }
 #npcBox button:hover:not([disabled]) { background: rgba(241,197,106,.18); }
 #npcBox button[disabled] { opacity: .4; cursor: default; }
+/* Inventar (Tasche) */
+#bag{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,8,12,.72);z-index:40;font-family:monospace;color:#e8e0cc}
+#bag .bw{width:min(760px,92vw);background:linear-gradient(#1b1d22,#121317);border:1px solid #5a5040;border-radius:6px;padding:16px 18px;display:grid;grid-template-columns:auto 1fr;gap:12px 18px;box-shadow:0 0 40px #000}
+#bag .bt{grid-column:1/3;letter-spacing:.3em;font-size:13px;color:#d8c08a;display:flex;justify-content:space-between}
+#bag .bt span{opacity:.6;letter-spacing:.1em}
+#bag .bg{display:grid;grid-template-columns:repeat(4,74px);grid-auto-rows:74px;gap:4px}
+#bag .bc{position:relative;background:#22252b;border:1px solid #3a3d44;border-radius:3px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;letter-spacing:.12em;color:#cfc8b4}
+#bag .bc.empty{background:#16181c;border-style:dashed;border-color:#2a2c30;cursor:default}
+#bag .bc.on{border-color:#e8c060;box-shadow:inset 0 0 12px rgba(232,192,96,.35);color:#fff}
+#bag .bc i{position:absolute;right:5px;bottom:3px;font-style:normal;font-size:11px;color:#9fd8a0}
+#bag .bc u{position:absolute;left:5px;top:3px;text-decoration:none;font-size:10px;color:#e8c060}
+#bag .bd h3{margin:0 0 6px;font-size:14px;letter-spacing:.18em;color:#f1e2b8}
+#bag .bd p{margin:0 0 8px;font-size:12.5px;line-height:1.45;opacity:.9}
+#bag .dim{opacity:.55}
+#bag button{background:#2e2a22;color:#f1d36a;border:1px solid #6a5a3a;border-radius:3px;padding:6px 12px;font:12px monospace;letter-spacing:.15em;cursor:pointer;margin-right:6px}
+#bag .bk{grid-column:1/3;border-top:1px solid #2e3036;padding-top:8px}
+#bag .bk h4{margin:0 0 4px;font-size:11px;letter-spacing:.25em;color:#a8a090}
+#bag .bk ul{margin:0;padding-left:16px;font-size:11.5px;line-height:1.5;opacity:.85;max-height:96px;overflow:auto}
+#bag .bh{grid-column:1/3;font-size:11px;opacity:.5;letter-spacing:.1em}

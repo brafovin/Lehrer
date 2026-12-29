@@ -810,6 +810,13 @@ const Snd = (function () {
     get gust() { return dWind ? dWind.gust : 0; },
     click() { if (!ctx) return; tone(660, ctx.currentTime, 0.12, 0.05, 'triangle'); },
     cannon() { burst(0.06, 0.12, 4000, 900, 'bandpass'); },
+    revolver() { if (!ctx) return; const t = ctx.currentTime; thump(t, 0.35); burst(0.09, 0.32, 3200, 700, 'bandpass'); burst(0.7, 0.12, 900, 80, 'lowpass', t + 0.04); },
+    rifle() { if (!ctx) return; const t = ctx.currentTime; thump(t, 0.5); burst(0.07, 0.4, 4200, 1200, 'bandpass'); burst(1.4, 0.16, 1100, 60, 'lowpass', t + 0.03); },
+    gunClick(n) { if (!ctx) return; const t = ctx.currentTime; for (let i = 0; i < (n || 1); i++) tone(1800 + i * 300, t + i * 0.09, 0.03, 0.06, 'square'); },
+    howl() {   // Wendigo: fernes, hohles Heulen, das in ein Kreischen umschlägt
+      if (!ctx) return; const t = ctx.currentTime, g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.8); g.gain.setValueAtTime(0.16, t + 1.8); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2); g.connect(master);
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 3; bp.connect(g);
+      for (const [f0, f1] of [[180, 420], [183, 430], [270, 900]]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + 2.4); o.frequency.linearRampToValueAtTime(f0 * 0.8, t + 3.1); o.connect(bp); o.start(t); o.stop(t + 3.3); } },
     // Railgun: kurzes Aufladen, elektrischer Knall, ein metallisches Singen, das nach unten wegzischt, tiefer Druck und ein Echo im Raum
     rail() {
       if (!ctx) return; const t = ctx.currentTime; if (t - (this._railT || 0) < 0.08) return; const quick = t - (this._railT || 0) < 0.35; this._railT = t; const v = quick ? 0.6 : 1;

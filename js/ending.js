@@ -395,6 +395,12 @@ const Ending = (function () {
       trees(c, 26, 112, 126);
       c.fillStyle = 'rgba(40,46,54,.9)'; c.fillRect(288, 92, 1, 32); c.fillRect(283, 95, 11, 1); c.fillRect(284, 99, 9, 1);
       c.strokeStyle = 'rgba(40,46,54,.6)'; c.beginPath(); c.moveTo(283, 95); c.quadraticCurveTo(250, 104, 214, 99); c.stroke();
+    } else if (scene === 'tracks') {   // der Wendigo: Nachtwald, eine Fußspur, die einfach aufhört
+      sky(c, '#121822', '#2a3442', '#3e4a58');
+      hills(c, [[92, '#3e4854', 10, 0.013], [104, '#36404c', 8, 0.02], [116, '#303a44', 6, 0.031]]);
+      trees(c, 34, 108, 128);
+      for (let i = 0; i < 9; i++) { const x = 40 + i * 17 + (i % 2) * 4, y = 150 + (i % 2) * 3; c.fillStyle = 'rgba(30,36,46,.75)'; c.fillRect(x, y, 3, 2); }
+      for (let i = 0; i < 4; i++) { const x = 205 + i * 23, y = 146 + (i % 2) * 4; c.fillStyle = 'rgba(24,28,36,.85)'; c.fillRect(x, y, 6, 2); c.fillRect(x + 1, y - 1, 1, 1); c.fillRect(x + 4, y - 1, 1, 1); }
     } else if (scene === 'crater') {
       // nach dem Speer: verbrannter Himmel, kein Wald mehr, nur Stümpfe – und die Säule, die noch steht
       sky(c, '#2a1d1c', '#6a4434', '#8f6a55');
@@ -476,7 +482,7 @@ const Ending = (function () {
 
   function drawWreck() {
     wreck = mk(W, H); frost = mk(W, H); topY = new Float32Array(W).fill(-1);
-    if (scene === 'mimic' || scene === 'shipmimic' || scene === 'crater') return;   // nach dem Speer bleibt nichts zum Zudecken
+    if (scene === 'mimic' || scene === 'shipmimic' || scene === 'crater' || scene === 'tracks') return;   // nach dem Speer bleibt nichts zum Zudecken
     const c = wreck.getContext('2d');
     c.setTransform(1, 0, 0, 1, AX, isSea() ? WL : GROUND);
     marks = (WRECKS[plane] || WRECKS.prop)(c);
