@@ -20,7 +20,7 @@ const Models = (function () {
   }
   function wheel(r, w, mat, x, y, z) {
     const g = new THREE.CylinderGeometry(r, r, w, 8); g.rotateZ(Math.PI / 2);
-    return mesh(g, mat, x, y, z);
+    const o = mesh(g, mat, x, y, z); o.userData.tyre = true; return o;
   }
   function propeller(n, rad, mat, w) {
     const g = new THREE.Group();
@@ -2401,6 +2401,16 @@ const Models = (function () {
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.userData.puv = tile;
   }
   // alle lackierten Teile bekommen Blechfelder (oder ein Tarnmuster, wenn tex angegeben ist und sel(Mesh) zutrifft)
+  let _tyreM = null;
+  function tyreMat() {
+    if (_tyreM) return _tyreM;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 16; const x = c.getContext('2d');
+    x.fillStyle = '#1b1c1d'; x.fillRect(0, 0, 64, 16); x.fillStyle = '#0d0e0e'; for (let i = 0; i < 16; i++) x.fillRect(i * 4, 2, 2, 12);
+    x.fillStyle = '#2a2b2c'; x.fillRect(0, 0, 64, 2); x.fillRect(0, 14, 64, 2);
+    const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+    return (_tyreM = new THREE.MeshLambertMaterial({ color: 0xffffff, map: t, flatShading: true }));
+  }
+  let _hubM = null; const hubMat = () => _hubM || (_hubM = new THREE.MeshLambertMaterial({ color: 0x6a7076, flatShading: true }));
   function detailize(g, tile, tex, sel) {
     const cache = new Map(), list = [];
     g.traverse((o) => { if (o.isMesh && !o.isSprite && !o.userData.inner && o.material && !Array.isArray(o.material) && o.material.color && !o.material.map && !o.material.transparent && !o.material.isMeshBasicMaterial && (o.material.isMeshLambertMaterial || o.material.isMeshStandardMaterial || o.material.isMeshPhongMaterial)) list.push(o); });
@@ -2693,6 +2703,10 @@ const Models = (function () {
     if (LOOK[key]) LOOK[key](m);
     { const bb = new THREE.Box3().setFromObject(m.group), sz = bb.getSize(new THREE.Vector3()), tile = Math.max(2, Math.min(14, Math.max(sz.x, sz.z) / 5)), cm = CAMO[key];
       detailize(m.group, tile, cm ? camoTex(cm[0], 7 + key.length, cm[1]) : null, cm ? (o) => !o.userData.ultKeep && lumOf(o.material) > 0.1 : null); }
+    // Reifen: eigenes Gummi mit Profil statt Tarnmuster/Rumpfstruktur
+    { const ty = []; m.group.traverse((o) => { if (o.isMesh && o.userData.tyre && o.material && !o.material.isMeshBasicMaterial) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); ty.push([o, o.geometry.boundingBox.max.y]); } });
+      for (const [o, r] of ty) { const hub = ty.some(([q, r2]) => q !== o && q.parent === o.parent && r2 > r + 0.02 && q.position.distanceTo(o.position) < 0.05);   // Felge in einem größeren Reifen
+        o.material = hub ? hubMat() : tyreMat(); } }
     if (!m.ultFx) m.ultFx = { anim: () => {} };
     m.ult = key; return m;
   }

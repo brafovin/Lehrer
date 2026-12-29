@@ -902,12 +902,15 @@ const Snd = (function () {
       if (!ctx) return;
       if (on && !this._dsl) {
         const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain(), am = ctx.createGain();
-        o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = 38; o2.frequency.value = 19; lfo.type = 'square'; lfo.frequency.value = 9; lg.gain.value = 0.5; am.gain.value = 0.55;
-        f.type = 'lowpass'; f.frequency.value = 260; f.Q.value = 2; g.gain.value = 0; g.gain.linearRampToValueAtTime(0.07, ctx.currentTime + 0.6);
-        lfo.connect(lg); lg.connect(am.gain); o.connect(f); o2.connect(f); f.connect(am); am.connect(g); g.connect(master); o.start(); o2.start(); lfo.start();
+        // weich statt übersteuert: Rechteck-LFO klickte, Resonanz und Pegel waren zu hoch → Sinus-Takt, flacher Filter, sanfte Sättigung, Kompressor
+        o.type = 'sawtooth'; o2.type = 'triangle'; o.frequency.value = 38; o2.frequency.value = 19; lfo.type = 'sine'; lfo.frequency.value = 9; lg.gain.value = 0.28; am.gain.value = 0.62;
+        f.type = 'lowpass'; f.frequency.value = 260; f.Q.value = 0.7; g.gain.value = 0; g.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 0.6);
+        const ws = ctx.createWaveShaper(), cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; cv[i] = Math.tanh(x * 1.4) / Math.tanh(1.4); } ws.curve = cv;
+        const og = ctx.createGain(); og.gain.value = 0.5; const cmp = ctx.createDynamicsCompressor(); cmp.threshold.value = -18; cmp.ratio.value = 4; cmp.attack.value = 0.01; cmp.release.value = 0.2;
+        lfo.connect(lg); lg.connect(am.gain); o.connect(og); o2.connect(og); og.connect(f); f.connect(ws); ws.connect(am); am.connect(cmp); cmp.connect(g); g.connect(master); o.start(); o2.start(); lfo.start();
         this._dsl = { o, o2, lfo, f, g };
       } else if (!on && this._dsl) { const d = this._dsl, t = ctx.currentTime; d.g.gain.linearRampToValueAtTime(0, t + 0.6); for (const x of [d.o, d.o2, d.lfo]) x.stop(t + 0.7); this._dsl = null; }
-      if (on && this._dsl) { const d = this._dsl, t = ctx.currentTime, r = Math.max(0, Math.min(1, rpm || 0)); d.o.frequency.setTargetAtTime(38 + r * 34, t, 0.3); d.o2.frequency.setTargetAtTime(19 + r * 17, t, 0.3); d.lfo.frequency.setTargetAtTime(9 + r * 13, t, 0.3); d.f.frequency.setTargetAtTime(240 + r * 420, t, 0.3); d.g.gain.setTargetAtTime(0.06 + r * 0.05, t, 0.3); }
+      if (on && this._dsl) { const d = this._dsl, t = ctx.currentTime, r = Math.max(0, Math.min(1, rpm || 0)); d.o.frequency.setTargetAtTime(38 + r * 34, t, 0.3); d.o2.frequency.setTargetAtTime(19 + r * 17, t, 0.3); d.lfo.frequency.setTargetAtTime(9 + r * 13, t, 0.3); d.f.frequency.setTargetAtTime(240 + r * 360, t, 0.3); d.g.gain.setTargetAtTime(0.05 + r * 0.035, t, 0.3); }
     },
     // Jukebox: kleine Swing-Nummern (Bass, Akkorde auf 2 und 4, Melodie, Besen), eigener Weg am Musikschalter vorbei
     juke(on, song) {

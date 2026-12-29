@@ -888,7 +888,7 @@ const Hangars = (function () {
   const wheel = (b, x, y, z, r, w) => { b.cyl(r, r, w, 12, 0x1a1a1a, x, y, z, 0, 0, PI / 2, { tex: 'metal' }); b.cyl(r * 0.55, r * 0.55, w + 0.02, 8, 0x8a8e90, x, y, z, 0, 0, PI / 2, { em: 0.2 }); for (let k = 0; k < 6; k++) b.box(w + 0.03, 0.06, r * 0.28, 0x2a2a2a, x, y + Math.cos(k * 1.05) * r * 0.92, z + Math.sin(k * 1.05) * r * 0.92, k * 1.05, 0, 0); };
   function vehicle(type) {
     if (type === 'cat') return snowcat();
-    const b = Builder(); let bl = null, bc = [];
+    const b = Builder(); let bl = null, bc = [], cab = null, inner = null;
     if (type === 'sled') { const C = 0x2a6ab0, D = 0x1a1a1a;
       for (const s of [-1, 1]) { b.box(0.14, 0.06, 1.5, 0x8a8e90, s * 0.45, 0.06, -0.9, 0, 0, 0, { em: 0.2 }); b.box(0.14, 0.06, 0.4, 0x8a8e90, s * 0.45, 0.16, -1.68, -0.6, 0, 0); b.beam([s * 0.45, 0.1, -0.9], [s * 0.4, 0.55, -0.6], 0.06, D); }
       b.box(0.6, 0.35, 1.6, D, 0, 0.3, 0.6, 0, 0, 0, { tex: 'metal' }); for (let k = 0; k < 8; k++) b.box(0.62, 0.05, 0.08, 0x3a3a3a, 0, 0.12, -0.1 + k * 0.2);
@@ -899,27 +899,45 @@ const Hangars = (function () {
     } else if (type === 'car') { const C = 0x5a6a4a, D = 0x1a1a1a, G = 0x9ab0c0;
       for (const [x, z] of [[-0.8, -1.3], [0.8, -1.3], [-0.8, 1.3], [0.8, 1.3]]) wheel(b, x, 0.4, z, 0.4, 0.3);
       b.box(1.66, 0.55, 3.9, C, 0, 0.75, 0, 0, 0, 0, { em: 0.18, tex: 'metal' }); b.box(1.7, 0.1, 4.0, D, 0, 0.5, 0);
-      b.box(1.56, 0.62, 2.0, C, 0, 1.33, 0.4, 0, 0, 0, { em: 0.18, tex: 'metal' }); b.box(1.5, 0.08, 1.95, 0x2a2a2a, 0, 1.68, 0.4);
+      { const cb = Builder(); cb.box(1.56, 0.62, 2.0, C, 0, 1.33, 0.4, 0, 0, 0, { em: 0.18, tex: 'metal' }); cb.done(); cab = cb.group; b.dyn.add(cab); }   // Kabine außen: in Ich-Sicht ausgeblendet
+      b.box(1.5, 0.08, 1.95, 0x2a2a2a, 0, 1.68, 0.4);
+      { const ib = Builder(), F = 0x3a4436, K = 0x1c1e1f;   // Kabine innen: Dach, Säulen, Türbrüstung, Armaturenbrett
+        ib.box(1.56, 0.05, 2.0, 0x4a4a46, 0, 1.62, 0.4, 0, 0, 0, { tex: 'fab' });
+        for (const sx of [-1, 1]) { ib.box(0.07, 0.6, 0.08, F, sx * 0.74, 1.34, -0.58, -0.25, 0, 0); ib.box(0.07, 0.6, 0.1, F, sx * 0.76, 1.34, 0.55); ib.box(0.07, 0.6, 0.12, F, sx * 0.76, 1.34, 1.36); ib.box(0.05, 0.16, 2.0, F, sx * 0.77, 1.1, 0.4, 0, 0, 0, { tex: 'metal' }); }
+        ib.box(1.56, 0.62, 0.05, F, 0, 1.33, 1.42, 0, 0, 0, { tex: 'metal' }); ib.box(1.0, 0.3, 0.04, G, 0, 1.38, 1.39, 0, 0, 0, { b: true, op: 0.35 });
+        ib.box(1.5, 0.2, 0.32, K, 0, 1.12, -0.42, 0, 0, 0, { tex: 'metal' }); ib.box(1.5, 0.05, 0.36, 0x2a2c2d, 0, 1.23, -0.44);
+        for (let k = 0; k < 3; k++) ib.cyl(0.035, 0.035, 0.02, 10, 0xd8d0b0, -0.47 + k * 0.1, 1.2, -0.3, PI / 2, 0, 0, { b: true });
+        ib.box(0.3, 0.18, 0.4, K, 0, 0.95, 0.2); ib.box(0.5, 0.12, 0.45, 0x2a2a2a, 0.35, 1.0, 0.55); ib.box(0.5, 0.5, 0.1, 0x2a2a2a, 0.35, 1.3, 0.8);
+        ib.done(); inner = ib.group; inner.visible = false; b.dyn.add(inner); }
       b.box(1.42, 0.5, 0.04, G, 0, 1.35, -0.62, -0.25, 0, 0, { b: true, op: 0.4 }); for (const s of [-1, 1]) { b.box(0.04, 0.44, 1.7, G, s * 0.79, 1.36, 0.45, 0, 0, 0, { b: true, op: 0.4 }); b.box(0.06, 0.06, 0.2, D, s * 0.88, 1.15, -0.4); }
       b.box(1.6, 0.25, 0.1, 0x8a8e90, 0, 0.6, -2.0, 0, 0, 0, { em: 0.3 }); for (const s of [-0.55, 0.55]) b.cyl(0.13, 0.13, 0.05, 10, 0xfff0d0, s, 0.85, -1.97, PI / 2, 0, 0, { b: true });
       for (const s of [-0.65, 0.65]) b.box(0.2, 0.1, 0.04, 0xff2a1a, s, 0.85, 1.97, 0, 0, 0, { b: true }); b.cyl(0.36, 0.36, 0.2, 10, D, 0, 1.0, 2.05, PI / 2, 0, 0);
       for (let k = 0; k < 4; k++) b.box(0.08, 0.04, 1.6, D, -0.5 + k * 0.33, 1.74, 0.4);   // Dachträger
-      b.box(0.5, 0.12, 0.45, 0x2a2a2a, -0.35, 1.0, 0.55); b.box(0.5, 0.5, 0.1, 0x2a2a2a, -0.35, 1.3, 0.8); b.cyl(0.18, 0.18, 0.03, 12, D, -0.35, 1.25, -0.05, -1.1, 0, 0);
+      b.box(0.5, 0.12, 0.45, 0x2a2a2a, -0.35, 1.0, 0.55); b.box(0.5, 0.5, 0.1, 0x2a2a2a, -0.35, 1.3, 0.8); b.cyl(0.17, 0.17, 0.03, 12, D, -0.35, 1.08, -0.12, -1.1, 0, 0);
     } else { const C = 0xc8a020, D = 0x1e2022, G = 0x9ab0c0;   // Räum-LKW, drei Achsen
       for (const z of [-1.9, 1.3, 2.7]) for (const s of [-1, 1]) wheel(b, s * 1.1, 0.55, z, 0.55, 0.45);
       b.box(1.9, 0.35, 6.6, D, 0, 0.85, 0.4, 0, 0, 0, { tex: 'metal' });
-      b.box(2.3, 1.4, 1.9, C, 0, 1.75, -1.75, 0, 0, 0, { em: 0.18, tex: 'metal' }); b.box(2.3, 0.6, 0.9, C, 0, 1.3, -3.0, 0, 0, 0, { em: 0.18, tex: 'metal' }); b.box(2.32, 0.1, 1.95, 0xe8e4dc, 0, 2.5, -1.75);
+      { const cb = Builder(); cb.box(2.3, 1.4, 1.9, C, 0, 1.75, -1.75, 0, 0, 0, { em: 0.18, tex: 'metal' }); cb.done(); cab = cb.group; b.dyn.add(cab); }
+      b.box(2.3, 0.6, 0.9, C, 0, 1.3, -3.0, 0, 0, 0, { em: 0.18, tex: 'metal' }); b.box(2.32, 0.1, 1.95, 0xe8e4dc, 0, 2.5, -1.75);
+      { const ib = Builder(), F = 0x8a7020, K = 0x1c1e1f;
+        ib.box(2.3, 0.05, 1.9, 0x4a4a46, 0, 2.43, -1.75, 0, 0, 0, { tex: 'fab' }); ib.box(2.3, 0.6, 0.05, F, 0, 1.35, -2.68, 0, 0, 0, { tex: 'metal' });
+        for (const sx of [-1, 1]) { ib.box(0.08, 0.8, 0.1, F, sx * 1.1, 2.0, -2.66); ib.box(0.08, 0.8, 0.12, F, sx * 1.1, 2.0, -0.86); ib.box(0.05, 0.62, 1.9, F, sx * 1.13, 1.35, -1.75, 0, 0, 0, { tex: 'metal' }); ib.box(0.05, 0.12, 1.9, F, sx * 1.13, 2.36, -1.75); }
+        ib.box(2.3, 1.4, 0.05, F, 0, 1.75, -0.82, 0, 0, 0, { tex: 'metal' }); ib.box(1.2, 0.4, 0.04, G, 0, 2.05, -0.86, 0, 0, 0, { b: true, op: 0.35 });
+        ib.box(2.1, 0.26, 0.4, K, 0, 1.6, -2.45, 0, 0, 0, { tex: 'metal' }); ib.box(2.1, 0.05, 0.44, 0x2a2c2d, 0, 1.74, -2.46);
+        for (let k = 0; k < 4; k++) ib.cyl(0.04, 0.04, 0.02, 10, 0xd8d0b0, 0.1 + k * 0.12, 1.66, -2.24, PI / 2, 0, 0, { b: true });
+        ib.box(0.5, 0.12, 0.5, 0x2a2a2a, 0.5, 1.55, -1.5); ib.box(0.5, 0.6, 0.1, 0x2a2a2a, 0.5, 1.9, -1.15);
+        ib.done(); inner = ib.group; inner.visible = false; b.dyn.add(inner); }
       b.box(2.0, 0.75, 0.04, G, 0, 2.0, -2.71, -0.08, 0, 0, { b: true, op: 0.4 }); for (const s of [-1, 1]) b.box(0.04, 0.6, 1.0, G, s * 1.16, 2.0, -1.8, 0, 0, 0, { b: true, op: 0.4 });
       b.box(2.4, 1.2, 4.0, 0x6a6e72, 0, 1.65, 1.35, 0, 0, 0, { em: 0.12, tex: 'metal' }); for (let k = 0; k < 6; k++) b.box(2.42, 0.06, 0.06, 0x4a4e52, 0, 1.2 + k * 0.2, 1.35);
       b.box(2.2, 0.5, 3.6, 0xf0f4f8, 0, 2.45, 1.35, 0, 0, 0, { em: 0.3 });   // Ladung Streusand mit Schnee
       for (const s of [-0.8, 0.8]) b.box(0.3, 0.2, 0.05, 0xfff0d0, s, 1.35, -3.46, 0, 0, 0, { b: true }); b.box(1.6, 0.16, 0.2, D, 0, 2.62, -2.2); for (const s of [-0.5, 0, 0.5]) b.box(0.2, 0.12, 0.06, 0xfff0d0, s, 2.62, -2.32, 0, 0, 0, { b: true });
-      b.box(0.5, 0.12, 0.5, 0x2a2a2a, -0.5, 1.55, -1.5); b.box(0.5, 0.6, 0.1, 0x2a2a2a, -0.5, 1.9, -1.15); b.cyl(0.22, 0.22, 0.04, 12, D, -0.5, 1.75, -2.25, -1.2, 0, 0);
+      b.box(0.5, 0.12, 0.5, 0x2a2a2a, -0.5, 1.55, -1.5); b.box(0.5, 0.6, 0.1, 0x2a2a2a, -0.5, 1.9, -1.15); b.cyl(0.22, 0.22, 0.04, 12, D, -0.5, 1.62, -2.1, -1.2, 0, 0);
       bc = beacon(b, -0.7, 2.75, -1.75).concat(beacon(b, 0.7, 2.75, -1.75));
       bl = new THREE.Group(); { const bb = Builder(); for (let k = 0; k < 7; k++) { const a = -0.6 + k * 0.2; bb.box(4.2, 0.22, 0.1, 0xe8602a, 0, 0.2 + k * 0.19, -Math.cos(a) * 0.4 + 0.4, a, 0, 0, { tex: 'metal', em: 0.15 }); }
         for (let k = 0; k < 6; k++) bb.box(0.4, 0.2, 0.05, k % 2 ? 0xf0f0f0 : 0xd02a20, -1.8 + k * 0.72, 1.3, 0.05, 0, 0, 0, { em: 0.3 }); for (const s of [-1, 1]) { const cx = s * (2.1 + 1.4 * Math.cos(0.4)), cz = 1.4 * Math.sin(0.4) + 0.3; bb.box(2.8, 1.1, 0.12, 0xe8602a, cx, 0.6, cz, 0, -s * 0.4, 0, { tex: 'metal' }); }
         bb.done(); bl.add(bb.group); } bl.position.set(0, 0, -3.9); b.dyn.add(bl); for (const s of [-0.6, 0.6]) b.beam([s, 0.9, -3.4], [s * 1.6, 0.7, -3.8], 0.14, D);
     }
-    b.done(); const g = b.group; g.userData.blade = bl; g.userData.beacon = bc; return g;
+    b.done(); const g = b.group; g.userData.blade = bl; g.userData.beacon = bc; g.userData.cab = cab; g.userData.inner = inner; return g;
   }
   function snowcat() {
     const b = Builder(), O = 0xd4602a, D = 0x1e2022, W = 0xe8e4dc;

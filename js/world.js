@@ -544,7 +544,7 @@ const World = (function () {
 
   /* ---------- Farben ---------- */
   let faceRock = 0;
-  const GROUND_U = { value: 0 };   // Schneeboden: +1 ganz weiß (am Boden, auch nachts), −1 ganz schwarz (in der Höhe)
+  const GROUND_U = { value: 0 };   // Nachtanteil (0 Tag … 1 Nacht): schwaches Restlicht auf Schnee
   const SNOW_U = { value: 0 };   // 1 = dunkler Fels, den das Tageslicht in Richtung Schnee aufhellt
   function faceColor(avgH, ny, x, z, rnd, out) {
     let r, g, b; faceRock = 0;
@@ -604,8 +604,8 @@ const World = (function () {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rock;\nvarying float vRock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = rock;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow;\nuniform float uGround;\nvarying float vRock;\nfloat gSnowM;')
         .replace('#include <color_fragment>', '#include <color_fragment>\nfloat sw = uSnow * vRock * 0.8;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.86, 0.9), sw);\ngSnowM = max(smoothstep(0.5, 0.8, dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))), vRock * 0.85);')
-        .replace('#include <fog_fragment>', 'if (uGround > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.9, 0.92, 0.95), uGround * gSnowM);\nelse gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.0), -uGround * gSnowM);\n#include <fog_fragment>')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uSnow * 0.32;');   // Streulicht im Whiteout: Schatten auf Schnee bleiben hell
+        
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uSnow * 0.32;\ntotalEmissiveRadiance += vec3(0.07, 0.085, 0.13) * gSnowM * uGround;')   // nachts: Schnee bleibt schwach mondhell bläulich, Licht (Scheinwerfer) macht ihn weiß;   // Streulicht im Whiteout: Schatten auf Schnee bleiben hell
     };
     cabinGeo = mergeColored([
       { geo: new THREE.BoxGeometry(14, 7, 10), matrix: t(0, 3.5, 0), color: [0.4, 0.26, 0.17] },
