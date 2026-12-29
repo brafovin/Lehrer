@@ -241,7 +241,8 @@
       M('tank', 'Tank cannon', 120, 'B: a tank gun slung under the fuselage.', (e) => { e.tank = { cd: 1.8, dmg: 450, ammo: 30, r: 50 }; }),
       M('tub', 'Armoured tub', 80, 'An iron tub around the pilot: three times the punishment.', HPX(3.2)),
       M('drums', 'Drum magazines', 40, 'Twice the rounds for the guns.', (e) => { if (e.gun) e.gun.ammo = Math.round(e.gun.ammo * 2); }) ] },
-    prop: { name: 'Nightmare', look: 99, mods: [
+    prop: { name: 'Phantom Flier', look: 99, lock: () => (save.sq && save.sq.st >= 3) ? '' : 'Nobody will do this conversion for you. Not yet. Some say the old Raiders still fly at dusk, and that they know who is worthy.', mods: [
+      M('wing', 'The squadron', 240, 'Z: three of the lost Raiders come out of the veil and fly with you for a while. They fight what you fight.', (e) => { e.escort = { cd: 100, n: 3, dur: 80, ghost: true }; }),
       M('ghostgun', 'Ghost gun', 120, 'Slow green balls that look for their own way and burst.', (e) => { e.gun = { cd: 0.18, dmg: 90, ammo: 260, spread: 4, name: 'GHOST BALLS', ghost: true, explo: 26 }; }),
       M('msl', 'Twenty homing missiles', 110, 'Twenty missiles under the wings that find the nearest target.', (e) => { e.missiles = 20; e.mslHoming = true; }),
       M('noclip', 'Ghost mode', 220, 'X: for twenty seconds she passes through the world. Be above the ground when it ends. Half of her is not here any more.', (e) => { e.ghostX = { dur: 20, cd: 45 }; }, 1) ] },
@@ -790,6 +791,7 @@
     woodpecker: { cat: 'small', tag: 'TRANSMITTER', col: '#ff7a6a', name: 'Silence the Choir', kind: 'visit', base: 30, site: 'radar', act: 'console' },
     genpart: { cat: 'large', tag: 'MAGNETO', col: '#ff9a7a', name: 'Lights for Halloway', kind: 'visit', base: 28, site: 'fair', act: 'gen' },
     bury: { cat: 'bomb', tag: 'WAR ECHO', col: '#e07070', name: 'Bury the Trenches', kind: 'strike', base: 22, targets: 6 },
+    phantom: { cat: 'shoot', tag: 'THE LOST SQUADRON', col: '#7affb0', name: 'Fly With Them Once More', kind: 'strike', base: 0, targets: 6, sq: true },   // nur über die Seherin
     sos: { cat: 'bomb', tag: 'MAYDAY', col: '#ff5040', name: 'Mayday from Lantern Field', kind: 'strike', base: 60, targets: 11, sos: true },   // kommt nur über Funk, nie an der Tafel
     // nur an der Tafel in der Halle: länger, besser bezahlt
     charter: { cat: 'small', tag: 'CHARTER', col: '#d8c08a', name: 'Private Charter', kind: 'deliver', base: 34, hangar: true },
@@ -917,6 +919,7 @@
       case 'damparts': return ['A turbine bearing for the dam.', 'The crew have lit fire barrels on the crest. Drop it beside them (B), then land at ' + d + '.'];
       case 'stores': return ['Winter stores for ' + S.name + '.', 'Flour, lamp oil, seed potatoes. Drop over the orange cross (B), then land at ' + d + '.'];
       case 'platform': return ['Pump parts for the oil platform.', 'If the pumps stop, the flare goes out. Land on the helideck.'];
+      case 'phantom': return ['The shadows of the old guns near ' + S.name + '.', 'Four Raiders never reached them. Fly with them once more, silence all six, then land at ' + d + '.'];
       case 'echo': return ['Old gun positions near ' + S.name + ' have woken up.', 'Nobody built them. Nobody remembers the war that did. Silence all four, then land at ' + d + '.'];
       case 'hunt': return [o.prey.name + ' is not an airfield.', 'Its lights count wrong. Destroy it before someone tries to land there, then land at ' + d + '.'];
       case 'logs': return ['The weather logs from Kestrel Ridge.', 'Forty years of readings, and nobody has fetched them since the keeper left. Land on the strip, step out (O), collect them, then fly to ' + d + '.'];
@@ -971,7 +974,7 @@
       for (let k = 0; k < 10 && (World.nearestAirport(cx, cz, 1600) || World.waterAt(cx, cz)); k++) { cx += 900; cz -= 600; }
       for (let i = 0; i < mv.targets; i++) {
         const a = rnd() * 6.28, r = 30 + rnd() * 130, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-        const g = Models.buildTarget(); g.position.set(x, World.heightAt(x, z) - 1.5, z); g.rotation.y = rnd() * 6; scene.add(g);
+        const g = Models.buildTarget(); g.position.set(x, World.heightAt(x, z) - 1.5, z); g.rotation.y = rnd() * 6; scene.add(g); if (mv.sq) sqGhostify(g);
         mission.targets.push({ mesh: g, hp: 100, alive: true, pos: new THREE.Vector3(x, g.position.y + 4, z) });
       }
       mission.total = mv.targets; mission.center = new THREE.Vector3(cx, 0, cz);
@@ -1122,7 +1125,7 @@
   }
   let flareFx = null;
   function updateMission(dt) {
-    sosTick(dt);
+    sosTick(dt); sqTick(dt);
     for (let i = crates.length - 1; i >= 0; i--) {
       const c = crates[i]; c.t += dt;
       const open = c.t > 1.4; c.ch.visible = open; for (const l of c.ch.userData.lines) l.visible = open;
@@ -1213,6 +1216,7 @@
     if (!save.disc.hwy) { const q = World.segQuery(x, z); if (q && q.type === 'hwy' && q.d < 80 && P.pos.y - World.surfaceAt(x, z) < 400) discover('hwy', 'The Old Highways', 'Routes 4 and 9 lie under metres of snow. The cars are still down there, nose to tail, as if everyone had left at once. Nobody has dug them out. Nobody needs to go that far any more.'); }
   }
   const THANKS = {
+    phantom: ['Somewhere above the veil, four engines that do not need fuel any more.', 'The seer will say they are quiet now. She will be right.'],
     sos: ['The field is quiet. The snow is already filling the craters.', 'Nobody answers on the field frequency now. Nobody should.'],
     ferry: ['The passengers hug the ground crew as if they had known them for years.', 'Someone presses a jar of cloudberry jam into your hands. It is not a request.'],
     doctor: ['The doctor is halfway to the fever ward before the propeller has stopped.', 'The doctor tips her hat. "Same time next week, if the sky allows."'],
@@ -1594,13 +1598,13 @@
         t.cd = 1.4 + Math.random() * 1.6;
         const tt = t.pos.distanceTo(P.pos) / 460, aim = P.pos.clone().addScaledVector(P.vel, tt * 0.8), ck = P.cloak ? 5 : 1;
         aim.x += (Math.random() - 0.5) * 70 * ck; aim.y += (Math.random() - 0.5) * 50 * ck; aim.z += (Math.random() - 0.5) * 70 * ck;
-        const g = Models.glowSprite(0xffa050, 16); g.position.copy(t.pos).add(new THREE.Vector3(0, 8, 0)); scene.add(g);
+        const g = Models.glowSprite(mission.mv.sq ? 0x9a8aff : 0xffa050, 16); g.position.copy(t.pos).add(new THREE.Vector3(0, 8, 0)); scene.add(g);
         flak.push({ g, v: aim.sub(g.position).normalize().multiplyScalar(460), life: 4 });
       }
     }
     for (let i = flak.length - 1; i >= 0; i--) {
       const f = flak[i]; f.life -= dt; f.g.position.addScaledVector(f.v, dt);
-      if (f.g.position.distanceTo(P.pos) < model.radius * 1.1 + 5) { damagePlayer(5 + Math.random() * 6, 'flak'); f.life = 0; }
+      if (f.g.position.distanceTo(P.pos) < model.radius * 1.1 + 5) { damagePlayer(mission && mission.mv.sq ? 1.5 + Math.random() * 2 : 5 + Math.random() * 6, 'flak'); f.life = 0; }
       if (f.life <= 0) { scene.remove(f.g); flak.splice(i, 1); }
     }
   }
@@ -2259,10 +2263,10 @@
     if (U.zCd > 0) { say('The deck crew is still refuelling. ' + Math.ceil(U.zCd) + ' s.', 'HANGAR DECK', 2); return; }
     U.zCd = s.cd;
     for (let i = 0; i < s.n; i++) {
-      const m = Models.ultLook('cessna', BUILD.cessna()); m.group.position.copy(P.pos).add(new THREE.Vector3((i - 1) * 6, -26, 20 + i * 8).applyQuaternion(P.quat)); scene.add(m.group);
+      const m = s.ghost ? sqShipModel() : Models.ultLook('cessna', BUILD.cessna()); if (s.ghost) scene.remove(m.group); m.group.position.copy(P.pos).add(new THREE.Vector3((i - 1) * 6, -26, 20 + i * 8).applyQuaternion(P.quat)); scene.add(m.group);
       U.escorts.push({ m, a: P.yaw + i * 2.1, t: 0, dur: s.dur, cd: Math.random() * 0.4, drop: 1.2 + i * 0.5, v: new THREE.Vector3() });
     }
-    say('Hangar deck open. ' + s.n + ' escorts away. They know what to look for.', 'HANGAR DECK', 3.5); Snd.missile();
+    if (s.ghost) { say(bagPick('sqWing', ['Out of the veil, three old Raiders. They fall in beside you without a word.', 'The squadron is here. Their engines make no sound at all.', 'Three shapes in the fog, then three Raiders. They rock their wings once.']), '', 4); Snd.cloak(true); } else { say('Hangar deck open. ' + s.n + ' escorts away. They know what to look for.', 'HANGAR DECK', 3.5); Snd.missile(); }
   }
   // Senkrechtstart (Titan): Marschflugkörper nach oben, sie suchen sich ihre Ziele selbst
   function ultVls() {
@@ -3204,6 +3208,8 @@
     ['The Shrieker', () => { cnEnd('reset'); cnStart(true); }],
     ['Shrieker: Angel rescue', () => { cnEnd('reset'); cnAngelSave(); }],
     ['Remote site: land on the next strip', () => { dev.site = ((dev.site === undefined ? -1 : dev.site) + 1) % World.SITES.length; landAtSite(World.SITES[dev.site]); }],
+    ['Lost squadron (flyby)', () => sqSpawn('fly')],
+    ['Lost squadron: skip to the seer', () => { const Q = sqSave(); Q.st = 1; Q.vil = null; sqPickVil(); say('The seer waits in ' + Q.vil + '.', 'TEST', 4); }],
     ['The Angel – hunting', () => { cr.active = false; trySpawn('hunt'); }],
     ['The Angel – passing by', () => { cr.active = false; trySpawn('pass'); }],
     ['Smile in the fog', () => { smile.state = 0; evSmile(); }],
@@ -4207,6 +4213,131 @@
     // unterwegs: Orte in der Nähe melden
     rc.chk = (rc.chk || 0) - dt; if (rc.chk <= 0) { rc.chk = 2; const S = World.siteNear(rc.x, rc.z, 600); if (S && rc.lastS !== S) { rc.lastS = S; say(S.name + '. You can park and walk from here.', '', 3.5); } }
   }
+  /* ================= Die verlorene Staffel: vier Raider aus dem ersten Kriegswinter ================= */
+  const V3 = THREE.Vector3;
+  const sq = { on: false, ph: '', t: 0, ships: [], lead: new V3(), dir: new V3(0, 0, -1), v: 62, form: 0, lost: 0, said: {}, hud: null, cine: null, balls: [], callT: 0 };
+  const SQ_OFF = [[0, 0, 0], [-45, 4, 34], [45, -4, 34], [90, -8, 68]], SQ_SLOT = [-90, 8, 68], SQ_NEED = 75;
+  const sqSave = () => save.sq = save.sq || { st: 0 };
+  const GHOST_M = new THREE.MeshBasicMaterial({ color: 0xb8ffd8, transparent: true, opacity: 0.85, depthWrite: false });
+  function sqPilot() {   // ein Pilot in alter Fliegerkombi, der Arm kann grüßen
+    const f = new THREE.Group(), b = (w, h, d, x, y, z, par) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), GHOST_M); o.position.set(x, y, z); (par || f).add(o); return o; };
+    b(0.5, 0.6, 0.34, 0, 0.3, 0); const head = new THREE.Group(); head.position.set(0, 0.78, 0); f.add(head);
+    const hm = new THREE.Mesh(new THREE.SphereGeometry(0.2, 7, 5), GHOST_M); head.add(hm); b(0.34, 0.1, 0.1, 0, 0.02, -0.17, head); b(0.44, 0.08, 0.3, 0, 0.12, 0.02, head);   // Brille, Kappe
+    const arm = new THREE.Group(); arm.position.set(0.27, 0.55, 0); f.add(arm); b(0.11, 0.5, 0.11, 0, -0.25, 0, arm);
+    b(0.11, 0.4, 0.11, -0.27, 0.32, -0.14); f.userData = { head, arm }; return f;
+  }
+  function sqShipModel() { const m = Models.ultLook('prop', BUILD.prop()), pl = sqPilot(); pl.position.set(0, 0.4, 0.15); pl.scale.setScalar(1.25); m.group.add(pl); m.pilot = pl; scene.add(m.group); return m; }
+  function sqGhostify(g) { const mt = new THREE.MeshBasicMaterial({ color: 0x8a7aff, transparent: true, opacity: 0.42, depthWrite: false });
+    g.traverse((o) => { if (o.isMesh) o.material = o === g.userData.lamp ? new THREE.MeshBasicMaterial({ color: 0xc8a0ff, fog: false }) : mt; if (o.isSprite) o.material.color = new THREE.Color(0xb090ff); }); }
+  function sqFree() { for (const c of sq.ships) scene.remove(c.m.group); sq.ships.length = 0; for (const b of sq.balls) scene.remove(b.g); sq.balls.length = 0; sq.on = false; sq.ph = ''; sq.cine = null; if (sq.hud) sq.hud.style.display = 'none'; }
+  const sqRight = (o) => o.set(-sq.dir.z, 0, sq.dir.x);
+  function sqAt(off, out) { const r = sqRight(_sqr); return out.copy(sq.lead).addScaledVector(r, off[0]).add(_squ.set(0, off[1], 0)).addScaledVector(sq.dir, -off[2]); }
+  const _sqr = new V3(), _squ = new V3(), _sqp = new V3();
+  function sqSpawn(kind) {
+    sqFree(); const f = forward(new V3()); f.y = 0; if (f.lengthSq() < 0.01) f.set(0, 0, -1); f.normalize();
+    Object.assign(sq, { on: true, ph: kind, t: 0, form: 0, lost: 0, said: {} }); sq.dir.copy(f); sq.v = Math.max(58, (spec().stall || 40) * 1.25);
+    if (kind === 'fly') { sq.lead.copy(P.pos).addScaledVector(f, 700); sq.lead.y = Math.max(P.pos.y + 20, World.surfaceAt(sq.lead.x, sq.lead.z) + 220); }
+    else sq.lead.copy(mission.center).setY(World.surfaceAt(mission.center.x, mission.center.z) + 170);
+    for (let i = 0; i < 4; i++) sq.ships.push({ m: sqShipModel(), i, a: i * 1.57, cd: 2 + i * 0.9 });
+    if (!sq.hud) { sq.hud = document.createElement('div'); sq.hud.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);font:12px monospace;letter-spacing:.18em;color:#a8ffd0;text-shadow:0 0 6px #2a8a5a;pointer-events:none;z-index:6'; document.body.appendChild(sq.hud); }
+    Snd.cloak(true);
+  }
+  function sqShipPose(c, p, dir, dt, roll) { const g = c.m.group; g.position.copy(p); g.lookAt(_sqp.copy(p).sub(dir)); if (roll) g.rotateZ(roll); for (const q of c.m.props) q.rotation.z += 40 * dt; if (c.m.ultFx) c.m.ultFx.anim(T, { mode: '' }); }
+  function sqPickVil() {
+    const Q = sqSave(); if (Q.vil) return; let b = null, bd = 1e12;
+    for (const S of World.SETTLE) { if (S.kind !== 'village' || S.survivors === false) continue; const d = Math.hypot(S.x - P.pos.x, S.z - P.pos.z); if (d < bd) { bd = d; b = S; } }
+    if (b) { Q.vil = b.name; persist(); }
+  }
+  function sqTick(dt) {
+    const Q = sqSave();
+    if (sq.callT > 0 && (sq.callT -= dt) <= 0) { sqPickVil(); Snd.radio(); const L = ['…to the pilot who flew with the old Raiders this evening… this is ' + Q.vil + '…', '…our seer felt them pass over. She says they were not sad, for once. She would like to meet you. She will be by the hall…'];
+      L.forEach((t, i) => setTimeout(() => say(t, 'RADIO', 6), i * 6200)); }
+    // seltene Begegnung in der Dämmerung, später auch über den Phantomstellungen
+    if (!sq.on) {
+      if (mission && mission.mv.sq && targetsLeft() > 0 && mode === 'flying' && mission.center.distanceTo(_sqp.set(P.pos.x, 0, P.pos.z)) < 3500) { sqSpawn('attack'); say('The Raiders come out of the veil and fall in around you. They have done this before, a long time ago.', '', 6); return; }
+      if (mode !== 'flying' || P.onGround || !started || mission || WT.on || cr.active) return;
+      const k = dayCycle().k, dusk = k > 0.04 && k < 0.7, agl = P.pos.y - World.surfaceAt(P.pos.x, P.pos.z);
+      if (save.sqCd === undefined) save.sqCd = 500 + Math.random() * 700;
+      if (dusk && agl > 120) save.sqCd -= dt; if (save.sqCd > 0) return;
+      save.sqCd = Q.st >= 3 ? 2400 + Math.random() * 2400 : 900 + Math.random() * 900; sqSpawn('fly'); return;
+    }
+    sq.t += dt; const S = sq;
+    if (S.ph === 'fly' || S.ph === 'peel') {
+      if (S.ph === 'fly') { S.dir.applyAxisAngle(_squ.set(0, 1, 0), Math.sin(S.t * 0.07) * 0.012 * dt); }
+      const ahead = _sqp.copy(S.lead).addScaledVector(S.dir, 400), ty = Math.max(World.surfaceAt(ahead.x, ahead.z), World.surfaceAt(S.lead.x, S.lead.z)) + 210;
+      S.lead.y += Math.max(-8, Math.min(8, (ty - S.lead.y) * 0.4)) * dt; S.lead.addScaledVector(S.dir, S.v * dt);
+      for (const c of S.ships) { const p = sqAt(SQ_OFF[c.i], new V3()); p.y += Math.sin(T * 0.9 + c.i) * 1.2;
+        if (S.ph === 'peel') { const u = Math.max(0, S.t - c.i * 1.4); p.y += u * u * 7; c.m.group.visible = u < 4.5 || Math.sin(T * 40) > 0.5 && u < 5.2; sqShipPose(c, p, _sqr.copy(S.dir).setY(Math.min(1.2, u * 0.4)).normalize(), dt, 0); }
+        else sqShipPose(c, p, S.dir, dt, Math.sin(T * 0.7 + c.i) * 0.04); }
+      if (S.ph === 'peel') { if (S.t > 10) { sqFree(); } return; }
+      const slot = sqAt(SQ_SLOT, new V3()), d = P.pos.distanceTo(slot), dl = P.pos.distanceTo(S.lead);
+      if (d < 140 && mode === 'flying') { S.form += dt; S.lost = Math.max(0, S.lost - dt); } else if (dl > 450 || mode !== 'flying') S.lost += dt;
+      const n = Math.round(S.form / SQ_NEED * 10); S.hud.style.display = 'block'; S.hud.textContent = 'IN FORMATION  ' + '▮'.repeat(n) + '▯'.repeat(10 - n) + (d < 140 ? '' : '   · fall in behind, left');
+      const once = (k2, t, who, dur) => { if (!S.said[k2]) { S.said[k2] = 1; say(t, who || '', dur || 5); } };
+      if (S.t > 1) once('a', 'Shapes in the fog ahead. Four old Raiders, flying in formation. Their paint is from before the war, and you can see the clouds through it.', '', 7);
+      if (S.t > 9 && S.form < 1) once('b', 'The last one rocks its wings. There is a gap in the formation, behind and to the left. It is the shape of a fifth aircraft.', '', 6);
+      if (S.form > 20) once('c', 'Nobody speaks on the radio. You can hear four engines that are not there.', '', 5);
+      if (S.form > 45) once('d', 'The lead pilot lifts a hand from the stick, as if to point at something far ahead.', '', 5);
+      if (S.form > 62) once('e', 'Below, the ground changes: old trenches under the snow, in long straight lines.', '', 5);
+      if (S.form >= SQ_NEED) { S.ph = 'peel'; S.t = 0; S.hud.style.display = 'none';
+        say('Over the old front they pull up, one after another, and climb into the veil until there is nothing to follow.', '', 7);
+        if (Q.st === 0) { Q.st = 1; save.keep = (save.keep || []).concat([['wings', 'A pilot\'s wing badge, old and cold as frost. It was on the seat beside you when you looked.', 'the old front']]); persist(); setTimeout(() => say('Keepsake: a pilot\'s wing badge. You did not see where it came from.', '', 5), 8000); sq.callT = 40; }
+        return; }
+      if (S.lost > 18) { say('They fade into the fog. They were never going to wait long.', '', 5); sqFree(); save.sqCd = 700; }
+      return;
+    }
+    if (S.ph === 'attack') {
+      const c0 = mission && mission.center; if (!mission || !mission.mv.sq) { sqFree(); return; }
+      const gy = World.surfaceAt(c0.x, c0.z) + 170, near = Math.hypot(P.pos.x - c0.x, P.pos.z - c0.z) < 2200;
+      for (const c of S.ships) { c.a += dt * S.v / (300 + c.i * 50); const r = 300 + c.i * 50, p = new V3(c0.x + Math.cos(c.a) * r, gy + Math.sin(c.a * 2 + c.i) * 25 + c.i * 12, c0.z + Math.sin(c.a) * r);
+        const dir = new V3(-Math.sin(c.a), 0, Math.cos(c.a)); sqShipPose(c, p, dir, dt, -0.35);
+        if (!near || targetsLeft() === 0) continue; c.cd -= dt; if (c.cd > 0) continue; c.cd = 2.2 + Math.random() * 1.4;
+        const al = mission.targets.filter((t) => t.alive); const t = al[Math.floor(Math.random() * al.length)]; if (!t) continue;
+        const g = Models.glowSprite(0x7aff9a, 9); g.position.copy(p); scene.add(g); S.balls.push({ g, a: p.clone(), t: 0, tgt: t }); }
+      if (!near && !S.said.w) { S.said.w = 1; say('They circle over the positions and wait. They will not go in without you.', '', 5); }
+      for (let i = S.balls.length - 1; i >= 0; i--) { const b = S.balls[i]; b.t += dt / 1.3; const q = Math.min(1, b.t); b.g.position.lerpVectors(b.a, b.tgt.pos, q); b.g.position.y += Math.sin(q * Math.PI) * 30;
+        if (q >= 1) { scene.remove(b.g); S.balls.splice(i, 1); const fl = Models.glowSprite(0x7aff9a, 70); fl.position.copy(b.tgt.pos); scene.add(fl); setTimeout(() => scene.remove(fl), 260); if (b.tgt.alive) damageTarget(b.tgt, 34); } }
+      if (targetsLeft() === 0 && mode === 'flying' && P.pos.y - World.surfaceAt(P.pos.x, P.pos.z) > 50) { for (const b of S.balls) scene.remove(b.g); S.balls.length = 0; S.ph = 'cine'; S.cine = { t: 0 }; msgQ.length = 0; S.ships.slice(1).forEach((c) => c.m.group.visible = false); }
+      return;
+    }
+    if (S.ph === 'cine') {
+      const C = S.cine, c = S.ships[0], g = c.m.group, u = c.m.pilot.userData; C.t += dt; grace = Math.max(grace, 0.5);
+      const R = _sqr.set(1, 0, 0).applyQuaternion(P.quat), F = new V3(0, 0, -1).applyQuaternion(P.quat), Up = new V3(0, 1, 0).applyQuaternion(P.quat), e = Math.max(0, C.t - 5.5);
+      g.position.copy(P.pos).addScaledVector(R, 24 + e * e * 10).addScaledVector(Up, 1 + e * e * 5).addScaledVector(F, e * 6); g.quaternion.copy(P.quat); if (e > 0) g.rotateZ(-Math.min(1.1, e * 0.7));
+      for (const q of c.m.props) q.rotation.z += 40 * dt; c.m.ultFx.anim(T, { mode: '' });
+      u.head.rotation.y = C.t > 0.8 && C.t < 5.6 ? Math.min(1.1, (C.t - 0.8) * 1.5) : 0;
+      const sal = C.t > 2 && C.t < 4.6 ? Math.min(1, (C.t - 2) * 2.5, (4.6 - C.t) * 2.5) : 0; u.arm.rotation.x = -2.5 * sal; u.arm.rotation.z = 0.95 * sal;
+      g.visible = C.t < 8.2 || Math.sin(T * 40) > 0.3 && C.t < 8.8;
+      const once = (k2, t, dur) => { if (!S.said[k2]) { S.said[k2] = 1; say(t, '', dur); } };
+      once('c1', 'One of them pulls up alongside. The pilot turns his head toward you.', 4); if (C.t > 2.2) once('c2', 'He salutes. His hand is steady. You can see the snow through it.', 4); if (C.t > 5.6) once('c3', 'Then he rolls away, and climbs, and the veil closes behind him.', 5);
+      if (C.t > 9.5) { sqFree(); Q.st = Math.max(Q.st, 3); persist(); say('All six are gone, and so are they. Land at ' + mission.dest.name + '.', 'INTERCOM', 6);
+        setTimeout(() => say('Later, in the hangar, an envelope with no sender: papers for a conversion of the Raider. PHANTOM FLIER, in old typewriter letters.', '', 8), 9000); }
+    }
+  }
+  function sqCam() {
+    const c = sq.ships[0]; if (!c) return false; const g = c.m.group, R = new V3(1, 0, 0).applyQuaternion(P.quat), F = new V3(0, 0, -1).applyQuaternion(P.quat), Up = new V3(0, 1, 0).applyQuaternion(P.quat);
+    camera.position.copy(P.pos).addScaledVector(R, 5).addScaledVector(Up, 3.2).addScaledVector(F, -9); camera.up.copy(Up); camera.lookAt(_sqp.copy(g.position).addScaledVector(Up, 1.2)); camera.up.set(0, 1, 0);
+    if (camera.fov !== 50) { camera.fov = 50; camera.near = 0.5; camera.updateProjectionMatrix(); } model.group.visible = true; return true;
+  }
+  const SEER = { look: { coat: 0x4a3a6a, scarf: 0xb8a0e8, hair: 0xe8e8f0, pants: 0x2a2438, skin: 0xd8b8a0 }, spot: 'hall', anim: 'still', title: 'the seer', v: [1.12, 0.82], hi: [], ask: [] };
+  function seerTalk(n) {
+    const Q = sqSave(), active = mission && mission.mv && mission.mv.sq;
+    const begin = () => { const c0 = vil.S; let cx = 0, cz = 0;
+      for (let k = 0; k < 30; k++) { const a = Math.random() * 6.283, r = 6500 + Math.random() * 4000; cx = c0.x + Math.cos(a) * r; cz = c0.z + Math.sin(a) * r; if (!World.waterAt(cx, cz) && !World.nearestAirport(cx, cz, 2500) && Math.abs(cx) < 60000 && Math.abs(cz) < 60000) break; }
+      const ds = World.AIRPORTS.filter((a) => !a.mimic).sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)), dest = ds[0];
+      startMission({ v: 'phantom', cat: 'shoot', dest, origin: dest, dist: Math.hypot(dest.x - cx, dest.z - cz), reward: 160, S: { x: cx, z: cz, name: 'the old front' } }, dest);
+      Q.st = 2; persist(); dlgClose(); say('The seer writes on the back of your hand with one cold finger. Six marks glow there for a moment, then they are on your map instead.', '', 7); };
+    if (Q.st >= 3) { dlgShow(n.name, bagPick('seer3', ['They are quiet now. Not gone. Quiet. You did that.', 'Sometimes, at dusk, I still feel four engines. They sound content.', 'You fly a little like them now. Do not take that the wrong way.']), [{ t: 'Goodbye.', f: dlgClose }]); return; }
+    if (Q.st === 2) { dlgShow(n.name, active ? 'They are waiting at the positions. They have waited longer than both of us have been alive. A little longer will not hurt them.' : 'You lost them. That is all right. They do not hold grudges, they only hold formation. Shall I show you the way again?',
+      active ? [{ t: 'Goodbye.', f: dlgClose }] : [{ t: 'Show me the way.', f: begin }, { t: 'Not yet.', f: dlgClose }]); return; }
+    const top = () => dlgShow(n.name, 'You are the one they flew with. I felt them pass over, all four. They were not sad, for once. They were grateful.', [
+      { t: 'Who were they?', f: () => dlgShow(n.name, 'Raiders from a field in the north that does not exist any more. In the first winter of the war they flew low toward the guns, and none of them came back. They have been flying toward those guns ever since.', [{ t: 'Back.', f: top }]) },
+      { t: 'What do they want?', f: () => dlgShow(n.name, 'To finish the flight. Not the war. The guns are long gone, but their shadows still stand where they stood. With a living pilot beside them, they think they could reach them this time.', [{ t: 'I will fly with them.', f: begin }, { t: 'Back.', f: top }]) },
+      { t: 'Can you show me?', f: () => { dlgClose(); const L = ['She takes your gloved hands in hers. Her hands are warmer than they should be.', 'For a moment you are somewhere else: an open cockpit, a winter that has only just started, three wings beside yours.', 'Someone is singing on the radio, badly, on purpose, to make the others laugh.', 'Then the ground lights up ahead, and the singing stops.', 'You are back by the hall. The seer lets go. "That is what they remember," she says. "Help them remember something else."'];
+        L.forEach((t, i) => setTimeout(() => say(t, '', 5.5), i * 5800)); } },
+      { t: 'Goodbye.', f: dlgClose }]);
+    top();
+  }
   /* ================= Dörfer: Leben, Menschen, kleine Momente ================= */
   const VIL_MOTTO = ['keeps a candle in every window', 'has not missed a Sunday soup in eleven winters', 'shovels the road to the field every morning, just in case', 'counts every plane that passes, and waves at all of them', 'still rings the bell at noon, though nobody remembers who for',
     'swaps stories for firewood, and firewood for stories', 'has a choir of six, and one of them can sing', 'leaves the hall unlocked for anyone caught out in the cold', 'grows tomatoes under a lamp in the school', 'holds a dance on the longest night'];
@@ -4290,6 +4421,8 @@
       VOX.map[n.name] = { v: (voxList()[(i * 3 + 1) % Math.max(1, voxList().length)]) || null, pitch: c.R.v[0], rate: c.R.v[1] };
       vil.npcs.push(n);
     });
+    if (save.sq && (save.sq.st >= 1) && save.sq.vil === S.name) { const [x0, z0] = vilSpot(S, 'hall', 0), L = S.lay, x = x0 + Math.sin(L.ang) * 6, z = z0 + Math.cos(L.ang) * 6, m = npcMesh(SEER.look); m.position.set(x, World.meshHeight(x, z), z); g.add(m); const gl = Models.glowSprite(0xc8b0ff, 3); gl.position.y = 1.2; gl.material.opacity = 0.35; m.add(gl);
+      vil.npcs.push({ id: 'seer', R: SEER, name: 'THE SEER', g: m, x, z, ph: 0.3, hx: x, hz: z, u: 0, dir: 1 }); VOX.map['THE SEER'] = { v: voxList()[2] || null, pitch: 1.12, rate: 0.82 }; }
     if (S.kind !== 'camp') { const dm = dogMesh(); const [x, z] = vilSpot(S, 'door', 2); dm.position.set(x, World.meshHeight(x, z), z); g.add(dm); vil.dog = { g: dm, x, z, follow: false, t: 0 }; } else vil.dog = null;
   }
   function dogMesh() { const g = new THREE.Group(), fur = new THREE.MeshLambertMaterial({ color: 0x8a6a4a, flatShading: true }), dk = new THREE.MeshLambertMaterial({ color: 0x3a2a1a, flatShading: true });
@@ -4327,6 +4460,7 @@
       if (d < 1.9 && !foot.near) foot.near = { id: 'dog', label: 'pet the dog' }; }
   }
   function vilTalk(n) {
+    if (n.id === 'seer') { dlg.npc = n; seerTalk(n); return; }
     const S = vil.S, V = vilSave(S), k = V[n.id] = (V[n.id] || 0) + 1, R = n.R; persist(); dlg.npc = n;
     const back = () => top(); const opts = () => {
       const o = R.ask.map((q) => ({ t: q[0], f: () => dlgShow(n.name, q[1], [{ t: 'Back.', f: back }]) }));
@@ -4350,7 +4484,7 @@
     save.letters = save.letters.filter((q) => q !== L); save.coins += L.pay; updateCoins(); Snd.coin(); save.lettersDone = (save.lettersDone || 0) + 1; persist();
     dlgShow(n.name, bagPick('letter', ['For ' + L.who + '? I will run it over. Oh, they will cry. The good kind.', 'From ' + L.from + '! We thought the road was the only way. Thank you. Here, it is not much.', L.who + ' has been waiting for this since autumn. I am not even exaggerating. Take this.']) + ' (+' + L.pay + ')', [{ t: 'Glad to help.', f: () => vilTalk(n) }]);
   }
-  function letterArrive(S) { const L = (save.letters || []).find((l) => l.to === S.name); if (L) say('You have a letter for ' + L.who + ' here. Ask anyone.', '', 4); }
+  function letterArrive(S) { const L = (save.letters || []).find((l) => l.to === S.name); if (L) say('You have a letter for ' + L.who + ' here. Ask anyone.', '', 4); if (save.sq && save.sq.st === 1 && save.sq.vil === S.name) setTimeout(() => say('By the hall, a woman in a violet coat is already looking your way.', '', 5), 1500); }
   const HG_TXT = {
     kettle: ['The kettle takes its time. You warm your hands on the mug and watch the snow drift past the door.', 'Coffee, black, in a mug that says WORLD\'S OKAYEST PILOT. Someone left it for whoever came next.', 'Tea, strong. The little window above the sink is all frost ferns.'],
     radio: ['Dance music from the forties, very faint, from somewhere south. You leave it on low.', 'A weather report for the coast: snow, then more snow, then a word the announcer does not finish.', 'A man reading out names and runway numbers, slowly, like a prayer. Then static.', 'Only static, and under it something like a choir. You turn the dial back.'],
@@ -5114,7 +5248,8 @@
         const U2 = ULT[P.key], pkgTab = U2 && ui.o && ui.o.tab === 0;
         if (pkgTab) { const k = P.key, o = ultRec(k), full = ultLookOn(k);
           const after = (msg) => { delete effCache[k]; persist(); apply(); P.maxHp = spec().maxHp; P.hp = P.maxHp; save.hp[k] = P.hp; refill(); home.dispSig = ''; setTimeout(uiDraw, 0); say(msg + (ultLookOn(k) && !full ? ' She does not look like herself any more: ' + U2.name + '.' : !ultLookOn(k) && full ? ' The ' + U2.name + ' look comes off with it.' : ''), 'TUNING', 4); };
-          const row = (q) => { const own = !!o.m[q.id], on = own && !o.off2[q.id];
+          const row = (q) => { const own = !!o.m[q.id], on = own && !o.off2[q.id], lk = !own && U2.lock ? U2.lock() : '';
+            if (lk) return { label: '🔒 ' + q.name, rc: '#8a8494', right: 'LOCKED', sub: lk, act: () => { Snd.click(); say(lk, 'TUNING', 5); } };
             return { label: (q.sig ? '★ ' : '') + q.name, rc: on ? '#9dffb0' : own ? '#a8a0b8' : '#f1d36a', right: !own ? '● ' + q.price : on ? '■ FITTED' : '□ OFF', sub: q.desc + (own ? (on ? '  E: take off (free)' : '  E: fit again (free)') : '  E: buy and fit'),
               act: () => { if (!own) { if (!buy(q.price, q.name.toLowerCase())) return; o.m[q.id] = 1; delete o.off2[q.id]; after(q.name + ' fitted. The crew works through the night.'); }
                 else { if (on) o.off2[q.id] = 1; else delete o.off2[q.id]; after(on ? q.name + ' taken off. It waits on a pallet in the corner.' : q.name + ' fitted again.'); } } }; };
@@ -6025,6 +6160,7 @@
     for (const u of CO_UPG) { const l = coLvl(u[0]), full = l >= u[3].length, cost = full ? 0 : u[3][l];
       if (u[0] === 'desk' && l === 0 && cost === 0) { c.upg.desk = 0; }
       h += '<div class="card"><div><h3>' + u[1] + ' <small>Level ' + l + '/' + u[3].length + '</small></h3><small>' + u[2] + '<br>Now: ' + u[4](l) + (full ? '' : ' · next: ' + u[4](l + 1)) + '</small></div><div class="row">' + (full ? '<span>MAX</span>' : '<span class="rw">● ' + cost + '</span><button data-a="coupg" data-v="' + u[0] + '"' + (save.coins < cost ? ' disabled' : '') + '>BUY</button>') + '</div></div>'; }
+    if (save.sq && (save.sq.st === 1 || save.sq.st === 2)) h += '<h4>THE LOST SQUADRON</h4><div class="card"><div><small>' + (save.sq.st === 1 ? 'The seer in ' + save.sq.vil + ' felt them pass. She wants to see you. She waits by the hall.' : 'The squadron waits at the shadows of the old guns. Ask the seer in ' + save.sq.vil + ' if you lost the way.') + '</small></div></div>';
     if ((save.letters || []).length) h += '<h4>LETTERS TO CARRY</h4><div class="card"><div><small>' + save.letters.map((l) => 'For ' + l.who + ' in ' + l.to + ', from ' + l.from + ' (● ' + l.pay + ')').join('<br>') + '</small></div></div>';
     if ((save.keep || []).length) h += '<h4>KEEPSAKES</h4><div class="card"><div><small>' + save.keep.map((q) => q[1] + ' <span style="opacity:.6">(' + q[2] + ')</span>').join('<br>') + '</small></div></div>';
     if (c.log.length) { h += '<h4>THE LOG</h4><div class="card"><div><small>' + c.log.map((q) => '<span style="opacity:.6">' + new Date(q[0]).toTimeString().slice(0, 5) + '</span> ' + q[1]).join('<br>') + '</small></div></div>'; }
@@ -6240,6 +6376,7 @@
     if (!laser.dot) { laser.dot = Models.glowSprite(0xff3020, 26); scene.add(laser.dot); }
   }
   function updateCamera(dt, shake) {
+    if (sq.cine && sqCam()) return;
     const sp = model;
     const hc = !!spec().heliCam, ac = !!spec().camgun, tgt = cockpit && (spec().laser || spec().gunship || hc || ac || spec().speer || spec().ucam) && mode === 'flying', side = !!spec().gunship;
     const fov = tgt && !walk.on && !foot.on ? (spec().zoom ? [34, 16, 8][U.zoom] : 34) : 68, near = walk.on || foot.on || (fp && !tgt) ? 0.15 : 1;
@@ -6782,6 +6919,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
