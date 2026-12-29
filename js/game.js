@@ -3176,46 +3176,73 @@
     });
     c.restore();
   }
+  // Karte: wird beim Fliegen nach und nach kartografiert. Namen von Siedlungen und kleinen Plätzen nur beim Hineinzoomen (Mausrad)
+  const fm = { z: 1, cx: 0, cz: 0, drag: null, moved: false };
+  const charted = {
+    ap: (ap) => ap.own || !!(save.mapAp && save.mapAp[ap.id]) || (mission && mission.dest && mission.dest.id === ap.id),
+    set: (S) => !!(save.mapS && save.mapS[S.name]),
+    x: (k) => !!(save.mapX && save.mapX[k])
+  };
+  const MAP_X = () => [['refinery', World.REFINERY, '#ff8a2a', ''], ['platform', World.PLATFORM, '#ffb860', 'OIL PLATFORM'], ['dam', World.RIVER.dam, '#9ad0ee', 'DAM'], ['quarry', World.Q, '#d8d0c0', 'QUARRY'], ['lighthouse', World.LIGHTHOUSE, '#ffe9a8', 'LIGHTHOUSE'], ['mega', World.MEGA, '#ff5a3a', '???']];
+  let chartT = 0;
+  function chartTick(dt) {
+    chartT -= dt; if (chartT > 0 || !started) return; chartT = 1;
+    const x = foot.on ? foot.x : P.pos.x, z = foot.on ? foot.z : P.pos.z; let nw = null;
+    save.mapAp = save.mapAp || {}; save.mapS = save.mapS || {}; save.mapX = save.mapX || {};
+    for (const ap of World.airportsNear(x, z, 3200)) if (!ap.gone && !save.mapAp[ap.id] && Math.hypot(ap.x - x, ap.z - z) < 3200) { save.mapAp[ap.id] = 1; nw = ap.name; }
+    for (const S of World.SETTLE) if (!save.mapS[S.name] && Math.abs(S.x - x) < 2600 && Math.abs(S.z - z) < 2600 && Math.hypot(S.x - x, S.z - z) < 2600) { save.mapS[S.name] = 1; if (!nw) nw = S.name; }
+    for (const S of World.SITES) if (!save.mapX['site:' + S.name] && Math.hypot(S.x - x, S.z - z) < 2600) { save.mapX['site:' + S.name] = 1; if (!nw) nw = S.name; }
+    for (const [k, q] of MAP_X()) if (!save.mapX[k] && Math.hypot(q.x - x, q.z - z) < 5000) { save.mapX[k] = 1; }
+    if (nw) { persist(); if (!foot.on) say('✎ ' + nw + ' — added to the map.', '', 2.5); }
+  }
   function drawFull() {
-    const cv = $('fullmap'), c = cv.getContext('2d'), W = cv.width, R = World.BORDER * 1.04, s = W / (2 * R);
-    const t = ensureTopo('full', R, 440);
-    c.imageSmoothingEnabled = false; c.fillStyle = '#0d1822'; c.fillRect(0, 0, W, W); c.drawImage(t.cv, 0, 0, W, W);
-    const tf = (x, z) => [(x + R) * s, (z + R) * s];
-    c.strokeStyle = 'rgba(255,90,70,.6)'; c.lineWidth = 2; c.setLineDash([14, 8]); const [bx, by] = tf(-World.BORDER, -World.BORDER); c.strokeRect(bx, by, 2 * World.BORDER * s, 2 * World.BORDER * s); c.setLineDash([]);
-    // Linien dezent und ohne Beschriftung: Fluss, Bahn, Straßen
+    const cv = $('fullmap'), c = cv.getContext('2d'), W = cv.width, R = World.BORDER * 1.04, z0 = fm.z, s = W / (2 * R) * z0;
+    const lim = R - R / z0; fm.cx = Math.max(-lim, Math.min(lim, fm.cx)); fm.cz = Math.max(-lim, Math.min(lim, fm.cz));
+    const t = ensureTopo('full', R, 440), N = t.cv.width;
+    c.imageSmoothingEnabled = false; c.fillStyle = '#0d1822'; c.fillRect(0, 0, W, W);
+    { const sw = N / z0, sx = (fm.cx - R / z0 + R) / (2 * R) * N, sy = (fm.cz - R / z0 + R) / (2 * R) * N; c.drawImage(t.cv, sx, sy, sw, sw, 0, 0, W, W); }
+    { const q = topo.fz; if (z0 >= 1.8 && q && q.z === z0) { const k = W / (2 * R) * z0, ox = (q.cx - q.R - fm.cx) * k + W / 2, oy = (q.cz - q.R - fm.cz) * k + W / 2; c.drawImage(q.cv, ox, oy, 2 * q.R * k, 2 * q.R * k); } }
+    clearTimeout(fm.rt); if (z0 >= 1.8 && !(topo.fz && topo.fz.z === z0 && Math.abs(topo.fz.cx - fm.cx) < R / z0 * 0.15 && Math.abs(topo.fz.cz - fm.cz) < R / z0 * 0.15)) fm.rt = setTimeout(() => { const q = ensureTopo('fz', R / z0 * 1.1, 380, fm.cx, fm.cz); q.z = z0; drawFull(); }, 260);
+    const tf = (x, z) => [(x - fm.cx) * s + W / 2, (z - fm.cz) * s + W / 2], zoomed = z0 >= 2.4, close = z0 >= 3.5;
+    c.strokeStyle = 'rgba(255,90,70,.6)'; c.lineWidth = 2; c.setLineDash([14, 8]); { const [bx, by] = tf(-World.BORDER, -World.BORDER); c.strokeRect(bx, by, 2 * World.BORDER * s, 2 * World.BORDER * s); } c.setLineDash([]);
     c.lineJoin = 'round'; c.strokeStyle = 'rgba(90,170,220,.7)'; c.lineWidth = 1.5; c.beginPath();
     World.RIVER.pts.forEach((q, i) => { const [x, y] = tf(q.x, q.z); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke();
     c.strokeStyle = 'rgba(150,110,80,.55)'; c.lineWidth = 1.5; c.setLineDash([5, 4]); c.beginPath();
     World.TRACK.mapPts.forEach((q, i) => { const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
     c.strokeStyle = 'rgba(215,200,170,.35)'; c.lineWidth = 1;
     for (const r of World.ROADS) { c.beginPath(); r.pts.forEach((q, i) => { if (i % 6 && i !== r.pts.length - 1) return; const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); }
-    // Siedlungen nur als kleine Lichtpunkte
-    for (const S of World.SETTLE) { if (S.kind === 'buried' && !S.survivors) continue; const [x, y] = tf(S.x, S.z); c.fillStyle = 'rgba(255,207,138,.7)'; c.fillRect(x - 1.5, y - 1.5, 3, 3); }
-    // Entdecktes im Meer: kleine Zeichen ohne Text
+    const lab = (txt, x, y, f, col, left) => { c.font = f; c.fillStyle = col; c.textAlign = left ? 'right' : 'left'; c.fillText(txt, x + (left ? -8 : 8), y + 5); c.textAlign = 'left'; };
+    // Siedlungen: Lichtpunkte, Namen nur nah herangezoomt
+    for (const S of World.SETTLE) { if (!charted.set(S)) continue; const [x, y] = tf(S.x, S.z); if (x < -20 || y < -20 || x > W + 20 || y > W + 20) continue;
+      const dead = S.kind === 'buried' && !S.survivors; c.fillStyle = dead ? 'rgba(140,150,162,.7)' : 'rgba(255,207,138,.8)'; const q = close ? 2.5 : 1.5; c.fillRect(x - q, y - q, 2 * q, 2 * q);
+      if (close) lab(S.name, x, y, '12px Courier New', dead ? '#9aa6b2' : '#ffcf8a'); }
     for (const p of World.POI) { if (p.kind === 'buoy' || p.kind === 'berg' || p.kind === 'raft' || !save.disc[p.id]) continue; const [x, y] = tf(p.x, p.z); c.fillStyle = p.kind === 'ghost' ? '#9fe8d8' : p.kind === 'shelf' ? '#d8ecf8' : '#b08a70'; c.fillRect(x - 2, y - 2, 4, 4); }
-    // Flughäfen mit Namen
+    // Flughäfen: erst wenn besucht; große Namen immer, kleine nur gezoomt
     for (const ap of World.AIRPORTS) {
-      if (ap.gone || ap.own) continue;
-      const [x, y] = tf(ap.x, ap.z), sz = { strip: 3, small: 4, medium: 5, large: 7 }[ap.size] || 5, dest = mission && mission.dest.id === ap.id;
+      if (ap.gone || ap.own || !charted.ap(ap)) continue;
+      const [x, y] = tf(ap.x, ap.z), sz = ({ strip: 3, small: 4, medium: 5, large: 7 }[ap.size] || 5) * Math.min(2.2, Math.sqrt(z0)), dest = mission && mission.dest.id === ap.id;
       c.fillStyle = dest ? GREEN : ap.size === 'strip' ? '#aebdca' : '#e4eef6';
       c.save(); c.translate(x, y); c.rotate(-ap.ang); c.fillRect(-sz, -1.2, sz * 2, 2.4); c.restore(); c.fillRect(x - 2.5, y - 2.5, 5, 5);
-      c.font = ap.size === 'large' ? 'bold 15px Courier New' : '14px Courier New'; c.fillText(ap.name, x + 8, y + 5);
+      if (ap.size === 'large' || ap.size === 'medium' || zoomed || dest) lab(ap.name, x, y, ap.size === 'large' ? 'bold 15px Courier New' : '14px Courier New', c.fillStyle);
     }
-    // Besondere Orte
-    const spot = (x, z, col, name, sz, left) => { const [px, py] = tf(x, z); c.fillStyle = col; c.beginPath(); c.arc(px, py, sz || 4, 0, 6.3); c.fill(); if (!name) return; c.font = 'bold 14px Courier New'; c.textAlign = left ? 'right' : 'left'; c.fillText(name, left ? px - 8 : px + 8, py + 5); c.textAlign = 'left'; };
-    spot(World.REFINERY.x, World.REFINERY.z, '#ff8a2a', '', 5);   // liegt bei Lastwell, der Flughafenname genügt
-    spot(World.PLATFORM.x, World.PLATFORM.z, '#ffb860', 'OIL PLATFORM', 4, true);
-    spot(World.RIVER.dam.x, World.RIVER.dam.z, '#9ad0ee', 'DAM');
-    spot(World.Q.x, World.Q.z, '#d8d0c0', 'QUARRY', 5);
-    spot(World.LIGHTHOUSE.x, World.LIGHTHOUSE.z, '#ffe9a8', 'LIGHTHOUSE', 3, true);
-    spot(World.MEGA.x, World.MEGA.z, '#ff5a3a', '???', 5);
-    if (save.aa && save.aa.on) spot(save.aa.x, save.aa.z, '#3aa0ff', save.aa.name.toUpperCase() + ' (ACTIVE)', 5);
-    if (save.ice && save.ice.st >= 1 && save.ice.st < 3) spot(save.ice.x, save.ice.z, '#3aa0ff', 'THE KNOCKING', 4);
-    for (const S of World.SITES) spot(S.x, S.z, '#3aa0ff', S.name.toUpperCase(), 5, S.x > World.BORDER * 0.6);   // neue Orte: blauer Punkt
-    { const H = World.AIRPORTS.find((a) => a.own); if (H) spot(H.x, H.z, '#3aa0ff', 'LANTERN FIELD (HOME)', 6); }
+    const spot = (x, z, col, name, sz, left, always) => { const [px, py] = tf(x, z); c.fillStyle = col; c.beginPath(); c.arc(px, py, sz || 4, 0, 6.3); c.fill(); if (name && (zoomed || always)) lab(name, px, py, 'bold 14px Courier New', col, left); };
+    for (const [k, q, col, nm] of MAP_X()) if (charted.x(k)) spot(q.x, q.z, col, nm, 5, k === 'platform' || k === 'lighthouse', true);
+    if (save.aa && save.aa.on) spot(save.aa.x, save.aa.z, '#3aa0ff', save.aa.name.toUpperCase() + ' (ACTIVE)', 5, false, true);
+    if (save.ice && save.ice.st >= 1 && save.ice.st < 3) spot(save.ice.x, save.ice.z, '#3aa0ff', 'THE KNOCKING', 4, false, true);
+    for (const S of World.SITES) if (charted.x('site:' + S.name)) spot(S.x, S.z, '#3aa0ff', S.name.toUpperCase(), 5, S.x > World.BORDER * 0.6);
+    { const H = World.AIRPORTS.find((a) => a.own); if (H) spot(H.x, H.z, '#3aa0ff', 'LANTERN FIELD (HOME)', 6, false, true); }
     drawRoute(c, tf, s, true);
     c.save(); { const [x, y] = tf(P.pos.x, P.pos.z); c.translate(x, y); c.rotate(-P.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); } c.restore();
+    c.font = '12px Courier New'; c.fillStyle = 'rgba(232,224,204,.7)'; c.fillText('ZOOM ' + z0.toFixed(1) + '×   wheel: zoom · drag: move', 10, W - 10);
   }
+  function fmWorld(e) { const cv = $('fullmap'), r = cv.getBoundingClientRect(), R = World.BORDER * 1.04, W = cv.width, s = W / (2 * R) * fm.z;
+    const px = (e.clientX - r.left) / r.width * W, py = (e.clientY - r.top) / r.height * W; return [(px - W / 2) / s + fm.cx, (py - W / 2) / s + fm.cz]; }
+  $('fullmap').addEventListener('wheel', (e) => { e.preventDefault(); const [wx, wz] = fmWorld(e), nz = Math.max(1, Math.min(10, fm.z * (e.deltaY < 0 ? 1.25 : 0.8)));
+    fm.z = nz; const [ax, az] = fmWorld(e); fm.cx += wx - ax; fm.cz += wz - az; drawFull(); }, { passive: false });
+  $('fullmap').addEventListener('mousedown', (e) => { fm.drag = [e.clientX, e.clientY, fm.cx, fm.cz]; fm.moved = false; });
+  addEventListener('mousemove', (e) => { if (!fm.drag) return; const cv = $('fullmap'), r = cv.getBoundingClientRect(), R = World.BORDER * 1.04, k = (2 * R) / fm.z / r.width, dx = e.clientX - fm.drag[0], dy = e.clientY - fm.drag[1];
+    if (Math.abs(dx) + Math.abs(dy) > 4) fm.moved = true; fm.cx = fm.drag[2] - dx * k; fm.cz = fm.drag[3] - dy * k; drawFull(); });
+  addEventListener('mouseup', () => { setTimeout(() => { fm.drag = null; }, 0); });
 
   /* ================= Testmenü (Enter): Kreaturen & Ereignisse in 10 s ================= */
   function goNear(x, z, h, what) {   // 3 km davor absetzen, Nase drauf
@@ -3265,9 +3292,9 @@
   }
   // Weltkarte (G): Klick teleportiert. Ein Klick nahe einem blauen Ort setzt direkt auf dessen Piste
   function mapTeleport(e) {
+    if (fm.moved) { fm.moved = false; return; }
     if (mode !== 'flying') { say('Take off first, then pick a place on the map.', 'SYSTEM', 2.5); return; }
-    const cv = $('fullmap'), r = cv.getBoundingClientRect(), R = World.BORDER * 1.04;
-    const x = (e.clientX - r.left) / r.width * 2 * R - R, z = (e.clientY - r.top) / r.height * 2 * R - R;
+    const [x, z] = fmWorld(e);
     const site = World.siteNear(x, z, 2200);
     $('fullmapWrap').classList.add('hidden'); lookBlock = performance.now() + 300; lockPtr();
     const own = World.AIRPORTS.find((a) => a.own);
@@ -4354,6 +4381,7 @@
   }
   function wdFree() { if (wd.g) scene.remove(wd.g); Object.assign(wd, { active: false, mode: '', g: null, t: 0, stag: 0, said: {}, killing: false }); }
   function wdSpawn(kind, x, z) {
+    save.wdSeen = 1;
     wdFree(); wd.active = true; wd.mode = kind; wd.g = wdMesh(); scene.add(wd.g); wd.g.position.set(x, World.meshHeight(x, z), z); wd.t = 0; wd.said = {};
     if (kind === 'air') { const a = Math.random() * 6.283; wd.dir.set(Math.cos(a), 0, Math.sin(a)); wd.g.scale.setScalar(1.35); } else wd.g.scale.setScalar(1.05);
   }
@@ -4542,6 +4570,50 @@
     camera.position.set(C.x + Math.sin(a) * 15, Math.max(C.y + 6, World.meshHeight(C.x + Math.sin(a) * 15, C.z + Math.cos(a) * 15) + 2.5), C.z + Math.cos(a) * 15); camera.lookAt(C.x, C.y + 0.6, C.z);
     if (camera.fov !== 50) { camera.fov = 50; camera.near = 0.5; camera.updateProjectionMatrix(); } return true;
   }
+  /* ================= Notizbuch (Tab): keine Marker, nur was der Pilot sich aufschreibt ================= */
+  const notes = { open: false, el: null, t: 0 };
+  function notesList() {
+    const main = [], con = [], side = [], done = [], Q = save.sq || {}, I = save.ice || {}, A = save.aa || {};
+    main.push(['main', 'Somebody brought you to Lantern Field and put a blanket over you. Nobody will say who. Keep flying; keep asking.']);
+    if (mission) { const o = objective(), mv = mission.mv || {};
+      con.push(['con', '<b>' + (mv.tag || 'CONTRACT') + ' · ' + esc(mission.mv && mission.mv.name || mission.type) + '</b><br>' + (o && o.hint ? esc(o.hint.charAt(0).toUpperCase() + o.hint.slice(1)) + (o.label && o.hint !== 'land' ? ' (' + esc(o.label) + ')' : '') + '. ' : '') + 'Then land at ' + esc(mission.dest.name) + '.' + (mission.reward ? ' Pays ' + mission.reward + '.' : '')]); }
+    else con.push(['nocon', 'No contract. The boards at the airfields have work.']);
+    if (Q.st === 1) side.push(['sq1', Q.vil ? 'The old squadron flew with you at dusk. In ' + esc(Q.vil) + ' there is a seer who felt them pass. Land nearby and walk into the village.' : 'The old squadron flew with you at dusk. Someone will call about it.']);
+    if (Q.st === 2 && !(mission && mission.type === 'phantom')) side.push(['sq2', 'The seer showed you where the squadron fights. Talk to her again in ' + esc(Q.vil || 'her village') + '.']);
+    if (Q.st >= 3 && !(save.ult && save.ult.prop && save.ult.prop.m && save.ult.prop.m.wing)) side.push(['sqraider', 'The Raider could fly like them now: the Phantom Flier refit, in the tuning shop.']);
+    if (I.st === 1) side.push(['ice1', 'Something knocked under a frozen lake. In ' + esc(I.vil) + ' there is a woman who reads the ice. Walk into the village and find her.']);
+    if (I.st === 2) side.push(['ice2', 'The ice-reader rides with you. Fly low over the lake and answer the knocks with the lights (L), back to front.']);
+    if (I.st === 3) side.push(['ice3', 'Take the ice-reader to ' + esc(mission ? mission.dest.name : 'the nearest field') + '.']);
+    if (A.on) side.push(['aa:' + A.name, esc(A.name) + ' woke up and fires at anything above the trees. Fly around it or very low. Its old radio still listens: whoever passes low over the roof might read something there.']);
+    if (save.wdSeen && !save.wdKill) side.push(['wd', 'Something very tall walks the mountains at night. On foot, stay near the car or the aircraft. Explosives would do it. Dex Marlow keeps guns in a locked drawer, for the nights.']);
+    if (bagCount('skull')) side.push(['skull', 'The wendigo skull is in the bag. Bring it home to Lantern Field.']);
+    if (save.wdKill && !(save.ult && save.ult.jet && save.ult.jet.m && save.ult.jet.m.tele)) side.push(['tele', 'The Wraith could fold through shadows now: shadow teleport, in the tuning shop.']);
+    if (mission && mission.ghost && mission.ghost.st === 'ride') side.push(['wo', 'The grey passengers want to go to ' + esc(mission.ghost.V.name) + '. Fly low over it.']);
+    if (Q.st >= 3) done.push('Flew with the lost squadron one last time.');
+    if (save.wdKill) done.push('Killed something that walked on two legs.');
+    if (save.wdHome) done.push('The skull sits on its plinth in the hangar.');
+    if (save.woDone) done.push('Carried the waiting ones home' + (save.woDone > 1 ? ' (' + save.woDone + ' times)' : '') + '.');
+    if (I.st >= 4) done.push('Answered the knocking under the ice.');
+    for (const k of save.keep || []) if (k[0] === 'keycard') done.push('Put ' + esc(k[2]) + ' back to sleep.');
+    return { main, con, side, done };
+  }
+  function notesTick(dt) {
+    notes.t -= dt; if (notes.t > 0 || !started) return; notes.t = 2;
+    const L = notesList(), seen = save.notesSeen = save.notesSeen || {}; let nw = null;
+    for (const [id, txt] of L.side) if (!seen[id]) { seen[id] = 1; nw = txt; }
+    if (nw) { persist(); say('✎ <i>Noted.</i> ' + nw.replace(/<[^>]+>/g, '').split('. ')[0] + '. <span style="opacity:.6">(Tab: notes)</span>', '', 4); }
+    if (notes.open) notesDraw();
+  }
+  function notesDraw() {
+    const L = notesList(), sec = (t, a) => '<div class="nh">' + t + '</div>' + (a.length ? a.map((q) => '<div class="ni">' + q[1] + '</div>').join('') : '<div class="ni dim">Nothing for now.</div>');
+    notes.el.innerHTML = '<div class="nw"><div class="nt">NOTES <span>Tab / Esc: close</span></div>' + sec('THE STORY', L.main) + sec('CONTRACT', L.con) + sec('THINGS TO DO', L.side) +
+      (L.done.length ? '<div class="nh">DONE</div>' + L.done.map((t) => '<div class="ni done">' + t + '</div>').join('') : '') + '</div>';
+  }
+  function notesOpen(on) { notes.open = on; if (!notes.el) { notes.el = document.createElement('div'); notes.el.id = 'notes'; document.body.appendChild(notes.el); } if (on) { notesDraw(); Snd.click(); } notes.el.style.display = on ? 'flex' : 'none'; }
+  addEventListener('keydown', (e) => { if (!started || ui.open || bag.open || dlg.open) return;
+    if (e.code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); notesOpen(!notes.open); return; }
+    if (notes.open && e.code === 'Escape') { notesOpen(false); e.stopImmediatePropagation(); } }, true);
+
   /* ================= Erwachende Abwehr: eine Vorkriegs-Flakstellung schaltet sich wieder ein ================= */
   const aa = { g: null, lamp: null, dish: null, guns: [], cd: 0, warn: 0, lock: 0, near: false };
   const AA_NAMES = ['Grid Seven', 'Battery Wren-Nine', 'The Old Ninth', 'Station Kettle', 'Post Fourteen'];
@@ -7160,13 +7232,14 @@
   }
   /* ----- topografische Karte ----- */
   const topo = {};
-  function ensureTopo(key, R, N) {
-    const fixed = key === 'full';
+  function ensureTopo(key, R, N, ox, oz) {
+    const fixed = key === 'full' || ox !== undefined;
     let t = topo[key];
-    if (t && (fixed || Math.hypot(P.pos.x - t.cx, P.pos.z - t.cz) < R * 0.12)) return t;
+    if (t && ox !== undefined && t.cx === ox && t.cz === oz && t.R === R) return t;
+    if (t && ox === undefined && (fixed || Math.hypot(P.pos.x - t.cx, P.pos.z - t.cz) < R * 0.12)) return t;
     const cv = t ? t.cv : document.createElement('canvas'); cv.width = cv.height = N;
     const c = cv.getContext('2d'), img = c.createImageData(N, N), H = new Float32Array(N * N);
-    const cx0 = fixed ? 0 : P.pos.x, cz0 = fixed ? 0 : P.pos.z, step = 2 * R / N;
+    const cx0 = ox !== undefined ? ox : fixed ? 0 : P.pos.x, cz0 = oz !== undefined ? oz : fixed ? 0 : P.pos.z, step = 2 * R / N;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = World.mapHeight(cx0 - R + (i + 0.5) * step, cz0 - R + (j + 0.5) * step);
     const sea = (i, j) => H[j * N + i] < World.WATER_Y - 0.1;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -7230,19 +7303,19 @@
       c.beginPath(); r.pts.forEach((q, i) => { if (i % 3 && i !== r.pts.length - 1) return; const [x, y] = tf(q[0], q[1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke();
     }
     for (const S of World.SETTLE) {
-      if (Math.abs(S.x - P.pos.x) > R2 || Math.abs(S.z - P.pos.z) > R2) continue;
+      if (Math.abs(S.x - P.pos.x) > R2 || Math.abs(S.z - P.pos.z) > R2 || !charted.set(S)) continue;
       const [x, y] = tf(S.x, S.z);
       if (S.kind === 'buried') { c.strokeStyle = S.survivors ? '#ffcf8a' : '#8a96a2'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 3, y - 3); c.lineTo(x + 3, y + 3); c.moveTo(x + 3, y - 3); c.lineTo(x - 3, y + 3); c.stroke(); }
       else { c.fillStyle = S.kind === 'camp' ? '#e8a060' : '#ffcf8a'; c.beginPath(); c.arc(x, y, circle ? 2 : 3, 0, 6.3); c.fill(); }
     }
-    { const RF = World.REFINERY, [x, y] = tf(RF.x, RF.z); c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(x, y, circle ? 3 : 5, 0, 6.3); c.fill(); }
+    if (charted.x('refinery')) { const RF = World.REFINERY, [x, y] = tf(RF.x, RF.z); c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(x, y, circle ? 3 : 5, 0, 6.3); c.fill(); }
     for (const q of World.POI) {
       if (q.kind === 'buoy' || !save.disc[q.kind === 'berg' ? 'berg:' + q.id : q.id] || Math.abs(q.x - P.pos.x) > R2 || Math.abs(q.z - P.pos.z) > R2) continue;
       const [x, y] = tf(q.x, q.z); c.fillStyle = q.kind === 'berg' || q.kind === 'shelf' ? '#e8f4ff' : q.kind === 'ghost' ? '#9fe8d8' : '#c09070';
       c.fillRect(x - 2, y - 2, 4, 4);
     }
     for (const ap of World.airportsNear(P.pos.x, P.pos.z, range * 1.5)) {
-      if (ap.gone) continue;
+      if (ap.gone || !charted.ap(ap)) continue;
       const [x, y] = tf(ap.x, ap.z);
       c.fillStyle = mission && mission.dest.id === ap.id ? GREEN : '#cfe0ee';
       const sz = circle ? 4 : 6; c.fillRect(x - sz / 2, y - sz / 2, sz, sz);
@@ -7323,7 +7396,7 @@
       gunPose();
       World.update(foot.on ? foot.x : P.pos.x, foot.on ? foot.z : P.pos.z, T, false);
       updateSnow(dt); updateRain(dt);
-      updateMsg(dt); coTick(dt); wdTick(dt); gunTick(dt); skullHome(); aaTick(dt); iceTick(dt); if (rc.g && rc.g.visible && !foot.on && Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) > 2500) { rc.g.visible = false; rc.on = false; }
+      updateMsg(dt); chartTick(dt); notesTick(dt); coTick(dt); wdTick(dt); gunTick(dt); skullHome(); aaTick(dt); iceTick(dt); if (rc.g && rc.g.visible && !foot.on && Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) > 2500) { rc.g.visible = false; rc.on = false; }
       if (apNpc.ap && !foot.on) apNpcSync(null); if (vil.S && !foot.on) vilFree();
       // Atmosphäre
       const bm = World.biomeAt(P.pos.x, P.pos.z), bdist = Math.max(Math.abs(P.pos.x), Math.abs(P.pos.z));
@@ -7434,6 +7507,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
