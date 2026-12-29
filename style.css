@@ -192,3 +192,10 @@ body.cmLock #gThr{background:#7dff9a!important}
 .card.mcard small b{opacity:1;color:#efe4d2;font-weight:normal}
 .card.mcard small i{opacity:.75}
 .mtag{display:inline-block;font-style:normal;font-size:10px;letter-spacing:.14em;padding:2px 7px;margin-bottom:5px;color:#1a120d;background:var(--mc,#f1d36a);border-radius:2px}
+#menu select { background: #2a2219; color: #e8dcc0; border: 1px solid #6a5a44; font: inherit; font-size: 11px; padding: 1px 4px; margin: 2px 6px 0 2px; }
+#npcBox { display: none; position: fixed; left: 50%; bottom: 9%; transform: translateX(-50%); width: min(640px, 86vw); background: rgba(28, 22, 16, .92); border: 1px solid #8a7452; border-radius: 6px; padding: 14px 18px 12px; font: 14px 'Courier New', monospace; color: #efe2c4; z-index: 60; pointer-events: auto; box-shadow: 0 6px 30px rgba(0,0,0,.5); }
+#npcBox .who { color: #f1c56a; letter-spacing: .16em; font-size: 12px; margin-bottom: 6px; }
+#npcBox .ln { line-height: 1.5; margin-bottom: 10px; }
+#npcBox button { display: block; width: 100%; text-align: left; margin: 4px 0 0; padding: 6px 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(240,220,180,.25); color: #efe2c4; font: inherit; cursor: pointer; }
+#npcBox button:hover:not([disabled]) { background: rgba(241,197,106,.18); }
+#npcBox button[disabled] { opacity: .4; cursor: default; }

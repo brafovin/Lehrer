@@ -181,10 +181,10 @@ const Snd = (function () {
     o.connect(g); g.connect(master); if (send) g.connect(delay);
     o.start(t); o.stop(t + dur + 0.1);
   }
-  function burst(dur, vol, f0, f1, type) {
+  function burst(dur, vol, f0, f1, type, at) {
     if (!ctx) return;
     const s = noiseSource(false); const f = kf(ctx.createBiquadFilter()); f.type = type || 'lowpass';
-    const t = ctx.currentTime; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+    const t = at || ctx.currentTime; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(master); noisePlay(s, t, dur);
   }
@@ -884,6 +884,11 @@ const Snd = (function () {
     land() { burst(0.25, 0.3, 500, 80, 'lowpass'); },
     scare() { burst(1.6, 0.35, 1800, 90, 'bandpass'); if (ctx) thump(ctx.currentTime, 0.8); },
     radio() { burst(0.5, 0.06, 5000, 1500, 'highpass'); },
+    radioHiss(sec) {   // leises Funkrauschen unter der Stimme, mit Klick am Ende
+      if (!ctx) return; const t = ctx.currentTime, d = Math.min(14, sec || 3), n = ctx.createBufferSource(), b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1;
+      n.buffer = b; n.loop = true; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2200; bp.Q.value = 0.8; const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.018, t + 0.08); g.gain.setValueAtTime(0.018, t + d); g.gain.linearRampToValueAtTime(0, t + d + 0.15);
+      n.connect(bp); bp.connect(g); g.connect(master); n.start(t); n.stop(t + d + 0.2); burst(0.35, 0.05, 4000, 1500, 'highpass', t + d); },
     coin() { if (!ctx) return; const t = ctx.currentTime; tone(880, t, 0.25, 0.08, 'triangle', true); tone(1320, t + 0.1, 0.4, 0.08, 'triangle', true); },
     duck(sec) { if (!ctx) return; const t = ctx.currentTime; master.gain.setTargetAtTime(0.02, t, 0.15); master.gain.setTargetAtTime(gameLvl, t + sec, 0.6); },
     bell(n) {   // Kirchenglocke: Teiltöne mit langem Ausklang
