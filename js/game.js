@@ -793,6 +793,7 @@
     woodpecker: { cat: 'small', tag: 'TRANSMITTER', col: '#ff7a6a', name: 'Silence the Choir', kind: 'visit', base: 30, site: 'radar', act: 'console' },
     genpart: { cat: 'large', tag: 'MAGNETO', col: '#ff9a7a', name: 'Lights for Halloway', kind: 'visit', base: 28, site: 'fair', act: 'gen' },
     bury: { cat: 'bomb', tag: 'WAR ECHO', col: '#e07070', name: 'Bury the Trenches', kind: 'strike', base: 22, targets: 6 },
+    call: { cat: 'small', tag: 'RADIO CALL', col: '#9ad0ff', name: 'A Voice You Know', kind: 'deliver', base: 0 },   // nur über den Funk
     phantom: { cat: 'shoot', tag: 'THE LOST SQUADRON', col: '#7affb0', name: 'Fly With Them Once More', kind: 'strike', base: 0, targets: 6, sq: true },   // nur über die Seherin
     sos: { cat: 'bomb', tag: 'MAYDAY', col: '#ff5040', name: 'Mayday from Lantern Field', kind: 'strike', base: 60, targets: 11, sos: true },   // kommt nur über Funk, nie an der Tafel
     // nur an der Tafel in der Halle: länger, besser bezahlt
@@ -921,6 +922,7 @@
       case 'damparts': return ['A turbine bearing for the dam.', 'The crew have lit fire barrels on the crest. Drop it beside them (B), then land at ' + d + '.'];
       case 'stores': return ['Winter stores for ' + S.name + '.', 'Flour, lamp oil, seed potatoes. Drop over the orange cross (B), then land at ' + d + '.'];
       case 'platform': return ['Pump parts for the oil platform.', 'If the pumps stop, the flare goes out. Land on the helideck.'];
+      case 'call': return ['A voice on the radio that sounded like someone you know.', 'They asked you to land at ' + d + '. You said you would come.'];
       case 'phantom': return ['The shadows of the old guns near ' + S.name + '.', 'Four Raiders never reached them. Fly with them once more, silence all six, then land at ' + d + '.'];
       case 'echo': return ['Old gun positions near ' + S.name + ' have woken up.', 'Nobody built them. Nobody remembers the war that did. Silence all four, then land at ' + d + '.'];
       case 'hunt': return [o.prey.name + ' is not an airfield.', 'Its lights count wrong. Destroy it before someone tries to land there, then land at ' + d + '.'];
@@ -1127,7 +1129,7 @@
   }
   let flareFx = null;
   function updateMission(dt) {
-    sosTick(dt); sqTick(dt);
+    sosTick(dt); sqTick(dt); callTick(dt);
     for (let i = crates.length - 1; i >= 0; i--) {
       const c = crates[i]; c.t += dt;
       const open = c.t > 1.4; c.ch.visible = open; for (const l of c.ch.userData.lines) l.visible = open;
@@ -1560,7 +1562,8 @@
     P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); lastDock = ap; refill(); clearFlak(); P.hp = P.maxHp; save.hp[P.key] = P.hp; persist();
     cr.active = false; cr.cool = 320 + Math.random() * 200; cr.mesh.visible = false; clearEvents();
     let note = '';
-    if (mission && mission.dest.id === ap.id) {
+    if (mission && mission.type === 'call' && mission.dest.id === ap.id) { note = callArrive(ap); clearMission(); }
+    else if (mission && mission.dest.id === ap.id) {
       if (!objectivesDone()) note = 'You are at ' + ap.name + ', but the contract is not finished: ' + objective().hint + '.';
       else {
         const rew = mission.reward; save.coins += rew; save.counter++; if (mission.mv && mission.mv.hangar) save.st.hj++; save.shriekT = 0; persist(); Snd.coin(); updateCoins();
@@ -4135,7 +4138,7 @@
   }
   function dlgClose() { dlg.open = false; if (dlg.el) dlg.el.style.display = 'none'; foot.menu = false; if (window.speechSynthesis) speechSynthesis.cancel(); lockPtr(); }
   function dlgPick(i) { const q = dlg.opts[i]; if (!q || q.off) return; Snd.click(); if (q.f) q.f(); else dlgClose(); }
-  addEventListener('keydown', (e) => { if (!dlg.open) return; if (e.code === 'Escape') { dlgClose(); e.stopPropagation(); } const m = /^Digit([1-9])$/.exec(e.code); if (m) dlgPick(+m[1] - 1); }, true);
+  addEventListener('keydown', (e) => { if (!dlg.open) return; if (e.code === 'Escape') { dlgClose(); e.stopPropagation(); } const m = /^Digit([1-9])$/.exec(e.code); if (m) { dlgPick(+m[1] - 1); e.stopPropagation(); } }, true);
 
   /* ---------- Dex Marlow: verkauft an jedem Flughafen den Wagen für die Gegend ---------- */
   const MARLOW = { coat: 0xb8862c, plaid: true, pants: 0x3a3028, hair: 0x15110e, tie: 0xc8302a, mous: true, belly: true, prop: 'clip', skin: 0xdcae8c };
@@ -4425,6 +4428,48 @@
       it('revolver', 1, 140, 'Revolver'), it('rifle', 1, 320, 'Hunting rifle'), it('rev', 12, 12, 'Twelve revolver rounds'), it('rif', 10, 20, 'Ten rifle rounds'),
       { t: 'Will it help against... things?', f: () => dlgShow('DEX MARLOW', 'Will it kill them? No. Will it make one stop and think for a second, while you run to your car? Absolutely. And who rents cars? Ha. I am a whole ecosystem.', [{ t: 'Back.', f: () => marlowGuns(back) }]) },
       { t: 'Back.', f: back }]);
+  }
+  /* ================= Die Stimme im Funk: jemand, den du kennst, bittet dich zu landen ================= */
+  const call = { t: 0 };
+  function callPeople() {   // nur Menschen, die man schon getroffen hat
+    const out = [];
+    if (save.marlowN) out.push({ name: 'DEX MARLOW', v: 'DEX MARLOW', real: 'Ha! You want proof? I once sold you a car with a blanket in the back, and you did not even haggle. Now please hurry.' });
+    for (const q of (save.co && save.co.pil) || []) { const P2 = CO_PEOPLE.find((c) => c[0] === q.name); out.push({ name: q.name.toUpperCase(), v: q.name.toUpperCase(), real: 'Proof? ' + (P2 ? P2[1] : 'I work for you.') + ' Satisfied? Then come.' }); }
+    for (const S of World.SETTLE) { const V = save.vil && save.vil[S.name]; if (!V || !S.lay && !S.name) continue;
+      for (const c of vilCast(S)) if (V[c.id] && c.R.ask && c.R.ask.length && c.id !== 'grey' && c.id !== 'dance') out.push({ name: c.name.toUpperCase(), v: c.name.toUpperCase(), where: S.name, real: c.R.ask[0][1] }); }
+    return out;
+  }
+  function callRemote() {   // abgelegene Plätze: weit weg von allen anderen
+    const ok = World.AIRPORTS.filter((a) => !a.own && !a.mimic && !a.gone && !(a.heliOnly && !spec().heli)).map((a) => ({ a, d: Math.hypot(a.x - P.pos.x, a.z - P.pos.z) })).filter((q) => q.d > 3500 && q.d < 18000);
+    for (const q of ok) { let m = 1e9; for (const b of World.AIRPORTS) if (b !== q.a) m = Math.min(m, Math.hypot(b.x - q.a.x, b.z - q.a.z)); q.rem = m; }
+    ok.sort((x, y) => y.rem - x.rem); return ok.length ? ok[Math.floor(Math.random() * Math.min(3, ok.length))].a : null;
+  }
+  function callTick(dt) {
+    if (mode !== 'flying' || P.onGround || !started || mission || WT.on || cr.active || sq.on || dlg.open) return;
+    if (save.callCd === undefined) save.callCd = 900 + Math.random() * 900;
+    save.callCd -= dt; if (save.callCd > 0) return; save.callCd = 1400 + Math.random() * 1600;
+    const ppl = callPeople(); if (!ppl.length) return; const who = ppl[Math.floor(Math.random() * ppl.length)];
+    const mim = save.peaceful ? null : World.AIRPORTS.find((a) => a.mimic && a.mimic !== 'illusion' && !a.gone && !a.dead && Math.hypot(a.x - P.pos.x, a.z - P.pos.z) > 3000 && Math.hypot(a.x - P.pos.x, a.z - P.pos.z) < 16000);
+    const r = Math.random(), kind = mim && r < 0.3 ? 'mimic' : r < (mim ? 0.62 : 0.45) || save.peaceful ? 'real' : 'fake', ap = kind === 'mimic' ? mim : callRemote(); if (!ap) return;
+    callRing(who, kind, ap);
+  }
+  function callRing(who, kind, ap) {
+    Snd.radio(); Snd.radioHiss(3);
+    const plea = bagPick('callPlea', ['Pilot? Pilot, it is me. I am at ' + ap.name + '. Something has happened. Please come, please land here.', 'Is this you? Oh, thank God. I am at ' + ap.name + '. I cannot explain on the radio. Just land, please.', 'It is me. At ' + ap.name + '. I need you here. Nobody else is listening.']);
+    const ask = () => { const ans = kind === 'real' ? who.real : kind === 'mimic' ? bagPick('callMim', ['…land… the lights are on for you… land…', '…' + ap.name + '… ' + ap.name + '… the runway is clear… it is so clear…']) : bagPick('callFake', ['That is a strange question. Land, and ask me again.', 'Just land. Please. I will tell you everything when you land.', '…something only I would know? Something only I would know. Something only I would know.']);
+      dlgShow(who.v, ans, [{ t: 'I am on my way.', f: go }, { t: 'No. I am not coming.', f: no }]); };
+    const go = () => { dlgClose(); startMission({ v: 'call', cat: 'small', dest: ap, origin: ap, dist: Math.hypot(ap.x - P.pos.x, ap.z - P.pos.z), reward: 0, call: { kind, who } }, ap); mission.callKind = kind; mission.callWho = who; say('Course for ' + ap.name + '. The radio has gone quiet.', '', 4); };
+    const no = () => { dlgClose(); say(kind === 'real' ? 'The line goes quiet. A minute later, a small, tired "all right."' : bagPick('callNo', ['The voice stops in the middle of a word. The static that follows sounds pleased with itself.', 'Silence. Then, very close, someone laughs in a voice that is not theirs at all.']), '', 5); };
+    dlgShow(who.v, plea + (who.where ? '' : ''), [{ t: 'Ask something only ' + who.name.split(' ')[0].charAt(0) + who.name.split(' ')[0].slice(1).toLowerCase() + ' would know.', f: ask }, { t: 'I am on my way.', f: go }, { t: 'Ignore it.', f: no }]);
+  }
+  function callArrive(ap) {
+    const k = mission.callKind, who = mission.callWho || { name: 'someone' };
+    if (k === 'real') { const H = homeSave(), cand = Hangars.FURN.filter((f) => !f[4] && f[2] > 0 && !((H.inv || {})[f[0]] > 0)), f = cand[Math.floor(Math.random() * cand.length)], c = 40 + Math.floor(Math.random() * 50);
+      save.coins += c; updateCoins(); Snd.coin(); let gift = '';
+      if (f) { H.inv = H.inv || {}; H.inv[f[0]] = 1; gift = ' They insist you take something for your trouble: a ' + f[1] + '. It will be waiting in the hangar store.'; }
+      persist(); return 'It really was ' + who.name.toLowerCase().replace(/(^|\s)\w/g, (m) => m.toUpperCase()) + '. A broken heater, a frightened evening, and nobody else who would answer. You fix what you can. +' + c + ' coins.' + gift; }
+    Snd.scare(); setTimeout(() => say('Nobody came out to meet you. Nobody was ever going to.', '', 5), 1500);
+    return bagPick('callEmpty', ['Nobody is here. The hangar is dark and cold. In the snow at the end of the runway: footprints, bare, much too long, leading into the trees.', 'The field is empty. The radio in the hut is unplugged, and has been for years. There is frost inside the headset.', 'There is no one. Just one set of tracks around your aircraft, made while you were landing.']);
   }
   /* ================= Die verlorene Staffel: vier Raider aus dem ersten Kriegswinter ================= */
   const sq = { on: false, ph: '', t: 0, ships: [], lead: new V3(), dir: new V3(0, 0, -1), v: 62, form: 0, lost: 0, said: {}, hud: null, cine: null, balls: [], callT: 0 };
@@ -7133,6 +7178,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
