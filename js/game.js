@@ -627,6 +627,8 @@
     if (started && (e.code === 'Enter' || e.code === 'NumpadEnter')) { devMenu(!dev.open); return; }
     if (dev.open) {
       const n = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (n) devPick(+n[2] - 1);
+      const lt = /^Key([A-Z])$/.exec(e.code); if (lt) devPick(lt[1].charCodeAt(0) - 56);
+      if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { dev.tab = ((dev.tab || 0) + (e.code === 'ArrowRight' ? 1 : DEV_TABS.length - 1)) % DEV_TABS.length; Snd.click(); devMenu(true); }
       if (e.code === 'Escape') devMenu(false);
       return;
     }
@@ -3275,8 +3277,50 @@
       }
       if (best) goNear(best.x, best.z, World.surfaceAt(best.x, best.z), 'Mimic ship'); else say('No mimic ship within 40 km.', 'TEST', 4);
     }],
-    ['Random event', () => directEvent()]
+    ['Random event', () => directEvent()],
+    ['Wendigo crossing the snow (seen from the air)', () => { save.wdAirCd = 0; const f = forward(new THREE.Vector3()); for (let k = 0; k < 30; k++) { const d = 900 + k * 120, x = P.pos.x + f.x * d, z = P.pos.z + f.z * d; if (!World.waterAt(x, z) && World.meshHeight(x, z) > 12) { wdSpawn('air', x, z); say('Below, ahead: something tall crossing the snow.', 'TEST', 4); return; } } say('No open land ahead. Turn towards land.', 'TEST', 4); }],
+    ['Voice on the radio: real', () => devCall('real')],
+    ['Voice on the radio: not them', () => devCall('fake')],
+    ['Voice on the radio: mimic airfield', () => devCall('mimic')],
+    ['The waiting ones (phantom field ahead)', () => { if (mission) clearMission(); const S = World.SITES.filter((q) => q.strip !== false && q.ext && q.ext[1] - q.ext[0] > 900).sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0]; if (!S) return; goNear(S.x, S.z, S.h || World.meshHeight(S.x, S.z), S.name); if (!woStart(S)) say('No buried village near ' + S.name + '.', 'TEST', 4); else if (!WO_OK.includes(P.key)) say('They only board the Courier, Titan, Leviathan or Wren.', 'TEST', 5); }],
+    ['Defense grid wakes on this route', () => { const A = aaSave(); A.on = 0; aaClear(); if (!mission) { const D = World.AIRPORTS.filter((a) => !a.mimic && !a.gone && !a.own).map((a) => ({ a, d: Math.hypot(a.x - P.pos.x, a.z - P.pos.z) })).filter((q) => q.d > 14000).sort((x, y) => x.d - y.d)[0]; if (D) startMission({ v: 'mail', cat: 'small', dest: D.a, origin: D.a, dist: D.d, reward: 12 }, D.a); }
+      if (!aaWake()) { say('No room for it on this route.', 'TEST', 4); return; } const A2 = aaSave(); goNear(A2.x, A2.z, World.meshHeight(A2.x, A2.z), A2.name); P.pos.y = World.meshHeight(A2.x, A2.z) + 700; }],
+    ['Knocking under the ice (frozen lake, night)', () => { devTime('night'); for (let k = 0; k < 60000; k++) { const x = P.pos.x + (Math.random() - 0.5) * 60000, z = P.pos.z + (Math.random() - 0.5) * 60000; if (World.meshHeight(x, z) < 9.5 && !World.waterAt(x, z) && World.iceAt(x, z) <= 0 && World.meshHeight(x + 250, z) < 9.5 && World.meshHeight(x - 250, z) < 9.5) {
+      const I = iceSave(); I.st = 0; save.iceCd = 0; if (mission) clearMission(); World.update(x, z, T, true); P.pos.set(x, World.meshHeight(x, z) + 150, z); P.onGround = false; P.speed = Math.max(P.speed, spec().cruise || 50); P.throttle = Math.max(P.throttle, 0.7); say('Over a frozen lake. Stay low.', 'TEST', 4); return; } } say('No lake found nearby.', 'TEST', 4); }]
   ];
+  function devTime(k) { const t = ((Date.now() / 1000 + (save.dayShift || 0)) % CYCLE + CYCLE) % CYCLE, want = k === 'night' ? 600 : k === 'dusk' ? CYCLE - 50 : NIGHT_LEN + RAMP + 120; save.dayShift = (save.dayShift || 0) + ((want - t) % CYCLE + CYCLE) % CYCLE; dayOverride = null; persist(); }
+  function devCall(kind) {
+    let ppl = callPeople(); if (!ppl.length) { save.marlowN = save.marlowN || 1; ppl = callPeople(); }
+    if (mission) clearMission(); const ap = kind === 'mimic' ? World.AIRPORTS.filter((a) => a.mimic && a.mimic !== 'illusion' && !a.gone && !a.dead).sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0] : callRemote();
+    if (!ap) { say('No fitting airfield in range.', 'TEST', 4); return; } callRing(ppl[Math.floor(Math.random() * ppl.length)], kind, ap); }
+  // Sofort wirksam: Welt, zu Fuß, Fortschritt
+  const DEVX = {
+    'ON FOOT': [
+      ['Wendigo: stalking in the trees', () => { if (!foot.on) { say('Step out first (O), away from villages.', 'TEST', 4); return; } wdFree(); const a = foot.yaw + Math.PI + (Math.random() - 0.5); wdSpawn('stalk', foot.x - Math.sin(a) * 90, foot.z - Math.cos(a) * 90); Snd.howl(); }],
+      ['Wendigo: charging, right now', () => { if (!foot.on) { say('Step out first (O).', 'TEST', 4); return; } wdFree(); const a = foot.yaw; wdSpawn('stalk', foot.x - Math.sin(a) * 40, foot.z - Math.cos(a) * 40); wd.mode = 'charge'; }],
+      ['Give revolver, rifle and rounds', () => { for (const id of ['revolver', 'rifle']) if (!bagCount(id)) bagAdd(id); bagAdd('rev', 24); bagAdd('rif', 15); persist(); say('Revolver, rifle and rounds are in the bag (I).', 'TEST', 3); }]
+    ],
+    'WORLD': [
+      ['Reveal the whole map', () => { save.mapAp = {}; save.mapS = {}; save.mapX = {}; for (const a of World.AIRPORTS) save.mapAp[a.id] = 1; for (const S of World.SETTLE) save.mapS[S.name] = 1; for (const S of World.SITES) save.mapX['site:' + S.name] = 1; for (const [k] of MAP_X()) save.mapX[k] = 1; persist(); say('Every place is on the map now.', 'TEST', 3); }],
+      ['Forget the map (only Lantern Field)', () => { save.mapAp = {}; save.mapS = {}; save.mapX = {}; persist(); say('The map is blank again.', 'TEST', 3); }],
+      ['Time: night', () => { devTime('night'); say('Night.', 'TEST', 2); }],
+      ['Time: dusk', () => { devTime('dusk'); say('Dusk.', 'TEST', 2); }],
+      ['Time: day', () => { devTime('day'); say('Day.', 'TEST', 2); }],
+      ['+500 coins', () => { save.coins += 500; updateCoins(); persist(); }],
+      ['Clear the current contract', () => { if (mission) clearMission(); say('No contract.', 'TEST', 2); }]
+    ],
+    'PROGRESS': [
+      ['Squadron: flown with them (seer waits)', () => { const Q = sqSave(); Q.st = 1; Q.vil = null; sqPickVil(); persist(); say('The seer waits in ' + Q.vil + '.', 'TEST', 4); }],
+      ['Squadron: finished (Phantom Flier unlocked)', () => { const Q = sqSave(); Q.st = 3; if (!Q.vil) sqPickVil(); persist(); say('The squadron is at rest. Phantom Flier unlocked.', 'TEST', 4); }],
+      ['Wendigo: killed (skull in the bag, teleport unlocked)', () => { save.wdSeen = 1; save.wdKill = (save.wdKill || 0) + 1; if (!bagCount('skull') && !save.wdHome) { if (bagFits('skull')) bagAdd('skull'); else save.skullSeat = 1; } persist(); say('A skull, a teleport, a trophy waiting at home.', 'TEST', 4); }],
+      ['Ice: knocking heard (ice-reader waits)', () => { const I = iceSave(), V = World.SETTLE.filter((q) => q.kind === 'village').sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0];
+        let lx = P.pos.x, lz = P.pos.z; for (let k = 0; k < 60000; k++) { const x = V.x + (Math.random() - 0.5) * 40000, z = V.z + (Math.random() - 0.5) * 40000; if (World.meshHeight(x, z) < 9.5 && !World.waterAt(x, z) && World.iceAt(x, z) <= 0) { lx = x; lz = z; break; } }
+        Object.assign(I, { st: 1, x: lx, z: lz, vil: V.name, pat: [1 + Math.floor(Math.random() * 3), 2 + Math.floor(Math.random() * 3), 1 + Math.floor(Math.random() * 2)], told: 0, landed: 0 }); persist(); say('The ice-reader waits in ' + V.name + '.', 'TEST', 4); }],
+      ['Defense grid: switch off', () => { if (aaSave().on) aaOff('code'); else say('No grid is awake.', 'TEST', 3); }],
+      ['Reset all entity progress', () => { save.sq = { st: 0 }; save.ice = { st: 0 }; save.aa = { on: 0 }; aaClear(); delete save.wdSeen; delete save.wdKill; delete save.wdHome; delete save.woDone; save.notesSeen = {}; save.callCd = 30; save.woCd = 30; save.iceCd = 30; save.wdCd = 30; save.wdAirCd = 30; save.aaCd = 30; save.sqCd = 30; if (mission) clearMission(); persist(); say('Entities forgotten. They will come again soon.', 'TEST', 4); }]
+    ]
+  };
+  const DEV_TABS = ['EVENTS', 'ON FOOT', 'WORLD', 'PROGRESS'];
   const dev = { open: false, job: null, t: 0, el: null, cd: null };
   function landAtSite(S) {
     if (!S) return; if (foot.on) { foot.on = false; Snd.hum(false); } if (walk.on) exitWalk(true);
@@ -3314,17 +3358,21 @@
     if (!dev.el) {
       dev.el = document.createElement('div'); dev.el.id = 'devMenu'; document.body.appendChild(dev.el);
       dev.cd = document.createElement('div'); dev.cd.id = 'devCd'; document.body.appendChild(dev.cd);
-      dev.el.addEventListener('click', (e) => { const b = e.target.closest('[data-dev]'); if (b) devPick(+b.dataset.dev); else if (e.target === dev.el) devMenu(false); });
+      dev.el.addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { dev.tab = +t.dataset.tab; Snd.click(); devMenu(true); return; } const b = e.target.closest('[data-dev]'); if (b) devPick(+b.dataset.dev); else if (e.target === dev.el) devMenu(false); });
     }
-    dev.open = open;
+    dev.open = open; dev.tab = dev.tab || 0;
     if (open) {
-      dev.el.innerHTML = '<div class="dvBox"><h3>TEST · SPAWN IN 10 S</h3>' + DEV.map((d, i) => '<button data-dev="' + i + '"><b>' + (i + 1) + '</b>' + d[0] + '</button>').join('') +
-        '<p>' + (mode === 'flying' ? '1–9 or click · Enter / Esc closes' : 'Only works in flight. Take off first.') + (dev.job ? '<br>Pending: ' + DEV[dev.job.i][0] + ' — choosing again replaces it' : '') + '</p></div>';
+      const tab = DEV_TABS[dev.tab], list = tab === 'EVENTS' ? DEV : DEVX[tab], key = (i) => i < 9 ? String(i + 1) : i < 35 ? String.fromCharCode(56 + i) : '';
+      dev.el.innerHTML = '<div class="dvBox"><h3>DEV MENU</h3><div class="dvTabs">' + DEV_TABS.map((t, i) => '<span data-tab="' + i + '" class="' + (i === dev.tab ? 'on' : '') + '">' + t + '</span>').join('') + '</div><div class="dvList">' +
+        list.map((d, i) => '<button data-dev="' + i + '"><b>' + key(i) + '</b>' + d[0] + '</button>').join('') + '</div>' +
+        '<p>' + (tab === 'EVENTS' ? (mode === 'flying' ? 'Events start 10 s after you choose. ' : 'Events only work in flight. Take off first. ') : 'Takes effect at once. ') + '← → or click a tab · 1–9, A–Z or click · Enter / Esc closes' + (dev.job ? '<br>Pending: ' + DEV[dev.job.i][0] + ' — choosing again replaces it' : '') + '</p></div>';
       unlockPtr();
     } else if (mode === 'flying' && !paused && !mapAim) { lookBlock = performance.now() + 300; lockPtr(); }
     dev.el.classList.toggle('on', open);
   }
   function devPick(i) {
+    const tab = DEV_TABS[dev.tab || 0];
+    if (tab !== 'EVENTS') { const q = DEVX[tab][i]; if (!q) return; Snd.click(); q[1](); devMenu(true); return; }
     if (mode !== 'flying' || !DEV[i]) return;
     dev.job = { i, t: 10 }; devMenu(false);
     say(DEV[i][0] + ' in 10 seconds.', 'TEST', 2.5);
@@ -7509,6 +7557,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, DEV, DEVX, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
