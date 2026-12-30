@@ -58,7 +58,12 @@ const World = (function () {
   };
   // Inseln im Meer: eine große mit Ort und Flugplatz, daneben ein Felsen mit Leuchtturm
   const ISL = [{ x: 0, z: 30000, r: 3600, h: 130, main: true }, { x: 0, z: 0, r: 380, h: 30 }];
-  function coastX(z) { return -15500 + 2300 * Math.sin(z / 5200 + 1) + 1500 * Math.sin(z / 1900) + (fbm(z * 0.00012 + 7, 3.3, 3) - 0.5) * 3500; }
+  // Halbinseln: lange Landzungen, die weit ins Meer greifen [z, Länge, halbe Breite] (nicht an Flussmündung, Bahn, Insel)
+  // negative Länge: ein Golf, der tief ins Land greift. Um Lantern Field, Fluss und Bahn (z -16 … +14 km) bleibt die Küste wie sie ist
+  const PENIN = [[-100000, 24000, 7000], [-82000, -22000, 6500], [-62000, 38000, 7000], [-45000, -16000, 5000], [-30000, 18000, 4500], [30000, -14000, 6500], [52000, 30000, 6500], [72000, -20000, 6000], [92000, 40000, 8500]];
+  function peninAt(z) { let m = 0; for (const [pz, L, w] of PENIN) { const d = Math.abs(z - pz) / w; if (d >= 1) continue;
+      const tip = L * (0.85 + 0.15 * Math.sin(pz * 0.001)), f = Math.pow(1 - d * d, 0.5) * (0.88 + 0.12 * Math.sin(z / 900 + pz)) ; const v = tip * f; if (Math.abs(v) > Math.abs(m)) m = v; } return m; }
+  function coastX(z) { return -15500 + sstep(15000, 30000, Math.abs(z + 1000)) * (6000 * Math.sin(z / 24000 + 0.7) + 4200 * Math.sin(z / 10500 + 2.1)) + 2300 * Math.sin(z / 5200 + 1) + 1500 * Math.sin(z / 1900) + (fbm(z * 0.00012 + 7, 3.3, 3) - 0.5) * 3500 - peninAt(z); }
   ISL[0].x = coastX(ISL[0].z) - 14500; ISL[1].x = ISL[0].x - 4300; ISL[1].z = ISL[0].z + 2900;
   // Buchten und Fjorde, die von der Küste ins Land greifen (nicht an Flussmündung und Bahnanfang)
   function bayAt(x, z) {
