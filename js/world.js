@@ -2202,7 +2202,23 @@ const World = (function () {
     for (const [lx, lz] of [[-HW + 6, BKD.H1 - 20], [HW - 6, BKD.H1 - 30], [-HW + 6, BKD.T1 + 160]]) for (let i = 0; i < 3; i++) bx(2.2, 2.2, 2.2, i % 2 ? L(0x4a5240) : L(0x5c5a46), lx + (i % 2) * 0.5, 1.1 + i * 2.2, lz + i * 0.3);
     const work = Models.glowSprite(0xffd8a0, 4); work.position.set(0, 3, -(BKD.H1 - 60)); k.add(work);   // eine Lampe brennt schon immer
     bx(0.6, 0.6, 0.6, red, HW - 3, 4, BKD.T1 + 6);
-    g.userData.bunker = { k, hallLamps, tarpAt: [0, 0, BKD.T1 + 130] };
+    // Forschungsecke an der Rückwand: Terminals, Aktenschränke, Tafel, Kartentisch, dazu Prüfstand und Kabel um die Maschine
+    const reads = [], term = new THREE.MeshBasicMaterial({ color: 0x6aff9a }), paper = L(0xd8d2c0), steel = L(0x5a6066), board = L(0xe6e6e0);
+    const rd = (key, o) => { reads.push({ key, o }); return o; };
+    { const z0 = BKD.H1 - 14;
+      for (const lx of [-52, -40]) { bx(9, 1.0, 4, steel, lx, 3.6, z0); for (const sx of [-1, 1]) bx(0.4, 3.6, 3.6, steel, lx + sx * 4.2, 1.8, z0); bx(2.4, 1.8, 0.3, dark, lx, 5.2, z0 + 1.2); bx(2.1, 1.4, 0.05, term, lx, 5.2, z0 + 1.0); }
+      rd('log', bx(0.3, 0.3, 0.3, dark, -52, 4.2, z0 - 0.5));
+      for (let i = 0; i < 4; i++) bx(2.6, 7, 3, steel, -66 + i * 2.8, 3.5, BKD.H1 - 4); rd('orders', bx(2.4, 0.15, 2.6, paper, -63.2, 7.1, BKD.H1 - 4.2));
+      bx(16, 7, 0.4, board, -28, 9, BKD.H1 - 2.4); rd('board', bx(14, 5.6, 0.1, L(0xcfd2d4), -28, 9, BKD.H1 - 2.7));
+      for (const [x, y, w] of [[-33, 10.5, 5], [-25, 8, 4], [-30, 7, 7]]) bx(w, 0.25, 0.05, dark, x, y, BKD.H1 - 2.8);
+      bx(12, 1, 8, steel, -14, 3.6, z0 - 2); for (const [x, z] of [[-19.5, -5.5], [-8.5, -5.5], [-19.5, 1.5], [-8.5, 1.5]]) bx(0.5, 3.6, 0.5, steel, x, 1.8, z0 + z);
+      rd('map', bx(11, 0.06, 7, L(0xb9c4b2), -14, 4.14, z0 - 2)); }
+    rd('capture', bx(1.6, 0.1, 2.2, paper, -HW + 10, 1.3, BKD.T1 + 90));
+    rd('diary', bx(1.2, 0.2, 1.6, L(0x6a4a30), HW - 10, 1.3, BKD.T1 + 60));
+    for (const sx of [-1, 1]) { const zz = BKD.T1 + 130; bx(1, 9, 1, yel, sx * 16, 4.5, zz - 8); bx(1, 9, 1, yel, sx * 16, 4.5, zz + 8); bx(1, 1, 17, yel, sx * 16, 9, zz); bx(5, 0.3, 17, dark, sx * 14, 9, zz); }   // Arbeitsbühnen links und rechts
+    for (let i = 0; i < 5; i++) bx(0.5, 0.5, 30 + i * 6, dark, -6 + i * 3, 0.3, BKD.T1 + 160 + i * 4);   // Kabelstränge zur Maschine
+    { const zz = BKD.T1 + 205; bx(10, 4, 10, steel, 32, 2, zz); bx(5, 5, 9, dark, 32, 6.5, zz); bx(3.6, 3.6, 0.4, L(0x8a3a2a), 32, 6.5, zz - 4.7); }   // Triebwerksprüfstand
+    g.userData.bunker = { k, hallLamps, reads, tarpAt: [0, 0, BKD.T1 + 130] };
     BUNKER.g = g;
     return bakeStaticSafe(g);
   }

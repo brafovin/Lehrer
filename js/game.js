@@ -3381,7 +3381,7 @@
       ['Taxi into the hall (on the ground)', () => { const B = World.BUNKER; if (!B.ready) return; if (foot.on) { foot.on = false; Snd.hum(false); } const [x, z] = World.bkWorld(0, World.BKD.T1 + 40); World.update(x, z, T, true); P.vtol = false; P.pos.set(x, B.h + model.gearY, z); P.yaw = B.ang; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true; P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); mode = 'flying'; const N = nsSave(); N.found = 1; }],
       ['Wyvern: unlocked', () => { const N = nsSave(); N.n = 3; N.found = 1; N.got = 1; save.owned.wyvern = true; persist(); say('The Wyvern MK5 is in the fleet.', 'TEST', 3); }],
       ['Defense grid: switch off', () => { if (aaSave().on) aaOff('code'); else say('No grid is awake.', 'TEST', 3); }],
-      ['Reset all entity progress', () => { save.sq = { st: 0 }; save.ice = { st: 0 }; save.ns = { n: 0, found: 0, got: 0 }; save.nsCd = 30; save.sw = { on: 0, n: 0 }; delete save.swSeen; save.swCd = 30; swFree(); save.crCd = 60; save.mtCd = 60; delete save.mtN; crFree(); save.aa = { on: 0 }; aaClear(); delete save.wdSeen; delete save.wdKill; delete save.wdHome; delete save.woDone; save.notesSeen = {}; save.callCd = 30; save.woCd = 30; save.iceCd = 30; save.wdCd = 30; save.wdAirCd = 30; save.aaCd = 30; save.sqCd = 30; if (mission) clearMission(); persist(); say('Entities forgotten. They will come again soon.', 'TEST', 4); }]
+      ['Reset all entity progress', () => { save.sq = { st: 0 }; save.ice = { st: 0 }; save.ns = { n: 0, found: 0, got: 0 }; save.nsCd = 30; delete save.bkRead; delete save.esSaid; save.sw = { on: 0, n: 0 }; delete save.swSeen; save.swCd = 30; swFree(); save.crCd = 60; save.mtCd = 60; delete save.mtN; crFree(); save.aa = { on: 0 }; aaClear(); delete save.wdSeen; delete save.wdKill; delete save.wdHome; delete save.woDone; save.notesSeen = {}; save.callCd = 30; save.woCd = 30; save.iceCd = 30; save.wdCd = 30; save.wdAirCd = 30; save.aaCd = 30; save.sqCd = 30; if (mission) clearMission(); persist(); say('Entities forgotten. They will come again soon.', 'TEST', 4); }]
     ]
   };
   const DEV_TABS = ['EVENTS', 'ON FOOT', 'WORLD', 'PROGRESS'];
@@ -3759,6 +3759,26 @@
     if (d < 450 && calm) mt.near += dt;
     if (mt.near > 15 && !mt.seen) { mt.seen = true; save.mtN = (save.mtN || 0) + 1; persist(); say('For a while it flies beside you, close enough to see the light move in its wings like water. It is not looking for anything. It is just here, with you.', '', 7); }
     if (tt > 100 || d > 12000) mtFree();
+  }
+
+  /* ================= Site 12: was in der Halle liegen geblieben ist ================= */
+  const BK_READ = {
+    log: ['TERMINAL · REVERSE ENGINEERING LOG · AIRFRAME W-5', 'The screen is still on, green on black, a cursor blinking after the last line.<br><br><i>Day 212.</i> The swing-wing actuators are not hydraulic. We still cannot say what they are.<br><i>Day 230.</i> The lift nozzles fired on their own during a power test. Nobody was in the seat.<br><i>Day 301.</i> The Ministry wants a Nordmark copy flying by spring. We cannot even copy the paint.<br><i>Day 344.</i> Reports of the Veil over the northern border. Lock the hall. Keep her fuelled. Somebody may need her.'],
+    capture: ['CLIPBOARD · RECOVERY REPORT', 'A typed sheet under a bulldog clip, edges gone soft with damp.<br><br>Airframe recovered intact after a forced landing, far outside the borders of the Republic, during a special operation. <b>Not of Gradland make.</b> Not of any make on record: an aircraft of the other side\'s technology, decades ahead of ours.<br>Two seats. Crew: <i>[blacked out]</i>.<br>Transferred under seal to Research Site 12.'],
+    board: ['WHITEBOARD', 'A wing drawn three times over, arrows, sums wiped half away. In the corner, in a different hand:<br><br><i>WHY DOES SHE FLY BETTER WITH THE WINGS FORWARD?</i><br><br>Under it an arrow to a box: <i>ask E-site</i>. Somebody has tried to wipe out a word next to it, and has not managed: <b>ELECTROSPHERE</b>.'],
+    orders: ['FILING CABINET · TRANSFER ORDERS', 'The top drawer is open. One folder sits on top, as if someone meant to take it and did not.<br><br>Cockpit voice module and both seat memory cores to be shipped to the <b>Electrosphere</b> for <i>pattern study</i>. Mountain road only, no flights. The receiving site is not to be named on open channels.<br><br><i>Ministry of Research, Republic of Nordmark.</i> The stamp is the old one, from before.'],
+    diary: ['A GUARD\'S NOTEBOOK', 'Small, cheap, the pencil still tucked in the spine.<br><br>They say Gradland has something terrible. Nobody here believes it.<br>Snow in July. Dark at noon. On the radio they call it the Cold Veil now.<br>Half the staff did not come back from leave. The rest went to look for them.<br>I keep the lights on. Someone should.'],
+    map: ['MAP TABLE', 'A big map of Nordmark under glass, pins in it, string between some of them. Most pins have names: depots, sites, the refinery.<br><br>One, far up in the mountains, has none. Only a circle drawn around it, pressed hard, and a single letter: <b>E</b>.<br>The coordinates beside it have been scratched out with a key.']
+  };
+  const bkReadPos = new THREE.Vector3();
+  function bkNear() {
+    const B = World.BUNKER; if (!B.ready || !B.g || foot.A) return; const R = B.g.userData.bunker && B.g.userData.bunker.reads; if (!R) return;
+    if (Math.abs(foot.x - B.x) > 1500 || Math.abs(foot.z - B.z) > 1500) return;
+    let best = 3.4; for (const r of R) { r.o.getWorldPosition(bkReadPos); const d = Math.hypot(bkReadPos.x - foot.x, bkReadPos.z - foot.z); if (d < best && Math.abs(bkReadPos.y - foot.y) < 11) { best = d; foot.near = { id: 'bkread', key: r.key, label: (save.bkRead && save.bkRead[r.key] ? 'read again' : 'read') }; } }
+  }
+  function bkRead(key) {
+    const T = BK_READ[key]; if (!T) return; save.bkRead = save.bkRead || {}; const first = !save.bkRead[key]; save.bkRead[key] = 1; persist(); Snd.click();
+    dlgShow(T[0], T[1], [{ t: 'Put it back.', f: () => { dlgClose(); if (first && (key === 'orders' || key === 'board' || key === 'map') && !save.esSaid) { save.esSaid = 1; persist(); say('Electrosphere. You say it once, quietly, to hear what it sounds like. Noted.', '', 4.5); } } }]);
   }
   /* ================= Absturz: was danach erzählt wird ================= */
   const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
@@ -4540,6 +4560,7 @@
     if (foot.A) { updateFootAp(dt); return; }
     if (rc.g && !rc.on && Math.hypot(rc.x - foot.x, rc.z - foot.z) < 3.4) foot.near = { id: 'rent', x: 0, z: 0, label: 'get in the car' };
     vilTick(dt);
+    bkNear();
     if (S) { let bd = 2.6; for (const q of SITE_SPOTS[S.kind] || []) { const [wx, wz] = World.siteWorld(S, q.x, q.z), d = Math.hypot(wx - foot.x, wz - foot.z); if (d < bd) { bd = d; foot.near = q; } } }
     if (S && S.kind === 'radar' && Math.hypot(foot.x - S.x, foot.z - S.z) < 900) { foot.tap = (foot.tap || 0) - dt; if (foot.tap <= 0) { foot.tn = ((foot.tn || 0) + 1) % 14; foot.tap = foot.tn < 10 ? 0.1 : 1.2; if (foot.tn < 10) Snd.click(); } }
     Snd.hum(!!S && S.kind === 'fair' && !!S.fx.lit && Math.hypot(foot.x - S.x, foot.z - S.z) < 450);
@@ -4996,7 +5017,7 @@
   const notes = { open: false, el: null, t: 0 };
   function notesList() {
     const main = [], con = [], side = [], done = [], Q = save.sq || {}, I = save.ice || {}, A = save.aa || {};
-    main.push(['main', 'Somebody brought you to Lantern Field and put a blanket over you. Nobody will say who. Keep flying; keep asking.']);
+    main.push(['main', 'The first night in your own hangar at Lantern Field was a good one. You woke under a blanket you do not remember pulling up. Nobody else has a key. Who tucked you in?']);
     if (mission) { const o = objective(), mv = mission.mv || {};
       con.push(['con', '<b>' + (mv.tag || 'CONTRACT') + ' · ' + esc(mission.mv && mission.mv.name || mission.type) + '</b><br>' + (o && o.hint ? esc(o.hint.charAt(0).toUpperCase() + o.hint.slice(1)) + (o.label && o.hint !== 'land' ? ' (' + esc(o.label) + ')' : '') + '. ' : '') + 'Then land at ' + esc(mission.dest.name) + '.' + (mission.reward ? ' Pays ' + mission.reward + '.' : '')]); }
     else con.push(['nocon', 'No contract. The boards at the airfields have work.']);
@@ -5011,6 +5032,7 @@
     if (bagCount('skull')) side.push(['skull', 'The wendigo skull is in the bag. Bring it home to Lantern Field.']);
     if (save.wdKill && !(save.ult && save.ult.jet && save.ult.jet.m && save.ult.jet.m.tele)) side.push(['tele', 'The Wraith could fold through shadows now: shadow teleport, in the tuning shop.']);
     { const N = save.ns || {}; if (N.n && !N.found) side.push(['ns' + N.n, nsNote()]); else if (N.found && !N.got) side.push(['nsf', 'A runway on a shelf of rock runs into the mountain at ' + esc(World.BUNKER.name) + '. The gate is open. Taxi all the way in.']); if (N.got) done.push('Found what the numbers were counting: the Wyvern, under a tarp, deep in the mountain.'); }
+    { const R = save.bkRead || {}, n = Object.keys(R).length; if (R.orders || R.board || R.map) side.push(['es' + (R.orders ? 1 : 0) + (R.board ? 1 : 0) + (R.map ? 1 : 0), 'Papers at Site 12 name a second site: the <b>Electrosphere</b>. Somewhere inside a mountain; things were shipped there by road, never by air. Nobody was supposed to say the name.' + (R.map ? ' A pin on the map table, far in the mountains, marked only with an E.' : '')]); else if ((save.ns || {}).got && n < 6) side.push(['bk' + n, 'The hall at Site 12 is full of papers nobody came back for. On foot, have a look around (E to read).']); if (n >= 6) done.push('Read everything left at Site 12.'); }
     { const W = save.sw || {}; if (W.on && save.swSeen) side.push(['sw' + (W.n || 0), 'Old drones hang over the runway at ' + esc((World.AIRPORTS.find((a) => a.id === W.ap) || {}).name || 'an airfield') + '. They follow anything that shines: onboard lights (L), flares (F). The tower says old machines go to the Boneyard.']); if (W.gift) side.push(['swg', 'The swarm sleeps at the Boneyard now. Land there; they might have something for you.']); if (save.mtN) done.push('A blue moth flew beside you' + (save.mtN > 1 ? ' (' + save.mtN + ' nights)' : '') + '. Nobody you ask has seen one.'); if (W.n) done.push('Herded the swarm to the Boneyard' + (W.n > 1 ? ' (' + W.n + ' times)' : '') + '.'); }
     if (mission && mission.ghost && mission.ghost.st === 'ride') side.push(['wo', 'The grey passengers want to go to ' + esc(mission.ghost.V.name) + '. Fly low over it.']);
     if (Q.st >= 3) done.push('Flew with the lost squadron one last time.');
@@ -7321,6 +7343,7 @@
     if (foot.menu) return;
     if (rc.on) { rcExit(); return; }
     if (!foot.A && foot.near && foot.near.id === 'rent') { rcEnter(); return; }
+    if (!foot.A && foot.near && foot.near.id === 'bkread') { bkRead(foot.near.key); return; }
     if (!foot.A && foot.near && foot.near.id === 'vnpc') { vilTalk(foot.near.npc); return; }
     if (!foot.A && foot.near && foot.near.id === 'dog') { Snd.click(); say(bagPick('dog', ['The dog leans its whole weight against your leg and sighs.', 'You scratch behind its ears. Its back leg goes, all on its own.', 'The dog sniffs your gloves very seriously, as if reading a letter.', 'It rolls over in the snow. You are now, apparently, friends.']), '', 4); return; }
     if (foot.drive) { exitCat(); return; }
