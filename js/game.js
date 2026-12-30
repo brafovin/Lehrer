@@ -208,7 +208,8 @@
   const GEAR = {
     radar: { name: 'Radar', price: 60, desc: 'Radar scope for the cockpit.' },
     horizon: { name: 'Artificial Horizon', price: 40, desc: 'Attitude display for pitch and roll.' },
-    gpws: { name: 'Ground Warning', price: 50, desc: 'Warns of terrain and water ahead.' }
+    gpws: { name: 'Ground Warning', price: 50, desc: 'Warns of terrain and water ahead.' },
+    nav: { name: 'Navigator', price: 90, desc: 'On the big map (G): search any place you have already found and go there. Lands you on its runway, or as close as it can. The search box sits top left on the map.' }
   };
   const UPG_BASE = { gun: 40, missiles: 55, bombs: 50, gunner: 90, engine: 70, armor: 50, cargo: 35, homing: 85, camgun: 120, speer: 0 };
   const UPG_NAMES = { gun: 'Gun', missiles: 'Missiles', bombs: 'Bombs', gunner: 'Tail Gunner', engine: 'Engine', armor: 'Armour', cargo: 'Hold', homing: 'Homing Missiles', camgun: 'Gondola Cannon', speer: 'SPEER' };
@@ -649,7 +650,7 @@
   }
 
   /* ================= Eingabe ================= */
-  addEventListener('keydown', (e) => {
+  addEventListener('keydown', (e) => { if (navTyping(e)) return;
     if (e.repeat && !['Space'].includes(e.code)) { if (e.code !== 'ArrowUp') { /* keep */ } }
     keys[e.code] = true;
     if (e.ctrlKey && started && mode === 'flying' && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'BracketRight', 'Slash'].includes(e.code)) e.preventDefault();
@@ -679,7 +680,7 @@
     if (e.code === 'KeyC') cockpit = !cockpit;
     if (e.code === 'KeyL' && started && (mode === 'flying' || mode === 'docked')) { lightsOn = !lightsOn; Interiors.setLights(lightsOn); say(lightsOn ? 'Onboard lights on.' : 'Onboard lights off. Only the glass between you and the dark.', 'SYSTEM', 2.5); }
     if (e.code === 'KeyN' && started) say('Music ' + (Snd.toggleMusic() ? 'on' : 'off'), 'SYSTEM', 2);
-    if (e.code === 'KeyG' && started) { const w = $('fullmapWrap'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) { drawFull(); fullT = 0; unlockPtr(); } else if (mode === 'flying' && !paused && !document.pointerLockElement) { lookBlock = performance.now() + 300; lockPtr(); } }
+    if (e.code === 'KeyG' && started) { const w = $('fullmapWrap'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) { drawFull(); fullT = 0; unlockPtr(); navDraw(); } else if (mode === 'flying' && !paused && !document.pointerLockElement) { lookBlock = performance.now() + 300; lockPtr(); } }
     if (e.code === 'KeyM' && started) {
       showMap = !showMap; $('bigmapWrap').classList.toggle('hidden', !showMap);
       // Marschflugkörper: bei offener Karte ist die Maus frei, um ein Ziel anzuklicken
@@ -1036,10 +1037,12 @@
     save.sosCd = 1500 + Math.random() * 1800; persist();
     Snd.radio(); let k = 0;
     const next = () => { if (k < SOS_RADIO.length) { say(SOS_RADIO[k++], 'RADIO', 5.5); Snd.radio(); setTimeout(next, 5200); }
-      else { say('Nobody should be at Lantern Field. Nobody has a key but you.', '', 5); setTimeout(() => say('MAYDAY FROM LANTERN FIELD: fly home and bomb everything on and around the field. Then land and park in the hangar.', 'CONTRACT', 7), 5000); } };
+      else { say('Nobody should be at Lantern Field. Nobody has a key but you.', '', 5); setTimeout(ask, 4500); } };
+    const ask = () => { if (mode !== 'flying' || mission) return;
+      dlgShow('MAYDAY · LANTERN FIELD', 'The voice keeps repeating itself, quieter each time.<br><br><b>Contract:</b> fly home and bomb everything on and around the field. Then land and park in the hangar.',
+        [{ t: 'Accept: fly home.', f: () => { dlgClose(); const d = Math.hypot(H.x - P.pos.x, H.z - P.pos.z); startMission({ v: 'sos', cat: 'bomb', dest: H, origin: H, dist: d, reward: Math.round(140 + d / 120 + 30 * (save.sosDone || 0)) }, H); say('MAYDAY FROM LANTERN FIELD: bomb everything on and around the field, then park in the hangar.', 'CONTRACT', 6); } },
+         { t: 'Decline. Not tonight.', f: () => { dlgClose(); say('You turn the radio down. When you land at Lantern Field later, the strip is empty and the kettle is cold.', '', 6); } }]); };
     next();
-    const d = Math.hypot(H.x - P.pos.x, H.z - P.pos.z);
-    startMission({ v: 'sos', cat: 'bomb', dest: H, origin: H, dist: d, reward: Math.round(140 + d / 120 + 30 * (save.sosDone || 0)) }, H);
     return true;
   }
   function sosLurker(rnd) {
@@ -3583,6 +3586,46 @@
     const W = swSave(); W.gift = 0; const c = 60 + Math.floor(Math.random() * 40); save.coins += c; updateCoins(); P.hp = P.maxHp; persist(); Snd.coin();
     say('Small drones lift out of the wrecks and bring you things, one each: a gauge, a coil of good wire, a can of fuel, a pilot\'s pin. They set them down by the wheels and go back to sleep. +' + c + ' coins. They patched the hull too, a little crooked.', '', 8);
   }
+
+  /* ================= Navigator: Suche auf der großen Karte nach bekannten Orten ================= */
+  const nav = { el: null, q: null, list: null, res: [] };
+  function navTyping(e) { const a = document.activeElement; if (!a || a.id !== 'navQ') return false; if (e.code === 'Escape') { a.blur(); return true; } if (e.code === 'Enter' || e.code === 'NumpadEnter') { if (nav.res[0]) navGo(nav.res[0]); return true; } return true; }
+  function navPlaces() {
+    const out = [], mX = save.mapX || {}, mA = save.mapAp || {}, mS = save.mapS || {};
+    for (const a of World.AIRPORTS) if ((a.own || mA[a.id]) && !a.gone) out.push({ n: a.name, k: a.own ? 'home' : 'airfield', x: a.x, z: a.z, go: () => a.own ? landAtHome(a) : navAirport(a) });
+    for (const S of World.SITES) if (mX['site:' + S.name]) out.push({ n: S.name, k: S.strip ? 'strip' : 'place', x: S.x, z: S.z, go: () => landAtSite(S) });
+    for (const S of World.SETTLE) if (mS[S.name]) out.push({ n: S.name, k: S.kind === 'buried' ? 'buried village' : S.kind || 'settlement', x: S.x, z: S.z, go: () => navNear(S.x, S.z, S.name) });
+    for (const [k, o, , lab] of MAP_X()) if (mX[k] && o && o.x !== undefined) out.push({ n: k === 'bunker' ? World.BUNKER.name : (lab && lab !== '???' ? lab : k).toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()), k: 'landmark', x: o.x, z: o.z, go: () => k === 'bunker' ? navBunker() : navNear(o.x, o.z, lab || k) });
+    return out;
+  }
+  function navLeave() { if (foot.on) { foot.on = false; foot.drive = false; Snd.hum(false); Snd.diesel && Snd.diesel(false); } if (walk.on) exitWalk(true); if (cn.active) cnEnd('reset'); P.vtol = false; }
+  function navAirport(a) { navLeave(); World.update(a.x, a.z, T, true); mode = 'flying'; placeAtAirport(a); dockLock = true; say(a.name + '. On the runway, engines idling.', 'NAVIGATOR', 3); }
+  function navBunker() { const B = World.BUNKER; navLeave(); const [x, z] = World.bkWorld(0, World.BKD.L0 + 60); World.update(x, z, T, true); mode = 'flying'; P.pos.set(x, B.h + model.gearY, z); P.yaw = B.ang; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true; P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); applyPlane(); dockLock = true; say(B.name + '. The gate is ahead.', 'NAVIGATOR', 3); }
+  function navNear(x, z, name) {   // landen, wo es geht: Platz oder Flugfeld in der Nähe, sonst knapp darüber in der Luft
+    const S = World.siteNear(x, z, 5000), A = World.AIRPORTS.filter((a) => !a.gone && !a.mimic && !a.sea).map((a) => ({ a, d: Math.hypot(a.x - x, a.z - z) })).sort((p, q) => p.d - q.d)[0];
+    if (A && A.d < 6000 && (!S || A.d < Math.hypot(S.x - x, S.z - z))) { navAirport(A.a); say('The nearest runway to ' + name + ': ' + A.a.name + ', ' + (A.d / 1000).toFixed(1) + ' km.', 'NAVIGATOR', 4); return; }
+    if (S && (S.strip || spec().heli)) { landAtSite(S); say('The nearest place to land near ' + name + ': ' + S.name + '.', 'NAVIGATOR', 4); return; }
+    navLeave(); const a = Math.atan2(P.pos.z - z, P.pos.x - x), px = x + Math.cos(a) * 1500, pz = z + Math.sin(a) * 1500; World.update(px, pz, T, true); mode = 'flying';
+    const sp = spec(); P.pos.set(px, World.surfaceAt(px, pz) + 300, pz); P.yaw = Math.atan2(-(x - px), -(z - pz)); P.pitch = 0; P.roll = 0; P.onGround = false; P.speed = sp.heli ? 0 : sp.cruise; P.throttle = sp.heli ? P.throttle : Math.max(P.throttle, 0.7); P.vel.set(0, 0, 0); P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); if (sp.airship) auto.alt = P.pos.y;
+    say('No runway near ' + name + '. You are 1.5 km out, nose on it.', 'NAVIGATOR', 4);
+  }
+  function navGo(r) { if (mode !== 'flying' && mode !== 'docked') return; if (mode === 'docked') { closeMenu && closeMenu(); undock && undock(); } $('fullmapWrap').classList.add('hidden'); nav.q.blur(); nav.q.value = ''; lookBlock = performance.now() + 300; lockPtr(); r.go(); camQuat.copy(P.quat); if (r.k === 'strip' || r.k === 'place') say(r.n + '. Set down and parked.', 'NAVIGATOR', 3); }
+  function navDraw() {
+    if (!nav.el) {
+      nav.el = document.createElement('div'); nav.el.id = 'navBox'; $('fullmapWrap').appendChild(nav.el);
+      nav.el.innerHTML = '<div class="nvT">NAVIGATOR</div><input id="navQ" placeholder="search a place you have found…" autocomplete="off"><div class="nvL"></div>';
+      nav.q = nav.el.querySelector('#navQ'); nav.list = nav.el.querySelector('.nvL');
+      nav.q.addEventListener('input', navList); nav.q.addEventListener('mousedown', (e) => e.stopPropagation());
+      nav.list.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b && nav.res[+b.dataset.i]) navGo(nav.res[+b.dataset.i]); });
+      nav.el.addEventListener('wheel', (e) => e.stopPropagation());
+    }
+    nav.el.style.display = gearOn('nav') ? '' : 'none'; if (gearOn('nav')) navList();
+  }
+  function navList() {
+    const q = nav.q.value.trim().toLowerCase(), px = P.pos.x, pz = P.pos.z;
+    nav.res = navPlaces().filter((r) => !q || r.n.toLowerCase().includes(q) || r.k.includes(q)).map((r) => Object.assign(r, { d: Math.hypot(r.x - px, r.z - pz) })).sort((a, b) => (q && a.n.toLowerCase().startsWith(q) ? 0 : 1) - (q && b.n.toLowerCase().startsWith(q) ? 0 : 1) || a.d - b.d).slice(0, 12);
+    nav.list.innerHTML = nav.res.length ? nav.res.map((r, i) => '<button data-i="' + i + '"><b>' + esc(r.n) + '</b><span>' + r.k + ' · ' + (r.d / 1000).toFixed(0) + ' km</span></button>').join('') : '<p>Nothing found yet by that name.</p>';
+  }
   /* ================= Absturz: was danach erzählt wird ================= */
   const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
   function deathStory(reason) {
@@ -4422,8 +4465,8 @@
   }
   function dlgClose() { dlg.open = false; if (dlg.el) dlg.el.style.display = 'none'; foot.menu = false; if (window.speechSynthesis) speechSynthesis.cancel(); lockPtr(); }
   function dlgPick(i) { const q = dlg.opts[i]; if (!q || q.off) return; Snd.click(); if (q.f) q.f(); else dlgClose(); }
-  addEventListener('keydown', (e) => { if (e.repeat || dlg.open) return; if (e.code === 'KeyL' && iceTap()) { e.stopImmediatePropagation(); return; } if (e.code === 'KeyE' && foot.on && !foot.menu && aaNear() && aaDoor()) e.stopImmediatePropagation(); }, true);
-  addEventListener('keydown', (e) => { if (!dlg.open) return; if (e.code === 'Escape') { dlgClose(); e.stopPropagation(); } const m = /^Digit([1-9])$/.exec(e.code); if (m) { dlgPick(+m[1] - 1); e.stopPropagation(); } }, true);
+  addEventListener('keydown', (e) => { if (navTyping(e)) return; if (e.repeat || dlg.open) return; if (e.code === 'KeyL' && iceTap()) { e.stopImmediatePropagation(); return; } if (e.code === 'KeyE' && foot.on && !foot.menu && aaNear() && aaDoor()) e.stopImmediatePropagation(); }, true);
+  addEventListener('keydown', (e) => { if (navTyping(e)) return; if (!dlg.open) return; if (e.code === 'Escape') { dlgClose(); e.stopPropagation(); } const m = /^Digit([1-9])$/.exec(e.code); if (m) { dlgPick(+m[1] - 1); e.stopPropagation(); } }, true);
 
   /* ---------- Dex Marlow: verkauft an jedem Flughafen den Wagen für die Gegend ---------- */
   const MARLOW = { coat: 0xb8862c, plaid: true, pants: 0x3a3028, hair: 0x15110e, tie: 0xc8302a, mous: true, belly: true, prop: 'clip', skin: 0xdcae8c };
@@ -4560,7 +4603,7 @@
     if (a === 'eq') { if (G.eq === q.id) { G.eq = null; gunDraw(false); } else { G.eq = q.id; if (G.mag[q.id] === undefined) G.mag[q.id] = 0; } persist(); Snd.gunClick(2); }
     if (a === 'drop') { bagTake(q.id, Math.min(q.n || 1, BAGI[q.id].stack ? 6 : 1)); Snd.click(); }
     bagDraw(); }
-  addEventListener('keydown', (e) => { if (!started) return;
+  addEventListener('keydown', (e) => { if (navTyping(e)) return; if (!started) return;
     if (e.code === 'KeyI' && !dlg.open && !ui.open && !(foot.menu && !bag.open)) { bagOpen(!bag.open); e.stopPropagation(); return; }
     if (!bag.open) return; if (e.code === 'Escape') { bagOpen(false); e.stopPropagation(); return; }
     const n = bagS().length; if (!n) return; if (e.code === 'ArrowRight' || e.code === 'KeyD') bag.sel = (bag.sel + 1) % n; if (e.code === 'ArrowLeft' || e.code === 'KeyA') bag.sel = (bag.sel - 1 + n) % n; if (e.code === 'KeyE' || e.code === 'Enter') bagAct('eq'); bagDraw(); }, true);
@@ -4857,10 +4900,10 @@
       (L.done.length ? '<div class="nh">DONE</div>' + L.done.map((t) => '<div class="ni done">' + t + '</div>').join('') : '') + '</div></div>';
   }
   function notesOpen(on) { notes.open = on; if (!notes.el) { notes.el = document.createElement('div'); notes.el.id = 'notes'; document.body.appendChild(notes.el); } if (on) { notesDraw(); Snd.click(); } notes.el.style.display = on ? 'flex' : 'none'; }
-  addEventListener('keydown', (e) => { if (!started || ui.open || bag.open || dlg.open) return;
+  addEventListener('keydown', (e) => { if (navTyping(e)) return; if (!started || ui.open || bag.open || dlg.open) return;
     if (e.code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); notesOpen(!notes.open); return; }
     if (notes.open && e.code === 'Escape') { notesOpen(false); e.stopImmediatePropagation(); } }, true);
-  addEventListener('keydown', (e) => { if (!notes.open || !notes.el) return; const d = { ArrowDown: 80, ArrowUp: -80, PageDown: 500, PageUp: -500 }[e.code]; if (d) { notes.el.scrollTop += d; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  addEventListener('keydown', (e) => { if (navTyping(e)) return; if (!notes.open || !notes.el) return; const d = { ArrowDown: 80, ArrowUp: -80, PageDown: 500, PageUp: -500 }[e.code]; if (d) { notes.el.scrollTop += d; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   addEventListener('wheel', (e) => { if (notes.open && notes.el) notes.el.scrollTop += e.deltaY; }, { passive: true });
 
   /* ================= Erwachende Abwehr: eine Vorkriegs-Flakstellung schaltet sich wieder ein ================= */

@@ -234,3 +234,12 @@ body.cmLock #gThr{background:#7dff9a!important}
 #devMenu .dvTabs span.on{opacity:1;border-color:#f1d36a;color:#f1d36a;background:rgba(241,211,106,.1)}
 #devMenu .dvList{column-width:250px;column-gap:8px}
 #devMenu .dvList button{break-inside:avoid}
+#navBox{position:absolute;top:18px;left:18px;width:300px;background:rgba(14,18,26,.9);border:1px solid #6f7f93;padding:10px 12px;font-family:'Courier New',monospace;color:#dfe6ee;z-index:2}
+#navBox .nvT{font-size:12px;letter-spacing:3px;color:#7fb4ff;margin-bottom:6px}
+#navBox input{width:100%;box-sizing:border-box;padding:6px 8px;background:rgba(255,255,255,.06);border:1px solid #3c4756;color:#fff;font:13px 'Courier New',monospace;outline:none}
+#navBox input:focus{border-color:#7fb4ff}
+#navBox .nvL{max-height:52vh;overflow:auto;margin-top:6px}
+#navBox button{display:block;width:100%;text-align:left;margin:3px 0;padding:5px 8px;background:rgba(255,255,255,.04);border:1px solid #2e3744;color:#dfe6ee;font:12px 'Courier New',monospace;cursor:pointer}
+#navBox button:hover{background:rgba(127,180,255,.15);border-color:#7fb4ff}
+#navBox button span{display:block;opacity:.6;font-size:11px}
+#navBox p{font-size:12px;opacity:.7}
