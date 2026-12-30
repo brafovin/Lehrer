@@ -3315,6 +3315,7 @@
     }],
     ['Random event', () => directEvent()],
     ['Numbers station: the next broadcast', () => { const N = nsSave(); if (N.n >= 3) N.n = 0; N.found = 0; nsStart(); }],
+    ['The swarm over a runway nearby', () => { const c = swCands().map((a) => ({ a, d: Math.hypot(a.x - P.pos.x, a.z - P.pos.z) })).sort((x, y) => x.d - y.d)[0]; if (!c) { say('No airfield near the Boneyard.', 'TEST', 3); return; } swSpawn(c.a); goNear(c.a.x, c.a.z, c.a.h, c.a.name); }],
     ['Wendigo crossing the snow (seen from the air)', () => { save.wdAirCd = 0; const f = forward(new THREE.Vector3()); for (let k = 0; k < 30; k++) { const d = 900 + k * 120, x = P.pos.x + f.x * d, z = P.pos.z + f.z * d; if (!World.waterAt(x, z) && World.meshHeight(x, z) > 12) { wdSpawn('air', x, z); say('Below, ahead: something tall crossing the snow.', 'TEST', 4); return; } } say('No open land ahead. Turn towards land.', 'TEST', 4); }],
     ['Voice on the radio: real', () => devCall('real')],
     ['Voice on the radio: not them', () => devCall('fake')],
@@ -3358,7 +3359,7 @@
       ['Taxi into the hall (on the ground)', () => { const B = World.BUNKER; if (!B.ready) return; if (foot.on) { foot.on = false; Snd.hum(false); } const [x, z] = World.bkWorld(0, World.BKD.T1 + 40); World.update(x, z, T, true); P.vtol = false; P.pos.set(x, B.h + model.gearY, z); P.yaw = B.ang; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true; P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); mode = 'flying'; const N = nsSave(); N.found = 1; }],
       ['Wyvern: unlocked', () => { const N = nsSave(); N.n = 3; N.found = 1; N.got = 1; save.owned.wyvern = true; persist(); say('The Wyvern MK5 is in the fleet.', 'TEST', 3); }],
       ['Defense grid: switch off', () => { if (aaSave().on) aaOff('code'); else say('No grid is awake.', 'TEST', 3); }],
-      ['Reset all entity progress', () => { save.sq = { st: 0 }; save.ice = { st: 0 }; save.ns = { n: 0, found: 0, got: 0 }; save.nsCd = 30; save.aa = { on: 0 }; aaClear(); delete save.wdSeen; delete save.wdKill; delete save.wdHome; delete save.woDone; save.notesSeen = {}; save.callCd = 30; save.woCd = 30; save.iceCd = 30; save.wdCd = 30; save.wdAirCd = 30; save.aaCd = 30; save.sqCd = 30; if (mission) clearMission(); persist(); say('Entities forgotten. They will come again soon.', 'TEST', 4); }]
+      ['Reset all entity progress', () => { save.sq = { st: 0 }; save.ice = { st: 0 }; save.ns = { n: 0, found: 0, got: 0 }; save.nsCd = 30; save.sw = { on: 0, n: 0 }; delete save.swSeen; save.swCd = 30; swFree(); save.aa = { on: 0 }; aaClear(); delete save.wdSeen; delete save.wdKill; delete save.wdHome; delete save.woDone; save.notesSeen = {}; save.callCd = 30; save.woCd = 30; save.iceCd = 30; save.wdCd = 30; save.wdAirCd = 30; save.aaCd = 30; save.sqCd = 30; if (mission) clearMission(); persist(); say('Entities forgotten. They will come again soon.', 'TEST', 4); }]
     ]
   };
   const DEV_TABS = ['EVENTS', 'ON FOOT', 'WORLD', 'PROGRESS'];
@@ -3505,6 +3506,82 @@
     P.pos.set(wx, B.h + model.gearY, wz); P.yaw = B.ang + Math.PI; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true;
     P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); applyPlane(); mode = 'flying'; lockPtr();
     say('Cold seat, warm engines: someone kept her ready. Taxi out through the tunnel, or K and lift straight up once you are outside.', 'WYVERN', 6);
+  }
+
+  /* ================= Der Schwarm: verwirrte Vorkriegsdrohnen über einer Piste, die jedem Licht folgen ================= */
+  const sw = { g: null, d: [], hurtCd: 0, idle: 0, said: 0, settle: 0 };
+  function swSave() { return save.sw = save.sw || { on: 0, n: 0 }; }
+  const swBone = () => World.SITES.find((S) => S.kind === 'boneyard');
+  function swCands() { const Bn = swBone(); if (!Bn) return []; return World.AIRPORTS.filter((a) => !a.own && !a.mimic && !a.gone && !a.sea && !a.heliOnly && Math.hypot(a.x - Bn.x, a.z - Bn.z) < 42000); }
+  function swSpawn(ap) {
+    const W = swSave(); Object.assign(W, { on: 1, ap: ap.id, x: ap.x, z: ap.z }); sw.idle = 0; swFree(); persist();
+  }
+  function swFree() { if (sw.g) scene.remove(sw.g); sw.g = null; sw.d = []; }
+  function swBuild() {
+    const W = swSave(), ap = World.AIRPORTS.find((a) => a.id === W.ap); sw.g = new THREE.Group(); scene.add(sw.g); sw.d = [];
+    const body = new THREE.MeshLambertMaterial({ color: 0x5a6068, flatShading: true }), dk = new THREE.MeshLambertMaterial({ color: 0x24282c, flatShading: true }), rot = new THREE.MeshBasicMaterial({ color: 0x9aa4ac, transparent: true, opacity: 0.35, depthWrite: false });
+    const rg = new THREE.CylinderGeometry(0.9, 0.9, 0.05, 10);
+    for (let i = 0; i < 16; i++) {
+      const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.45, 1.2), body)); g.add(new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.2), dk).rotateY(0.785)); g.add(new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.2), dk).rotateY(-0.785));
+      for (const [x, z] of [[1.2, 1.2], [-1.2, 1.2], [1.2, -1.2], [-1.2, -1.2]]) { const r = new THREE.Mesh(rg, rot); r.position.set(x, 0.15, z); g.add(r); }
+      const lamp = Models.glowSprite(0xffc26a, 4.5); lamp.position.y = -0.4; g.add(lamp); g.scale.setScalar(1.7);
+      const a = Math.random() * 6.283, r = 40 + Math.random() * 220, y = (ap ? ap.h : World.surfaceAt(W.x, W.z)) + 22 + Math.random() * 40;
+      g.position.set(W.x + Math.cos(a) * r, y, W.z + Math.sin(a) * r); sw.g.add(g);
+      sw.d.push({ g, lamp, v: new THREE.Vector3(), off: new THREE.Vector3((Math.random() - 0.5) * 70, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 70), ph: Math.random() * 6.283 });
+    }
+  }
+  function swCenter() { const c = new THREE.Vector3(); for (const q of sw.d) c.add(q.g.position); return sw.d.length ? c.multiplyScalar(1 / sw.d.length) : c; }
+  function swTick(dt) {
+    const W = swSave(); if (!started) return;
+    const px = foot.on ? foot.x : P.pos.x, pz = foot.on ? foot.z : P.pos.z;
+    if (W.gift && mode === 'flying' && P.onGround && !foot.on) { const st = World.siteStrip(P.pos.x, P.pos.z); if (st && st.kind === 'boneyard' && P.speed < 3) swGift(); }
+    if (!W.on) {
+      if (sw.g && !sw.settle) swFree();
+      if (sw.settle) swSettle(dt);
+      if (mode !== 'flying' || P.onGround || save.peaceful) return;
+      save.swCd = (save.swCd === undefined ? 1500 : save.swCd) - dt; if (save.swCd > 0) return;
+      const ap = swCands().find((a) => { const d = Math.hypot(a.x - px, a.z - pz); return d > 5000 && d < 9000; });
+      if (ap) { swSpawn(ap); save.swCd = 2400 + Math.random() * 1800; }
+      return;
+    }
+    const d0 = Math.hypot(W.x - px, W.z - pz);
+    if (d0 > 11000) { if (sw.g) swFree(); const ap = World.AIRPORTS.find((a) => a.id === W.ap); if (ap && sw.idle > 0) { W.x = ap.x; W.z = ap.z; sw.idle = 0; } return; }
+    if (!sw.g) swBuild();
+    const ap = World.AIRPORTS.find((a) => a.id === W.ap), c = swCenter(), Bn = swBone();
+    if (!save.swSeen && d0 < 4000) { save.swSeen = 1; persist(); say((ap ? ap.name.toUpperCase() + ' TOWER' : 'TOWER') + ': careful on approach. The swarm is back over the runway: old drones from before the war, nobody knows whose. They go for anything that shines. If you could lead them off. The Boneyard, maybe. That is where old machines go.', 'TOWER', 9); }
+    // Was lockt sie? Leuchtfackel vor Bordlicht vor Heimat
+    let tgt = null, follow = false;
+    for (const f of flares) if (f.t < 5 && f.g.position.distanceTo(c) < 1000) { tgt = f.g.position.clone(); break; }
+    const pp = foot.on ? new THREE.Vector3(foot.x, foot.y + 2, foot.z) : P.pos;
+    if (!tgt && lightsOn && pp.distanceTo(c) < 1100 && mode === 'flying') { tgt = pp.clone().addScaledVector(foot.on ? new THREE.Vector3() : forward(new THREE.Vector3()), foot.on ? 0 : -70); tgt.y += 10; follow = true; }
+    if (follow && !sw.said) { sw.said = 1; say('Sixteen small lamps turn towards your light, all at once, and come after you like ducklings.', '', 5); }
+    if (!tgt) { sw.idle += dt; sw.said = 0;
+      if (ap && (sw.idle > 90 || Math.hypot(c.x - ap.x, c.z - ap.z) < 600)) tgt = new THREE.Vector3(ap.x, ap.h + 35, ap.z); else tgt = c.clone(); }
+    else sw.idle = 0;
+    const gH = World.surfaceAt(c.x, c.z);
+    for (const q of sw.d) {
+      q.ph += dt; const want = tgt.clone().add(q.off).add(new THREE.Vector3(Math.sin(q.ph * 0.7) * 12, Math.sin(q.ph * 1.3) * 5, Math.cos(q.ph * 0.9) * 12));
+      want.y = Math.max(want.y, World.surfaceAt(want.x, want.z) + 14);
+      const acc = want.sub(q.g.position).multiplyScalar(0.9); q.v.addScaledVector(acc, dt); q.v.multiplyScalar(1 - Math.min(1, 1.1 * dt));
+      const sp = q.v.length(), mx = follow ? 92 : 40; if (sp > mx) q.v.multiplyScalar(mx / sp);
+      q.g.position.addScaledVector(q.v, dt); q.g.rotation.y += dt * 0.4; q.g.rotation.z = -q.v.x * 0.004; q.g.rotation.x = q.v.z * 0.004;
+      q.lamp.material.opacity = 0.55 + 0.45 * Math.max(0, Math.sin(q.ph * 3));
+    }
+    W.x = c.x; W.z = c.z;
+    // anfliegen: Zusammenstöße
+    sw.hurtCd -= dt;
+    if (mode === 'flying' && !foot.on && !P.onGround && sw.hurtCd <= 0) for (const q of sw.d) if (q.g.position.distanceTo(P.pos) < model.radius * 0.55 + 3) { damagePlayer(6, 'terrain'); q.v.set((Math.random() - 0.5) * 60, 30, (Math.random() - 0.5) * 60); sw.hurtCd = 0.6; say('A drone clatters off the airframe and wobbles away, offended.', '', 2.5); break; }
+    // angekommen: zur Ruhe in der Boneyard
+    if (Bn && Math.hypot(c.x - Bn.x, c.z - Bn.z) < 520) { W.on = 0; W.n = (W.n || 0) + 1; W.gift = 1; sw.settle = { t: 0, B: Bn }; persist(); say('Over the Boneyard the swarm slows, circles once and drops in among the old wrecks, one by one, lamps going out like someone turning in for the night.', '', 7); Snd.coin(); }
+  }
+  function swSettle(dt) {
+    const S = sw.settle; S.t += dt;
+    sw.d.forEach((q, i) => { const a = i * 0.39, r = 60 + (i % 5) * 45, tx = S.B.x + Math.cos(a) * r, tz = S.B.z + Math.sin(a) * r, ty = S.B.h + 1; q.g.position.x += (tx - q.g.position.x) * Math.min(1, dt * 0.6); q.g.position.z += (tz - q.g.position.z) * Math.min(1, dt * 0.6); q.g.position.y += (ty - q.g.position.y) * Math.min(1, dt * 0.5); if (S.t > 6 + i * 0.4) q.lamp.visible = false; });
+    if (S.t > 20) { sw.settle = 0; swFree(); }
+  }
+  function swGift() {
+    const W = swSave(); W.gift = 0; const c = 60 + Math.floor(Math.random() * 40); save.coins += c; updateCoins(); P.hp = P.maxHp; persist(); Snd.coin();
+    say('Small drones lift out of the wrecks and bring you things, one each: a gauge, a coil of good wire, a can of fuel, a pilot\'s pin. They set them down by the wheels and go back to sleep. +' + c + ' coins. They patched the hull too, a little crooked.', '', 8);
   }
   /* ================= Absturz: was danach erzählt wird ================= */
   const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
@@ -4757,6 +4834,7 @@
     if (bagCount('skull')) side.push(['skull', 'The wendigo skull is in the bag. Bring it home to Lantern Field.']);
     if (save.wdKill && !(save.ult && save.ult.jet && save.ult.jet.m && save.ult.jet.m.tele)) side.push(['tele', 'The Wraith could fold through shadows now: shadow teleport, in the tuning shop.']);
     { const N = save.ns || {}; if (N.n && !N.found) side.push(['ns' + N.n, nsNote()]); else if (N.found && !N.got) side.push(['nsf', 'A runway on a shelf of rock runs into the mountain at ' + esc(World.BUNKER.name) + '. The gate is open. Taxi all the way in.']); if (N.got) done.push('Found what the numbers were counting: the Wyvern, under a tarp, deep in the mountain.'); }
+    { const W = save.sw || {}; if (W.on && save.swSeen) side.push(['sw' + (W.n || 0), 'Old drones hang over the runway at ' + esc((World.AIRPORTS.find((a) => a.id === W.ap) || {}).name || 'an airfield') + '. They follow anything that shines: onboard lights (L), flares (F). The tower says old machines go to the Boneyard.']); if (W.gift) side.push(['swg', 'The swarm sleeps at the Boneyard now. Land there; they might have something for you.']); if (W.n) done.push('Herded the swarm to the Boneyard' + (W.n > 1 ? ' (' + W.n + ' times)' : '') + '.'); }
     if (mission && mission.ghost && mission.ghost.st === 'ride') side.push(['wo', 'The grey passengers want to go to ' + esc(mission.ghost.V.name) + '. Fly low over it.']);
     if (Q.st >= 3) done.push('Flew with the lost squadron one last time.');
     if (save.wdKill) done.push('Killed something that walked on two legs.');
@@ -7567,7 +7645,7 @@
       gunPose();
       World.update(foot.on ? foot.x : P.pos.x, foot.on ? foot.z : P.pos.z, T, false);
       updateSnow(dt); updateRain(dt);
-      updateMsg(dt); chartTick(dt); notesTick(dt); coTick(dt); wdTick(dt); gunTick(dt); skullHome(); aaTick(dt); iceTick(dt); nsTick(dt); if (rc.g && rc.g.visible && !foot.on && Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) > 2500) { rc.g.visible = false; rc.on = false; }
+      updateMsg(dt); chartTick(dt); notesTick(dt); coTick(dt); wdTick(dt); gunTick(dt); skullHome(); aaTick(dt); iceTick(dt); nsTick(dt); swTick(dt); if (rc.g && rc.g.visible && !foot.on && Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) > 2500) { rc.g.visible = false; rc.on = false; }
       if (apNpc.ap && !foot.on) apNpcSync(null); if (vil.S && !foot.on) vilFree();
       // Atmosphäre
       const bm = World.biomeAt(P.pos.x, P.pos.z), bdist = Math.max(Math.abs(P.pos.x), Math.abs(P.pos.z));
@@ -7678,6 +7756,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, DEV, DEVX, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, DEV, DEVX, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
