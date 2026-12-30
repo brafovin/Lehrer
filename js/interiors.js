@@ -1188,6 +1188,7 @@ const Interiors = (function () {
     jet: { cw: 0.46, S: -0.36, top: 0.3, kind: 'bubble', col: 0x3c4246, hud: true },
     stealth: { cw: 0.48, S: -0.34, top: 0.26, kind: 'frame', col: 0x26292c, hud: true },
     sr71: { cw: 0.45, S: -0.3, top: 0.24, kind: 'frame', col: 0x26292c, roof: true },
+    wyvern: { cw: 0.46, S: -0.34, top: 0.28, kind: 'bubble', col: 0x202326, hud: true },
     tiger: { cw: 0.46, S: -0.5, top: 0.42, kind: 'bubble', col: 0x343a30, heli: true },
     cessna: { cw: 0.58, S: -0.42, top: 0.34, kind: 'cabin', col: 0x5c5f62, yoke: true }
   };

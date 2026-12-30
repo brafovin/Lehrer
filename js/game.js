@@ -97,6 +97,13 @@
       price: 280, maxSpeed: 88, cruise: 70, maxFwd: 88, climb: 15, stall: 0, takeoff: 0, accel: 0, grav: 0,
       pitchRate: 1, rollRate: 1, yawRate: 1, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true, airship: true,
       hp: 500, slots: 40, cruiseMsl: 2, gunners: 4, gunnerName: 'Gunners', homing: [0, 2, 4, 6], bmb: [0, 10, 20, 40], bombR: 60, camGunUpg: true
+    },
+    wyvern: {
+      name: 'Wyvern MK5', desc: 'Black two-seater from before the war, never built in numbers. Swing wings that fold all the way forward, canards, four lift nozzles: K switches to VTOL. A railgun in place of a gun, one shot at a time. Lock-on missiles (R), cruise missiles (M), guided bombs and a laser marker for the orbital strike (C), scan view (J), cloak (X). The back seat works the tail gun.',
+      price: 520, maxSpeed: 330, cruise: 240, stall: 58, takeoff: 76, accel: 54, grav: 32, maxFwd: 70, climb: 28,
+      pitchRate: 1.25, rollRate: 2.7, yawRate: 0.4, turn: 0.95, missions: ['passenger', 'small', 'shoot', 'bomb'], kind: 'jet', secret: true,
+      hp: 160, slots: 3, gunBase: { cd: 1.3, dmg: 2400, ammo: 40, spread: 0, name: 'RAILGUN', rail: true, r: 60 }, homing: [4, 6, 8, 12], cruiseMsl: 4, bmb: [2, 4, 6], bombR: 140, laser: true,
+      scan: true, cloak: true, speerX: { T: 5, R: 2600, cd: 90, col: 0xff5030, name: 'ORBITAL STRIKE' }, gunners: 1, gunnerName: 'Tail Gunner', vtol: true
     }
   };
   const MTYPES = {
@@ -195,9 +202,9 @@
   const keys = {}, KEYS = keys;
 
   /* ----- Aufrüstung, Inventar, Gesundheit ----- */
-  const BUILD = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber, cessna: Models.buildCessna, gunship: Models.buildGunship, courier: Models.buildTurboprop, galaxy: Models.buildGalaxy, b2: Models.buildB2, blackhawk: Models.buildBlackhawk, airship: Models.buildAirship };
+  const BUILD = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber, cessna: Models.buildCessna, gunship: Models.buildGunship, courier: Models.buildTurboprop, galaxy: Models.buildGalaxy, b2: Models.buildB2, blackhawk: Models.buildBlackhawk, wyvern: Models.buildWyvern, airship: Models.buildAirship };
   const ITEMS = {};   // keine Verbrauchsgüter mehr
-  const FLARES = { prop: 4, biplane: 4, huey: 8, tiger: 10, jet: 8, stealth: 6, bomber: 12, sr71: 10, cessna: 10, courier: 10, galaxy: 16, b2: 12, blackhawk: 12, airship: 6, gunship: 24 };
+  const FLARES = { prop: 4, biplane: 4, huey: 8, tiger: 10, jet: 8, stealth: 6, bomber: 12, sr71: 10, cessna: 10, courier: 10, galaxy: 16, b2: 12, blackhawk: 12, airship: 6, gunship: 24, wyvern: 12 };
   const GEAR = {
     radar: { name: 'Radar', price: 60, desc: 'Radar scope for the cockpit.' },
     horizon: { name: 'Artificial Horizon', price: 40, desc: 'Attitude display for pitch and roll.' },
@@ -367,11 +374,38 @@
   function freeSlots(key) { return eff(key).slots - usedSlots(key) - (mission ? CARGO_NEED[mission.cat] : 0); }
   function invCount(id) { return invOf(P.key)[id] || 0; }
   function invTake(id) { const inv = invOf(P.key); if (!inv[id]) return false; inv[id]--; if (!inv[id]) delete inv[id]; persist(); return true; }
-  function spec() { return eff(P.key); }
+  function spec() { const e = eff(P.key); if (!(P.vtol && e.vtol)) return e; return e._vt || (e._vt = Object.assign({}, e, { heli: true, heliCam: false })); }
+  // Wyvern: K schaltet VTOL; Flügel schwenken mit der Geschwindigkeit, beim harten Ziehen ganz nach vorn
+  function wyvToggle() {
+    if (!eff(P.key).vtol || mode !== 'flying' || foot.on || walk.on) return;
+    const sp = eff(P.key);
+    if (!P.vtol) {
+      if (!P.onGround && P.speed > sp.cruise * 0.75) { say('Too fast for the lift nozzles. Slow down first.', 'WYVERN', 2.5); return; }
+      const f = forward(new THREE.Vector3()); P.vel.set(f.x * P.speed, 0, f.z * P.speed); P.vtol = true; P.pitch = 0; P.roll = 0;
+      say('VTOL. Wings forward, lift nozzles down.', 'WYVERN', 2.5);
+    } else {
+      P.vtol = false; P.speed = Math.max(Math.hypot(P.vel.x, P.vel.z), P.onGround ? 0 : sp.stall * 1.35); P.throttle = Math.max(P.throttle, P.onGround ? P.throttle : 0.75); P.vel.set(0, 0, 0);
+      P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ'));
+      say('Main engines. Wings back.', 'WYVERN', 2.5);
+    }
+    Snd.click();
+  }
+  function wyvTick(dt) {
+    const W = model && model.wyv; P.wyAg = 1; if (!W) return;
+    const sp = eff(P.key), k = KEYS, pull = !P.vtol && !P.onGround && (k.KeyW || k.KeyS || k.ArrowUp || k.ArrowDown) && Math.abs(P.roll) > 0.5 && P.speed < sp.maxSpeed * 0.8;
+    let want = P.vtol ? 1.35 : P.onGround ? -0.3 : pull ? 0.38 : -0.25 - 0.75 * Math.max(0, Math.min(1, (P.speed - sp.stall * 1.3) / (sp.maxSpeed * 0.8 - sp.stall * 1.3)));
+    if (mode !== 'flying') want = -0.3;
+    W.sweep += (want - W.sweep) * Math.min(1, 1.6 * dt);
+    for (const w of W.wings) w.rotation.y = w.userData.sx * W.sweep;
+    W.tilt += ((P.vtol ? 1 : 0) - W.tilt) * Math.min(1, 2.5 * dt);
+    for (const n of W.noz) { n.rotation.x = W.tilt * Math.PI / 2; n.userData.glow.visible = W.tilt > 0.6 && !P.onGround && mode === 'flying'; n.userData.glow.scale.z = 0.6 + P.throttle * 0.8; }
+    for (const q of W.canGlow) q.visible = W.tilt > 0.6 && !P.onGround && mode === 'flying';
+    if (W.sweep > 0.15 && !P.vtol) P.wyAg = 1 + 0.35 * Math.min(1, W.sweep / 0.38);   // Flügel vorn: wendiger
+  }
   function setPlane(key) {
     if (model) scene.remove(model.group);
     P.cloak = false; cm.tgt = null; cm.locked = false; barrage.n = 0; hl.tgt = null; hl.locked = false; Snd.lockTone(false);
-    P.key = key; save.plane = key; persist(); auto.manual = false; auto.alt = -1;
+    P.key = key; save.plane = key; persist(); auto.manual = false; auto.alt = -1; P.vtol = false;
     model = mkPlane(key); ultReset();
     scene.add(model.group);
     setupGear();
@@ -656,6 +690,7 @@
     if (e.code === 'KeyX' && mode === 'flying') toggleCloak();
     if ((e.code === 'KeyZ' || e.code === 'KeyY') && mode === 'flying') ultZ();   // Y und Z: egal ob QWERTZ oder QWERTY
     if (e.code === 'KeyU' && mode === 'flying') ultCleanse();
+    if (e.code === 'KeyK' && mode === 'flying' && eff(P.key).vtol) wyvToggle();
     if (e.code === 'KeyJ' && mode === 'flying' && spec().scan) { ultScan(!U.scan); say('Scan view ' + (U.scan ? 'on. The land as points, through any fog.' : 'off.'), 'SYSTEM', 2); }
     if ((e.code === 'KeyP' || e.code === 'Escape') && started && !(e.code === 'Escape' && document.pointerLockElement)) togglePause();
     if (e.code === 'KeyV') { look.y = 0; look.p = 0; laser.act = false; if (mode === 'flying') { fp = !fp; if (fp) cockpit = false; } }
@@ -1491,6 +1526,7 @@
     } else if (menuTab === 'hangar') {
       h += '<div class="hint2">Click an aircraft to roll it onto the turntable.</div>';
       for (const k of Object.keys(PLANES).sort((a, b) => PLANES[a].price - PLANES[b].price)) {
+        if (PLANES[k].secret && !save.owned[k]) continue;
         const p = PLANES[k], e = eff(k), owned = save.owned[k], active = P.key === k;
         const blocked = (mission && !active) || (menuAp.heliOnly && !p.heli);
         const tag = active ? '<em class="tag act">ACTIVE</em>' : owned ? '<em class="tag">OWNED</em>' : '';
@@ -3655,6 +3691,7 @@
   let gpws = false, gpwsTimer = 0;
   function updateFlight(dt) {
     if (eat) { updateEat(dt); return; }
+    wyvTick(dt);
     if (spec().heli) { updateHeli(dt); return; }
     const sp = spec(), keys = walk.on || foot.on ? NOKEYS : KEYS;
     let rollIn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
@@ -3691,10 +3728,10 @@
       P.roll += rollIn * sp.rollRate * UAG * dt * Math.min(1, f + 0.3);
       if (!rollIn) P.roll -= P.roll * Math.min(1, 1.2 * dt);
       P.roll = Math.max(-1.3, Math.min(1.3, P.roll));
-      P.pitch += pitchIn * sp.pitchRate * UAG * dt * Math.min(1, f + 0.2);
+      P.pitch += pitchIn * sp.pitchRate * UAG * (P.wyAg || 1) * dt * Math.min(1, f + 0.2);
       if (P.speed < sp.stall) P.pitch -= (1 - P.speed / sp.stall) * 0.9 * dt;
       P.pitch = Math.max(-1.25, Math.min(1.15, P.pitch));
-      P.yaw += (Math.sin(P.roll) * sp.turn + yawIn * sp.yawRate) * UAG * dt * Math.min(1, f + 0.2);
+      P.yaw += (Math.sin(P.roll) * sp.turn + yawIn * sp.yawRate) * UAG * (P.wyAg || 1) * dt * Math.min(1, f + 0.2);
       P.airTime += dt;
     }
     P.quat.setFromEuler(new THREE.Euler(P.pitch, P.yaw, P.roll, 'YXZ'));
@@ -7254,7 +7291,7 @@
       else if (borderK > 0.02) warn = 'STORM FRONT – TURN BACK';
       else if (danger > 0.55) warn = 'IT IS CLOSE';
       else if (cm.tgt && P.ammo.cm && !P.onGround) { const a = cruiseAim(); warn = cm.locked ? 'CRUISE LOCKED · SPACE TO FIRE' : cm.lock > 0 ? 'CRUISE LOCK ' + Math.max(1, Math.ceil(5 - cm.lock)) + '…' : a.d <= 500 ? 'CRUISE TARGET TOO CLOSE' : 'TURN TO ' + a.hdg + ' FOR CRUISE LOCK'; }
-      else if (P.speed < sp.stall && !P.onGround) warn = 'STALL';
+      else if (P.speed < sp.stall && !P.onGround && !sp.heli) warn = 'STALL';
     }
     $('warn').textContent = warn;
     let hint = '';
@@ -7500,7 +7537,7 @@
       if (ui.open && ui.o && ui.o.bird && ui.cam) { const hh = ui.cam.y - (homeAp() ? homeAp().h : 0); scene.fog.near = Math.max(scene.fog.near, hh * 0.9); scene.fog.far = Math.max(scene.fog.far, hh * 2.6 + 300); }   // Lageplan: klare Sicht von oben
       cnApplyDark();
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
-      Snd.update({ type: spec().airship ? 'prop' : spec().heli ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && !engQ && engK > 0.15, throttle: P.throttle * engK, danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
+      Snd.update({ type: spec().airship ? 'prop' : spec().heli && !spec().vtol ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && !engQ && engK > 0.15, throttle: P.throttle * engK, danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
       $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
       if (gearOn('radar')) { updateRadar(dt); drawRadar(); }

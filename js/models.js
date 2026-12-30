@@ -573,6 +573,80 @@ const Models = (function () {
     return { group: g, props: [], propSpeed: 0, gearY: 2.77, afterburner: abm, radius: 15, camDist: 50, camUp: 12, eye: [0, 1.3, -10.6] };
   }
 
+
+  /* ---------- Wyvern MK5: schwarzer Zweisitzer, Schwenkflügel (bis ganz nach vorn), Canards mit versteckten Düsen, V-Seitenruder, vier VTOL-Düsen, Heckgeschütz ---------- */
+  function buildWyvern() {
+    const g = new THREE.Group();
+    const body = lamD(0x15171b), edge = lamD(0x1d2026), dark = lam(0x060708), metal = lamD(0x2b2f35), ti = lam(0x3d4248);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x24323d, transparent: true, opacity: 0.86, side: THREE.DoubleSide });
+    const glowM = () => bas(0x7fb4ff, { transparent: true, opacity: 0.75, fog: false, depthWrite: false });
+    const N = 2.4, ST = [[-14.4, 0.03, 0.03, 0.03, -0.12], [-13.4, 0.28, 0.26, 0.24, -0.1], [-12.0, 0.52, 0.48, 0.42, -0.06], [-10.2, 0.72, 0.66, 0.56, -0.02], [-8.2, 0.86, 0.78, 0.66, 0],
+      [-6.2, 1.0, 0.84, 0.74, 0], [-4.2, 1.42, 0.86, 0.82, 0], [-1.2, 2.05, 0.84, 0.86, 0], [2.0, 2.25, 0.78, 0.86, 0], [5.0, 2.0, 0.68, 0.78, 0], [7.0, 1.3, 0.52, 0.58, 0.02], [8.2, 0.45, 0.3, 0.3, 0.06]];
+    g.add(seLoft(ST, 22, body, N));
+    g.add(seShell(ST, N, -14.3, -10.6, 0.5, Math.PI - 0.5, edge, 1.01));                         // Radom-Naht
+    g.add(cylZ(0.02, 0.04, 1.4, 5, ti, 0, -0.12, -15.0));                                         // Pitot
+    // lange Tandemkanzel (Pilot vorn, Heckschütze hinten), Rahmen, Rückengrat dahinter
+    const C = [[-10.4, 0.1, 0.04, 0.02, 0.66], [-9.8, 0.42, 0.3, 0.02, 0.72], [-8.6, 0.56, 0.48, 0.02, 0.78], [-6.8, 0.6, 0.52, 0.02, 0.82], [-5.0, 0.58, 0.5, 0.02, 0.84], [-3.6, 0.5, 0.38, 0.02, 0.84], [-2.6, 0.36, 0.2, 0.02, 0.83]];
+    g.add(seLoft(C, 16, glass, 2.2));
+    for (const [z, w, h, y] of [[-9.3, 0.5, 0.38, 0.74], [-7.0, 0.6, 0.52, 0.82], [-5.6, 0.58, 0.5, 0.84], [-3.8, 0.5, 0.4, 0.84]]) { const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.04, 4, 14, Math.PI), dark); r.scale.set(w, h, 1); r.position.set(0, y, z); g.add(r); }
+    g.add(seLoft([[-2.8, 0.4, 0.22, 0.02, 0.82], [1.0, 0.46, 0.2, 0.02, 0.78], [5.0, 0.36, 0.14, 0.02, 0.66], [7.6, 0.14, 0.05, 0.02, 0.5]], 10, body, 2.2));
+    for (const [z, y] of [[-8.1, 0.78], [-4.9, 0.84]]) {                                          // Sitze und Helme
+      g.add(box(0.46, 0.7, 0.24, dark, 0, y + 0.15, z + 0.4)); g.add(mesh(new THREE.SphereGeometry(0.19, 8, 6), lam(0x2a2d31), 0, y + 0.4, z + 0.12)); g.add(box(0.28, 0.09, 0.05, lam(0x3a5a78), 0, y + 0.4, z - 0.07));
+    }
+    // Triebwerksgondeln mit seitlichen Einläufen, zwei Düsen, dazwischen der Heckausschnitt
+    const NX = 1.45;
+    for (const sx of [-1, 1]) {
+      const x = sx * NX;
+      g.add(seLoft([[-3.6, 0.62, 0.62, 0.66, -0.18, sx * 1.7], [-1.0, 0.8, 0.72, 0.78, -0.18, sx * 1.75], [3.0, 0.85, 0.72, 0.78, -0.16, sx * 1.6], [7.0, 0.82, 0.7, 0.74, -0.12, x], [10.4, 0.72, 0.64, 0.66, -0.1, x]], 14, body.clone(), 2.2));
+      g.add(box(0.95, 1.2, 0.08, dark, sx * 1.75, -0.2, -3.62));                                  // Einlauf
+      g.add(box(0.05, 1.3, 1.6, edge, sx * 1.12, -0.18, -3.2));                                   // Grenzschichtplatte
+      g.add(lathe([[0.66, 10.3], [0.62, 10.9], [0.56, 11.4], [0.5, 11.45], [0.55, 10.9]], 12, ti.clone(), x, -0.1, 0));
+      g.add(cylZ(0.48, 0.48, 0.08, 12, bas(0x6b2a12), x, -0.1, 11.0));
+      g.add(box(0.15, 0.1, 0.22, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 2.4, 0.05, 1.0));
+    }
+    g.add(box(0.5, 0.25, 3.2, edge, 0, -0.12, 9.0));                                              // Steg zwischen den Gondeln
+    // Heckgeschütz im Ausschnitt: Kuppel, Zwillingsläufe nach hinten
+    g.add(mesh(new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), metal, 0, 0.02, 10.1));
+    for (const sx of [-1, 1]) g.add(cylZ(0.06, 0.06, 1.6, 6, dark, sx * 0.14, 0.12, 11.0));
+    // fester Flügelhandschuh (wie beim Tornado), darin die Schwenkpunkte
+    wingPair(g, 1.35, 4.6, 2.2, 0.3, 2.2, 0, body, 2.0, -0.08, 0.4);
+    const wings = [];
+    for (const sx of [-1, 1]) {
+      const pv = new THREE.Group(); pv.position.set(sx * 3.0, -0.1, 1.0);
+      const wm = new THREE.Mesh(wingGeo(7.4, 3.0, 1.25, 0.24, 1.0, 0.05), body); wm.position.z = 0.9; if (sx < 0) wm.scale.x = -1; pv.add(wm);
+      const fl = box(5.4, 0.04, 0.06, dark, sx * 3.4, 0.12, 2.0, 0, sx * 0.08, 0); pv.add(fl);        // Klappenlinie
+      pv.add(box(0.18, 0.1, 0.3, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 7.35, 0.05, 1.7));
+      const py = box(0.12, 0.24, 1.6, dark, sx * 3.2, -0.25, 0.9); pv.add(py);                     // Pylon mit Rakete
+      pv.add(cylZ(0.11, 0.11, 2.2, 6, metal, sx * 3.2, -0.45, 0.9));
+      pv.userData.sx = sx; g.add(pv); wings.push(pv);
+    }
+    // Canards am Bug, darunter versteckte Stabilisierungsdüsen
+    wingPair(g, 1.8, 1.7, 0.55, 0.1, 1.0, 0.06, body, 0.92, 0.12, -7.3);
+    const vg = [];
+    for (const sx of [-1, 1]) { g.add(box(0.36, 0.06, 0.36, dark, sx * 1.05, -0.5, -7.2)); const q = glowSprite(0x7fb4ff, 0.6); q.position.set(sx * 1.05, -0.7, -7.2); q.visible = false; g.add(q); vg.push(q); }
+    // Leitwerk: Höhenflossen an den Gondeln, V-förmige Seitenruder nach außen geneigt
+    wingPair(g, 2.7, 2.6, 1.1, 0.16, 1.6, -0.15, body, 2.05, -0.15, 9.7);
+    for (const sx of [-1, 1]) { fin(g, 3.1, 3.2, 1.1, 0.18, 2.3, body, sx * 1.55, 0.55, 8.5, sx * 0.5); g.add(box(0.2, 0.14, 0.3, bas(0xff2a1a, { fog: false }), sx * 3.0, 2.9, 10.3)); }
+    // vier VTOL-Düsen unter dem Rumpf (drehen von hinten nach unten)
+    const noz = [];
+    for (const [x, z] of [[-1.25, -2.4], [1.25, -2.4], [-1.55, 4.4], [1.55, 4.4]]) {
+      g.add(box(0.9, 0.05, 1.3, dark, x, -0.95, z));                                              // Klappenschacht
+      const n = new THREE.Group(); n.position.set(x, -0.95, z);
+      n.add(cylZ(0.34, 0.28, 0.9, 10, ti, 0, 0, 0.35));
+      const cg = new THREE.ConeGeometry(0.28, 2.6, 8); cg.rotateX(Math.PI / 2); const gl = mesh(cg, glowM(), 0, 0, 2.0); gl.visible = false; n.add(gl); n.userData.glow = gl;
+      g.add(n); noz.push(n);
+    }
+    // Paneelfugen
+    for (const z of [-11.6, -6.0, 3.2, 6.4]) g.add(seShell(ST, N, z, z + 0.05, 0.4, Math.PI - 0.4, dark, 1.012));
+    // Fahrwerk: Bug und zwei Hauptbeine unter den Gondeln
+    gearAdd(g, box(0.16, 1.5, 0.2, ti, 0, -1.3, -8.6)); gearAdd(g, wheel(0.42, 0.24, dark, -0.15, -2.28, -8.6)); gearAdd(g, wheel(0.42, 0.24, dark, 0.15, -2.28, -8.6));
+    for (const sx of [-1, 1]) { gearAdd(g, box(0.2, 1.4, 0.24, ti, sx * 1.6, -1.45, 3.2)); gearAdd(g, wheel(0.5, 0.34, dark, sx * 1.62, -2.2, 3.2)); gearAdd(g, box(0.05, 0.9, 1.2, edge, sx * 2.05, -1.2, 3.2)); }
+    const ab = new THREE.ConeGeometry(0.5, 4.5, 8); ab.rotateX(Math.PI / 2);
+    const abm = new THREE.Group();
+    for (const sx of [-1, 1]) abm.add(mesh(ab, bas(0x8ab8ff, { transparent: true, opacity: 0.8, fog: false }), sx * NX, -0.1, 13.6));
+    abm.visible = false; g.add(abm);
+    return { group: g, props: [], propSpeed: 0, gearY: 2.7, afterburner: abm, radius: 13, camDist: 42, camUp: 11, eye: [0, 1.12, -8.25], wyv: { wings, noz, canGlow: vg, sweep: -0.35, tilt: 0 } };
+  }
   /* ---------- Tarnkappenflugzeug (F-117-artig): pyramidenförmiger Facettenkörper, flache Pfeilflügel, gezackte Hinterkante, V-Leitwerk ---------- */
   function buildStealth() {
     const g = new THREE.Group();
@@ -2751,5 +2825,5 @@ const Models = (function () {
     m.ult = key; return m;
   }
 
-  return { buildRefinery, refineryHit, buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, buildShrieker, RUNWAY_LEN, RUNWAY_W, glowSprite, ultLook, buildCobra, buildRaptor };
+  return { buildRefinery, refineryHit, buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWyvern, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, buildShrieker, RUNWAY_LEN, RUNWAY_W, glowSprite, ultLook, buildCobra, buildRaptor };
 })();
