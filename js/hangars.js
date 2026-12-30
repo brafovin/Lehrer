@@ -203,12 +203,27 @@ const Hangars = (function () {
       b.box(PW + 0.02, hW - PH, th, c, px, (hW + PH) / 2, z, 0, 0, 0, o); };
     // Außenhaut: Seiten, Rückwand, Torpfeiler, Sturz – mit Wellblech-Rippen
     const T = 0.22;
-    b.box(T, hW, d, EXT, -w / 2, hW / 2, 0, 0, 0, 0, { tex: 'metal' }); b.box(T, hW, d, EXT, w / 2, hW / 2, 0, 0, 0, 0, { tex: 'metal' });
+    // Fensterband in den Seitenwänden der eigenen Hallen: man sieht hinaus, wie draußen das Wetter geht
+    const WIN = [], wy0 = 2.3, wy1 = Math.min(hW - 1.4, 4.7), ww = 2.4;
+    if (own && d >= 12) { const n = Math.max(1, Math.floor((d - 6) / 6.5)); for (let i = 0; i < n; i++) WIN.push(-((n - 1) * 6.5) / 2 + i * 6.5); }
+    const inWin = (z, m) => WIN.some((c) => Math.abs(z - c) < ww / 2 + (m || 0));
+    const sideWall = (xx, th, len, c, o) => { if (!WIN.length) { b.box(th, hW, len, c, xx, hW / 2, 0, 0, 0, 0, o); return; }
+      b.box(th, wy0, len, c, xx, wy0 / 2, 0, 0, 0, 0, o); b.box(th, hW - wy1, len, c, xx, (hW + wy1) / 2, 0, 0, 0, 0, o);
+      let z0 = -len / 2; for (const cz of WIN) { const a = cz - ww / 2; if (a > z0) b.box(th, wy1 - wy0, a - z0, c, xx, (wy0 + wy1) / 2, (z0 + a) / 2, 0, 0, 0, o); z0 = cz + ww / 2; }
+      if (len / 2 > z0) b.box(th, wy1 - wy0, len / 2 - z0, c, xx, (wy0 + wy1) / 2, (z0 + len / 2) / 2, 0, 0, 0, o); };
+    sideWall(-w / 2, T, d, EXT, { tex: 'metal' }); sideWall(w / 2, T, d, EXT, { tex: 'metal' });
+    if (WIN.length) { const gm = new THREE.MeshBasicMaterial({ color: 0xb8c4cc, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
+      for (const sx of [-1, 1]) for (const cz of WIN) { const x = sx * (w / 2 - 0.1);
+        const gl = new THREE.Mesh(new THREE.PlaneGeometry(ww, wy1 - wy0), gm); gl.rotation.y = PI / 2; gl.position.set(x, (wy0 + wy1) / 2, cz); b.dyn.add(gl);
+        for (const [hh, yy] of [[0.12, wy0], [0.12, wy1]]) b.box(0.34, hh, ww + 0.24, 0x3a2a1e, x, yy, cz);
+        for (const zz of [cz - ww / 2, cz + ww / 2]) b.box(0.34, wy1 - wy0, 0.12, 0x3a2a1e, x, (wy0 + wy1) / 2, zz);
+        b.box(0.08, wy1 - wy0, 0.06, 0x3a2a1e, x, (wy0 + wy1) / 2, cz); b.box(0.08, 0.06, ww, 0x3a2a1e, x, (wy0 + wy1) / 2, cz);
+        b.box(0.5, 0.08, ww + 0.3, 0x4a3a2c, x - sx * 0.2, wy0 - 0.06, cz); } }
     b.box(w, hW, T, EXT, 0, hW / 2, d / 2, 0, 0, 0, { tex: 'metal' });
     for (const s of [-1, 1]) pier(s, -d / 2, T, EXT, { tex: 'metal' });
     b.box(doorW, hW - doorH, T, EXT, 0, (hW + doorH) / 2, -d / 2, 0, 0, 0, { tex: 'metal' });
     for (let x = -w / 2 + 0.6; x < w / 2; x += wood ? 0.9 : 1.1) { b.box(0.12, hW, 0.06, RIB, x, hW / 2, d / 2 + 0.13); if (own && Math.abs(x - px) < PW / 2 + 0.08) b.box(0.12, hW - PH - 0.1, 0.06, RIB, x, (hW + PH + 0.1) / 2, -d / 2 - 0.13); else if (Math.abs(x) > doorW / 2) b.box(0.12, hW, 0.06, RIB, x, hW / 2, -d / 2 - 0.13); else b.box(0.12, hW - doorH, 0.06, RIB, x, (hW + doorH) / 2, -d / 2 - 0.13); }
-    for (let z = -d / 2 + 0.6; z < d / 2; z += wood ? 0.9 : 1.1) for (const s of [-1, 1]) b.box(0.06, hW, 0.12, RIB, s * (w / 2 + 0.13), hW / 2, z);
+    for (let z = -d / 2 + 0.6; z < d / 2; z += wood ? 0.9 : 1.1) for (const s of [-1, 1]) { if (inWin(z, 0.06)) { b.box(0.06, wy0, 0.12, RIB, s * (w / 2 + 0.13), wy0 / 2, z); b.box(0.06, hW - wy1, 0.12, RIB, s * (w / 2 + 0.13), (hW + wy1) / 2, z); } else b.box(0.06, hW, 0.12, RIB, s * (w / 2 + 0.13), hW / 2, z); }
     b.solid(-w / 2 - 0.3, -w / 2 + 0.3, -d / 2, d / 2); b.solid(w / 2 - 0.3, w / 2 + 0.3, -d / 2, d / 2); b.solid(-w / 2, w / 2, d / 2 - 0.3, d / 2 + 0.3);
     for (const s of [-1, 1]) { if (own && s > 0) { b.solid(doorW / 2, px - PW / 2, -d / 2 - 0.3, -d / 2 + 0.3); b.solid(px + PW / 2, w / 2, -d / 2 - 0.3, -d / 2 + 0.3); } else b.solid(s * doorW / 2, s * w / 2, -d / 2 - 0.3, -d / 2 + 0.3); }
     // Tonnendach: Kreisbogen über die Tiefe, First parallel zum Tor
@@ -221,7 +236,7 @@ const Hangars = (function () {
     { const sh = new THREE.Shape(); sh.moveTo(-d / 2, 0); for (let k = 0; k <= 16; k++) { const a = -ph + k / 16 * 2 * ph; sh.lineTo(Rr * Math.sin(a), Rr * Math.cos(a) - Rr * Math.cos(ph)); } sh.lineTo(d / 2, 0);
       for (const [xx, c, o] of [[-w / 2 - 0.02, EXT, { tex: 'metal' }], [w / 2 + 0.02, EXT, { tex: 'metal' }], [-w / 2 + 0.25, LIN, em], [w / 2 - 0.25, LIN, em]]) b.geo(new THREE.ShapeGeometry(sh), c, o, xx, hW, 0, 0, PI / 2, 0); }
     // Innenverkleidung (leicht warm), Stützen, Bogenbinder mit Zugband
-    b.box(0.06, hW, d - 0.6, LIN, -w / 2 + 0.22, hW / 2, 0, 0, 0, 0, em); b.box(0.06, hW, d - 0.6, LIN, w / 2 - 0.22, hW / 2, 0, 0, 0, 0, em); b.box(w - 0.6, hW, 0.06, LIN, 0, hW / 2, d / 2 - 0.22, 0, 0, 0, em);
+    sideWall(-w / 2 + 0.22, 0.06, d - 0.6, LIN, em); sideWall(w / 2 - 0.22, 0.06, d - 0.6, LIN, em); b.box(w - 0.6, hW, 0.06, LIN, 0, hW / 2, d / 2 - 0.22, 0, 0, 0, em);
     for (const s of [-1, 1]) pier(s, -d / 2 + 0.22, 0.06, LIN, em, 0.15);
     b.box(doorW, hW - doorH, 0.06, LIN, 0, (hW + doorH) / 2, -d / 2 + 0.22, 0, 0, 0, em);
     if (!wood) for (let y = 1.4; y < hW; y += 2.2) for (const s of [-1, 1]) b.box(0.1, 0.14, d - 0.8, 0x7a7a70, s * (w / 2 - 0.3), y, 0, 0, 0, 0, { em: 0.12 });

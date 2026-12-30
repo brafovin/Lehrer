@@ -3830,46 +3830,35 @@
     dlgShow(T[0], T[1], [{ t: 'Put it back.', f: () => { dlgClose(); if (first && (key === 'orders' || key === 'board' || key === 'map') && !save.esSaid) { save.esSaid = 1; persist(); say('Electrosphere. You say it once, quietly, to hear what it sounds like. Noted.', '', 4.5); } } }]);
   }
 
-  /* ================= Sturm am Hangar: Tor klappert einen Spalt auf, Schnee weht herein ================= */
-  const hst = { k: 0, ajar: 0, gust: 0, gt: 3, pts: null, P: [], N: 1400, F: [], NF: 1100, fl: null, puffs: [] };
+  /* ================= Sturm am Hangar: draußen peitscht der Schnee an den Fenstern vorbei ================= */
+  const hst = { k: 0, gust: 0, gt: 3, ln: null, P: [], N: 1300 };
   function homeStormTick(dt, ap) {
-    hst.k += ((wx.storm > 0.3 ? 1 : 0) - hst.k) * Math.min(1, dt * 0.5);
+    hst.k += ((wx.storm > 0.3 ? 1 : wx.snow > 0.5 ? 0.35 : 0) - hst.k) * Math.min(1, dt * 0.5);
     const hg = home.g && home.g.userData.halls && home.g.userData.halls.find((q) => q.key === 'main');
-    if (!hg || hst.k < 0.02) { if (hst.pts) { hst.pts.visible = hst.fl.visible = false; for (const u of hst.puffs) { u.s.visible = false; u.t = 0; } } hst.ajar = 0; return; }
-    // Böen: alle paar Sekunden reißt der Wind am Tor
-    hst.gt -= dt; if (hst.gt <= 0) { hst.gt = 2.5 + Math.random() * 5; hst.gust = 1; hst.puffN = 5 + Math.floor(Math.random() * 4); const near = foot.on && foot.room; if (near) { Snd.knock(); setTimeout(() => Snd.click && Snd.click(), 120 + Math.random() * 160); } }
-    hst.gust = Math.max(0, hst.gust - dt * 0.8);
-    hst.ajar = (0.26 + 0.08 * hst.gust + 0.035 * Math.sin(T * 23) * hst.gust) * hst.k;
-    const cx = hg.x, cz = hg.doorZ, hw = hg.S.doorW / 2, gapH = hg.S.doorH ? hg.S.doorH * hst.ajar : 6 * hst.ajar + 0.6;
-    if (!hst.pts) {
-      const mk = (n, size, op) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); if (!hst.tex) { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32); hst.tex = new THREE.CanvasTexture(c); }
-        const m = new THREE.Points(g, new THREE.PointsMaterial({ map: hst.tex, color: 0xffffff, size, transparent: true, opacity: op, depthWrite: false, fog: false })); m.frustumCulled = false; scene.add(m); return m; };
-      hst.pts = mk(hst.N, 0.45, 0.9); hst.fl = mk(hst.NF, 0.16, 0.9);
-      for (let i = 0; i < 14; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: hst.tex, color: 0xf4f6f8, transparent: true, opacity: 0, depthWrite: false, fog: false })); sp.visible = false; scene.add(sp); hst.puffs.push({ s: sp, t: 0 }); }
-      for (let i = 0; i < hst.N; i++) hst.P.push({ x: (Math.random() * 2 - 1) * (hw + 30), y: Math.random() * 22, z: -Math.random() * 45 });
-      for (let i = 0; i < hst.NF; i++) hst.F.push({ x: 0, y: 0, z: 0, t: -Math.random() * 3 });
-    }
-    hst.pts.visible = hst.fl.visible = true; hst.pts.material.opacity = 0.85 * hst.k; hst.fl.material.opacity = 0.75 * hst.k;
-    // draußen vor dem Tor: Schnee peitscht quer vorbei (lx quer, lz < doorZ ist draußen)
-    const a = hst.pts.geometry.attributes.position.array, sx = 26 + 30 * hst.gust, W = hw + 30;
-    for (let i = 0; i < hst.N; i++) { const q = hst.P[i]; q.x += sx * dt * (0.7 + (i % 7) * 0.08); q.y -= (5 + (i % 5)) * dt; q.z += Math.sin(T * 2 + i) * 3 * dt;
-      if (q.x > W) q.x -= 2 * W; if (q.y < 0) q.y += 22; if (q.z > -0.6) q.z = -45; else if (q.z < -45) q.z = -0.6;
-      const [wx_, wz_] = apW(ap, cx + q.x, cz - 1 + q.z); a[i * 3] = wx_; a[i * 3 + 1] = ap.h + q.y; a[i * 3 + 2] = wz_; }
-    hst.pts.geometry.attributes.position.needsUpdate = true;
-    // durch den Spalt: Schnee schießt flach über den Boden herein und verliert sich in der Halle
-    const b = hst.fl.geometry.attributes.position.array, push = 9 + 16 * hst.gust;
-    for (let i = 0; i < hst.NF; i++) { const q = hst.F[i]; q.t -= dt;
-      if (q.t <= 0) { if (q.t < -4 || Math.random() < dt * (2.5 + 9 * hst.gust)) { q.t = 2.5 + Math.random() * 2.5; q.x = (Math.random() * 2 - 1) * hw * 0.95; q.y = Math.random() * Math.max(0.3, gapH); q.z = 0; q.vx = (Math.random() - 0.5) * 3; q.vz = push * (0.5 + Math.random() * 0.7); q.vy = (Math.random() - 0.3) * 1.2; } else { b[i * 3 + 1] = -999; continue; } }
-      q.vz *= 1 - dt * 0.55; q.x += q.vx * dt; q.z += q.vz * dt; q.y = Math.max(0.05, q.y + q.vy * dt + Math.sin(T * 5 + i) * 0.3 * dt); q.vy -= 0.6 * dt;
-      const [wx_, wz_] = apW(ap, cx + q.x, cz + 0.4 + q.z); b[i * 3] = wx_; b[i * 3 + 1] = ap.h + q.y; b[i * 3 + 2] = wz_; }
-    hst.fl.geometry.attributes.position.needsUpdate = true;
-    // Schwaden: bei jeder Böe rollen ein paar weiche Schneewolken durch den Spalt herein
-    for (const u of hst.puffs) {
-      if (u.t <= 0 && hst.puffN > 0) { hst.puffN--; u.t = 2.6 + Math.random(); u.T = u.t; u.x = (Math.random() * 2 - 1) * hw * 0.85; u.z = 0.5; u.y = 0.6 + Math.random() * 0.8; u.vz = 7 + Math.random() * 6; u.vx = (Math.random() - 0.5) * 3; u.s.visible = true; }
-      if (u.t <= 0) { u.s.visible = false; continue; }
-      u.t -= dt; const f = 1 - u.t / u.T; u.vz *= 1 - dt * 0.6; u.z += u.vz * dt; u.x += u.vx * dt; u.y += 0.25 * dt;
-      const [wx_, wz_] = apW(ap, cx + u.x, cz + u.z); u.s.position.set(wx_, ap.h + u.y, wz_); const sc = 1.6 + f * 6; u.s.scale.set(sc * 1.4, sc * 0.7, 1);
-      u.s.material.opacity = 0.55 * hst.k * Math.sin(Math.PI * Math.min(1, f * 1.15)); }
+    if (!hg || hst.k < 0.02 || !(foot.on && foot.room)) { if (hst.ln) hst.ln.visible = false; return; }
+    hst.gt -= dt; if (hst.gt <= 0) { hst.gt = 2.5 + Math.random() * 5; hst.gust = 1; if (wx.storm > 0.3) Snd.knock(); }
+    hst.gust = Math.max(0, hst.gust - dt * 0.7);
+    const S = hg.S, hw = S.w / 2, hd = S.d / 2, X = hw + 26, Z0 = -hd - 30, Z1 = hd + 22;
+    const outside = (q) => Math.abs(q.x) > hw + 0.8 || q.z < -hd - 0.8 || q.z > hd + 0.8;
+    // dicht an den Seitenwänden (dort sind die Fenster), etwas lockerer vor dem Tor
+    const spawn = (q, anyX) => { const side = Math.random() < 0.85, sx = Math.random() < 0.5 ? -1 : 1;
+      if (side) { q.z = -hd + Math.random() * 2 * hd; q.x = sx * (hw + 0.8 + Math.random() * 9); q.y = 0.5 + Math.random() * (S.hW - 1); q.side = sx; q.x0 = q.x; q.xs = 0; }
+      else { do { q.x = (Math.random() * 2 - 1) * X; q.z = Z0 + Math.random() * (Z1 - Z0); q.y = Math.random() * (S.hW + 6); } while (!outside(q)); q.side = 0; }
+      q.v = 0.75 + Math.random() * 0.5; };
+    if (!hst.ln) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(hst.N * 6), 3));
+      hst.ln = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false })); hst.ln.frustumCulled = false; scene.add(hst.ln);
+      for (let i = 0; i < hst.N; i++) { const q = {}; spawn(q, true); hst.P.push(q); } }
+    hst.ln.visible = true; hst.ln.material.opacity = (0.45 + 0.35 * hst.gust) * hst.k;
+    const st = Math.max(wx.storm, 0.25), vx = (10 + 34 * st + 24 * hst.gust * st), vy = -(3 + 4 * st), vz = 4 * st * Math.sin(T * 0.4), L = 0.4 + 0.07 * vx;
+    const a = hst.ln.geometry.attributes.position.array, cx = hg.x, cz = hg.z;
+    for (let i = 0; i < hst.N; i++) { const q = hst.P[i];
+      let dx = 0, dz = 0;
+      if (q.side) { dz = vx * q.v * dt; q.z += dz; q.x += Math.sin(T * 2.1 + i) * 1.2 * st * dt; q.y += (vy * 0.6 + Math.sin(T * 3 + i) * 2.5 * st) * dt; if (q.z > hd + 4 || q.y < 0 || q.y > S.hW + 2) { spawn(q, false); q.z = -hd - 4; } }
+      else { dx = vx * q.v * dt; q.x += dx; q.y += (vy + Math.sin(T * 3 + i) * 2.5 * st) * dt; q.z += (vz + Math.sin(T * 1.3 + i * 0.7) * 1.5 * st) * dt; if (q.x > X || q.y < 0 || q.y > S.hW + 6 || !outside(q)) { spawn(q, false); if (!q.side) q.x = -X; } }
+      const lx = q.side ? 0 : L * q.v, lz = q.side ? L * q.v : vz * 0.03;
+      const [x0, z0] = apW(ap, cx + q.x, cz + q.z), [x1, z1] = apW(ap, cx + q.x - lx, cz + q.z - lz);
+      const j = i * 6; a[j] = x0; a[j + 1] = ap.h + q.y; a[j + 2] = z0; a[j + 3] = x1; a[j + 4] = ap.h + q.y - vy * 0.03; a[j + 5] = z1; }
+    hst.ln.geometry.attributes.position.needsUpdate = true;
   }
   /* ================= Absturz: was danach erzählt wird ================= */
   const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
@@ -7326,7 +7315,7 @@
       if (hg.key === 'main') { if (!foot.on && !walk.on) { const [a, b] = apL(ap, P.pos.x, P.pos.z); if (Math.abs(a - cx) < hw + 30 && b > cz - 80 && b < cz + hg.S.d && P.pos.y - ap.h < 90 && (P.speed > 0.4 || P.throttle > 0.04 || !P.onGround)) want = true; }
         if (foot.drive && home.c && Math.abs(home.c.x - cx) < hw + 5 && Math.abs(home.c.z - cz) < 16) want = true; }
       if (gd.k < 0) gd.set(want ? 1 : 0);
-      const sa = !want && hg.key === 'main' && hst.k > 0.2, tg = want ? 1 : sa ? hst.ajar : 0; if (gd.k !== tg) { const rat = sa && Math.abs(tg - gd.k) < 0.12; if (!gd.mv && !rat) { gd.mv = 1; Snd.click(); } gd.set(gd.k + Math.sign(tg - gd.k) * Math.min(Math.abs(tg - gd.k), dt * (hg.S.zep ? 0.09 : rat ? 2.5 : 0.3))); if (gd.k === tg && gd.mv) { gd.mv = 0; if (!sa) Snd.knock(); } }
+      const sa = false, tg = want ? 1 : 0; if (gd.k !== tg) { const rat = sa && Math.abs(tg - gd.k) < 0.12; if (!gd.mv && !rat) { gd.mv = 1; Snd.click(); } gd.set(gd.k + Math.sign(tg - gd.k) * Math.min(Math.abs(tg - gd.k), dt * (hg.S.zep ? 0.09 : rat ? 2.5 : 0.3))); if (gd.k === tg && gd.mv) { gd.mv = 0; if (!sa) Snd.knock(); } }
       const pd = hg.pd; if (pd) { let pw = false; if (foot.on && !foot.drive) { const [a, b] = apL(ap, foot.x, foot.z); if (Math.hypot(a - (hg.x + pd.x), b - cz) < 2.4 && foot.y - ap.h < 2) pw = true; }
         if (pd.k < 0) pd.set(0); const t2 = pw ? 1 : 0; if (pd.k !== t2) { if (pw && pd.k === 0) Snd.click(); pd.set(pd.k + Math.sign(t2 - pd.k) * Math.min(Math.abs(t2 - pd.k), dt * 2.4)); } } }
     homeStormTick(dt, ap);
@@ -7620,7 +7609,7 @@
   }
 
   /* ================= HUD ================= */
-  const _zv = new THREE.Vector3(), _wxBl = new THREE.Color(0x9aa4ae), _wxFg = new THREE.Color(0xb8bcbf), _wxFgN = new THREE.Color(0x353b44), _wxRn = new THREE.Color(0x4a5560);
+  const _zv = new THREE.Vector3(), _wxBl = new THREE.Color(0x737d87), _wxFg = new THREE.Color(0xb8bcbf), _wxFgN = new THREE.Color(0x353b44), _wxRn = new THREE.Color(0x4a5560);
   const _p = new THREE.Vector3();
   function place(el, wpos, clamp) {
     _p.copy(wpos).project(camera);
@@ -7961,7 +7950,7 @@
       }
       const dc = dayCycle(), dk = dc.k;
       _c1.copy(NIGHT.fogB).lerp(DAY.fogB, dk);
-      scene.fog.color.copy(NIGHT.fog).lerp(DAY.fog, dk).lerp(new THREE.Color(0x2a1a1e), dangerSm * 0.55).lerp(_c1, bm.fog * 0.5).lerp(new THREE.Color(0x141820), stormK * 0.8).lerp(_wxBl, wx.storm * 0.55 * (0.4 + dk * 0.6)).lerp(_wxFg, wx.fog * 0.45 * dk).lerp(_wxFgN, wx.fog * 0.6 * (1 - dk)).lerp(_wxRn, wx.rain * 0.4).lerp(_wtDk, WT.dark * 0.88);
+      scene.fog.color.copy(NIGHT.fog).lerp(DAY.fog, dk).lerp(new THREE.Color(0x2a1a1e), dangerSm * 0.55).lerp(_c1, bm.fog * 0.5).lerp(new THREE.Color(0x141820), stormK * 0.8).lerp(_wxBl, wx.storm * 0.8 * (0.4 + dk * 0.6)).lerp(_wxFg, wx.fog * 0.45 * dk).lerp(_wxFgN, wx.fog * 0.6 * (1 - dk)).lerp(_wxRn, wx.rain * 0.4).lerp(_wtDk, WT.dark * 0.88);
       World.setSnow(dk); hangarGlow(dk); hemi.color.copy(NIGHT.hemiS).lerp(DAY.hemiS, dk); hemi.groundColor.copy(NIGHT.hemiG).lerp(DAY.hemiG, dk); hemi.intensity = 1.0 + dk * 0.3; if (ed.on) { hemi.intensity += 0.9; hemi.groundColor.lerp(hemi.color, 0.6); }
       sun.color.copy(NIGHT.sun).lerp(DAY.sun, dk); sun.intensity = 0.5 + dk * 0.06; if (WT.dark > 0) { hemi.intensity *= 1 - WT.dark * 0.62; sun.intensity *= 1 - WT.dark * 0.75; }
       skyMat.uniforms.glow.value.copy(NIGHT.glow).lerp(DAY.glow, dk);
