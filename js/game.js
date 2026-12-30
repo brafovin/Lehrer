@@ -190,6 +190,29 @@
   let snowNearT = 0, snowNearD = 0, snowWk = 1;
   const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: 0xfff4e6, size: 1.3, transparent: true, opacity: 0.85, depthWrite: false }));
   flakes.frustumCulled = false; scene.add(flakes);
+  // Wetter-Nahfeld: dichter Schnee (Blizzard) und Regen direkt um die Kamera, ohne Nebel
+  const NN = 2600, NL = 55, NH = 36, nearPos = new Float32Array(NN * 3);
+  for (let i = 0; i < NN; i++) { nearPos[i * 3] = (Math.random() * 2 - 1) * NL; nearPos[i * 3 + 1] = (Math.random() * 2 - 1) * NH; nearPos[i * 3 + 2] = (Math.random() * 2 - 1) * NL; }
+  const nearGeo = new THREE.BufferGeometry(); nearGeo.setAttribute('position', new THREE.BufferAttribute(nearPos, 3));
+  const nearSnow = new THREE.Points(nearGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.32, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  nearSnow.frustumCulled = false; nearSnow.visible = false; scene.add(nearSnow);
+  const NR = 700, nrPos = new Float32Array(NR * 3), nrSeg = new Float32Array(NR * 6);
+  for (let i = 0; i < NR; i++) { nrPos[i * 3] = (Math.random() * 2 - 1) * NL; nrPos[i * 3 + 1] = (Math.random() * 2 - 1) * NH; nrPos[i * 3 + 2] = (Math.random() * 2 - 1) * NL; }
+  const nrGeo = new THREE.BufferGeometry(); nrGeo.setAttribute('position', new THREE.BufferAttribute(nrSeg, 3));
+  const nearRain = new THREE.LineSegments(nrGeo, new THREE.LineBasicMaterial({ color: 0xb8c8d4, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  nearRain.frustumCulled = false; nearRain.visible = false; scene.add(nearRain);
+  function nearWxTick(dt, cam, vel, inRoom) {
+    const sk = inRoom ? 0 : Math.min(1, wx.storm * 1.0 + wx.snow * 0.35), rk = inRoom ? 0 : wx.rain;
+    nearSnow.visible = sk > 0.03; nearRain.visible = rk > 0.03;
+    const wrap = (a, j, L, H) => { if (a[j] < -L) a[j] += 2 * L; else if (a[j] > L) a[j] -= 2 * L; if (a[j + 1] < -H) a[j + 1] += 2 * H; else if (a[j + 1] > H) a[j + 1] -= 2 * H; if (a[j + 2] < -L) a[j + 2] += 2 * L; else if (a[j + 2] > L) a[j + 2] -= 2 * L; };
+    if (nearSnow.visible) { nearSnow.material.opacity = 0.9 * sk; const gx = 4 + wx.storm * 46 + Math.sin(T * 0.7) * wx.storm * 14, gy = -5 - wx.storm * 6, gz = 2 + wx.storm * 20;
+      for (let i = 0; i < NN; i++) { const j = i * 3; nearPos[j] -= (vel.x - gx) * dt; nearPos[j + 1] -= (vel.y - gy) * dt; nearPos[j + 2] -= (vel.z - gz) * dt; wrap(nearPos, j, NL, NH); }
+      nearGeo.attributes.position.needsUpdate = true; nearSnow.position.copy(cam); }
+    if (nearRain.visible) { nearRain.material.opacity = 0.55 * rk; const fall = 26, rx = vel.x - 3, ry = vel.y + fall, rz = vel.z - 1.5, sp = Math.hypot(rx, ry, rz) || 1, k = Math.min(4, 0.9 + sp * 0.02) / sp;
+      for (let i = 0; i < NR; i++) { const j = i * 3, q = i * 6; nrPos[j] -= rx * dt; nrPos[j + 1] -= (vel.y + fall) * dt * -1 * -1; nrPos[j + 2] -= rz * dt; wrap(nrPos, j, NL, NH);
+        nrSeg[q] = nrPos[j]; nrSeg[q + 1] = nrPos[j + 1]; nrSeg[q + 2] = nrPos[j + 2]; nrSeg[q + 3] = nrPos[j] + rx * k; nrSeg[q + 4] = nrPos[j + 1] + ry * k; nrSeg[q + 5] = nrPos[j + 2] + rz * k; }
+      nrGeo.attributes.position.needsUpdate = true; nearRain.position.copy(cam); }
+  }
 
   /* ================= Zustand ================= */
   const P = {
@@ -198,6 +221,26 @@
     ammo: { cannon: 0, missiles: 0, bombs: 0 }, flares: 4, flareCd: 0, quat: new THREE.Quaternion(), hp: 60, maxHp: 60
   };
   let stormK = 0, borderK = 0, stormT = 0, lightT = 3, stormWarned = false;
+  /* Wetter: wechselt von selbst. clear · snow · fog · blizzard · rain (sehr selten). Zuhause schlafen überspringt es. */
+  const WX = { clear: { n: 'CLEAR', d: [420, 900] }, snow: { n: 'SNOW', d: [360, 780] }, fog: { n: 'FOG', d: [240, 540] }, blizzard: { n: 'BLIZZARD', d: [200, 420] }, rain: { n: 'RAIN', d: [180, 330] } };
+  const wx = { k: 'clear', left: 600, fog: 0, storm: 0, rain: 0, snow: 0, said: '' };
+  function wxPick(no) { const w = [['clear', 40], ['snow', 30], ['fog', 18], ['blizzard', 9], ['rain', 3]].filter((q) => q[0] !== no && q[0] !== wx.k); let r = Math.random() * w.reduce((a, q) => a + q[1], 0); for (const q of w) { r -= q[1]; if (r <= 0) return q[0]; } return 'clear'; }
+  function wxSet(k, dur) { wx.k = k; const d = WX[k].d; wx.left = dur || d[0] + Math.random() * (d[1] - d[0]); save.wx = { k, left: Math.round(wx.left) }; persist(); }
+  function wxTick(dt) {
+    if (!started) return;
+    wx.left -= dt; if (wx.left <= 0) wxSet(wxPick());
+    if (save.wx && Math.abs(save.wx.left - wx.left) > 20) { save.wx.left = Math.round(wx.left); persist(); }
+    const ease = (v, to, r) => v + (to - v) * Math.min(1, dt * r);
+    wx.fog = ease(wx.fog, wx.k === 'fog' ? 1 : wx.k === 'blizzard' ? 0.55 : 0, 0.08);
+    wx.storm = ease(wx.storm, wx.k === 'blizzard' ? 1 : 0, 0.08);
+    wx.rain = ease(wx.rain, wx.k === 'rain' ? 1 : 0, 0.1);
+    wx.snow = ease(wx.snow, wx.k === 'snow' ? 1 : 0, 0.1);
+    if (wx.said !== wx.k && wx.storm + wx.fog + wx.rain + wx.snow > 0.35 && mode === 'flying' && !foot.room) { wx.said = wx.k;
+      const L = { snow: 'It starts to snow properly now, big flakes, straight down.', fog: 'Fog comes in off the ground. The world gets small: a hundred metres, then less.', blizzard: 'A blizzard. The wind leans on everything, and the snow comes sideways. Somewhere sensible would be a good place to be.', rain: 'Rain. Real rain, on the snow. It has not done that in years. Nobody quite knows what to make of it.' }[wx.k];
+      if (L) say(L, '', 5.5); }
+    if (wx.k === 'clear') wx.said = 'clear';
+  }
+  { const w = save.wx; if (w && WX[w.k]) { wx.k = w.k; wx.left = w.left || 300; wx.said = w.k; } }
   let mode = 'title'; // title | docked | flying | dead
   let paused = false, T = 0, started = false;
   let model = null, mission = null, lastDock = null, dockLock = false, cockpit = false, invertY = false, invertM = false, showMap = false;
@@ -3364,6 +3407,7 @@
       ['Give revolver, rifle and rounds', () => { for (const id of ['revolver', 'rifle']) if (!bagCount(id)) bagAdd(id); bagAdd('rev', 24); bagAdd('rif', 15); persist(); say('Revolver, rifle and rounds are in the bag (I).', 'TEST', 3); }]
     ],
     'WORLD': [
+      ['Weather: clear', () => wxSet('clear')], ['Weather: snow', () => wxSet('snow')], ['Weather: fog', () => wxSet('fog')], ['Weather: blizzard', () => wxSet('blizzard')], ['Weather: rain', () => wxSet('rain')],
       ['Reveal the whole map', () => { save.mapAp = {}; save.mapS = {}; save.mapX = {}; for (const a of World.AIRPORTS) save.mapAp[a.id] = 1; for (const S of World.SETTLE) save.mapS[S.name] = 1; for (const S of World.SITES) save.mapX['site:' + S.name] = 1; for (const [k] of MAP_X()) save.mapX[k] = 1; persist(); say('Every place is on the map now.', 'TEST', 3); }],
       ['Forget the map (only Lantern Field)', () => { save.mapAp = {}; save.mapS = {}; save.mapX = {}; persist(); say('The map is blank again.', 'TEST', 3); }],
       ['Time: night', () => { devTime('night'); say('Night.', 'TEST', 2); }],
@@ -4044,7 +4088,7 @@
   let clockTxt = '';
   function updateClock(dc) {
     const left = dc.t < NIGHT_LEN ? NIGHT_LEN - dc.t : CYCLE - dc.t, m = Math.ceil(left / 60);
-    const txt = dc.t < NIGHT_LEN ? 'NIGHT · DAWN IN ' + m + ' MIN' : 'WHITEOUT · DUSK IN ' + m + ' MIN';
+    const txt = (dc.t < NIGHT_LEN ? 'NIGHT · DAWN IN ' + m + ' MIN' : 'WHITEOUT · DUSK IN ' + m + ' MIN') + (wx.k !== 'clear' ? ' · ' + WX[wx.k].n : '');
     if (txt !== clockTxt) { clockTxt = txt; $('clock').textContent = txt; }
   }
   function hdgOf(y) { return String(Math.round(((-y * 180 / Math.PI) % 360 + 360) % 360)).padStart(3, '0'); }
@@ -7305,7 +7349,7 @@
   function standUp() { if (foot.st) { foot.x = foot.st[0]; foot.z = foot.st[1]; foot.y = foot.st[2]; foot.st = null; } foot.sitting = null; foot.sitY = 0; }
   function sleepNow() {
     fade.style.transition = 'opacity 1.6s'; fade.style.opacity = 1; Snd.juke(false);
-    setTimeout(() => { const t = ((Date.now() / 1000 + (save.dayShift || 0)) % CYCLE + CYCLE) % CYCLE; save.dayShift = (save.dayShift || 0) + ((NIGHT_LEN + 40 - t + CYCLE) % CYCLE); if (P.hp < P.maxHp) P.hp = P.maxHp; homeSnow(1800); persist();
+    setTimeout(() => { const t = ((Date.now() / 1000 + (save.dayShift || 0)) % CYCLE + CYCLE) % CYCLE; save.dayShift = (save.dayShift || 0) + ((NIGHT_LEN + 40 - t + CYCLE) % CYCLE); if (P.hp < P.maxHp) P.hp = P.maxHp; homeSnow(1800); { const was = wx.k; wxSet(Math.random() < 0.6 ? 'clear' : 'snow'); wx.fog = wx.storm = wx.rain = 0; wx.said = wx.k; if (was === 'blizzard' || was === 'fog' || was === 'rain') setTimeout(() => say(was === 'blizzard' ? 'The blizzard blew itself out in the night. Everything is very still.' : was === 'fog' ? 'The fog has lifted while you slept.' : 'The rain stopped in the night. The snow has a crust of ice on it.', '', 5), 6500); } persist();
       fade.style.opacity = 0; setTimeout(() => { fade.style.transition = 'opacity .6s'; }, 1800);
       say(['You sleep a long time. Once you think someone pulls the blanket up over your shoulder. In the morning there is a single white feather on the pillow.', 'You sleep without dreams. When you wake, grey light is coming through the frost on the door, and the stove has been fed.', 'You wake to the smell of coffee and the sound of nobody at all.'][Math.floor(Math.random() * 3)], 'MORNING', 8); }, 2200);
   }
@@ -7497,12 +7541,12 @@
   rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   let rainK = 0;
   function updateRain(dt) {
-    rainK = mode === 'title' ? 0 : Math.max(World.rainAt(P.pos.x, P.pos.z), WT.rain || 0);
+    rainK = mode === 'title' ? 0 : Math.max(World.rainAt(P.pos.x, P.pos.z), WT.rain || 0, foot.room ? 0 : wx.rain);
     rain.visible = rainK > 0.03; flakes.material.opacity = 0.85 * (1 - 0.7 * rainK);
     if (!rain.visible) return;
     rain.material.opacity = 0.6 * Math.min(1, rainK * 1.4);
-    const wx = 10 + stormK * 70, wz = 4 + stormK * 25, fall = 85 + rainK * 40;
-    const rvx = P.vel.x - wx, rvy = P.vel.y + fall, rvz = P.vel.z - wz;   // Tropfen relativ zur Kamera (nach unten)
+    const rwx = 10 + stormK * 70, wz = 4 + stormK * 25, fall = 85 + rainK * 40;
+    const rvx = P.vel.x - rwx, rvy = P.vel.y + fall, rvz = P.vel.z - wz;   // Tropfen relativ zur Kamera (nach unten)
     for (let i = 0; i < RN; i++) {
       const j = i * 3;
       rainPos[j] -= rvx * dt; rainPos[j + 1] -= (P.vel.y - (-fall)) * dt; rainPos[j + 2] -= rvz * dt;
@@ -7517,20 +7561,23 @@
   }
   function updateSnow(dt) {
     snowVel.copy(P.vel); const a = flakeGeo.attributes.position.array;
-    let wx = 6 + stormK * 170, wy = -16 - stormK * 25, wz = 3 + stormK * 60;
-    if (snowFreeze > 0) { snowFreeze -= dt; wx = wy = wz = 0; snowVel.set(0, 0, 0); }
+    const sb = Math.max(stormK, wx.storm); flakes.material.size = 1.3 + wx.storm * 0.9 + wx.snow * 0.5; flakes.material.opacity = Math.min(1, flakes.material.opacity * (1 + wx.storm * 0.4 + wx.snow * 0.2));
+    let wx_ = 6 + sb * 170, wy = -16 - sb * 25, wz = 3 + sb * 60;
+    if (snowFreeze > 0) { snowFreeze -= dt; wx_ = wy = wz = 0; snowVel.set(0, 0, 0); }
     for (let i = 0; i < FLK; i++) {
       const j = i * 3;
-      a[j] -= (snowVel.x - wx) * dt; a[j + 1] -= (snowVel.y - wy) * dt; a[j + 2] -= (snowVel.z - wz) * dt;
+      a[j] -= (snowVel.x - wx_) * dt; a[j + 1] -= (snowVel.y - wy) * dt; a[j + 2] -= (snowVel.z - wz) * dt;
       if (a[j] < -FL) a[j] += 2 * FL; else if (a[j] > FL) a[j] -= 2 * FL;
       if (a[j + 1] < -FH) a[j + 1] += 2 * FH; else if (a[j + 1] > FH) a[j + 1] -= 2 * FH;
       if (a[j + 2] < -FL) a[j + 2] += 2 * FL; else if (a[j + 2] > FL) a[j + 2] -= 2 * FL;
     }
     flakeGeo.attributes.position.needsUpdate = true;
     flakes.position.copy(camera.position);
+    nearWxTick(dt, camera.position, snowFreeze > 0 ? _zv : snowVel, !!foot.room || !flakes.visible);
   }
 
   /* ================= HUD ================= */
+  const _zv = new THREE.Vector3(), _wxBl = new THREE.Color(0x9aa4ae), _wxFg = new THREE.Color(0xb8bcbf), _wxFgN = new THREE.Color(0x353b44), _wxRn = new THREE.Color(0x4a5560);
   const _p = new THREE.Vector3();
   function place(el, wpos, clamp) {
     _p.copy(wpos).project(camera);
@@ -7852,33 +7899,33 @@
       gunPose();
       World.update(foot.on ? foot.x : P.pos.x, foot.on ? foot.z : P.pos.z, T, false);
       updateSnow(dt); updateRain(dt);
-      updateMsg(dt); chartTick(dt); notesTick(dt); coTick(dt); wdTick(dt); gunTick(dt); skullHome(); aaTick(dt); iceTick(dt); nsTick(dt); swTick(dt); crTick(dt); mtTick(dt); if (rc.g && rc.g.visible && !foot.on && Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) > 2500) { rc.g.visible = false; rc.on = false; }
+      updateMsg(dt); chartTick(dt); notesTick(dt); coTick(dt); wdTick(dt); gunTick(dt); skullHome(); aaTick(dt); iceTick(dt); nsTick(dt); swTick(dt); crTick(dt); mtTick(dt); wxTick(dt); if (rc.g && rc.g.visible && !foot.on && Math.hypot(P.pos.x - rc.x, P.pos.z - rc.z) > 2500) { rc.g.visible = false; rc.on = false; }
       if (apNpc.ap && !foot.on) apNpcSync(null); if (vil.S && !foot.on) vilFree();
       // Atmosphäre
       const bm = World.biomeAt(P.pos.x, P.pos.z), bdist = Math.max(Math.abs(P.pos.x), Math.abs(P.pos.z));
       borderK = mode === 'flying' ? Math.max(0, Math.min(1, (bdist - (World.BORDER - 3000)) / 3000)) : 0;
-      stormK = mode === 'flying' ? Math.max(borderK, bm.storm * 0.85) : 0;
+      const stormL = mode === 'flying' ? Math.max(borderK, bm.storm * 0.85) : 0; stormK = Math.max(stormL, mode === 'flying' && !P.onGround && !foot.on ? wx.storm * 0.32 : 0);
       if (borderK > 0.05 && !stormWarned) { stormWarned = true; say('…storm front at the edge of the map. Whoever flies beyond it does not come back…', 'RADIO', 6); }
       if (borderK === 0) stormWarned = false;
       if (bdist > World.BORDER && mode === 'flying' && !eat) damagePlayer(15 * dt, 'storm'); else if (borderK > 0.5) damagePlayer(1.2 * borderK * dt, 'storm');
       if (hurt > 0) hurt = Math.max(0, hurt - dt * 1.2); if (grace > 0) grace -= dt;
       $('hurt').style.opacity = hurt;
       lightT -= dt;
-      if (stormK > 0.15 && lightT <= 0) {
-        lightT = 1.2 + Math.random() * 4 / (stormK + 0.3);
+      if (stormL > 0.15 && lightT <= 0) {
+        lightT = 1.2 + Math.random() * 4 / (stormL + 0.3);
         $('flash').style.opacity = 0.85; setTimeout(() => { $('flash').style.opacity = 0; }, 90);
         setTimeout(() => { if (mode === 'flying') Snd.thunder(); }, 250 + Math.random() * 1400);
       }
       const dc = dayCycle(), dk = dc.k;
       _c1.copy(NIGHT.fogB).lerp(DAY.fogB, dk);
-      scene.fog.color.copy(NIGHT.fog).lerp(DAY.fog, dk).lerp(new THREE.Color(0x2a1a1e), dangerSm * 0.55).lerp(_c1, bm.fog * 0.5).lerp(new THREE.Color(0x141820), stormK * 0.8).lerp(_wtDk, WT.dark * 0.88);
+      scene.fog.color.copy(NIGHT.fog).lerp(DAY.fog, dk).lerp(new THREE.Color(0x2a1a1e), dangerSm * 0.55).lerp(_c1, bm.fog * 0.5).lerp(new THREE.Color(0x141820), stormK * 0.8).lerp(_wxBl, wx.storm * 0.55 * (0.4 + dk * 0.6)).lerp(_wxFg, wx.fog * 0.45 * dk).lerp(_wxFgN, wx.fog * 0.6 * (1 - dk)).lerp(_wxRn, wx.rain * 0.4).lerp(_wtDk, WT.dark * 0.88);
       World.setSnow(dk); hangarGlow(dk); hemi.color.copy(NIGHT.hemiS).lerp(DAY.hemiS, dk); hemi.groundColor.copy(NIGHT.hemiG).lerp(DAY.hemiG, dk); hemi.intensity = 1.0 + dk * 0.3; if (ed.on) { hemi.intensity += 0.9; hemi.groundColor.lerp(hemi.color, 0.6); }
       sun.color.copy(NIGHT.sun).lerp(DAY.sun, dk); sun.intensity = 0.5 + dk * 0.06; if (WT.dark > 0) { hemi.intensity *= 1 - WT.dark * 0.62; sun.intensity *= 1 - WT.dark * 0.75; }
       skyMat.uniforms.glow.value.copy(NIGHT.glow).lerp(DAY.glow, dk);
       flakes.material.color.setHex(0xffffff);   // fallender Schnee: immer weiß
       World.setGround((1 - dk) * (1 - WT.dark));   // Schnee bei Nacht: dunkel, aber als Schnee erkennbar; im Lampenlicht weiß
       scene.background.copy(scene.fog.color);
-      const fogK = Math.max(bm.fog, bm.storm * 0.95);
+      const fogK = Math.max(bm.fog, bm.storm * 0.95, wx.fog * 0.9, wx.storm * 0.8, wx.rain * 0.35, wx.snow * 0.3);
       sky.position.copy(camera.position); skyMat.uniforms.hor.value.copy(scene.fog.color);
       skyMat.uniforms.top.value.copy(NIGHT.top).lerp(DAY.top, dk).lerp(scene.fog.color, Math.min(1, 0.1 + fogK * 0.7 + stormK * 0.8 + dangerSm * 0.5)); if (WT.dark > 0) skyMat.uniforms.top.value.lerp(_wtDk, WT.dark * 0.9);
       skyMat.uniforms.gk.value = Math.max(0, 1 - Math.max(fogK, stormK, dangerSm) * 1.2) * (0.45 + dk * 0.3);
@@ -7898,15 +7945,16 @@
       updateClock(dc);
       scene.fog.far = Math.max(330 - dk * 120, (2500 - dangerSm * 900) * (1 - fogK * 0.85) * (1 - borderK * 0.8) * (1 - dk * 0.9));
       scene.fog.far *= 1 + 0.035 * Math.sin(T * 0.31) + 0.015 * Math.sin(T * 0.83);
+      if (wx.fog + wx.storm > 0.01) scene.fog.far = Math.max(70 + 40 * (1 - wx.storm), scene.fog.far * (1 - wx.fog * (0.55 + 0.3 * (1 - dk))) * (1 - wx.storm * 0.6)) * (1 + wx.storm * 0.06 * Math.sin(T * 1.7));
       { const qk = World.quarryK(P.pos.x, P.pos.z); if (qk > 0) scene.fog.far += (Math.max(scene.fog.far, 9500 * (1 - dk * 0.55)) - scene.fog.far) * qk; }
       { const far = 9000 + 6000 * World.quarryK(P.pos.x, P.pos.z); if (Math.abs(camera.far - far) > 50) { camera.far = far; camera.updateProjectionMatrix(); } }   // Sichtweite für den riesigen Steinbruch   // klare Luft über dem Steinbruch
-      scene.fog.near = (150 - Math.max(fogK * 0.9, stormK * 0.6) * 135) * (1 - dk * 0.92);
+      scene.fog.near = (150 - Math.max(fogK * 0.9, stormK * 0.6) * 135) * (1 - dk * 0.92) * (1 - Math.max(wx.fog, wx.storm) * 0.9);
       if (ed.on && ui.open) { scene.fog.near = Math.max(scene.fog.near, ed.D * 0.9); scene.fog.far = Math.max(scene.fog.far, ed.D * 2.6 + 200); }
       if (WT.black > 0.01) { const k = WT.black; scene.fog.far += (55 - scene.fog.far) * k; scene.fog.near *= 1 - k; scene.fog.color.lerp(_wtBk, k); scene.background.copy(scene.fog.color); skyMat.uniforms.hor.value.copy(scene.fog.color); skyMat.uniforms.top.value.lerp(_wtBk, k); hemi.intensity *= 1 - k * 0.9; sun.intensity *= 1 - k * 0.95; }
       if (ui.open && ui.o && ui.o.bird && ui.cam) { const hh = ui.cam.y - (homeAp() ? homeAp().h : 0); scene.fog.near = Math.max(scene.fog.near, hh * 0.9); scene.fog.far = Math.max(scene.fog.far, hh * 2.6 + 300); }   // Lageplan: klare Sicht von oben
       cnApplyDark();
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
-      Snd.update({ type: spec().airship ? 'prop' : spec().heli && !spec().vtol ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && !engQ && engK > 0.15, throttle: P.throttle * engK, danger: dangerSm, storm: stormK, rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
+      Snd.update({ type: spec().airship ? 'prop' : spec().heli && !spec().vtol ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && !engQ && engK > 0.15, throttle: P.throttle * engK, danger: dangerSm, storm: Math.max(stormK, wx.storm * 0.75 * (foot.room ? 0.25 : 1)), rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
       $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
       if (gearOn('radar')) { updateRadar(dt); drawRadar(); }
@@ -7961,8 +8009,8 @@
     $('hud').classList.remove('hidden');
     updateCoins();
     const A = hap && apCtx(hap);
-    if (A) { mode = 'flying'; homePlacePlane(); const first = !save.woke; parkInHangar(A, first); save.woke = 1; persist();
-      if (first) { setTimeout(() => say('You wake up in your own hangar, under a blanket you do not remember pulling up. The heater hums. Outside, it is snowing.', '', 7), 1800); setTimeout(() => say('Your hangar. Your airfield. Bought with every coin you saved in years of flying for other people. The first contracts are on the desk.', '', 7), 9500); }
+    if (A) { mode = 'flying'; homePlacePlane(); const first = !save.woke; parkInHangar(A, first); save.woke = 1; if (first) { wxSet('blizzard', 420); wx.storm = 1; wx.fog = 0.55; wx.said = 'blizzard'; } persist();
+      if (first) { setTimeout(() => say('You wake up in your own hangar, under a blanket you do not remember pulling up. The heater hums. Outside, a blizzard is shaking the doors.', '', 7), 1800); setTimeout(() => say('Your hangar. Your airfield. Bought with every coin you saved in years of flying for other people. The first contracts are on the desk.', '', 7), 9500); }
       else setTimeout(() => say('Lantern Field. Home. The board by the door has contracts; the runway is outside.', 'HOME', 6), 900); return; }
     mode = 'docked'; dock(ap);
     menuNote = ap.name + '. Contracts are posted on the board. Nobody stays out in the fog for long.'; renderMenu();
@@ -7997,6 +8045,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, get dev() { return dev; }, persist, GMODE, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
