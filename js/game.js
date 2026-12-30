@@ -3370,6 +3370,7 @@
       ['Clear the current contract', () => { if (mission) clearMission(); say('No contract.', 'TEST', 2); }]
     ],
     'PROGRESS': [
+      ['Play the prologue again', () => prologue(() => { })],
       ['Squadron: flown with them (seer waits)', () => { const Q = sqSave(); Q.st = 1; Q.vil = null; sqPickVil(); persist(); say('The seer waits in ' + Q.vil + '.', 'TEST', 4); }],
       ['Squadron: finished (Phantom Flier unlocked)', () => { const Q = sqSave(); Q.st = 3; if (!Q.vil) sqPickVil(); persist(); say('The squadron is at rest. Phantom Flier unlocked.', 'TEST', 4); }],
       ['Wendigo: killed (skull in the bag, teleport unlocked)', () => { save.wdSeen = 1; save.wdKill = (save.wdKill || 0) + 1; if (!bagCount('skull') && !save.wdHome) { if (bagFits('skull')) bagAdd('skull'); else save.skullSeat = 1; } persist(); say('A skull, a teleport, a trophy waiting at home.', 'TEST', 4); }],
@@ -4461,7 +4462,7 @@
     dock(ap);
   }
   // Abgestellt in der Halle: auftanken, reparieren, Auftrag abschließen, aussteigen
-  function parkInHangar(A) {
+  function parkInHangar(A, quiet) {
     const hg = inHangar(A, P.pos.x, P.pos.z, 0);
     if (hg) { const D = planeDims(), [a] = apL(A.ap, P.pos.x, P.pos.z), S = hg.S, lim = Math.max(0, S.doorW / 2 - D.span / 2 - 0.6);
       const lx = hg.x + Math.max(-lim, Math.min(lim, a - hg.x)), lz = D.len + 3.6 < S.d ? hg.z - S.d / 2 + D.len / 2 + 2.6 : hg.z, [wx, wz] = apW(A.ap, lx, lz);
@@ -4469,7 +4470,7 @@
     const note = dockCore(A.ap).replace(/<br>/g, ' ').replace(/<[^>]+>/g, '');
     P.throttle = 0; P.speed = 0; P.vel.set(0, 0, 0); dockLock = true;
     enterFoot(A, true);
-    say((note ? note + ' ' : '') + (A.ap.own ? 'Home. You tow her round with the tug, nose to the door. The engine ticks as it cools.' : 'Engine off. The ground crew turns her round, nose to the door. The hangar smells of oil and cold coffee; the board with the long contracts is by the office.'), 'LOGBOOK', note ? 8 : 5);
+    if (!quiet) say((note ? note + ' ' : '') + (A.ap.own ? 'Home. You tow her round with the tug, nose to the door. The engine ticks as it cools.' : 'Engine off. The ground crew turns her round, nose to the door. The hangar smells of oil and cold coffee; the board with the long contracts is by the office.'), 'LOGBOOK', note ? 8 : 5);
   }
   const canStepOut = () => mode === 'flying' && !walk.on && !foot.on && !eat && P.onGround && P.speed < 1.5 && (!!World.siteNear(P.pos.x, P.pos.z, 1200) || !!airCtxHere() || !!World.settleNear(P.pos.x, P.pos.z, 2000));
   function enterFoot(A, quiet) {
@@ -7919,10 +7920,34 @@
   const peaceLabel = () => { $('btnPeace').textContent = 'PEACEFUL MODE: ' + (save.peaceful ? 'ON' : 'OFF'); $('btnPeace').title = 'No hostile things appear. The Angel still may: it means no harm.'; };
   peaceLabel();
   $('btnPeace').onclick = () => { save.peaceful = !save.peaceful; persist(); peaceLabel(); if (save.peaceful) { cnEnd('reset'); clearFlak(); } };
+  const PROLOGUE = [
+    ['SEVEN YEARS AGO', 3200, 'h'],
+    ['Seven years ago, the Cold Veil reached the Republic of Nordmark.', 5200],
+    ['Within days, eight in ten of its people were dead.', 4800],
+    ['The country sank into a winter that was never meant to end.', 5000],
+    ['In a last act of retaliation, the government of Nordmark released what was left of its nuclear arsenal, and brought the nation of Gradland to a violent end.', 7200],
+    ['That ended the war.', 3800],
+    ['Seven years have passed since then.', 4600]
+  ];
+  let prol = null;
+  function prologue(done) {
+    let el = $('prologue'); if (!el) { el = document.createElement('div'); el.id = 'prologue'; document.body.appendChild(el); }
+    el.innerHTML = '<div class="pl"></div><div class="skip">click or Space to skip</div>'; el.style.display = 'block'; el.style.opacity = 1;
+    const ln = el.querySelector('.pl'); Snd.deathWind(true); Snd.gameDuck(true);
+    let i = -1, tm = 0;
+    const finish = () => { if (!prol) return; clearTimeout(tm); window.removeEventListener('keydown', key, true); el.removeEventListener('click', finish); prol = null; save.prologue = 1; persist();
+      ln.style.opacity = 0; el.style.transition = 'opacity 2.6s'; el.style.opacity = 0; Snd.deathWind(false); Snd.gameDuck(false); done(); setTimeout(() => { el.style.display = 'none'; el.style.transition = ''; }, 2700); };
+    const key = (e) => { if (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); e.stopPropagation(); finish(); } };
+    const next = () => { i++; if (i >= PROLOGUE.length) { tm = setTimeout(finish, 600); return; }
+      const [t, d, cl] = PROLOGUE[i]; ln.style.opacity = 0;
+      tm = setTimeout(() => { ln.className = 'pl' + (cl ? ' ' + cl : ''); ln.textContent = t; ln.style.opacity = 1; tm = setTimeout(next, d); }, i ? 1400 : 2600); };
+    prol = { finish }; window.addEventListener('keydown', key, true); el.addEventListener('click', finish); next();
+  }
   $('btnStart').onclick = () => {
     Snd.init(); Snd.click();
     $('title').classList.add('hidden');
-    if (started) return;
+    if (started || prol) return;
+    if (!save.prologue) { prologue(() => $('btnStart').onclick()); return; }
     started = true;
     setPlane(save.plane in PLANES && save.owned[save.plane] ? save.plane : 'cessna');
     // Start zu Hause: im Haupthangar von Lantern Field, zu Fuß neben dem Flugzeug
@@ -7932,7 +7957,9 @@
     $('hud').classList.remove('hidden');
     updateCoins();
     const A = hap && apCtx(hap);
-    if (A) { mode = 'flying'; homePlacePlane(); parkInHangar(A); setTimeout(() => say('Lantern Field. Home. The board by the door has contracts; the runway is outside.', 'HOME', 6), 900); return; }
+    if (A) { mode = 'flying'; homePlacePlane(); const first = !save.woke; parkInHangar(A, first); save.woke = 1; persist();
+      if (first) { setTimeout(() => say('You wake up in your own hangar, under a blanket you do not remember pulling up. The heater hums. Outside, it is snowing.', '', 7), 1800); setTimeout(() => say('Your hangar. Your airfield. Bought with every coin you saved in years of flying for other people. The first contracts are on the desk.', '', 7), 9500); }
+      else setTimeout(() => say('Lantern Field. Home. The board by the door has contracts; the runway is outside.', 'HOME', 6), 900); return; }
     mode = 'docked'; dock(ap);
     menuNote = ap.name + '. Contracts are posted on the board. Nobody stays out in the fog for long.'; renderMenu();
     setTimeout(() => say('Tower ' + ap.name + ': hold your course. And do not look back for too long.', 'RADIO', 6), 800);

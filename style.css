@@ -244,3 +244,8 @@ body.cmLock #gThr{background:#7dff9a!important}
 #navBox button span{display:block;opacity:.6;font-size:11px}
 #navBox p{font-size:12px;opacity:.7}
 #crowVeil{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,rgba(10,9,10,.75),rgba(5,4,5,.98));z-index:1;transition:opacity .15s}
+
+#prologue{position:fixed;inset:0;background:#000;z-index:60;display:none;cursor:pointer}
+#prologue .pl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,80vw);text-align:center;color:#d8dde2;font-size:21px;line-height:1.7;letter-spacing:.02em;opacity:0;transition:opacity 1.3s ease;font-style:italic}
+#prologue .pl.h{font-style:normal;letter-spacing:.4em;font-size:15px;color:#8a949e}
+#prologue .skip{position:absolute;bottom:26px;right:30px;color:#3c4248;font-size:11px;letter-spacing:.15em}
