@@ -611,9 +611,13 @@ const Models = (function () {
     // fester Flügelhandschuh (wie beim Tornado), darin die Schwenkpunkte
     wingPair(g, 1.35, 4.6, 2.2, 0.3, 2.2, 0, body, 2.0, -0.08, 0.4);
     const wings = [];
+    for (const sx of [-1, 1]) { g.add(box(1.2, 0.62, 4.4, body, sx * 2.55, -0.1, 1.1)); g.add(box(0.06, 0.66, 4.0, dark, sx * 3.15, -0.1, 1.1)); }   // Gelenkverkleidung am Rumpf
     for (const sx of [-1, 1]) {
       const pv = new THREE.Group(); pv.position.set(sx * 3.0, -0.1, 1.0);
-      const wm = new THREE.Mesh(wingGeo(7.4, 3.0, 1.25, 0.24, 1.0, 0.05), body); wm.position.z = 0.9; if (sx < 0) wm.scale.x = -1; pv.add(wm);
+      const wm = new THREE.Mesh(wingGeo(8.0, 3.4, 1.25, 0.26, 1.3, 0.05), body); wm.position.set(-sx * 0.6, 0, 0.9); if (sx < 0) wm.scale.x = -1; pv.add(wm);
+      // Wurzel: breites Gelenkstück, das in jeder Stellung tief im Handschuh steckt, plus Drehzapfen
+      const rt = new THREE.Mesh(wingGeo(2.2, 3.6, 3.0, 0.42, 0.25, 0), body); rt.position.set(-sx * 1.3, 0, 0.85); if (sx < 0) rt.scale.x = -1; pv.add(rt);
+      pv.add(cylZ(0.5, 0.5, 0.62, 10, dark, 0, 0, 0).rotateX(Math.PI / 2));
       const fl = box(5.4, 0.04, 0.06, dark, sx * 3.4, 0.12, 2.0, 0, sx * 0.08, 0); pv.add(fl);        // Klappenlinie
       pv.add(box(0.18, 0.1, 0.3, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 7.35, 0.05, 1.7));
       const py = box(0.12, 0.24, 1.6, dark, sx * 3.2, -0.25, 0.9); pv.add(py);                     // Pylon mit Rakete

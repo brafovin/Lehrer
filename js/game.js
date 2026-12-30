@@ -375,13 +375,13 @@
   function freeSlots(key) { return eff(key).slots - usedSlots(key) - (mission ? CARGO_NEED[mission.cat] : 0); }
   function invCount(id) { return invOf(P.key)[id] || 0; }
   function invTake(id) { const inv = invOf(P.key); if (!inv[id]) return false; inv[id]--; if (!inv[id]) delete inv[id]; persist(); return true; }
-  function spec() { const e = eff(P.key); if (!(P.vtol && e.vtol)) return e; return e._vt || (e._vt = Object.assign({}, e, { heli: true, heliCam: false })); }
+  function spec() { const e = eff(P.key); if (P.wyDr && e.vtol && !P.vtol) return e._dr || (e._dr = Object.assign({}, e, { maxSpeed: e.maxSpeed * 1.15, accel: e.accel * 1.35, rollRate: e.rollRate * 1.45, turn: e.turn * 1.7 })); if (!(P.vtol && e.vtol)) return e; return e._vt || (e._vt = Object.assign({}, e, { heli: true, heliCam: false })); }
   // Wyvern: K schaltet VTOL; Flügel schwenken mit der Geschwindigkeit, beim harten Ziehen ganz nach vorn
   function wyvToggle() {
     if (!eff(P.key).vtol || mode !== 'flying' || foot.on || walk.on) return;
     const sp = eff(P.key);
     if (!P.vtol) {
-      if (!P.onGround && P.speed > sp.cruise * 0.75) { say('Too fast for the lift nozzles. Slow down first.', 'WYVERN', 2.5); return; }
+      if (P.wyDr || (!P.onGround && P.speed > sp.cruise * 0.75)) { wyvDragon(!P.wyDr); return; }
       const f = forward(new THREE.Vector3()); P.vel.set(f.x * P.speed, 0, f.z * P.speed); P.vtol = true; P.pitch = 0; P.roll = 0;
       say('VTOL. Wings forward, lift nozzles down.', 'WYVERN', 2.5);
     } else {
@@ -391,10 +391,17 @@
     }
     Snd.click();
   }
+  // Kurvenkampf: Flügel ganz nach vorn, mehr Schub, halsbrecherische Kurven; wer es übertreibt, verbiegt die Zelle
+  function wyvDragon(on) {
+    if (on && (P.onGround || P.vtol)) return;
+    P.wyDr = on; P.wyStress = 0; P.wyQ0 = null; Snd.click();
+    say(on ? 'DOGFIGHT. Wings full forward, everything to the engines. Do not overdo it.' : 'Dogfight off. Wings follow the speed again.', 'WYVERN', 2.5);
+  }
   function wyvTick(dt) {
-    const W = model && model.wyv; P.wyAg = 1; if (!W) return;
+    const W = model && model.wyv; P.wyAg = 1; if (!W) { P.wyDr = false; return; }
+    if (P.wyDr && (P.onGround || P.vtol || mode !== 'flying')) P.wyDr = false;
     const sp = eff(P.key), k = KEYS, pull = !P.vtol && !P.onGround && (k.KeyW || k.KeyS || k.ArrowUp || k.ArrowDown) && Math.abs(P.roll) > 0.5 && P.speed < sp.maxSpeed * 0.8;
-    let want = P.vtol ? 1.35 : P.onGround ? -0.3 : pull ? 0.38 : -0.25 - 0.75 * Math.max(0, Math.min(1, (P.speed - sp.stall * 1.3) / (sp.maxSpeed * 0.8 - sp.stall * 1.3)));
+    let want = P.vtol ? 1.1 : P.wyDr ? 0.95 : P.onGround ? -0.3 : pull ? 0.38 : -0.25 - 0.75 * Math.max(0, Math.min(1, (P.speed - sp.stall * 1.3) / (sp.maxSpeed * 0.8 - sp.stall * 1.3)));
     if (mode !== 'flying') want = -0.3;
     W.sweep += (want - W.sweep) * Math.min(1, 1.6 * dt);
     for (const w of W.wings) w.rotation.y = w.userData.sx * W.sweep;
@@ -402,11 +409,20 @@
     for (const n of W.noz) { n.rotation.x = W.tilt * Math.PI / 2; n.userData.glow.visible = W.tilt > 0.6 && !P.onGround && mode === 'flying'; n.userData.glow.scale.z = 0.6 + P.throttle * 0.8; }
     for (const q of W.canGlow) q.visible = W.tilt > 0.6 && !P.onGround && mode === 'flying';
     if (W.sweep > 0.15 && !P.vtol) P.wyAg = 1 + 0.35 * Math.min(1, W.sweep / 0.38);   // Flügel vorn: wendiger
+    if (P.wyDr) {
+      P.wyAg = 1.9; P.throttle = Math.max(P.throttle, 0.6);
+      // Last: Drehrate mal Tempo. Kurz hart ziehen geht, lange am Anschlag nicht
+      const f1 = forward(new THREE.Vector3()), q0 = P.wyQ0 || (P.wyQ0 = f1.clone()), rate = Math.min(3, q0.angleTo(f1) / Math.max(dt, 1e-3)), g = 1 + rate * P.speed / 9.81 / 3; q0.copy(f1);
+      P.wyStress = Math.min(3, Math.max(0, (P.wyStress || 0) + (g > 7 ? (g - 7) * 0.3 : -0.6) * dt)); P.wyG = g;
+      if (P.wyStress > 1 && !P.wyWarn) { P.wyWarn = 1; say('The airframe groans. The wing roots are not built for this.', 'WYVERN', 2.5); }
+      if (P.wyStress < 0.5) P.wyWarn = 0;
+      if (P.wyStress > 1.6) { damagePlayer(P.maxHp * 0.03 * Math.min(2, P.wyStress - 1.1) * dt, 'terrain'); hurt = Math.min(1, hurt + dt * 0.5); }
+    } else { P.wyStress = 0; P.wyQ0 = null; }
   }
   function setPlane(key) {
     if (model) scene.remove(model.group);
     P.cloak = false; cm.tgt = null; cm.locked = false; barrage.n = 0; hl.tgt = null; hl.locked = false; Snd.lockTone(false);
-    P.key = key; save.plane = key; persist(); auto.manual = false; auto.alt = -1; P.vtol = false;
+    P.key = key; save.plane = key; persist(); auto.manual = false; auto.alt = -1; P.vtol = false; P.wyDr = false;
     model = mkPlane(key); ultReset();
     scene.add(model.group);
     setupGear();
@@ -7470,6 +7486,7 @@
     if (spec().gunners) sw.push((spec().gunnerName || 'GUNNERS').toUpperCase() + ' ×' + spec().gunners);
     if (spec().cloak && !spec().shadow) sw.push('<span class="' + (P.cloak ? 'cloakOn' : '') + '">CLOAK (X) ' + (P.cloak ? 'ON' : 'OFF') + '</span>');
     ultHud(sw);
+    if (eff(P.key).vtol) sw.push(P.vtol ? 'VTOL (K)' : P.wyDr ? 'DOGFIGHT (K) · LOAD ' + '▮'.repeat(Math.min(8, Math.round((P.wyStress || 0) / 2 * 8))) + '▯'.repeat(Math.max(0, 8 - Math.round((P.wyStress || 0) / 2 * 8))) : 'K: DOGFIGHT (fast) · VTOL (slow)');
     if (spec().gunship) sw.push(cockpit ? '25MM ' + P.ammo.gs[0] + ' · 40MM ' + P.ammo.gs[1] + ' · 105MM ' + P.ammo.gs[2] : 'GUNS: CAMERA (C)');
     w = sw.join('<br>');
     w += (w ? '<br>' : '') + 'FLARES ' + P.flares + (P.flareCd > 0 ? ' (' + Math.ceil(P.flareCd) + 's)' : '');
@@ -7496,6 +7513,7 @@
       else if (borderK > 0.02) warn = 'STORM FRONT – TURN BACK';
       else if (danger > 0.55) warn = 'IT IS CLOSE';
       else if (cm.tgt && P.ammo.cm && !P.onGround) { const a = cruiseAim(); warn = cm.locked ? 'CRUISE LOCKED · SPACE TO FIRE' : cm.lock > 0 ? 'CRUISE LOCK ' + Math.max(1, Math.ceil(5 - cm.lock)) + '…' : a.d <= 500 ? 'CRUISE TARGET TOO CLOSE' : 'TURN TO ' + a.hdg + ' FOR CRUISE LOCK'; }
+      else if (P.wyDr && P.wyStress > 1.6) warn = 'OVERSTRESS – EASE OFF';
       else if (P.speed < sp.stall && !P.onGround && !sp.heli) warn = 'STALL';
     }
     $('warn').textContent = warn;
