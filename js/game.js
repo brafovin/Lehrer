@@ -394,7 +394,7 @@
   // Kurvenkampf: Flügel ganz nach vorn, mehr Schub, halsbrecherische Kurven; wer es übertreibt, verbiegt die Zelle
   function wyvDragon(on) {
     if (on && (P.onGround || P.vtol)) return;
-    P.wyDr = on; P.wyStress = 0; P.wyQ0 = null; Snd.click();
+    P.wyDr = on; P.wyStress = 0; P.wyOv = 0; P.wyQ0 = null; Snd.click();
     say(on ? 'DOGFIGHT. Wings full forward, everything to the engines. Do not overdo it.' : 'Dogfight off. Wings follow the speed again.', 'WYVERN', 2.5);
   }
   function wyvTick(dt) {
@@ -413,10 +413,11 @@
       P.wyAg = 1.9; P.throttle = Math.max(P.throttle, 0.6);
       // Last: Drehrate mal Tempo. Kurz hart ziehen geht, lange am Anschlag nicht
       const f1 = forward(new THREE.Vector3()), q0 = P.wyQ0 || (P.wyQ0 = f1.clone()), rate = Math.min(3, q0.angleTo(f1) / Math.max(dt, 1e-3)), g = 1 + rate * P.speed / 9.81 / 3; q0.copy(f1);
-      P.wyStress = Math.min(3, Math.max(0, (P.wyStress || 0) + (g > 7 ? (g - 7) * 0.3 : -0.6) * dt)); P.wyG = g;
+      P.wyOv = g > 7 ? (P.wyOv || 0) + dt : Math.max(0, (P.wyOv || 0) - dt * 2);   // die ersten 2 s am Anschlag sind frei
+      P.wyStress = Math.min(3, Math.max(0, (P.wyStress || 0) + (g > 7 && P.wyOv > 2 ? (g - 7) * 0.3 : g > 7 ? 0 : -0.6) * dt)); P.wyG = g;
       if (P.wyStress > 1 && !P.wyWarn) { P.wyWarn = 1; say('The airframe groans. The wing roots are not built for this.', 'WYVERN', 2.5); }
       if (P.wyStress < 0.5) P.wyWarn = 0;
-      if (P.wyStress > 1.6) { damagePlayer(P.maxHp * 0.03 * Math.min(2, P.wyStress - 1.1) * dt, 'terrain'); hurt = Math.min(1, hurt + dt * 0.5); }
+      if (P.wyStress > 1.6 && grace <= 0 && U.mode !== 'angel') { P.hp -= P.maxHp * 0.03 * Math.min(2, P.wyStress - 1.1) * dt; if (P.hp <= 0) { P.hp = 0; crash('terrain'); } }   // still: kein Ton, kein roter Schirm
     } else { P.wyStress = 0; P.wyQ0 = null; }
   }
   function setPlane(key) {
