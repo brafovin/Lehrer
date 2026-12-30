@@ -243,3 +243,4 @@ body.cmLock #gThr{background:#7dff9a!important}
 #navBox button:hover{background:rgba(127,180,255,.15);border-color:#7fb4ff}
 #navBox button span{display:block;opacity:.6;font-size:11px}
 #navBox p{font-size:12px;opacity:.7}
+#crowVeil{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,rgba(10,9,10,.75),rgba(5,4,5,.98));z-index:1;transition:opacity .15s}
