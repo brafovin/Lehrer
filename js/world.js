@@ -2054,7 +2054,7 @@ const World = (function () {
   }
 
   /* ================= Der Bunker im Berg: Piste auf einer Terrasse, Portal, Tunnel, Halle; der Berg darüber bleibt (Deckel aus Gelände) ================= */
-  const BUNKER = { ready: false, name: 'The Hollow Gate' };
+  const BUNKER = { ready: false, name: 'Site 12 – Secret Research Facility' };
   const BKD = { L0: -900, P: 0, T1: 450, H1: 675, tw: 37.5, hw: 75, th: 40, hh: 52, cell: CHUNK / SEG };
   function bkLocal(x, z) { const B = BUNKER, dx = x - B.x, dz = z - B.z; return [dx * B.ax + dz * B.az, dx * B.fx + dz * B.fz]; }   // lx quer, lz in Bahnrichtung (zum Berg)
   function bkWorld(lx, lz) { const B = BUNKER; return [B.x + lx * B.ax + lz * B.fx, B.z + lx * B.az + lz * B.fz]; }
@@ -2170,7 +2170,10 @@ const World = (function () {
     for (let i = 0; i < 10; i++) bx(5, 1.2, 0.4, i % 2 ? dark : yel, -TW + 5 + i * (TW * 2 - 10) / 9, BKD.th - 2, BKD.P - 4.3);
     for (const sx of [-1, 1]) { const d = bx(TW, BKD.th - 2, 2.5, conc2, sx * (TW + TW / 2 + 4), (BKD.th - 2) / 2, BKD.P - 7); d.rotation.y = 0; }   // Torflügel zur Seite gefahren
     for (const sx of [-1, 1]) { const q = Models.glowSprite(0xff3a2a, 3); q.position.set(sx * (TW + 4), BKD.th + 4, -(BKD.P - 5)); k.add(q); }
-    bx(30, 4, 1, dark, 0, BKD.th + 16, BKD.P - 4.2);                                               // Nummernschild über dem Tor (leer)
+    bx(46, 6, 1, dark, 0, BKD.th + 16, BKD.P - 4.2);                                               // Schild über dem Tor
+    { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#1c1e21'; c.fillRect(0, 0, 512, 64);
+      c.fillStyle = '#d8d2c0'; c.font = 'bold 34px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SITE 12', 256, 22); c.font = 'bold 15px "Courier New", monospace'; c.fillText('SECRET RESEARCH FACILITY', 256, 50);
+      const tx = new THREE.CanvasTexture(cv); tx.magFilter = THREE.NearestFilter; const sg = new THREE.Mesh(new THREE.PlaneGeometry(45, 5.6), new THREE.MeshBasicMaterial({ map: tx, fog: true })); sg.position.set(0, BKD.th + 16, -(BKD.P - 4.75)); k.add(sg); }
     // Tunnel: Wände, Decke, Rippen, Deckenlampen, Bodenlinie
     const tL = BKD.T1 - BKD.P;
     for (const sx of [-1, 1]) bx(2, BKD.th, tL, conc, sx * (TW - 1), BKD.th / 2, BKD.P + tL / 2);
