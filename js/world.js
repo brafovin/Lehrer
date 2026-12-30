@@ -544,6 +544,7 @@ const World = (function () {
     if (TRACK.ready) h = trackShape(h, x, z);
     if (REFINERY.ready && Math.abs(x - REFINERY.x) < 700 && Math.abs(z - REFINERY.z) < 700) h = refShape(h, x, z);
     if (SITES.length) h = siteShape(h, x, z);
+    if (BUNKER.ready && !BUNKER.off) h = bunkerShape(h, x, z);
     for (let k = 0; k < aps.length; k++) {
       const ap = aps[k];
       if (ap.mimic === 'illusion' || ap.sea) continue;
@@ -714,6 +715,7 @@ const World = (function () {
       if (REFINERY.ready && Math.abs(x - REFINERY.x) < 800 && Math.abs(z - REFINERY.z) < 800) { const [lx, lz] = refLocal(x, z); if (Math.abs(lx) < 420 && Math.abs(lz) < 320) continue; }
       if (nearSettle(x, z) < 230) continue;
       if (SITES.length && siteClear(x, z) < 40) continue;
+      if (bunkerKeep(x, z)) continue;
       if (Q.ready && Math.abs(x - Q.x) < Q.r * 2.2 && Math.abs(z - Q.z) < Q.r * 2.2 && qe(x, z) < 1.25) continue;
       let ok = true;
       for (const ap of aps) if (ap.mimic !== 'illusion' && apDistX(ap, x, z) < ap.fi + 120) { ok = false; break; }
@@ -738,6 +740,7 @@ const World = (function () {
       let ok = h > LAKE + 2 && h < 420;
       for (const ap of aps) if (apDistX(ap, x, z) < ap.fi + 200) ok = false;
       if (SITES.length && siteClear(x, z) < 300) ok = false;
+      if (bunkerKeep(x, z, 200)) ok = false;
       if (ok) {
         const g = new THREE.Group();
         g.add(new THREE.Mesh(cabinGeo, cabinMat));
@@ -752,7 +755,7 @@ const World = (function () {
     if (hash2(cx, cz, 41) < 0.06) {
       const x = x0 + hash2(cx, cz, 42) * CHUNK, z = z0 + hash2(cx, cz, 43) * CHUNK;
       const h = heightWith(x, z, aps);
-      let ok = h > LAKE + 1 && h < 600;
+      let ok = h > LAKE + 1 && h < 600 && !bunkerKeep(x, z, 100);
       for (const ap of aps) if (apDistX(ap, x, z) < ap.fi + 100) ok = false;
       if (ok) {
         const g = new THREE.Group();
@@ -770,7 +773,7 @@ const World = (function () {
     if (hash2(cx, cz, 61) < 0.04) {
       const x = x0 + (0.15 + hash2(cx, cz, 62) * 0.7) * CHUNK, z = z0 + (0.15 + hash2(cx, cz, 63) * 0.7) * CHUNK;
       const h = heightWith(x, z, aps);
-      let ok = h > LAKE + 2 && h < 520;
+      let ok = h > LAKE + 2 && h < 520 && !bunkerKeep(x, z, 100);
       for (const ap of aps) if (ap.mimic !== 'illusion' && apDistX(ap, x, z) < ap.fi + 150) ok = false;
       if (ok) {
         const w = Models.buildWreck(cx * 7919 + cz * 104729); w.position.set(x, h - 0.5, z); w.rotation.y = hash2(cx, cz, 64) * 6.28;
@@ -1021,6 +1024,7 @@ const World = (function () {
     if (quarryHit(x, y, z)) return 'excavator';
     if (refineryHit(x, y, z)) return 'refinery';
     if (SITES.length) { const sh = siteHit(x, y, z); if (sh) return sh; }
+    if (BUNKER.ready && bunkerHit(x, y, z)) return 'terrain';
     if (x - coastX(z) < -1000) { const p = poiHit(x, y, z); if (p) return p; }
     return platformHit(x, y, z) ? 'platform' : null;
   }
@@ -1410,6 +1414,7 @@ const World = (function () {
     ROADS.forEach((Rd, i) => { for (let a = 0, k = 0; a < Rd.pts.length - 1; a += 90, k++) { const pts = Rd.pts.slice(a, Math.min(Rd.pts.length, a + 91)), mid = pts[pts.length >> 1], len = pts.length * 14; FIXED.push({ id: 'road' + i + '_' + k, x: mid[0], z: mid[1], r: 3200 + len / 2, mk: () => buildRoad({ pts }) }); } });
     if (REFINERY.ready) FIXED.push({ id: 'refinery', x: REFINERY.x, z: REFINERY.z, r: 14000, mk: () => { const g = bakeStatic(Models.buildRefinery()); g.position.set(REFINERY.x, REFINERY.h, REFINERY.z); g.rotation.y = REFINERY.ang; return g; } });
     SITES.forEach((S) => FIXED.push({ id: S.id, x: S.x, z: S.z, r: 7000, mk: () => buildSite(S) }));
+    if (BUNKER.ready) FIXED.push({ id: 'bunker', x: BUNKER.x, z: BUNKER.z, r: 7000, mk: () => buildBunker() });
     POI.forEach((P, i) => FIXED.push({ id: 'poi' + i, x: P.x, z: P.z, r: P.kind === 'berg' || P.kind === 'shelf' ? 6500 + P.r * 4 : P.kind === 'buoy' || P.kind === 'raft' ? 4000 : 6000, mk: () => buildPOI(P) }));
     return FIXED;
   }
@@ -2047,6 +2052,153 @@ const World = (function () {
       if (best) { best.parts = siteLayout(best); SITES.push(best); }
     }
   }
+
+  /* ================= Der Bunker im Berg: Piste auf einer Terrasse, Portal, Tunnel, Halle; der Berg darüber bleibt (Deckel aus Gelände) ================= */
+  const BUNKER = { ready: false, name: 'The Hollow Gate' };
+  const BKD = { L0: -900, P: 0, T1: 450, H1: 675, tw: 37.5, hw: 75, th: 40, hh: 52, cell: CHUNK / SEG };
+  function bkLocal(x, z) { const B = BUNKER, dx = x - B.x, dz = z - B.z; return [dx * B.ax + dz * B.az, dx * B.fx + dz * B.fz]; }   // lx quer, lz in Bahnrichtung (zum Berg)
+  function bkWorld(lx, lz) { const B = BUNKER; return [B.x + lx * B.ax + lz * B.fx, B.z + lx * B.az + lz * B.fz]; }
+  const bkCav = (lz) => lz < BKD.P ? 0 : lz < BKD.T1 ? BKD.tw : lz <= BKD.H1 ? BKD.hw : 0;            // halbe Breite des Hohlraums
+  const bkTop = (lz) => BUNKER.h + (lz < BKD.T1 ? BKD.th : BKD.hh);
+  function bunkerShape(h, x, z) {
+    const B = BUNKER; if (Math.abs(x - B.x) > 1500 || Math.abs(z - B.z) > 1500) return h;
+    const [lx, lz] = bkLocal(x, z);
+    if (lz < BKD.P + 1) {                                                                         // Terrasse mit Piste, nach hinten und zur Seite auslaufend
+      const ex = Math.max(0, Math.abs(lx) - 60), ez = Math.max(0, BKD.L0 - lz), d = Math.hypot(ex, ez);
+      if (d < 220) h += (B.h - h) * (1 - sstep(0, 220, d));
+      return h;
+    }
+    if (lz <= BKD.H1 + 1) { const w = bkCav(Math.min(lz, BKD.H1)); if (Math.abs(lx) <= w + 0.5) return B.h; }
+    return h;
+  }
+  function bunkerKeep(x, z, m) { if (!BUNKER.ready || Math.abs(x - BUNKER.x) > 1600 || Math.abs(z - BUNKER.z) > 1600) return false; m = m || 0; const [lx, lz] = bkLocal(x, z); return lz > BKD.L0 - 40 - m && lz < BKD.H1 + 80 + m && Math.abs(lx) < (lz < BKD.P ? 45 : 160) + m; }
+  function rawBk(x, z) { BUNKER.off = true; const h = heightAt(x, z); BUNKER.off = false; return h; }
+  // Höhe des Gesteins über dem Hohlraum (Deckel): roh, aber nie unter der Decke
+  function bkLidH(lx, lz, raw) { if (lz <= BKD.P + 0.5) return Math.abs(lx) <= BKD.tw + 0.5 ? Math.max(raw, bkTop(1) + 2) : null; return Math.max(raw, bkTop(lz) + 2); }
+  function planBunker() {
+    const rnd = (a, b) => hash2(a, b, 7373), C = BKD.cell;
+    const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+    let best = null, bs = -1e9;
+    for (let k = 0; k < 2600; k++) {
+      const x = Math.round((-20000 + rnd(k, 1) * (BORDER + 6000)) / C) * C, z = Math.round(((rnd(k, 2) - 0.5) * 2 * (BORDER - 9000)) / C) * C;
+      if (Math.abs(x) > BORDER - 6000 || coastU(x, z) < 1500) continue;
+      if (Math.hypot(x - HOME.x, z - HOME.z) < 22000) continue;
+      if (AIRPORTS.some((o) => Math.hypot(o.x - x, o.z - z) < 7000) || SITES.some((o) => Math.hypot(o.x - x, o.z - z) < 6000)) continue;
+      if (SETTLE.some((o) => Math.hypot(o.x - x, o.z - z) < 4000)) continue;
+      for (const [fx, fz] of dirs) {
+        const ax = fz, az = -fx;                                                                   // quer zur Bahn
+        const at = (lx, lz) => heightAt(x + lx * ax + lz * fx, z + lx * az + lz * fz);
+        let lo = 1e9, hi = -1e9, sum = 0, n = 0, bad = false;
+        for (let lz = BKD.L0; lz <= 0 && !bad; lz += 75) for (const lx of [-50, 0, 50]) {
+          const wx = x + lx * ax + lz * fx, wz = z + lx * az + lz * fz, hh = heightAt(wx, wz);
+          if (hh < LAKE + 4 || (RIVER.ready && distToRiver(wx, wz) < 160)) { bad = true; break; }
+          if (TRACK.ready) { const tq = trackQuery(wx, wz); if (tq && tq.d < 140) { bad = true; break; } }
+          const sq = segQuery(wx, wz); if (sq && sq.d < 90) { bad = true; break; }
+          lo = Math.min(lo, hh); hi = Math.max(hi, hh); sum += hh; n++;
+        }
+        if (bad || hi - lo > 70) continue;
+        const base = Math.round(sum / n);
+        let minIn = 1e9; for (let lz = 75; lz <= BKD.H1 + 40; lz += 37.5) for (const lx of [-110, -55, 0, 55, 110]) minIn = Math.min(minIn, at(lx, lz) - base);
+        if (minIn < BKD.hh + 30) continue;
+        const sc = Math.min(minIn, 400) - (hi - lo) * 2 + rnd(k, 5) * 30;
+        if (sc > bs) { bs = sc; best = { x, z, fx, fz, ax, az, h: base }; }
+      }
+    }
+    if (!best) return;
+    Object.assign(BUNKER, best, { ready: true, ang: Math.atan2(-best.fx, -best.fz) });
+  }
+  // Landen und Rollen: Piste draußen, Tunnel, Halle
+  function bunkerPad(x, z) {
+    const B = BUNKER; if (!B.ready || Math.abs(x - B.x) > 1500 || Math.abs(z - B.z) > 1500) return null;
+    const [lx, lz] = bkLocal(x, z);
+    if (lz > BKD.L0 && lz < BKD.P && Math.abs(lx) < 32) return B;
+    if (lz >= BKD.P && lz < BKD.H1 - 2 && Math.abs(lx) < bkCav(lz) - 2) return B;
+    return null;
+  }
+  function bunkerIn(x, z) { if (!BUNKER.ready) return null; const [lx, lz] = bkLocal(x, z); return lz > BKD.P && lz < BKD.H1 && Math.abs(lx) < bkCav(lz) ? { lx, lz } : null; }
+  // Fels und Portal: alles im Deckelbereich außerhalb des Hohlraums ist massiv
+  function bunkerHit(x, y, z) {
+    const B = BUNKER; if (!B.ready || Math.abs(x - B.x) > 1300 || Math.abs(z - B.z) > 1300 || y > B.h + 900) return false;
+    const [lx, lz] = bkLocal(x, z);
+    if (lz > BKD.P - 4 && lz <= BKD.P && Math.abs(lx) < 115 && y < B.h + BKD.th + 34 && !(Math.abs(lx) < BKD.tw - 2 && y < B.h + BKD.th)) return true;   // Portalwand
+    if (lz <= BKD.P || lz > BKD.H1 + 40 || Math.abs(lx) > BKD.hw + 40) return false;
+    const inCav = lz < BKD.H1 && Math.abs(lx) < bkCav(lz) && y < bkTop(lz);
+    if (inCav) return false;
+    if (y > rawBk(x, z) + 2) return false;
+    return y > heightAt(x, z) - 1;
+  }
+  function buildBunker() {
+    const B = BUNKER, C = BKD.cell, g = new THREE.Group(), m = siteMats(), L = (c, ex) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, ex || {}));
+    // 1) Deckel: die Geländezellen über dem Hohlraum noch einmal, mit den rohen Höhen (Weltkoordinaten)
+    const pos = [], col = [], rk = [], c3 = [0, 0, 0];
+    const gx0 = Math.floor((B.x - 900) / C), gx1 = Math.ceil((B.x + 900) / C), gz0 = Math.floor((B.z - 900) / C), gz1 = Math.ceil((B.z + 900) / C);
+    const vH = new Map();
+    const vert = (i, j) => { const key = i * 100003 + j; if (vH.has(key)) return vH.get(key); const x = i * C, z = j * C, [lx, lz] = bkLocal(x, z), sh = heightAt(x, z), raw = rawBk(x, z);
+      let h = sh, chg = false; if (lz > BKD.P - 0.5 && lz <= BKD.H1 + C + 0.5 && Math.abs(lx) <= BKD.hw + C + 0.5) { const lh = bkLidH(lx, lz, raw); if (lh !== null) { h = lh; chg = Math.abs(h - sh) > 0.01; } }
+      const r = [h, chg]; vH.set(key, r); return r; };
+    const tri = (a, b, c) => {
+      if (!a[3] && !b[3] && !c[3]) return;
+      const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = b[0] - a[0], vy = b[1] - a[1], vz = b[2] - a[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.hypot(nx, ny, nz) || 1;
+      const mx = (a[0] + b[0] + c[0]) / 3, mz = (a[2] + b[2] + c[2]) / 3;
+      faceColor((a[1] + b[1] + c[1]) / 3, ny / len, mx, mz, hash2(Math.floor(mx), Math.floor(mz), 9), c3);
+      for (const q of [a, b, c]) { pos.push(q[0] - B.x, q[1] + 0.15 - B.h, q[2] - B.z); col.push(c3[0], c3[1], c3[2]); rk.push(faceRock); }
+    };
+    for (let j = gz0; j < gz1; j++) for (let i = gx0; i < gx1; i++) {
+      const V = (ii, jj) => { const [h, chg] = vert(ii, jj); return [ii * C, h, jj * C, chg]; };
+      const A = V(i, j), Bv = V(i + 1, j), Cc = V(i, j + 1), D = V(i + 1, j + 1);
+      if (!A[3] && !Bv[3] && !Cc[3] && !D[3]) continue;
+      { const [, clz] = bkLocal((i + 0.5) * C, (j + 0.5) * C); if (clz < BKD.P) continue; }   // nur Zellen hinter dem Portal
+      if ((i + j) & 1) { tri(A, Cc, Bv); tri(Bv, Cc, D); } else { tri(A, D, Bv); tri(A, Cc, D); }
+    }
+    if (pos.length) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('rock', new THREE.Float32BufferAttribute(rk, 1)); geo.computeBoundingSphere(); const lid = new THREE.Mesh(geo, terrainMat); lid.position.set(B.x, B.h, B.z); g.add(lid); }
+    // 2) Bauwerk in Bahnkoordinaten
+    const k = new THREE.Group(); k.position.set(B.x, B.h, B.z); k.rotation.y = B.ang; g.add(k);
+    // Achtung: k schaut mit -z nach vorn; Bahnrichtung (zum Berg) ist lokal -z
+    const conc = L(0x55585c), conc2 = L(0x3e4145), dark = L(0x15171a), rock = L(0x5a5752), yel = L(0xb89a3a), red = new THREE.MeshBasicMaterial({ color: 0xff3a2a, fog: false });
+    const bx = (w, h, d, mt, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); o.position.set(x, y, -z); k.add(o); return o; };   // z hier = lz
+    const lampW = new THREE.MeshBasicMaterial({ color: 0xffe2b0, fog: false });
+    // Piste draußen: Beton, Mittellinie, Kantenlichter
+    { const st = new THREE.Mesh(new THREE.PlaneGeometry(56, -BKD.L0), m.strip); st.rotation.x = -Math.PI / 2; st.position.set(0, 0.1, BKD.L0 / 2 * -1); k.add(st);
+      for (let lz = BKD.L0 + 30; lz < -20; lz += 60) bx(1.2, 0.05, 18, L(0xe8e6e0), 0, 0.14, lz);
+      for (let lz = BKD.L0 + 10; lz < 0; lz += 50) for (const sx of [-1, 1]) { const q = Models.glowSprite(0xffc070, 2.2); q.position.set(sx * 29, 0.8, -lz); k.add(q); } }
+    // Portal: Betonwand mit Torausschnitt, Rahmen, Warnstreifen, offene Torflügel
+    const PT = BKD.th + 34, TW = BKD.tw;
+    bx(230 / 2 - TW, PT, 4, conc, -(TW + (115 - TW) / 2), PT / 2, BKD.P - 2); bx(230 / 2 - TW, PT, 4, conc, TW + (115 - TW) / 2, PT / 2, BKD.P - 2);
+    bx(TW * 2, PT - BKD.th, 4, conc, 0, BKD.th + (PT - BKD.th) / 2, BKD.P - 2);
+    bx(TW * 2 + 6, 3, 6, conc2, 0, BKD.th + 1.5, BKD.P - 3); for (const sx of [-1, 1]) bx(3, BKD.th, 6, conc2, sx * (TW + 1.5), BKD.th / 2, BKD.P - 3);
+    for (let i = 0; i < 10; i++) bx(5, 1.2, 0.4, i % 2 ? dark : yel, -TW + 5 + i * (TW * 2 - 10) / 9, BKD.th - 2, BKD.P - 4.3);
+    for (const sx of [-1, 1]) { const d = bx(TW, BKD.th - 2, 2.5, conc2, sx * (TW + TW / 2 + 4), (BKD.th - 2) / 2, BKD.P - 7); d.rotation.y = 0; }   // Torflügel zur Seite gefahren
+    for (const sx of [-1, 1]) { const q = Models.glowSprite(0xff3a2a, 3); q.position.set(sx * (TW + 4), BKD.th + 4, -(BKD.P - 5)); k.add(q); }
+    bx(30, 4, 1, dark, 0, BKD.th + 16, BKD.P - 4.2);                                               // Nummernschild über dem Tor (leer)
+    // Tunnel: Wände, Decke, Rippen, Deckenlampen, Bodenlinie
+    const tL = BKD.T1 - BKD.P;
+    for (const sx of [-1, 1]) bx(2, BKD.th, tL, conc, sx * (TW - 1), BKD.th / 2, BKD.P + tL / 2);
+    bx(TW * 2, 2, tL, conc2, 0, BKD.th - 1, BKD.P + tL / 2);
+    for (let lz = BKD.P + 20; lz < BKD.T1; lz += 40) { bx(TW * 2, 2.5, 2.5, dark, 0, BKD.th - 3, lz); for (const sx of [-1, 1]) bx(2.5, BKD.th, 2.5, dark, sx * (TW - 2.2), BKD.th / 2, lz);
+      const q = Models.glowSprite(0xffe2b0, 3.5); q.position.set(0, BKD.th - 5, -lz); k.add(q); bx(4, 0.5, 1.2, lampW, 0, BKD.th - 4.4, lz); }
+    { const fl = new THREE.Mesh(new THREE.PlaneGeometry(TW * 2 - 2, tL), L(0x3a3c40)); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0.12, -(BKD.P + tL / 2)); k.add(fl);
+      for (let lz = BKD.P + 10; lz < BKD.T1; lz += 30) bx(0.9, 0.05, 14, L(0xd8c870), 0, 0.16, lz); }
+    // Halle: hoch, breit, Kranbahn, Lampenreihen, Werkbänke, abgedeckte Maschine (wird vom Spiel gefüllt)
+    const hL = BKD.H1 - BKD.T1, HW = BKD.hw, HH = BKD.hh;
+    for (const sx of [-1, 1]) bx(2, HH, hL, conc, sx * (HW - 1), HH / 2, BKD.T1 + hL / 2);
+    bx(HW * 2, 2, hL, conc2, 0, HH - 1, BKD.T1 + hL / 2); bx(HW * 2, HH, 2, conc, 0, HH / 2, BKD.H1 - 1);
+    for (const sx of [-1, 1]) bx(HW - TW, HH - BKD.th, 2, conc, sx * (TW + (HW - TW) / 2), BKD.th + (HH - BKD.th) / 2, BKD.T1 + 1);
+    for (const sx of [-1, 1]) bx(HW - TW, BKD.th, 2, conc, sx * (TW + (HW - TW) / 2), BKD.th / 2, BKD.T1 + 1);
+    { const fl = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 - 2, hL), L(0x404246)); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0.12, -(BKD.T1 + hL / 2)); k.add(fl); }
+    for (const sx of [-1, 1]) bx(1.5, 1.5, hL - 6, dark, sx * (HW - 8), HH - 8, BKD.T1 + hL / 2);   // Kranbahn
+    bx(HW * 2 - 16, 2, 3, yel, 0, HH - 9, BKD.T1 + 120);
+    const hallLamps = [];
+    for (let lz = BKD.T1 + 25; lz < BKD.H1 - 10; lz += 45) for (const lx of [-40, 0, 40]) { const q = Models.glowSprite(0xffe9c8, 5); q.position.set(lx, HH - 6, -lz); q.visible = false; k.add(q); hallLamps.push(q); bx(6, 0.6, 1.5, dark, lx, HH - 5.2, lz); }
+    for (const [lx, lz] of [[-HW + 10, BKD.T1 + 40], [-HW + 10, BKD.T1 + 90], [HW - 10, BKD.T1 + 60], [HW - 10, BKD.T1 + 150]]) { bx(4, 1.1, 10, conc2, lx, 0.55, lz); bx(4.2, 0.2, 10.2, dark, lx, 1.15, lz); }
+    for (const [lx, lz] of [[-HW + 6, BKD.H1 - 20], [HW - 6, BKD.H1 - 30], [-HW + 6, BKD.T1 + 160]]) for (let i = 0; i < 3; i++) bx(2.2, 2.2, 2.2, i % 2 ? L(0x4a5240) : L(0x5c5a46), lx + (i % 2) * 0.5, 1.1 + i * 2.2, lz + i * 0.3);
+    const work = Models.glowSprite(0xffd8a0, 4); work.position.set(0, 3, -(BKD.H1 - 60)); k.add(work);   // eine Lampe brennt schon immer
+    bx(0.6, 0.6, 0.6, red, HW - 3, 4, BKD.T1 + 6);
+    g.userData.bunker = { k, hallLamps, tarpAt: [0, 0, BKD.T1 + 130] };
+    BUNKER.g = g;
+    return bakeStaticSafe(g);
+  }
+  function bakeStaticSafe(g) { return g; }
   // Planung ohne Grafik (läuft sofort beim Laden): Fluss, Flughäfen, Steinbruch, Bahn
   function plan() {
     genRiver(); planAirports(); planFixed();
@@ -2065,7 +2217,7 @@ const World = (function () {
     Q.W = W;
     genTrack(); finishTrack();
     for (const k of ['exc', 'spr']) { const o = Q.lay[k], [x, z] = W(o); o.y = heightAt(x, z); o.x = x; o.z = z; }
-    planRefinery(); planSettlements(); planRoads(); planHighways(); planPOI(); planSites(); planHome();
+    planRefinery(); planSettlements(); planRoads(); planHighways(); planPOI(); planSites(); planBunker(); planHome();
   }
   // Die eigene Piste: abseits, aber nicht zu weit von Stillhaven; ruhiges Gelände, keine Straße, kein Dorf daneben
   function planHome() {
@@ -2138,5 +2290,5 @@ const World = (function () {
   plan();
   const setSnow = (k) => { SNOW_U.value = k; };
   const setGround = (k) => { GROUND_U.value = k; };
-  return { settleSolid, iceAt, coastU, archH, setSnow, setGround, onRw2, refreshTerrain, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
+  return { BUNKER, BKD, bunkerPad, bunkerIn, bunkerHit, bkLocal, bkWorld, settleSolid, iceAt, coastU, archH, setSnow, setGround, onRw2, refreshTerrain, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
 })();
