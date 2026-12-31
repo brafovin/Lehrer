@@ -195,7 +195,7 @@ const Hangars = (function () {
     const LIN = S.style === 'home' ? (S.paint || 0x9a7a58) : wood ? 0x8a6a4a : 0x9a968c, TRU = wood ? 0x4a3a2c : 0x3d4650, FLOOR = S.style === 'home' ? 0x7a6a58 : S.display ? 0x67696c : 0x7b7a76, ROOF = S.style === 'steel' ? 0x6a737b : 0x3e4348;
     const em = S.style === 'home' ? { em: 0.16, tex: 'fab', id: 'paint' } : { em: 0.16, tex: wood ? 'fab' : 'metal' };
     S.doorW = doorW; S.doorH = doorH; S.seg = seg;
-    const own = !!S.own, px = doorW / 2 + seg / 2, PW = 1.2, PH = 2.3;   // Personaltür (nur auf der eigenen Piste) im rechten Torpfeiler
+    const own = !!S.own || !!S.doors, home = !!S.own, px = doorW / 2 + seg / 2, PW = 1.2, PH = 2.3;   // Personaltür im rechten Torpfeiler (jede Halle mit Toren)
     // Torpfeiler vorn; rechts mit Türöffnung
     const pier = (s, z, th, c, o, inset) => { const x0 = doorW / 2 + (inset || 0), x1 = w / 2 - (inset || 0);
       if (!own || s < 0) { b.box(x1 - x0, hW, th, c, s * (x0 + x1) / 2, hW / 2, z, 0, 0, 0, o); return; }
@@ -280,7 +280,7 @@ const Hangars = (function () {
       glass = bigDoor(doorW + 0.2, doorH + 0.05, S.door || 'steel'); glass.group.position.set(0, 0, -d / 2 - 0.32); b.dyn.add(glass.group); glass.set(0);
       pdr = pdoor(S.style === 'home' || wood ? 'wood' : 'steel', w); pdr.group.position.set(px, 0, -d / 2); b.dyn.add(pdr.group); pdr.x = px; pdr.w = PW;
       b.box(PW + 0.3, 0.12, 0.25, 0x2a2a2a, px, PH + 0.06, -d / 2 - 0.2); b.box(0.3, 0.16, 0.2, 0xfff0d0, px, PH + 0.3, -d / 2 - 0.3, 0, 0, 0, { b: true }); b.glow(0xffd89a, 2.6, px, PH + 0.2, -d / 2 - 0.7);
-      for (const [z, ry] of [[-d / 2 - 0.2, PI], [-d / 2 + 0.38, 0]]) { const x = -(doorW / 2 + Math.min(seg / 2, 1.6)); b.box(0.36, 0.52, 0.14, 0xd9b02a, x, 1.35, z, 0, 0, 0, { em: 0.25 }); for (let k = 0; k < 4; k++) b.box(0.37, 0.05, 0.15, 0x1a1a1a, x, 1.15 + k * 0.13, z, 0, 0, 0.5);
+      if (home) for (const [z, ry] of [[-d / 2 - 0.2, PI], [-d / 2 + 0.38, 0]]) { const x = -(doorW / 2 + Math.min(seg / 2, 1.6)); b.box(0.36, 0.52, 0.14, 0xd9b02a, x, 1.35, z, 0, 0, 0, { em: 0.25 }); for (let k = 0; k < 4; k++) b.box(0.37, 0.05, 0.15, 0x1a1a1a, x, 1.15 + k * 0.13, z, 0, 0, 0.5);
         b.box(0.12, 0.12, 0.06, 0x3aff6a, x - 0.08, 1.45, z + (ry ? -0.08 : 0.08), 0, 0, 0, { b: true }); b.box(0.12, 0.12, 0.06, 0xff3a2a, x + 0.08, 1.45, z + (ry ? -0.08 : 0.08), 0, 0, 0, { b: true });
         b.spot({ id: 'bdoor', x, z: z + (ry ? -0.9 : 0.9), label: 'work the hangar doors' }); }
       if (S.style === 'home') { const x = -(doorW / 2 + Math.min(seg - 0.7, 3.6)), z = -d / 2 - 0.2; b.box(0.8, 1.0, 0.18, 0x5a3a22, x, 1.5, z, 0, 0, 0, { em: 0.2, tex: 'fab' }); b.box(0.66, 0.84, 0.02, 0x2a1a10, x, 1.5, z - 0.1);
@@ -481,9 +481,41 @@ const Hangars = (function () {
       sign(b, 'NO SMOKING', w / 2 - 0.27, 3.4, d * 0.12, -PI / 2, 2.2, 'red'); }
     if (S.num) { const me = new THREE.Mesh(new THREE.PlaneGeometry(S.hW * 0.42, S.hW * 0.42), textMat(String(S.num), '#c8b23a', '#9a968c', 'Arial Black, Arial', 64, 64)); me.position.set(-w * 0.12, S.hW * 0.62, d / 2 - 0.27); me.rotation.y = PI; b.add(me); }
     // Linke Wand vorn: Fässer, Kanister, Propeller, Leiter, Kegel, Unterlegkeile, Schlepper
-    { const X = -w / 2 + 2.6; for (let k = 0; k < 5; k++) P.drum(b, X + (k % 2) * 0.68, -d * 0.32 + Math.floor(k / 2) * 0.68, [0x2a4a7a, 0xa83a26, 0x3a5a3a][k % 3]); for (let k = 0; k < 4; k++) P.jerry(b, X + 1.6 + k * 0.24, -d * 0.36, k % 2 ? 0x5a6a3a : 0x8a2a20);
+    if (S.nook) nook(b, -w / 2 + 0.3, -d * 0.3, rnd, S);
+    { const X = -w / 2 + 2.6; for (let k = 0; k < 5; k++) P.drum(b, X + (k % 2) * 0.68, (S.nook ? -d * 0.06 : -d * 0.32) + Math.floor(k / 2) * 0.68, [0x2a4a7a, 0xa83a26, 0x3a5a3a][k % 3]); for (let k = 0; k < 4; k++) P.jerry(b, X + 1.6 + k * 0.24, -d * 0.36, k % 2 ? 0x5a6a3a : 0x8a2a20);
       P.prop(b, -w / 2 + 0.4, d * 0.22, PI / 2); P.ladder(b, -w / 2 + 2.4, d * 0.05, PI / 2, 3.4); P.cones(b, X + 1.4, -d / 2 + 1.6, 4); P.chocks(b, X + 2.4, -d / 2 + 1.4); P.extinguisher(b, -w / 2 + 0.3, 1.1, -d * 0.2);
       if (w > 30) P.tug(b, X + 2.8, -d * 0.12, 0.3); }
+  }
+
+  // Dex Marlows Ecke an der linken Wand: Teppich, Ohrensessel, Tischchen mit Lampe, Ofen, Schlüsselbrett. x0 = Wand, z = Mitte
+  function nook(b, x0, z, rnd, S) {
+    const cx = x0 + 2.0;
+    b.box(0.06, 2.6, 4.2, 0x7a5a3c, x0 + 0.05, 1.3, z, 0, 0, 0, { em: 0.2, tex: 'fab' });   // Holzverkleidung
+    b.box(0.1, 0.1, 4.3, 0x4a3422, x0 + 0.1, 2.62, z);
+    P.rug(b, cx, z, 3.0, 3.6, 0x7a2a22);
+    // Ohrensessel, Blick schräg zum Tor
+    b.at(cx - 0.3, 0, z + 0.2, PI / 2 + 0.5, () => { const C = 0x6a3a2a;
+      b.box(0.8, 0.42, 0.76, C, 0, 0.21, 0, 0, 0, 0, { em: 0.14, tex: 'fab' }); b.box(0.7, 0.12, 0.66, 0x7a4a34, 0, 0.47, 0.02, 0, 0, 0, { em: 0.16, tex: 'fab' });
+      b.box(0.8, 0.85, 0.18, C, 0, 0.82, -0.32, -0.08, 0, 0, { em: 0.14, tex: 'fab' }); for (const sx of [-0.36, 0.36]) { b.box(0.14, 0.32, 0.7, C, sx, 0.58, 0, 0, 0, 0, { em: 0.14, tex: 'fab' }); b.box(0.14, 0.3, 0.16, C, sx * 0.95, 1.05, -0.28); }
+      b.box(0.5, 0.36, 0.08, 0x8a6a3a, 0.05, 0.8, -0.2, -0.1, 0, 0.2, { em: 0.2, tex: 'fab' });   // Wolldecke über der Lehne
+      b.solid(-0.45, 0.45, -0.45, 0.45); });
+    // Beistelltisch: Lampe mit Schirm, Thermoskanne, Becher, Zeitung, Aschenbecher
+    const tx = cx - 0.35, tz = z - 1.0; b.cyl(0.32, 0.32, 0.04, 10, 0x5a3a22, tx, 0.62, tz, 0, 0, 0, { em: 0.18 }); b.cyl(0.04, 0.06, 0.6, 6, 0x3a2a1a, tx, 0.31, tz); b.solid(tx - 0.35, tx + 0.35, tz - 0.35, tz + 0.35);
+    b.cyl(0.02, 0.02, 0.4, 6, 0x2a2a2a, tx - 0.12, 0.84, tz - 0.08); b.cyl(0.1, 0.18, 0.2, 8, 0xe8c878, tx - 0.12, 1.08, tz - 0.08, 0, 0, 0, { b: true });
+    b.glow(0xffc070, 3.4, tx - 0.12, 1.05, tz - 0.08); b.lamp(tx - 0.12, 1.0, tz - 0.08);
+    b.cyl(0.05, 0.05, 0.26, 8, 0x3a5a3a, tx + 0.12, 0.77, tz + 0.05, 0, 0, 0, { em: 0.2 }); P.mug(b, tx + 0.02, 0.64, tz + 0.18, 0xd8d0c0);
+    b.box(0.3, 0.01, 0.22, 0xd8d0c0, tx + 0.08, 0.65, tz - 0.15, 0, 0.3, 0, { em: 0.25 });
+    // Ofen, Holzkorb, Stiefel
+    P.heater(b, cx + 0.6, z + 1.55); b.box(0.5, 0.3, 0.36, 0x6a4a2a, cx - 0.5, 0.15, z + 1.65, 0, 0, 0, { em: 0.14, tex: 'fab' });
+    for (let k = 0; k < 4; k++) b.cyl(0.06, 0.06, 0.46, 6, 0x7a5a3a, cx - 0.62 + k * 0.08, 0.36, z + 1.65, 0, 0, PI / 2, { em: 0.14 });
+    // Schlüsselbrett, Schild, Plakat mit Auto, Kalender
+    b.box(0.04, 0.6, 0.9, 0x5a3a22, x0 + 0.12, 1.55, z - 0.4, 0, 0, 0, { em: 0.2, tex: 'fab' });
+    for (let k = 0; k < 8; k++) { b.box(0.02, 0.02, 0.02, 0xb08d4a, x0 + 0.15, 1.75 - Math.floor(k / 4) * 0.25, z - 0.7 + (k % 4) * 0.2); b.box(0.02, 0.1, 0.05, [0xd9b02a, 0xa02a20, 0x2a6ab0, 0x3a7a3a][k % 4], x0 + 0.16, 1.68 - Math.floor(k / 4) * 0.25, z - 0.7 + (k % 4) * 0.2, 0, 0, 0, { em: 0.4 }); }
+    sign(b, 'MARLOW MOTOR CLUB', x0 + 0.13, 2.25, z, PI / 2, 2.4, 'wood');
+    poster(b, 'sun', x0 + 0.12, 1.6, z + 1.0, PI / 2, 0.9); poster(b, 'cal', x0 + 0.12, 1.5, z + 1.7, PI / 2, 0.8);
+    // Reifenstapel und ein Kanister: er ist Autohändler
+    P.tires(b, cx + 1.3, z - 1.6, 3); P.jerry(b, cx + 0.9, z - 1.9, 0xa02a20, 0.4);
+    S.nookAt = [cx - 0.3, z + 0.2, PI / 2 + 0.5];   // Sitzplatz für Dex Marlow
   }
 
   /* ---------- die eigene Halle: Holz, warm, Wohnecke und Deko-Plätze ---------- */
@@ -1008,7 +1040,54 @@ const Hangars = (function () {
       b.solid(fx0, fx1, fz - 0.1, fz + 0.1); }
     }
     if (!strip) for (let k = 0; k < 4; k++) P.lightPost(b, -L * 0.3 + k * L * 0.2, side + 30, 8);
+    if (!ap.own) airportMore(b, ap, L, Wd, size, hg, halls, rnd);
     b.done(); return b;
+  }
+  // Mehr Leben auf fremden Flughäfen: Pistenfeuer, Anflugbefeuerung, PAPI, Tankstelle, Café, Antennen, eingeschneite Autos, Kram an jeder Halle
+  function airportMore(b, ap, L, Wd, size, hg, halls, rnd) {
+    const side = Wd / 2, big = size === 'large', strip = size === 'strip', near = (x, z, m) => halls.some((h) => Math.abs(x - h.x) < h.S.w / 2 + m && Math.abs(z - h.z) < h.S.d / 2 + m);
+    // Pistenrandfeuer: kleine Kappen auf Stelzen, weiß; die letzten 300 m gelb; Schwellen grün und rot
+    const step = strip ? 40 : 30;
+    for (const sz of [-1, 1]) for (let x = -L / 2 + 6; x <= L / 2 - 6; x += step) {
+      const z = sz * (side + 1.6), end = Math.abs(x) > L / 2 - 300; b.box(0.08, 0.4, 0.08, 0x2a2a2a, x, 0.2, z); b.box(0.22, 0.14, 0.22, end ? 0xffd070 : 0xfff4dc, x, 0.46, z, 0, 0, 0, { b: true }); }
+    for (const sx of [-1, 1]) for (let k = -side; k <= side; k += 3) { const x = sx * (L / 2 + 1.2); b.box(0.28, 0.12, 0.28, sx < 0 ? 0x4aff6a : 0xff3a2a, x, 0.32, k, 0, 0, 0, { b: true }); }
+    // Anflugbefeuerung: Querbalken mit Lampen auf Masten vor beiden Enden
+    if (!strip) for (const sx of [-1, 1]) for (let k = 1; k <= (big ? 8 : 5); k++) { const x = sx * (L / 2 + k * 30), h = 1 + k * 0.4, wv = k === 3 ? 18 : 6;
+      b.box(0.2, h, 0.2, 0x3a3e42, x, h / 2, 0); b.box(0.2, 0.2, wv, 0x3a3e42, x, h, 0); for (let q = -wv / 2 + 0.5; q <= wv / 2 - 0.4; q += 1.2) b.box(0.3, 0.22, 0.3, 0xfff0c8, x, h + 0.2, q, 0, 0, 0, { b: true }); }
+    // PAPI neben dem Aufsetzpunkt: vier Kästen, zwei rot, zwei weiß
+    for (const sx of [-1, 1]) { const x = sx * (L / 2 - 120); for (let k = 0; k < 4; k++) { const z = -(side + 12 + k * 3); b.box(1.2, 0.7, 0.9, 0x3a3e42, x, 0.45, z); b.box(0.5, 0.3, 0.05, k < 2 ? 0xff3a2a : 0xfff4dc, x - sx * 0.62, 0.55, z, 0, PI / 2, 0, { b: true }); } }
+    // Gleitwegantenne und Landekurssender
+    if (!strip) { const x = -L / 2 + 300; b.box(0.5, 14, 0.5, 0xc84a2a, x, 7, -side - 60); for (let k = 0; k < 3; k++) b.box(2.2, 0.5, 0.2, 0xd8d8d0, x, 5 + k * 4, -side - 59.7); b.box(3, 2.4, 3, 0xd8d0c0, x + 4, 1.2, -side - 60, 0, 0, 0, { tex: 'metal' }); b.solid(x - 0.5, x + 5.6, -side - 61.6, -side - 58.4);
+      for (let k = 0; k < 12; k++) { const z = -side * 0.9 + k * side * 0.16; b.box(0.15, 2.2, 0.15, 0xc8c8c0, L / 2 + 220, 1.1, z); b.box(0.15, 0.15, 1.6, 0xc8c8c0, L / 2 + 220, 2.2, z); } }
+    // an jeder Halle: Fässer, Kisten, Leiter, Feuerlöscher, Bank, Laterne; an den großen ein Schlepper und ein Gepäckwagen
+    for (const h of halls) { const dz = h.z - h.S.d / 2, hx = h.x, w = h.S.w;
+      for (let k = 0; k < 4; k++) P.drum(b, hx + w / 2 + 1.4 + (k % 2) * 0.7, dz + 3 + Math.floor(k / 2) * 0.7, [0x2a4a7a, 0xa83a26, 0x3a5a3a][k % 3]);
+      P.crate(b, hx + w / 2 + 1.6, dz + 6, 1.0, 0x7a6a52); P.crate(b, hx + w / 2 + 1.6, dz + 6, 0.7, 0x8a6a42, 0.8); P.extinguisher(b, hx + w / 2 + 0.4, 1.1, dz - 0.4);
+      P.snowpile(b, hx - w / 2 - 2, dz + 2, 3 + rnd() * 2, 2.5, 0.8 + rnd() * 0.4);
+      if (h !== hg && !strip) { P.tug(b, hx - w / 2 + 3, dz - 10, 0.4); P.chocks(b, hx + 2, dz - 4); P.cones(b, hx - h.S.doorW / 2 + 1.5, dz - 2.5, 3); }
+      if (h.S.big) { baggage(b, hx + w / 2 + 10, dz - 14, 0.2, 3); truck(b, hx - w / 2 - 9, dz - 8, -0.3, 'fuel'); sign(b, 'HEAVY', hx, h.S.hW * 0.9, dz - 0.18, PI, 6, 'yard'); } }
+    // Tankstelle für Flugzeuge: Tank auf Stelzen, Zapfsäule, Schild, Dach, Licht
+    if (!strip) { const fx = hg.x + hg.S.w / 2 + 34, fz = hg.z - hg.S.d / 2 - 22;
+      if (!near(fx, fz, 6)) { b.geo(new THREE.CylinderGeometry(2.2, 2.2, 9, 12), 0xd8d8d0, { tex: 'metal' }, fx + 5, 3.4, fz, 0, 0, PI / 2); for (const q of [-3, 3]) for (const r of [-1.4, 1.4]) b.box(0.25, 1.4, 0.25, 0x3a3e42, fx + 5 + q, 0.7, fz + r);
+        b.box(9.4, 0.1, 4.6, 0xe8edf2, fx + 5, 5.65, fz); b.box(0.8, 1.6, 0.6, 0xc8382a, fx, 0.8, fz - 3, 0, 0, 0, { tex: 'metal' }); b.box(0.5, 0.35, 0.02, 0xfff0c8, fx, 1.25, fz - 3.31, 0, 0, 0, { b: true });
+        b.box(6, 0.2, 4, 0x3a3e42, fx, 3.6, fz - 3); for (const q of [-2.8, 2.8]) b.box(0.2, 3.6, 0.2, 0x3a3e42, fx + q, 1.8, fz - 4.8); b.box(5.8, 0.06, 3.8, 0xfff0c8, fx, 3.48, fz - 3, 0, 0, 0, { b: true }); b.glow(0xffe0a8, 10, fx, 3, fz - 3);
+        sign(b, 'AVGAS · JET A-1', fx, 4.2, fz - 5.02, PI, 4, 'yard'); b.solid(fx - 0.5, fx + 10, fz - 3.4, fz + 2.4); } }
+    // Café / Aufenthaltsraum für die Crews: Holzhütte mit warmen Fenstern, Kamin, Bank, Schild
+    if (!strip) { const cx = hg.x + hg.S.w / 2 + 22, cz = hg.z + hg.S.d / 2 - 4;
+      if (!near(cx, cz, 4)) b.at(cx, 0, cz, PI, () => { b.box(9, 3.4, 6, 0x6a4a34, 0, 1.7, 0, 0, 0, 0, { tex: 'fab' }); b.box(9.8, 0.4, 7, 0xe8edf2, 0, 3.6, 0, 0.0, 0, 0); b.geo(new THREE.CylinderGeometry(0.01, 5.6, 1.8, 4, 1), 0x4a3426, { tex: 'fab' }, 0, 4.6, 0, 0, PI / 4, 0, 1.15, 1, 0.8);
+        for (const q of [-2.6, 0.2, 2.6]) b.box(1.5, 1.0, 0.05, 0xffc878, q, 1.9, -3.03, 0, 0, 0, { b: true }); b.box(1.0, 2.1, 0.06, 0x3a2416, -0.8 + 2.6, 1.05, -3.03); b.glow(0xffc070, 8, 0, 2, -4);
+        b.box(0.6, 2.5, 0.6, 0x5a5a5a, 3.2, 5, 1.6); sign(b, 'CREW CAFE · OPEN', 0, 3.0, -3.08, PI, 3.4, 'wood');
+        b.box(2.0, 0.08, 0.45, 0x7a5a3a, -2.0, 0.46, -3.8); b.box(2.0, 0.4, 0.06, 0x7a5a3a, -2.0, 0.8, -3.58); b.solid(-4.6, 4.6, -3.1, 3.1); }); }
+    // eingeschneite Autos der Leute, die hier arbeiten
+    if (!strip) { const n = big ? 10 : size === 'medium' ? 6 : 4, px = hg.x - hg.S.w / 2 - 30, pz = hg.z + hg.S.d / 2 - 6;
+      for (let k = 0; k < n; k++) { const x = px + (k % 5) * 3.4, z = pz - Math.floor(k / 5) * 6; if (near(x, z, 3)) continue;
+        b.at(x, 0, z, PI / 2 + (rnd() - 0.5) * 0.1, () => { const c = [0x3a4a5a, 0x7a3a2a, 0x8a8a80, 0x2a2e32, 0x4a5a3a][k % 5]; b.box(1.8, 0.8, 4.2, c, 0, 0.7, 0, 0, 0, 0, { tex: 'metal' }); b.box(1.6, 0.6, 2.2, c, 0, 1.35, 0.2);
+          b.box(1.62, 0.45, 0.04, 0x6a7a8a, 0, 1.35, -0.92, -0.3, 0, 0, { em: 0.12 }); b.box(1.9, 0.18, 2.4, 0xeef3f8, 0, 1.75, 0.2); b.box(1.9, 0.12, 1.2, 0xeef3f8, 0, 1.16, -1.6);
+          for (const q of [-1.4, 1.4]) for (const r of [-0.9, 0.9]) b.cyl(0.34, 0.34, 0.24, 10, 0x1a1a1a, r, 0.34, q, 0, 0, PI / 2); b.solid(-1, 1, -2.2, 2.2); }); } }
+    // Feuerwache an großen Flughäfen
+    if (big) { const fx = hg.x + hg.S.w / 2 + 70, fz = hg.z + hg.S.d / 2 + 18;
+      if (!near(fx, fz, 8)) b.at(fx, 0, fz, PI, () => { b.box(16, 6, 12, 0x8a3a2a, 0, 3, 0, 0, 0, 0, { tex: 'metal' }); b.box(16.6, 0.4, 12.6, 0xe8edf2, 0, 6.2, 0); for (const q of [-4, 0, 4]) { b.box(3.4, 4.2, 0.08, 0xd8d0c0, q, 2.1, -6.05, 0, 0, 0, { tex: 'metal' }); b.box(3.0, 0.5, 0.05, 0xffe0a8, q, 3.6, -6.1, 0, 0, 0, { b: true }); }
+        sign(b, 'FIRE · RESCUE', 0, 5.2, -6.12, PI, 6, 'red'); b.glow(0xff4a2a, 6, 7.6, 5.6, -6.4); b.box(0.3, 0.3, 0.3, 0xff3a2a, 7.6, 5.6, -6.2, 0, 0, 0, { b: true }); b.solid(-8.2, 8.2, -6.2, 6.2); }); }
   }
 
   // Rund um die eigene Halle: Laternen entlang der Piste, Holzstapel, Tank, Briefkasten, Schild
@@ -1138,6 +1217,16 @@ const Hangars = (function () {
     return out;
   }
   // Lage der begehbaren Halle eines Flughafens in seinen Pisten-Koordinaten (passend zu Models.buildAirport)
+  function specsFor(ap, L, Wd, size) {
+    const side = Wd / 2, big = size === 'large', name = ap.name, m = specFor(ap, L, Wd, size); m.S.nook = 1; m.S.doors = 1; const out = [m];
+    const add = (x, z, w, d, hW, num, style) => out.push({ key: 'h' + num, x, z, S: { w, d, hW, style: style || 'steel', name, num, seed: ap.x + num * 31, doors: 1 } });
+    if (size === 'strip') add(-L / 2 + 232, side + 48, 22, 18, 7.5, 2, 'wood');
+    else if (size === 'small') add(-L * 0.12, side + 100, 30, 24, 8.8, 2);
+    else { const tw0 = side + (big ? 75 : 58), apZ = tw0 + (big ? 120 : 80), apD = big ? 170 : 110, hz = apZ + apD / 2 + 30;
+      if (big) { add(-L * 0.42 + 124, hz + 10, 48, 40, 14, 2); add(-L * 0.42 + 180, hz + 10, 48, 40, 14, 3); add(-L * 0.42 + 276, hz + 34, 96, 88, 24, 4); out[out.length - 1].S.big = 1; }
+      else add(-L * 0.14, hz, 40, 32, 12, 2); }
+    return out;
+  }
   function specFor(ap, L, Wd, size) {
     const side = Wd / 2, big = size === 'large', name = ap.name;
     if (ap.own) return homeLayout(ap, L, Wd)[0];
@@ -1149,5 +1238,5 @@ const Hangars = (function () {
   }
 
   const paintMat = () => mat(0x9a7a58, { em: 0.16, tex: 'fab', id: 'paint' });
-  return { ZONES, zoneItem, homePiece, wallPiece, roofBuild, wallSample, WALL_G, WALL_H, FURN, furnItem, decorFurnId, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
+  return { ZONES, specsFor, zoneItem, homePiece, wallPiece, roofBuild, wallSample, WALL_G, WALL_H, FURN, furnItem, decorFurnId, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
 })();

@@ -1481,7 +1481,6 @@ const Models = (function () {
     } else if (small) {
       flat(L * 0.24, 70, asph, -L * 0.25, side + 50);
       flat(22, 46, asph, -L * 0.25, side + 10);
-      inner.add(hangar(-L * 0.12, side + 102, 26, 22));
       const tower = new THREE.Group(); tower.add(box(9, 10, 9, tw, 0, 5, 0)); tower.add(box(11, 4.5, 11, lam(0x3c444c), 0, 12.2, 0));
       for (const [wx, wz, ry] of [[0, 5.6, 0], [0, -5.6, 0], [5.6, 0, 1.57], [-5.6, 0, 1.57]]) tower.add(box(8, 2.6, 0.4, win, wx, 12.4, wz, 0, ry, 0));
       tower.add(box(12.5, 1, 12.5, roof, 0, 15, 0)); tower.position.set(L * 0.05, 0, side + 80); inner.add(tower); sol.push([L * 0.05 - 6, L * 0.05 + 6, side + 74, side + 86]);
@@ -1499,7 +1498,6 @@ const Models = (function () {
       for (let i = 0; i < (big ? 60 : 36); i++) inner.add(box(6, 0.1, 0.5, ylw, (big ? -L / 2 : -L * 0.45) + i * (big ? L / 60 : L * 0.7 / 36), 0.32, tw0));
       const hz = apZ + apD / 2 + 30;
       if (big) {
-        for (let i = 1; i < 4; i++) inner.add(hangar(-L * 0.42 + 130 + (i - 1) * 72, hz + 10, 62, 46));
         // Terminal mit Glasfront und Fluggastbrücken
         const term = new THREE.Group(), tl = L * 0.24;
         term.add(box(tl, 16, 30, lam(0x4e565f), 0, 8, 0)); term.add(box(tl + 4, 1.5, 34, roof, 0, 16.6, 0));
@@ -1526,7 +1524,6 @@ const Models = (function () {
         flat(160, 60, asph, L * 0.17, hz + 60);
         for (let i = 0; i < 18; i++) inner.add(box(4.2, 1.5, 2, lam([0x3a4a5a, 0x7a3a2a, 0x8a8a80, 0x2a2e32][i % 4]), L * 0.17 - 70 + (i % 9) * 16, 0.9, hz + 48 + Math.floor(i / 9) * 22));
       } else {
-        inner.add(hangar(-L * 0.18, hz, 40));
         const pp = parkedPlane(24, 0xb9c0c7); pp.position.set(-L * 0.05, 0, apZ); pp.rotation.y = Math.PI / 2 + 0.3; inner.add(pp);
         for (let i = 0; i < 3; i++) pole(-L * 0.3 + i * L * 0.15, apZ - apD / 2 + 6, 16);
       }
@@ -1550,7 +1547,7 @@ const Models = (function () {
     // begehbare Halle mit Vorfeld-Ausstattung (Tor zeigt zur Piste)
     if (!maw && typeof Hangars !== 'undefined') {
       // eigene Piste: alle gekauften Hallen; sonst die eine Halle des Flughafens
-      const specs = ap.own ? Hangars.homeLayout(ap, L, Wd) : [Hangars.specFor(ap, L, Wd, size)], halls = [];
+      const specs = ap.own ? Hangars.homeLayout(ap, L, Wd) : Hangars.specsFor(ap, L, Wd, size), halls = [];
       let hsol = [], hgl = [], hfl = [];
       for (const hs of specs) {
         const H = Hangars.build(hs.S); H.group.position.set(hs.x, 0, hs.z); inner.add(H.group);

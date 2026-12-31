@@ -804,7 +804,7 @@
     if (ed.on && e.target === canvas) { ed.mx = e.clientX; ed.my = e.clientY; }
     if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
     if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
-    if (foot.on && (plan.open || ui.open)) return;
+    if (foot.on && (plan.open || ui.open || dlg.open || bag.open)) return;   // im Gespräch steht man still
     if (foot.on) { foot.yaw -= (e.movementX || 0) * 0.0026; foot.pitch = Math.max(-1.35, Math.min(1.35, foot.pitch - (e.movementY || 0) * 0.0026 * (invertM ? -1 : 1))); return; }
     if (walk.on) {
       const mx = (e.movementX || 0) * 0.0026, my = (e.movementY || 0) * 0.0026 * (invertM ? -1 : 1), s = walk.sit;
@@ -961,7 +961,7 @@
     ['planner', 'The paint buckets by the ladder change your hangar: areas, furniture, decoration. <b>E</b> at the buckets.', 'Paint buckets: change your hangar, E.'],
     ['fleet', 'The screen at HANGAR CONTROL arranges your aircraft and their parking bays. <b>E</b> at the screen.', 'HANGAR CONTROL screen: your aircraft, E.'],
     ['notes', 'Your notebook: <b>Tab</b>. The story stands apart from everything else. Track what you want to follow; the rest can wait.', 'Open your notebook: Tab.'],
-    ['board', 'Every hangar works like this one: the <b>desk</b> has ordinary contracts, the <b>cork board</b> special ones, with stops on the way and better pay. Be warned: they can take a long time. <b>E</b> at the cork board.', 'Look at the cork board: E.'],
+    ['board', 'Every hangar works like this one: the <b>desk</b> has ordinary contracts, the <b>cork board</b> special ones, with stops on the way and better pay. Be warned: they can take a long time. <b>E</b> at the cork board. Hangar doors stay shut in the cold: roll up to one in an aircraft and it opens for you; on foot, use the small door on the right.', 'Look at the cork board: E.'],
     ['desk', 'The desk: <b>E</b>. Repairs, the shop, and your first work.', 'Sit at the desk: E.']];
   const tutOn = () => !!save.tut && save.tut !== 9;
   function tutHit(id) {
@@ -4537,7 +4537,7 @@
   }
   function apSolid(A, x, z, yr) { const [lx, lz] = apL(A.ap, x, z); yr = yr === undefined ? 0.12 : yr;
     for (const r of A.sol) if (lx > r[0] - 0.25 && lx < r[1] + 0.25 && lz > r[2] - 0.25 && lz < r[3] + 0.25 && !solSkip(A, r, yr)) return true;
-    return !!A.ap.own && yr < 2.4 && doorBlock(A, lx, lz); }
+    return yr < 2.4 && doorBlock(A, lx, lz); }
   // begehbare Böden (Laufstege, Treppen, Empore): der höchste, auf den man von yr aus treten kann
   function floorAt(A, lx, lz, yr) {
     let best = -1e9; const F = A.g.userData.floors; if (!F) return best;
@@ -4768,7 +4768,8 @@
       beard: o.mous ? hairH : null, beardD: '#' + hairC.clone().multiplyScalar(0.55).getHexString(), stub: !o.mous && !child && R() > 0.5, scar: !child && R() > 0.85 };
     const skin = L({ color: skinC }), glove = L({ map: npcWool('#3a3028') });
     const legs = []; for (const sx of [-1, 1]) { const lg = new THREE.Group(); lg.position.set(sx * 0.11, 0.92, 0); g.add(lg); legs.push(lg);
-      put(lg, new THREE.CylinderGeometry(0.085 * bulk, 0.07, 0.82, 6), pants, 0, -0.43, 0); put(lg, new THREE.CylinderGeometry(0.075, 0.085, 0.24, 6), boot, 0, -0.8, 0.01); put(lg, new THREE.BoxGeometry(0.13, 0.08, 0.26), boot, 0, -0.9, 0.05); }
+      put(lg, new THREE.CylinderGeometry(0.085 * bulk, 0.075, 0.46, 6), pants, 0, -0.22, 0); const kn = new THREE.Group(); kn.position.y = -0.44; lg.add(kn); lg.userData.knee = kn;   // Knie: damit man richtig sitzen kann
+      put(kn, new THREE.CylinderGeometry(0.075, 0.068, 0.4, 6), pants, 0, -0.19, 0); put(kn, new THREE.CylinderGeometry(0.075, 0.085, 0.24, 6), boot, 0, -0.36, 0.01); put(kn, new THREE.BoxGeometry(0.13, 0.08, 0.26), boot, 0, -0.46, 0.05); }
     // Rumpf als Gruppe auf Brusthöhe, damit Atmen und Hüpfen um die Mitte wirken
     const body = new THREE.Group(); body.position.y = 1.24; g.add(body);
     const T = put(body, new THREE.LatheGeometry([[0, 0.76], [0.21 * bulk, 0.76], [0.2 * bulk, 0.98], [0.19 * bulk, 1.16], [0.22 * bulk, 1.37], [0.21, 1.45], [0.09, 1.51], [0, 1.52]].map((p) => new THREE.Vector2(p[0], p[1] - 1.24)), 8), coat); T.scale.z = 0.66;
@@ -4797,25 +4798,38 @@
     else { const hm = L({ map: npcWool(hairH, 3) }); const hr = put(hs, new THREE.SphereGeometry(0.122, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.42), hm, 0, 0.012, -0.012); hr.scale.set(0.96, 1.12, 1.02); hr.rotation.x = -0.35; }
     g.scale.setScalar(k); g.userData = { arms, legs, head, body }; return g;
   }
+  function npcSit(g, y) {   // Oberschenkel waagrecht, Unterschenkel senkrecht, Hände auf den Lehnen; y = Sitzhöhe
+    const u = g.userData; for (const lg of u.legs) { lg.rotation.x = -1.5; if (lg.userData.knee) lg.userData.knee.rotation.x = 1.5; }
+    g.userData.sitDy = (y || 0.55) - 0.92; for (const a of u.arms) { a.rotation.x = -0.55; }
+  }
   function npcAnim(n, dt, talk) {   // leises Atmen, Kopfdrehen, Gesten beim Reden
     const u = n.g.userData, t = T + n.ph; u.body.scale.y = 1 + Math.sin(t * 1.7) * 0.012;
     u.arms[1].rotation.x = talk ? -0.5 + Math.sin(t * 4.2) * 0.45 : Math.sin(t * 0.9) * 0.05; u.arms[1].rotation.z = talk ? 0.25 : 0;
     u.arms[0].rotation.x = talk ? -0.25 + Math.sin(t * 3.1 + 1) * 0.2 : -0.1;
+    if (u.sitDy !== undefined) { u.arms[0].rotation.x = -0.6; if (!talk) u.arms[1].rotation.x = -0.55 + Math.sin(t * 0.9) * 0.04; }
     u.head.rotation.y = talk ? Math.sin(t * 1.3) * 0.15 : Math.sin(t * 0.37) * 0.5; u.head.rotation.x = talk ? Math.sin(t * 5) * 0.04 : 0;
   }
   // Gesprächsfenster: Zeile + Antworten (Maus oder Zahlen 1-4)
   const dlg = { open: false, el: null, opts: [] };
   function dlgShow(who, text, opts) {
     if (!dlg.el) { const d = document.createElement('div'); d.id = 'npcBox'; document.body.appendChild(d); dlg.el = d;
-      d.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) dlgPick(+b.dataset.i); }); }
+      d.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) dlgPick(+b.dataset.i); else if (dlg.step === 0) dlgNext(); }); }
     dlg.open = true; dlg.opts = opts || [{ t: 'Goodbye.', f: null }]; foot.menu = true; unlockPtr();
-    dlg.el.innerHTML = '<div class="who">' + who + '</div><div class="ln">' + text + '</div>' + dlg.opts.map((q, i) => '<button data-i="' + i + '"' + (q.off ? ' disabled' : '') + '>' + (i + 1) + '. ' + q.t + '</button>').join('');
-    dlg.el.style.display = 'block'; voiceSay(text.replace(/<[^>]+>/g, ''), who);
+    // Erst nur die Zeile: sie bleibt stehen, bis man mit Space weitergeht. Dann kommen die Antworten.
+    dlg.step = 0; dlg.who = who; dlg.text = text; dlgDraw();
+    dlg.el.style.display = 'block';
   }
-  function dlgClose() { dlg.open = false; if (dlg.el) dlg.el.style.display = 'none'; foot.menu = false; if (window.speechSynthesis) speechSynthesis.cancel(); lockPtr(); }
+  function dlgDraw() {
+    const only = dlg.opts.length === 1 && !dlg.opts[0].f;   // nur 'Goodbye.': Space schließt
+    dlg.el.innerHTML = '<div class="who">' + dlg.who + '</div><div class="ln">' + dlg.text + '</div>' + (dlg.step === 0
+      ? '<div class="nx">SPACE \u25b8 ' + (only ? 'end' : 'continue') + '</div>'
+      : dlg.opts.map((q, i) => '<button data-i="' + i + '"' + (q.off ? ' disabled' : '') + '>' + (i + 1) + '. ' + q.t + '</button>').join(''));
+  }
+  function dlgNext() { if (dlg.step === 0) { const only = dlg.opts.length === 1 && !dlg.opts[0].f; Snd.click(); if (only) dlgClose(); else { dlg.step = 1; dlgDraw(); } } }
+  function dlgClose() { dlg.open = false; if (dlg.el) dlg.el.style.display = 'none'; foot.menu = false; lockPtr(); }
   function dlgPick(i) { const q = dlg.opts[i]; if (!q || q.off) return; Snd.click(); if (q.f) q.f(); else dlgClose(); }
   addEventListener('keydown', (e) => { if (navTyping(e)) return; if (e.repeat || dlg.open) return; if (e.code === 'KeyL' && iceTap()) { e.stopImmediatePropagation(); return; } if (e.code === 'KeyE' && foot.on && !foot.menu && aaNear() && aaDoor()) e.stopImmediatePropagation(); }, true);
-  addEventListener('keydown', (e) => { if (navTyping(e)) return; if (!dlg.open) return; if (e.code === 'Escape') { dlgClose(); e.stopPropagation(); } const m = /^Digit([1-9])$/.exec(e.code); if (m) { dlgPick(+m[1] - 1); e.stopPropagation(); } }, true);
+  addEventListener('keydown', (e) => { if (navTyping(e)) return; if (!dlg.open) return; if (e.code === 'Escape') { dlgClose(); e.stopPropagation(); } if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); if (dlg.step === 0) dlgNext(); return; } const m = /^Digit([1-9])$/.exec(e.code); if (m && dlg.step === 0) { dlg.step = 1; dlgDraw(); } if (m) { dlgPick(+m[1] - 1); e.stopPropagation(); } }, true);
 
   /* ---------- Dex Marlow: verkauft an jedem Flughafen den Wagen für die Gegend ---------- */
   const MARLOW = { coat: 0xb8862c, plaid: true, pants: 0x3a3028, hair: 0x15110e, tie: 0xc8302a, mous: true, belly: true, prop: 'clip', skin: 0xdcae8c };
@@ -4844,14 +4858,18 @@
   function apNpcSync(A) {   // Figuren am Flughafen erzeugen, wenn man dort zu Fuß ist
     const ap = A && !A.ap.own && !A.ap.mimic ? A.ap : null; if (apNpc.ap === ap) return;
     for (const n of apNpc.list) scene.remove(n.g); apNpc.list = []; apNpc.ap = ap; if (!ap || !A.halls.length) return;
-    const h = A.halls[0], lx = h.x + h.S.w / 2 + 5, lz = (h.doorZ !== undefined ? h.doorZ : h.z - h.S.d / 2) - 4, g = npcMesh(MARLOW), [wx, wz] = apW(ap, lx, lz);
-    g.position.set(wx, ap.h, wz); g.rotation.y = ap.ang + Math.PI; scene.add(g); apNpc.list.push({ id: 'marlow', g, lx, lz, ph: Math.random() * 9, name: 'DEX MARLOW' });
+    const h = A.halls[0], N = h.S.nookAt, g = npcMesh(MARLOW);
+    let lx = h.x + h.S.w / 2 + 5, lz = (h.doorZ !== undefined ? h.doorZ : h.z - h.S.d / 2) - 4, ry = Math.PI;
+    if (N) { lx = h.x + N[0]; lz = h.z + N[1]; ry = N[2]; npcSit(g, 0.5); }   // in seiner Ecke im Sessel
+    const [wx, wz] = apW(ap, lx, lz); g.position.set(wx, ap.h + 0.12 + (g.userData.sitDy || 0), wz); g.rotation.y = ap.ang + ry; scene.add(g);
+    apNpc.list.push({ id: 'marlow', g, lx, lz, ry, sit: !!N, ph: Math.random() * 9, name: 'DEX MARLOW' });
   }
   function apNpcTick(dt, lx, lz) {
     for (const n of apNpc.list) { const d = Math.hypot(n.lx - lx, n.lz - lz), talk = dlg.open && dlg.npc === n;
-      if (d < 9 && !talk) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz), want = Math.atan2(foot.x - wx, foot.z - wz); let dy = want - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.rotation.y += dy * Math.min(1, dt * 3); }
-      npcAnim(n, dt, talk); if (d < 2.6 && (!foot.near || d < 1.6)) foot.near = { id: 'npc', npc: n, x: n.lx, z: n.lz, label: 'talk to ' + (n.id === 'marlow' ? 'the man in the loud jacket' : n.name.toLowerCase()) };
-      if (n.id === 'marlow' && d < 14 && !n.hi && !dlg.open) { n.hi = 1; say(save.marlowN ? 'Hey! Hey, pilot! Over here!' : 'Psst. Pilot. You look like somebody who needs a car.', 'DEX MARLOW', 3); } }
+      if (d < 9 && !talk && !n.sit) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz), want = Math.atan2(foot.x - wx, foot.z - wz); let dy = want - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.rotation.y += dy * Math.min(1, dt * 3); }
+      npcAnim(n, dt, talk);
+      if (n.sit && d < 9) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz); let dy = Math.atan2(foot.x - wx, foot.z - wz) - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.userData.head.rotation.y = Math.max(-1, Math.min(1, dy)); } if (d < 2.6 && (!foot.near || d < 1.6)) foot.near = { id: 'npc', npc: n, x: n.lx, z: n.lz, label: 'talk to ' + (n.id === 'marlow' ? 'the man in the loud jacket' : n.name.toLowerCase()) };
+      if (n.id === 'marlow' && d < 14 && !n.hi && !dlg.open) { n.hi = 1; say(save.marlowN ? 'Hey! Pilot! Over here, by the stove. Mind the tyres.' : 'Psst. Pilot. Over here, in the warm corner. You look like somebody who needs a car.', 'DEX MARLOW', 3); } }
     if (rc.g && rc.ap === apNpc.ap && !rc.on) { const [cx, cz] = apL(apNpc.ap, rc.x, rc.z); if (Math.hypot(cx - lx, cz - lz) < 3.2) foot.near = { id: 'rent', x: cx, z: cz, label: 'get in the car' }; }
   }
 
@@ -7462,6 +7480,17 @@
     else return false;
     persist(); renderMenu(); return true;
   }
+  // Hallentore auf fremden Flughäfen: standardmäßig zu, sie gehen auf, wenn ein Flugzeug darauf zurollt oder heranfliegt; die Personaltür, wenn man davorsteht
+  function apDoorTick(dt) {
+    if (mode !== 'flying') return; const A = foot.on && foot.A ? foot.A : airCtxHere(); if (!A || A.ap.own) return; const ap = A.ap;
+    for (const hg of A.halls) { const gd = hg.glass; if (!gd) continue;
+      const cx = hg.x, cz = hg.doorZ, hw = hg.S.doorW / 2; let want = false;
+      if (!foot.on && !walk.on) { const [a, b] = apL(ap, P.pos.x, P.pos.z); if (Math.abs(a - cx) < hw + 30 && b > cz - 90 && b < cz + hg.S.d && P.pos.y - ap.h < 90 && (P.speed > 0.4 || P.throttle > 0.04 || !P.onGround || inHangar(A, P.pos.x, P.pos.z, 0) === hg)) want = true; }
+      if (gd.k < 0) gd.set(0);
+      const tg = want ? 1 : 0; if (gd.k !== tg) { if (!gd.mv) { gd.mv = 1; Snd.click(); } gd.set(gd.k + Math.sign(tg - gd.k) * Math.min(Math.abs(tg - gd.k), dt * 0.4)); } else gd.mv = 0;
+      const pd = hg.pd; if (pd) { let pw = false; if (foot.on && !foot.drive) { const [a, b] = apL(ap, foot.x, foot.z); if (Math.hypot(a - (hg.x + pd.x), b - cz) < 2.4 && foot.y - ap.h < 2) pw = true; }
+        if (pd.k < 0) pd.set(0); const t2 = pw ? 1 : 0; if (pd.k !== t2) { if (pw && pd.k === 0) Snd.click(); pd.set(pd.k + Math.sign(t2 - pd.k) * Math.min(Math.abs(t2 - pd.k), dt * 2.4)); } } }
+  }
   function homeTick(dt) {
     const ap = homeAp(); if (!ap) return;
     const d = Math.hypot(P.pos.x - ap.x, P.pos.z - ap.z); if (d > 6000) { if (home.bar) homeBar(false); return; }
@@ -8081,7 +8110,7 @@
       else if (mode === 'docked') { P.pos.y = P.pos.y; for (const p of model.props) p.rotation.z += 2 * dt * engK; }
       { const q = engQ = mode === 'docked' ? (() => { const A = airCtxHere(); return !!(A && inHangar(A, P.pos.x, P.pos.z, 2)); })() : mode === 'flying' ? engineQuiet() : false; engK += ((q ? 0 : 1) - engK) * Math.min(1, dt * (q ? 0.9 : 2.5)); if (q && engK < 0.02) engK = 0; }
       { let k = 0; if (mode === 'flying' || mode === 'docked') { const A = airCtxHere(); if (A) { const x = foot.on ? foot.x : P.pos.x, z = foot.on ? foot.z : P.pos.z; if ((foot.on || P.onGround) && inHangar(A, x, z, 0)) k = 1; } } Snd.indoor(k); }   // drinnen: der Sturm heult draußen
-      homeTick(dt); rewardsTick(dt); if (mode === 'flying' && !P.onGround) save.st.km += P.speed * dt / 1000;
+      homeTick(dt); apDoorTick(dt); rewardsTick(dt); if (mode === 'flying' && !P.onGround) save.st.km += P.speed * dt / 1000;
       if (mode !== 'dead' || true) applyPlane();
       if (model.rotors) { const rf = (mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15) * engK; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }
       if (model.turret && mode === 'flying') aimDir(new THREE.Vector3());
@@ -8252,6 +8281,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
