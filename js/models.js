@@ -715,6 +715,203 @@ const Models = (function () {
     return { group: g, props: [], propSpeed: 0, gearY: 2.0, afterburner: null, radius: 10, camDist: 34, camUp: 9, eye: [0, 1.95, -5.2] };
   }
 
+  /* ---------- Seltene Flugzeuge: stehen in Hallen fremder Flughäfen, nicht im Laden ---------- */
+  function flatShape(pts, depth, mat, y) {   // Umriss in (x, z), flach in der Ebene, Dicke depth
+    const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]); s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }); geo.rotateX(Math.PI / 2); geo.translate(0, (y || 0) + depth / 2, 0); return new THREE.Mesh(geo, mat);
+  }
+  const mirrorX = (pts) => pts.concat(pts.slice().reverse().map((p) => [-p[0], p[1]]));
+  // Warthog A-10: gerade Flügel, Triebwerke hoch am Heck, Doppelleitwerk, riesige Kanone in der Nase
+  function buildA10() {
+    const g = new THREE.Group(), grey = lamD(0x6a7076), dark = lam(0x2a2e32), light = lamD(0x8a9096), metal = lam(0x4a4e52);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x2c3c4a, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
+    const ST = [[-8.0, 0.3, 0.3, 0.3, -0.1], [-7.4, 0.62, 0.55, 0.55, -0.05], [-6.0, 0.82, 0.8, 0.75, 0], [-3.5, 0.9, 0.95, 0.85, 0], [0.5, 0.9, 0.95, 0.85, 0], [4.0, 0.75, 0.8, 0.65, 0.1], [6.8, 0.45, 0.5, 0.38, 0.3], [7.6, 0.22, 0.28, 0.2, 0.4]];
+    g.add(seLoft(ST, 16, grey, 2.4));
+    g.add(seShell(ST, 2.4, -8.0, -6.9, 0.5, Math.PI - 0.5, light, 1.02));
+    // Kanone: sieben Rohre in der Nase, etwas links
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; g.add(cylZ(0.05, 0.05, 1.6, 5, metal, 0.1 + Math.cos(a) * 0.14, -0.2 + Math.sin(a) * 0.14, -8.6)); }
+    // Kanzel als Blase
+    g.add(seLoft([[-6.6, 0.05, 0.04, 0.02, 0.82], [-6.0, 0.5, 0.42, 0.02, 0.85], [-4.6, 0.55, 0.52, 0.02, 0.9], [-3.6, 0.42, 0.32, 0.02, 0.9], [-3.1, 0.12, 0.08, 0.02, 0.88]], 12, glass, 2.2));
+    // gerade Tiefdecker-Flügel mit leicht hochgezogenen Außenteilen, Waffenstationen
+    wingPair(g, 3.6, 3.0, 2.8, 0.42, 0.05, 0, grey, 0.8, -0.45, 0.2);
+    wingPair(g, 4.7, 2.8, 1.75, 0.34, 0.25, 0.3, grey, 4.4, -0.45, 0.25);
+    for (const sx of [-1, 1]) {
+      for (const x of [2.0, 3.4, 5.6, 7.2]) { g.add(box(0.12, 0.3, 1.0, dark, sx * x, -0.78, 0.0)); g.add(cylZ(0.18, 0.18, 2.0, 6, x < 4 ? lam(0x5a6248) : light, sx * x, -1.08, 0.0)); }
+      // Triebwerke hoch am Rumpf, mit Stummelträger
+      const x = sx * 1.75; g.add(lathe([[0.3, -1.9], [0.66, -1.7], [0.7, -0.5], [0.66, 1.2], [0.5, 1.9]], 12, grey.clone(), x, 1.25, 3.6));
+      g.add(cylZ(0.5, 0.5, 0.05, 10, dark, x, 1.25, 1.66)); g.add(box(0.4, 0.5, 1.6, grey, sx * 1.0, 0.95, 3.6));
+      // Hauptfahrwerk in Gondeln unter dem Flügel (halb versenkt)
+      g.add(box(0.7, 0.55, 2.2, grey, sx * 2.6, -0.85, -0.6));
+      gearAdd(g, box(0.14, 1.0, 0.14, metal, sx * 2.6, -1.35, -0.4)); gearAdd(g, wheel(0.48, 0.3, dark, sx * 2.6, -1.72, -0.4));
+      g.add(box(0.14, 0.1, 0.24, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 9.0, -0.15, 0.5));
+    }
+    // Heck: Höhenflosse mit zwei Seitenflossen an den Enden
+    wingPair(g, 3.3, 2.0, 1.4, 0.18, 0.2, 0, grey, 0.2, 0.55, 7.0);
+    for (const sx of [-1, 1]) { const f = fin(g, 2.6, 2.0, 1.3, 0.14, 0.35, grey, sx * 3.35, -0.3, 7.1); f.position.y = -0.3; }
+    gearAdd(g, box(0.12, 1.2, 0.12, metal, 0.45, -1.25, -5.8)); gearAdd(g, wheel(0.4, 0.22, dark, 0.45, -1.8, -5.8));
+    return { group: g, props: [], propSpeed: 0, gearY: 2.2, afterburner: null, radius: 9, camDist: 26, camUp: 7, eye: [0, 1.15, -5.2] };
+  }
+  // Concorde: schlanker Rumpf, Ogivalflügel, Nase senkt sich zum Landen, vier Triebwerke in zwei Kästen
+  function buildConcorde() {
+    const g = new THREE.Group(), white = lamD(0xeceeee), grey = lamD(0xb8bcc0), dark = lam(0x23272b), blue = lamD(0x1e3a6a), metal = lam(0x6a7076);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x24323d, transparent: true, opacity: 0.9 });
+    const ST = [[-24.5, 1.05, 1.15, 1.05, 0.02], [-22.0, 1.4, 1.5, 1.4, 0], [-18.0, 1.5, 1.6, 1.5, 0], [14.0, 1.5, 1.6, 1.5, 0], [20.0, 1.25, 1.35, 1.25, 0.2], [25.0, 0.7, 0.8, 0.6, 0.55], [27.5, 0.2, 0.25, 0.18, 0.75]];
+    g.add(seLoft(ST, 18, white, 2));
+    for (const sx of [-1, 1]) { g.add(seBand(ST, 2, sx, -0.3, -0.12, -23.5, 25.0, blue, 0.012)); for (let i = 0; i < 26; i++) { const z = -19.5 + i * 1.25; g.add(seBand(ST, 2, sx, 0.25, 0.55, z, z + 0.34, glass, 0.014)); } }
+    // die Nase: eigene Gruppe, kippt am Boden nach unten (Sicht beim Landen)
+    const droop = new THREE.Group(); droop.position.set(0, 0.3, -24.3); droop.rotation.x = -0.2; g.add(droop);
+    droop.add(seLoft([[-6.5, 0.02, 0.02, 0.02, -0.25], [-4.6, 0.38, 0.38, 0.36, -0.18], [-2.4, 0.72, 0.74, 0.7, -0.12], [0, 1.05, 1.15, 1.05, -0.28]], 14, white, 2));
+    droop.add(cylZ(0.02, 0.05, 1.5, 4, metal, 0, -0.25, -7.2));
+    g.add(seShell(ST, 2, -24.3, -22.6, 0.55, Math.PI - 0.55, glass, 1.012));
+    // Ogivalflügel
+    const W = [[0, -16], [1.9, -14.5], [3.5, -10], [5.6, -2], [8.2, 6], [10.6, 12], [12.6, 16.5], [12.8, 19.6], [1.2, 21.0]];
+    g.add(flatShape(mirrorX(W.map((p) => [p[0] + 1.2 * (p[0] > 0.1 ? 1 : 0), p[1]])), 0.45, white, -1.35));
+    for (const sx of [-1, 1]) {
+      // Triebwerkskästen unter dem Flügel, je zwei Triebwerke
+      g.add(box(3.3, 1.25, 10.5, grey, sx * 4.4, -2.2, 14.2)); g.add(box(3.1, 0.9, 0.2, dark, sx * 4.4, -2.2, 8.9));
+      for (const q of [-0.8, 0.8]) g.add(cylZ(0.55, 0.6, 0.6, 10, dark, sx * 4.4 + q, -2.2, 19.6));
+      gearAdd(g, box(0.25, 3.2, 0.25, metal, sx * 3.2, -3.4, 5.2)); for (const z of [4.6, 5.8]) for (const q of [-0.35, 0.35]) gearAdd(g, wheel(0.55, 0.3, dark, sx * 3.2 + q, -4.95, z));
+      g.add(box(0.2, 0.12, 0.3, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 13.9, -1.1, 18.6));
+    }
+    const ab = new THREE.Group(); for (const sx of [-1, 1]) for (const q of [-0.8, 0.8]) { const s = glowSprite(0xffa050, 3.4); s.position.set(sx * 4.4 + q, -2.2, 20.4); ab.add(s); } ab.visible = false; g.add(ab);
+    // hohe Seitenflosse
+    { const f = new THREE.Shape(); f.moveTo(0, 0); f.lineTo(5.6, 7.2); f.lineTo(8.4, 7.4); f.lineTo(9.0, 0); f.closePath(); const fg = new THREE.ExtrudeGeometry(f, { depth: 0.3, bevelEnabled: false }); fg.rotateY(-Math.PI / 2); g.add(mesh(fg, white, 0.15, 1.2, 18.0)); }
+    gearAdd(g, box(0.2, 3.2, 0.2, metal, 0, -3.3, -15.5)); for (const q of [-0.3, 0.3]) gearAdd(g, wheel(0.45, 0.25, dark, q, -5.05, -15.5));
+    return { group: g, props: [], propSpeed: 0, gearY: 5.5, afterburner: ab, droop, radius: 22, camDist: 64, camUp: 14, eye: [0, 1.15, -22.4] };
+  }
+  // Gull BJ-7: kleiner Geschäftsreisejet, Triebwerke am Heck, T-Leitwerk, Winglets
+  function buildBizjet() {
+    const g = new THREE.Group(), white = lamD(0xf0eee8), navy = lamD(0x1e2e4a), gold = lam(0xb8923a), dark = lam(0x23272b), metal = lam(0x8a9298);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x24323d, transparent: true, opacity: 0.9 });
+    const ST = [[-7.4, 0.12, 0.12, 0.12, -0.2], [-6.8, 0.48, 0.45, 0.42, -0.12], [-5.6, 0.78, 0.78, 0.72, 0], [-3.8, 0.9, 0.95, 0.85, 0.05], [2.4, 0.9, 0.95, 0.85, 0.05], [4.8, 0.7, 0.8, 0.62, 0.22], [6.6, 0.35, 0.5, 0.3, 0.45], [7.3, 0.12, 0.22, 0.12, 0.55]];
+    g.add(seLoft(ST, 16, white, 2.2));
+    for (const sx of [-1, 1]) { g.add(seBand(ST, 2.2, sx, -0.25, -0.08, -6.6, 6.6, navy, 0.012)); g.add(seBand(ST, 2.2, sx, -0.05, 0.0, -6.0, 6.0, gold, 0.012));
+      for (let i = 0; i < 6; i++) { const z = -3.0 + i * 0.95; g.add(seBand(ST, 2.2, sx, 0.15, 0.48, z, z + 0.4, glass, 0.015)); } }
+    g.add(seShell(ST, 2.2, -6.3, -5.2, 0.5, Math.PI - 0.5, glass, 1.012));
+    wingPair(g, 5.6, 2.5, 1.0, 0.26, 1.6, 0.35, white, 0.7, -0.55, 0.6);
+    for (const sx of [-1, 1]) { const w = fin(g, 1.1, 1.0, 0.5, 0.08, 0.5, white, sx * 6.3, -0.2, 2.3); w.rotation.z = Math.PI / 2 - sx * 0.25;
+      // Heckriebwerke
+      const x = sx * 1.3; g.add(lathe([[0.2, -1.3], [0.46, -1.15], [0.5, -0.3], [0.44, 0.9], [0.3, 1.3]], 10, white.clone(), x, 0.55, 4.0)); g.add(cylZ(0.36, 0.36, 0.05, 10, dark, x, 0.55, 2.68)); g.add(box(0.7, 0.18, 0.7, white, sx * 0.9, 0.55, 4.0));
+      gearAdd(g, box(0.1, 0.8, 0.1, metal, sx * 1.6, -1.05, 1.2)); gearAdd(g, wheel(0.32, 0.18, dark, sx * 1.6, -1.45, 1.2)); g.add(box(0.12, 0.08, 0.2, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 6.35, 0.95, 2.8)); }
+    fin(g, 2.4, 2.0, 1.2, 0.14, 1.3, white, 0, 0.6, 5.8); wingPair(g, 2.2, 1.1, 0.6, 0.1, 0.45, 0, white, 0.05, 3.0, 6.9); g.add(box(0.16, 1.6, 1.2, navy, 0, 1.5, 6.2, 0.5, 0, 0));
+    gearAdd(g, box(0.08, 0.8, 0.08, metal, 0, -1.05, -5.4)); gearAdd(g, wheel(0.26, 0.14, dark, 0, -1.51, -5.4));
+    return { group: g, props: [], propSpeed: 0, gearY: 1.77, afterburner: null, radius: 7, camDist: 20, camUp: 5.5, eye: [0, 0.75, -5.4] };
+  }
+  // Chinook CH-47: kastenförmiger Rumpf, zwei gegenläufige Rotoren vorn und hinten, Heckrampe, vier Räder
+  function buildChinook() {
+    const g = new THREE.Group(), olive = lamD(0x4a5038), oliveD = lamD(0x3a402c), dark = lam(0x1e2022), metal = lam(0x5a5e60);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x24323d, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+    const ST = [[-7.9, 0.5, 0.5, 0.6, -0.2], [-7.3, 1.35, 1.2, 1.4, -0.1], [-6.4, 1.75, 1.6, 1.6, 0], [5.8, 1.75, 1.75, 1.6, 0], [7.4, 1.6, 1.8, 0.9, 0.45], [7.9, 1.4, 1.65, 0.3, 0.6]];
+    g.add(seLoft(ST, 16, olive, 4));
+    g.add(seShell(ST, 4, -7.85, -6.5, 0.2, Math.PI - 0.2, glass, 1.02));
+    for (const sx of [-1, 1]) { for (let i = 0; i < 6; i++) g.add(seBand(ST, 4, sx, 0.4, 0.95, -4.5 + i * 1.6, -4.0 + i * 1.6, glass, 0.02));
+      g.add(box(0.8, 1.0, 9.0, oliveD, sx * 1.95, -1.0, 0.6));   // Tanks an den Seiten
+      for (const z of [-4.4, 2.6]) { gearAdd(g, box(0.18, 0.8, 0.18, metal, sx * 1.4, -1.75, z)); gearAdd(g, wheel(0.45, 0.3, dark, sx * 1.5, -2.25, z)); } }
+    // Rotortürme: vorn flach, hinten hoch
+    g.add(box(1.6, 0.8, 2.6, olive, 0, 1.9, -5.8)); g.add(seLoft([[2.2, 0.5, 0.3, 0.1, 1.8], [3.6, 1.0, 1.2, 0.1, 1.8], [7.6, 1.2, 2.2, 0.1, 1.8], [8.6, 0.8, 1.9, 0.1, 1.8]], 10, olive, 4));
+    g.add(box(1.0, 0.5, 6.6, oliveD, 0, 2.15, -1.6));
+    const R1 = rotorGroup(3, 8.6, 0.62, dark, 0.35, metal); R1.position.set(0, 2.55, -5.8); g.add(R1);
+    const R2 = rotorGroup(3, 8.6, 0.62, dark, 0.35, metal); R2.position.set(0, 4.25, 6.2); g.add(R2);
+    g.add(box(2.6, 0.08, 2.4, oliveD, 0, -1.55, 7.2, -0.2, 0, 0));   // Rampe
+    const gun = new THREE.Group(); gun.visible = false; for (const sx of [-1, 1]) { const f = gunnerFig(sx * 1.45, -0.6, -4.8, -sx * 1.35, 0x5a6248); gun.add(f); gun.add(box(0.06, 0.06, 0.6, dark, sx * 1.8, 0.0, -5.6)); } g.add(gun);
+    return { group: g, gunners: gun, props: [], rotors: [{ g: R1, axis: 'y', w: 26 }, { g: R2, axis: 'y', w: -26 }], propSpeed: 0, gearY: 2.7, afterburner: null, radius: 12, camDist: 36, camUp: 10, eye: [0, 0.9, -6.6] };
+  }
+  // Valor V-280: Kipprotor. Die Triebwerke bleiben fest, nur Getriebe und Rotoren schwenken
+  function buildV280() {
+    const g = new THREE.Group(), grey = lamD(0x4e5459), greyD = lamD(0x3e4448), dark = lam(0x1e2022), metal = lam(0x6a7076);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x24323d, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+    const ST = [[-7.6, 0.15, 0.15, 0.15, -0.3], [-7.0, 0.62, 0.55, 0.55, -0.25], [-5.6, 1.05, 1.0, 0.95, -0.05], [-3.5, 1.15, 1.25, 1.05, 0], [3.0, 1.15, 1.25, 1.05, 0], [5.6, 0.8, 0.9, 0.55, 0.35], [7.8, 0.3, 0.35, 0.22, 0.75]];
+    g.add(seLoft(ST, 16, grey, 3));
+    g.add(seShell(ST, 3, -6.9, -5.5, 0.35, Math.PI - 0.35, glass, 1.015));
+    for (const sx of [-1, 1]) { g.add(seBand(ST, 3, sx, -0.6, 0.8, -2.6, -0.8, greyD, 0.015)); g.add(seBand(ST, 3, sx, 0.25, 0.6, -2.3, -1.4, glass, 0.02)); }
+    wingPair(g, 5.9, 2.2, 2.0, 0.34, 0.15, 0.1, grey, 0.6, 1.42, 0.4);
+    g.add(box(1.4, 0.35, 2.6, grey, 0, 1.35, 0.4));
+    const tilts = [], props = [];
+    for (const sx of [-1, 1]) {
+      const x = sx * 6.75; g.add(box(0.95, 0.95, 3.2, greyD, x, 1.55, 0.9)); g.add(cylZ(0.38, 0.38, 0.05, 8, dark, x, 1.55, 2.52));
+      const t = new THREE.Group(); t.position.set(x, 1.6, -0.4); t.rotation.x = Math.PI / 2; g.add(t); tilts.push(t);   // geparkt: Rotoren oben
+      t.add(lathe([[0.15, -1.6], [0.48, -1.2], [0.55, -0.2], [0.5, 0.3]], 10, grey.clone(), 0, 0, 0));
+      const pr = propeller(3, 5.0, dark, 0.55); pr.position.set(0, 0, -1.55); t.add(pr); props.push(pr);
+      t.add(cylZ(0.22, 0.05, 0.6, 8, metal, 0, 0, -1.9));
+      g.add(box(0.12, 0.1, 0.2, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), x + sx * 0.5, 1.55, 1.8));
+      const f = new THREE.Mesh(wingGeo(2.4, 2.0, 1.0, 0.14, 1.2, 0), grey); f.rotation.z = Math.PI / 2 - sx * 0.62; f.position.set(sx * 0.35, 0.75, 6.0); g.add(f);   // V-Leitwerk
+      gearAdd(g, box(0.14, 0.9, 0.14, metal, sx * 1.2, -1.3, 0.8)); gearAdd(g, wheel(0.42, 0.26, dark, sx * 1.3, -1.7, 0.8));
+    }
+    gearAdd(g, box(0.12, 0.9, 0.12, metal, 0, -1.3, -5.0)); gearAdd(g, wheel(0.36, 0.2, dark, 0, -1.76, -5.0));
+    const gun = new THREE.Group(); gun.visible = false; for (const sx of [-1, 1]) { gun.add(gunnerFig(sx * 0.85, -0.55, -1.7, -sx * 1.35, 0x4a5038)); gun.add(box(0.06, 0.06, 0.6, dark, sx * 1.2, 0.05, -2.3)); } g.add(gun);
+    return { group: g, gunners: gun, props, tilt: { g: tilts, k: 1 }, propSpeed: 16, gearY: 2.12, afterburner: null, radius: 12, camDist: 34, camUp: 9, eye: [0, 0.75, -5.6] };
+  }
+  // Blackjack Tu-160: weißer Schwenkflügelbomber, lange Spitze, vier Triebwerke in zwei Paaren unter dem Flügelansatz
+  function buildTu160() {
+    const g = new THREE.Group(), white = lamD(0xe4e6e6), grey = lamD(0xb4b8bc), dark = lam(0x23272b), metal = lam(0x6a7076);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x24323d, transparent: true, opacity: 0.9 });
+    const ST = [[-27.0, 0.05, 0.05, 0.05, -0.6], [-24.5, 0.8, 0.75, 0.7, -0.45], [-20.0, 1.5, 1.5, 1.4, -0.2], [-15.0, 1.9, 1.85, 1.7, 0], [-6.0, 2.4, 1.8, 1.7, 0], [10.0, 2.2, 1.7, 1.5, 0], [20.0, 1.3, 1.4, 1.0, 0.3], [26.0, 0.4, 0.6, 0.3, 0.7]];
+    g.add(seLoft(ST, 18, white, 2.2));
+    g.add(seShell(ST, 2.2, -19.2, -16.6, 0.6, Math.PI - 0.6, glass, 1.012));
+    g.add(cylZ(0.02, 0.06, 2.0, 4, metal, 0, -0.6, -28.0));
+    // fester Flügelansatz (Handschuh), flach, bis an den Schwenkpunkt
+    g.add(flatShape(mirrorX([[1.6, -16], [4.5, -6.5], [8.0, 1.0], [8.0, 6.0], [1.6, 9.5]]), 0.6, white, -0.4));
+    // Schwenkflügel: Gelenk vorn am Handschuh
+    const wings = [];
+    for (const sx of [-1, 1]) { const p = new THREE.Group(); p.position.set(sx * 7.6, -0.15, 2.5); p.userData.sx = sx; p.rotation.y = -sx * 0.32; g.add(p); wings.push(p);
+      const w = new THREE.Mesh(wingGeo(20.5, 5.6, 2.0, 0.42, 3.2, 0.2), white); if (sx < 0) w.scale.x = -1; p.add(w);
+      p.add(box(0.14, 0.1, 0.3, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 20.4, 0.25, 3.0));
+      // Triebwerkspaare
+      g.add(box(4.0, 1.7, 13, grey, sx * 4.6, -1.8, 9.5)); g.add(box(3.6, 1.3, 0.3, dark, sx * 4.6, -1.7, 2.95));
+      for (const q of [-0.95, 0.95]) g.add(cylZ(0.7, 0.75, 1.2, 10, dark, sx * 4.6 + q, -1.8, 16.6));
+      gearAdd(g, box(0.3, 2.6, 0.3, metal, sx * 3.8, -2.8, 4.4)); for (const z of [3.4, 4.4, 5.4]) for (const q of [-0.42, 0.42]) gearAdd(g, wheel(0.66, 0.34, dark, sx * 3.8 + q, -4.05, z)); }
+    const ab = new THREE.Group(); for (const sx of [-1, 1]) for (const q of [-0.95, 0.95]) { const s = glowSprite(0xffa050, 4.2); s.position.set(sx * 4.6 + q, -1.8, 17.6); ab.add(s); } ab.visible = false; g.add(ab);
+    // hohe Seitenflosse mit Pendelhöhenleitwerk auf halber Höhe
+    { const f = new THREE.Shape(); f.moveTo(0, 0); f.lineTo(6.0, 9.5); f.lineTo(9.6, 9.6); f.lineTo(9.8, 0); f.closePath(); const fg = new THREE.ExtrudeGeometry(f, { depth: 0.4, bevelEnabled: false }); fg.rotateY(-Math.PI / 2); g.add(mesh(fg, white, 0.2, 1.2, 15.8)); }
+    wingPair(g, 6.6, 4.2, 2.0, 0.3, 2.4, 0, white, 0.15, 5.2, 21.0);
+    gearAdd(g, box(0.26, 2.8, 0.26, metal, 0, -2.8, -17.0)); for (const q of [-0.35, 0.35]) gearAdd(g, wheel(0.55, 0.28, dark, q, -4.16, -17.0));
+    return { group: g, props: [], propSpeed: 0, gearY: 4.71, afterburner: ab, swing: { wings, k: 0.32 }, radius: 24, camDist: 70, camUp: 16, eye: [0, 1.25, -17.6] };
+  }
+  // Dragon Lady U-2: schwarzer Höhenaufklärer, riesige gerade Flügel, Tandemfahrwerk mit Stützrädern an den Flügeln
+  function buildU2() {
+    const g = new THREE.Group(), black = lamD(0x1c1e22), dark = lam(0x0e1012), metal = lam(0x4a4e52), red = lam(0x7a2a24);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x2a3a48, transparent: true, opacity: 0.86, side: THREE.DoubleSide });
+    const ST = [[-9.6, 0.1, 0.1, 0.1, -0.1], [-8.8, 0.45, 0.45, 0.42, -0.05], [-6.5, 0.72, 0.75, 0.7, 0], [2.0, 0.8, 0.85, 0.78, 0], [6.5, 0.55, 0.6, 0.5, 0.1], [9.4, 0.2, 0.28, 0.18, 0.25]];
+    g.add(seLoft(ST, 16, black, 2.2));
+    g.add(seLoft([[-6.8, 0.05, 0.04, 0.02, 0.6], [-6.2, 0.42, 0.42, 0.02, 0.62], [-4.9, 0.46, 0.5, 0.02, 0.66], [-4.2, 0.3, 0.26, 0.02, 0.66]], 12, glass, 2.2));
+    g.add(seLoft([[-4.3, 0.36, 0.3, 0.02, 0.64], [-1.0, 0.3, 0.18, 0.02, 0.74], [1.5, 0.12, 0.05, 0.02, 0.7]], 10, black, 2.2));
+    wingPair(g, 15.4, 2.8, 1.0, 0.28, 0.4, 0.5, black, 0.6, 0.05, 0.5);
+    for (const sx of [-1, 1]) { g.add(box(0.7, 0.75, 1.4, black, sx * 0.8, 0.05, -2.6)); g.add(box(0.5, 0.55, 0.05, dark, sx * 0.85, 0.05, -3.32));
+      g.add(box(0.12, 0.1, 0.24, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 15.9, 0.6, 0.8)); g.add(box(0.6, 0.12, 0.8, metal, sx * 15.6, 0.45, 0.9));
+      gearAdd(g, box(0.06, 1.5, 0.06, metal, sx * 11.0, -0.8, 1.0)); gearAdd(g, wheel(0.22, 0.12, dark, sx * 11.0, -1.43, 1.0)); }
+    fin(g, 3.0, 2.8, 1.2, 0.16, 1.3, black, 0, 0.55, 7.6); wingPair(g, 4.2, 1.9, 1.0, 0.14, 0.4, 0, black, 0.2, 0.15, 8.2);
+    g.add(box(0.06, 0.4, 0.5, red, 0, 2.6, 8.9));
+    gearAdd(g, box(0.14, 0.6, 0.14, metal, 0, -0.95, -1.4)); for (const q of [-0.25, 0.25]) gearAdd(g, wheel(0.42, 0.18, dark, q, -1.23, -1.4));
+    gearAdd(g, box(0.1, 0.7, 0.1, metal, 0, -0.95, 7.0)); gearAdd(g, wheel(0.26, 0.14, dark, 0, -1.39, 7.0));
+    return { group: g, props: [], propSpeed: 0, gearY: 1.65, afterburner: null, radius: 14, camDist: 34, camUp: 8, eye: [0, 1.05, -5.6] };
+  }
+  // Tante Ju: dreimotorig, Wellblech, festes Fahrwerk mit Radverkleidungen, Doppelflügel-Klappen
+  function buildJu52() {
+    const g = new THREE.Group(), silver = lamD(0x9aa0a4), rib = lamD(0x80868a), dark = lam(0x1e2022), metal = lam(0x5a5e62), black = lam(0x2a2c2e);
+    const glass = new THREE.MeshLambertMaterial({ color: 0x24323d, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+    const ST = [[-8.4, 0.62, 0.62, 0.62, 0], [-7.6, 0.98, 1.05, 1.0, 0.05], [-5.6, 1.1, 1.35, 1.15, 0.1], [2.0, 1.05, 1.3, 1.1, 0.15], [6.0, 0.7, 0.9, 0.62, 0.35], [9.2, 0.25, 0.35, 0.22, 0.7]];
+    g.add(seLoft(ST, 16, silver, 3.2));
+    for (const sx of [-1, 1]) { for (let i = 0; i < 9; i++) g.add(seBand(ST, 3.2, sx, -0.75 + i * 0.22, -0.7 + i * 0.22, -7.6, 8.6, rib, 0.02));   // Wellblech-Rillen
+      for (let i = 0; i < 6; i++) g.add(seBand(ST, 3.2, sx, 0.4, 0.9, -3.6 + i * 1.05, -3.0 + i * 1.05, glass, 0.025)); }
+    g.add(seShell(ST, 3.2, -6.4, -5.4, 0.5, Math.PI - 0.5, glass, 1.02));
+    // Bugmotor: runde Haube, Propeller
+    const props = [];
+    const nose = (x, y, z, r) => { g.add(lathe([[r * 0.6, -0.6], [r, -0.4], [r, 0.4], [r * 0.85, 0.7]], 12, metal.clone(), x, y, z)); g.add(cylZ(r * 0.55, r * 0.55, 0.05, 10, dark, x, y, z - 0.6)); const sp = new THREE.ConeGeometry(0.22, 0.45, 8); sp.rotateX(-Math.PI / 2); g.add(mesh(sp, metal, x, y, z - 0.85)); const p = propeller(3, 1.65, black, 0.22); p.position.set(x, y, z - 0.75); g.add(p); props.push(p); };
+    nose(0, 0.05, -8.9, 0.75);
+    // Tiefdecker, dicker Flügel mit Rillen und Klappen dahinter
+    const WY = -0.75, WZ = -1.0;
+    wingPair(g, 14.2, 4.2, 1.9, 0.62, 0.9, 0.7, silver, 0.9, WY, WZ);
+    for (const sx of [-1, 1]) { for (let i = 0; i < 12; i++) g.add(box(0.05, 0.05, 3.6 - i * 0.18, rib, sx * (1.6 + i * 1.1), WY + 0.34 + i * 0.055, WZ + 0.1 + i * 0.05));
+      g.add(box(12.6, 0.08, 0.7, silver, sx * 8.0, WY + 0.25, WZ + 2.75, 0, sx * 0.06, sx * 0.05));
+      const x = sx * 4.6; g.add(lathe([[0.5, -1.0], [0.62, -0.6], [0.62, 1.4], [0.4, 2.4]], 10, metal.clone(), x, WY + 0.1, WZ - 1.1)); nose(x, WY + 0.1, WZ - 2.2, 0.6);
+      // Hauptfahrwerk mit Verkleidung unter den Motoren
+      gearAdd(g, strut(new THREE.Vector3(x, WY - 0.3, WZ - 0.6), new THREE.Vector3(x, -2.0, WZ - 0.6), 0.12, metal)); gearAdd(g, strut(new THREE.Vector3(sx * 1.0, -1.0, WZ - 0.4), new THREE.Vector3(x, -2.0, WZ - 0.6), 0.09, metal));
+      gearAdd(g, wheel(0.62, 0.32, dark, x, -2.0, WZ - 0.6)); gearAdd(g, lathe([[0.06, -0.8], [0.4, -0.5], [0.42, 0.2], [0.3, 0.75]], 8, silver.clone(), x, -1.9, WZ - 0.6));
+      g.add(box(0.12, 0.08, 0.2, bas(sx > 0 ? 0x30ff60 : 0xff3030, { fog: false }), sx * 15.0, WY + 1.2, WZ)); }
+    wingPair(g, 4.4, 1.9, 1.1, 0.2, 0.4, 0, silver, 0.3, 0.75, 8.2); fin(g, 3.0, 2.4, 1.4, 0.16, 0.9, silver, 0, 0.8, 8.0);
+    gearAdd(g, strut(new THREE.Vector3(0, 0.2, 8.4), new THREE.Vector3(0, -2.3, 8.6), 0.08, metal)); gearAdd(g, wheel(0.32, 0.16, dark, 0, -2.3, 8.6));
+    return { group: g, props, propSpeed: 40, gearY: 2.62, afterburner: null, radius: 12, camDist: 32, camUp: 8, eye: [0, 1.0, -5.9] };
+  }
   /* ---------- Flughafen ---------- */
   let glowTex = null;
   /* ---------- facettierter Rumpf aus Achteck-Querschnitten: [z, Breite, Höhe oben, Tiefe unten] ---------- */
@@ -2826,5 +3023,5 @@ const Models = (function () {
     m.ult = key; return m;
   }
 
-  return { buildRefinery, refineryHit, buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWyvern, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, buildShrieker, RUNWAY_LEN, RUNWAY_W, glowSprite, ultLook, buildCobra, buildRaptor };
+  return { buildA10, buildConcorde, buildBizjet, buildChinook, buildV280, buildTu160, buildU2, buildJu52, buildRefinery, refineryHit, buildLighthouse, buildDam, buildQuarry, buildTrack, buildBoxcar, buildFishingBoat, buildTanker, buildContainerShip, buildMegastructure, buildBattleship, buildDestroyer, MEGA_OFF, MEGA_HALF, buildPlatform, buildTiger, buildHuey, buildCessna, buildTurboprop, buildGunship, buildGalaxy, buildB2, buildBlackhawk, buildAirship, buildSR71, buildWyvern, buildWreck, buildProp, buildBiplane, buildStealth, buildJet, buildBomber, buildAirport, buildTarget, gunnerFig, buildCreature, buildShrieker, RUNWAY_LEN, RUNWAY_W, glowSprite, ultLook, buildCobra, buildRaptor };
 })();

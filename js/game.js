@@ -104,6 +104,55 @@
       pitchRate: 1.25, rollRate: 2.7, yawRate: 0.4, turn: 0.95, missions: ['passenger', 'small', 'shoot', 'bomb'], kind: 'jet', secret: true,
       hp: 160, slots: 3, gunBase: { cd: 1.3, dmg: 2400, ammo: 40, spread: 0, name: 'RAILGUN', rail: true, r: 60 }, homing: [4, 6, 8, 12], cruiseMsl: 4, bmb: [2, 4, 6], bombR: 140, laser: true,
       scan: true, cloak: true, speerX: { T: 5, R: 2600, cd: 90, col: 0xff5030, name: 'ORBITAL STRIKE' }, gunners: 1, gunnerName: 'Tail Gunner', vtol: true
+    },
+    // seltene Maschinen: nicht im Laden, sie stehen in Hallen fremder Flughäfen und werden dort gekauft
+    a10: {
+      name: 'Warthog A-10', desc: 'Built around its gun: a seven-barrelled cannon that empties itself in long, rolling bursts. Slow, ugly, almost impossible to bring down. Racks for missiles and bombs under straight wings.',
+      price: 420, maxSpeed: 150, cruise: 110, stall: 42, takeoff: 56, accel: 26, grav: 28,
+      pitchRate: 1.0, rollRate: 2.0, yawRate: 0.4, turn: 0.95, missions: ['small', 'shoot', 'bomb'], kind: 'jet', secret: true, rare: true,
+      hp: 300, slots: 3, gunBase: { cd: 0.03, dmg: 24, ammo: 1350, spread: 7, name: 'AVENGER CANNON' }, msl: [0, 2, 4, 6], bmb: [0, 4, 8], bombR: 50
+    },
+    concorde: {
+      name: 'Concorde SST', desc: 'A supersonic airliner, long and white, with a nose that drops for landing. Very fast, very thirsty, a long way to stop. Unarmed. Carries passengers and freight across the whole map in minutes.',
+      price: 900, maxSpeed: 380, cruise: 300, stall: 78, takeoff: 92, accel: 44, grav: 30,
+      pitchRate: 0.6, rollRate: 1.2, yawRate: 0.25, turn: 0.6, missions: ['passenger', 'small', 'large'], kind: 'jet', secret: true, rare: true,
+      hp: 160, slots: 12
+    },
+    bizjet: {
+      name: 'Gull BJ-7', desc: 'A small business jet: leather seats, a tiny galley, two engines at the tail. Quick and comfortable, light on its feet. Unarmed.',
+      price: 340, maxSpeed: 240, cruise: 180, stall: 46, takeoff: 58, accel: 34, grav: 28,
+      pitchRate: 1.0, rollRate: 2.0, yawRate: 0.35, turn: 0.85, missions: ['passenger', 'small'], kind: 'jet', secret: true, rare: true,
+      hp: 70, slots: 4
+    },
+    chinook: {
+      name: 'Chinook CH-47', desc: 'Two rotors, one long box. Lifts more than anything else that hovers; the back ramp takes anything that fits. Door gunners can be signed on.',
+      price: 380, maxSpeed: 100, cruise: 74, maxFwd: 100, climb: 24, stall: 0, takeoff: 0, accel: 0, grav: 0,
+      pitchRate: 1, rollRate: 1, yawRate: 0.8, turn: 1, missions: ['passenger', 'small', 'large'], kind: 'prop', heli: true, secret: true, rare: true,
+      hp: 220, slots: 18, gunPod: true, gunnerUpg: true, gunnerSeats: [2], gunnerName: 'Door Gunners'
+    },
+    v280: {
+      name: 'Valor V-280', desc: 'A tilt-rotor: K swings the rotors up and she hovers like a helicopter, K again and she flies like an aircraft. Roomy cabin, door gunners, a gun pod and missiles can be fitted.',
+      price: 560, maxSpeed: 155, cruise: 120, stall: 40, takeoff: 46, accel: 22, grav: 26, maxFwd: 60, climb: 22,
+      pitchRate: 0.9, rollRate: 1.6, yawRate: 0.4, turn: 0.85, missions: ['passenger', 'small', 'large', 'shoot'], kind: 'prop', vtol: true, secret: true, rare: true,
+      hp: 150, slots: 10, gunPod: true, msl: [0, 2, 4], gunnerUpg: true, gunnerSeats: [2], gunnerName: 'Door Gunners'
+    },
+    tu160: {
+      name: 'Blackjack Tu-160', desc: 'A white swing-wing bomber, the size of a small airfield. The wings spread for take-off and fold back as she speeds up. A deep bomb bay and twelve cruise missiles: mark a target on the map (M), point the nose at it, fire with Space once the lock turns green.',
+      price: 1100, maxSpeed: 340, cruise: 250, stall: 72, takeoff: 90, accel: 40, grav: 30,
+      pitchRate: 0.55, rollRate: 1.0, yawRate: 0.22, turn: 0.55, missions: ['large', 'bomb', 'shoot'], kind: 'jet', secret: true, rare: true,
+      hp: 320, slots: 16, bmb: [8, 16, 24, 32], bombR: 60, cruiseMsl: 12
+    },
+    u2: {
+      name: 'Dragon Lady U-2', desc: 'A black glider with a jet in it, built to fly very high and very far. Hard to land, gentle in the air, glides for ages. The scan view (C) shows what hides on the ground. Unarmed.',
+      price: 460, maxSpeed: 190, cruise: 140, stall: 30, takeoff: 38, accel: 22, grav: 16,
+      pitchRate: 0.75, rollRate: 1.0, yawRate: 0.3, turn: 0.7, missions: ['small'], kind: 'jet', secret: true, rare: true,
+      hp: 60, slots: 2, scan: true
+    },
+    ju52: {
+      name: 'Tante Ju Ju 52', desc: 'Three engines, a corrugated skin and a cabin with wicker seats. Slow and patient, she lands on almost anything. Old pilots call her auntie. A dorsal gunner can be signed on.',
+      price: 240, maxSpeed: 92, cruise: 66, stall: 24, takeoff: 30, accel: 12, grav: 22,
+      pitchRate: 0.75, rollRate: 1.4, yawRate: 0.35, turn: 0.75, missions: ['passenger', 'small', 'large'], kind: 'prop', secret: true, rare: true,
+      hp: 170, slots: 10, gunnerUpg: true, gunnerSeats: [1], gunnerName: 'Dorsal Gunner'
     }
   };
   const MTYPES = {
@@ -260,9 +309,9 @@
   const keys = {}, KEYS = keys;
 
   /* ----- Aufrüstung, Inventar, Gesundheit ----- */
-  const BUILD = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber, cessna: Models.buildCessna, gunship: Models.buildGunship, courier: Models.buildTurboprop, galaxy: Models.buildGalaxy, b2: Models.buildB2, blackhawk: Models.buildBlackhawk, wyvern: Models.buildWyvern, airship: Models.buildAirship };
+  const BUILD = { prop: Models.buildProp, biplane: Models.buildBiplane, jet: Models.buildJet, stealth: Models.buildStealth, sr71: Models.buildSR71, huey: Models.buildHuey, tiger: Models.buildTiger, bomber: Models.buildBomber, cessna: Models.buildCessna, gunship: Models.buildGunship, courier: Models.buildTurboprop, galaxy: Models.buildGalaxy, b2: Models.buildB2, blackhawk: Models.buildBlackhawk, wyvern: Models.buildWyvern, airship: Models.buildAirship, a10: Models.buildA10, concorde: Models.buildConcorde, bizjet: Models.buildBizjet, chinook: Models.buildChinook, v280: Models.buildV280, tu160: Models.buildTu160, u2: Models.buildU2, ju52: Models.buildJu52 };
   const ITEMS = {};   // keine Verbrauchsgüter mehr
-  const FLARES = { prop: 4, biplane: 4, huey: 8, tiger: 10, jet: 8, stealth: 6, bomber: 12, sr71: 10, cessna: 10, courier: 10, galaxy: 16, b2: 12, blackhawk: 12, airship: 6, gunship: 24, wyvern: 12 };
+  const FLARES = { prop: 4, biplane: 4, huey: 8, tiger: 10, jet: 8, stealth: 6, bomber: 12, sr71: 10, cessna: 10, courier: 10, galaxy: 16, b2: 12, blackhawk: 12, airship: 6, gunship: 24, wyvern: 12, a10: 24, concorde: 8, bizjet: 6, chinook: 14, v280: 12, tu160: 20, u2: 6, ju52: 8 };
   const GEAR = {
     radar: { name: 'Radar', price: 60, desc: 'Radar scope for the cockpit.' },
     horizon: { name: 'Artificial Horizon', price: 40, desc: 'Attitude display for pitch and roll.' },
@@ -439,13 +488,13 @@
     if (!eff(P.key).vtol || mode !== 'flying' || foot.on || walk.on) return;
     const sp = eff(P.key);
     if (!P.vtol) {
-      if (P.wyDr || (!P.onGround && P.speed > sp.cruise * 0.75)) { wyvDragon(!P.wyDr); return; }
+      if (P.key === 'wyvern' && (P.wyDr || (!P.onGround && P.speed > sp.cruise * 0.75))) { wyvDragon(!P.wyDr); return; }
       const f = forward(new THREE.Vector3()); P.vel.set(f.x * P.speed, 0, f.z * P.speed); P.vtol = true; P.pitch = 0; P.roll = 0;
-      say('VTOL. Wings forward, lift nozzles down.', 'WYVERN', 2.5);
+      say(P.key === 'wyvern' ? 'VTOL. Wings forward, lift nozzles down.' : 'Rotors up. She hovers.', P.key === 'wyvern' ? 'WYVERN' : '', 2.5);
     } else {
       P.vtol = false; P.speed = Math.max(Math.hypot(P.vel.x, P.vel.z), P.onGround ? 0 : sp.stall * 1.35); P.throttle = Math.max(P.throttle, P.onGround ? P.throttle : 0.75); P.vel.set(0, 0, 0);
       P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ'));
-      say('Main engines. Wings back.', 'WYVERN', 2.5);
+      say(P.key === 'wyvern' ? 'Main engines. Wings back.' : 'Rotors forward. She flies like an aircraft now.', P.key === 'wyvern' ? 'WYVERN' : '', 2.5);
     }
     Snd.click();
   }
@@ -454,6 +503,13 @@
     if (on && (P.onGround || P.vtol)) return;
     P.wyDr = on; P.wyStress = 0; P.wyOv = 0; P.wyQ0 = null; Snd.click();
     say(on ? 'DOGFIGHT. Wings full forward, everything to the engines. Do not overdo it.' : 'Dogfight off. Wings follow the speed again.', 'WYVERN', 2.5);
+  }
+  function partsTick(dt) {   // Kipprotoren, Schwenkflügel, absenkbare Nase der neuen Maschinen
+    if (!model) return; const sp = eff(P.key), fl = mode === 'flying';
+    if (model.tilt) { const T2 = model.tilt; T2.k += ((P.vtol || P.onGround || !fl ? 1 : 0) - T2.k) * Math.min(1, 1.6 * dt); for (const t of T2.g) t.rotation.x = T2.k * Math.PI / 2; }
+    if (model.swing) { const W = model.swing, v = Math.max(0, Math.min(1, (P.speed - sp.stall * 1.25) / (sp.maxSpeed * 0.75 - sp.stall * 1.25))), want = P.onGround || !fl ? 0.32 : 0.32 + 0.65 * v;
+      W.k += (want - W.k) * Math.min(1, 0.7 * dt); for (const w of W.wings) w.rotation.y = -w.userData.sx * W.k; }
+    if (model.droop) { const want = P.onGround || P.speed < sp.stall * 1.6 ? -0.2 : 0; model.droop.rotation.x += (want - model.droop.rotation.x) * Math.min(1, 1.2 * dt); }
   }
   function wyvTick(dt) {
     const W = model && model.wyv; P.wyAg = 1; if (!W) { P.wyDr = false; return; }
@@ -3513,6 +3569,7 @@
       ['Numbers: all three groups heard', () => { save.s12 = 1; const N = nsSave(); N.n = 3; persist(); say(nsNote().replace(/<[^>]+>/g, ''), 'TEST', 6); }],
       ['Fly to Site 12 (on approach)', () => { const B = World.BUNKER; if (!B.ready) { say('This world has no bunker.', 'TEST', 3); return; } if (foot.on) { foot.on = false; Snd.hum(false); } if (walk.on) exitWalk(true); const [x, z] = World.bkWorld(0, -4200); World.update(x, z, T, true); P.pos.set(x, B.h + 260, z); P.yaw = B.ang; P.pitch = 0; P.roll = 0; P.onGround = false; P.vtol = false; const sp = spec(); P.speed = sp.heli ? 0 : Math.max(sp.stall * 1.6, sp.cruise * 0.6); P.throttle = 0.5; P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); mode = 'flying'; say('Site 12, 4 km ahead. Runway ' + (nsGroups() || ['', '', '?'])[2] + '.', 'TEST', 4); }],
       ['Taxi into the hall (on the ground)', () => { const B = World.BUNKER; if (!B.ready) return; if (foot.on) { foot.on = false; Snd.hum(false); } const [x, z] = World.bkWorld(0, World.BKD.T1 + 40); World.update(x, z, T, true); P.vtol = false; P.pos.set(x, B.h + model.gearY, z); P.yaw = B.ang; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true; P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); mode = 'flying'; const N = nsSave(); N.found = 1; }],
+      ['Rare aircraft: all owned', () => { for (const q of RARE) save.owned[q[0]] = true; persist(); say('All eight rare aircraft are in the fleet.', 'TEST', 3); }],
       ['Wyvern: unlocked', () => { save.s12 = 1; const N = nsSave(); N.n = 3; N.found = 1; N.got = 1; save.owned.wyvern = true; persist(); say('The Wyvern MK5 is in the fleet.', 'TEST', 3); }],
       ['Defense grid: switch off', () => { if (aaSave().on) aaOff('code'); else say('No grid is awake.', 'TEST', 3); }],
       ['Reset all entity progress', () => { save.sq = { st: 0 }; save.ice = { st: 0 }; save.ns = { n: 0, found: 0, got: 0 }; save.nsCd = 30; delete save.bkRead; delete save.esSaid; save.sw = { on: 0, n: 0 }; delete save.swSeen; save.swCd = 30; swFree(); save.crCd = 60; save.mtCd = 60; delete save.mtN; crFree(); save.aa = { on: 0 }; aaClear(); delete save.wdSeen; delete save.wdKill; delete save.wdHome; delete save.woDone; save.notesSeen = {}; save.callCd = 30; save.woCd = 30; save.iceCd = 30; save.wdCd = 30; save.wdAirCd = 30; save.aaCd = 30; save.sqCd = 30; if (mission) clearMission(); persist(); say('Entities forgotten. They will come again soon.', 'TEST', 4); }]
@@ -4187,7 +4244,7 @@
   let gpws = false, gpwsTimer = 0;
   function updateFlight(dt) {
     if (eat) { updateEat(dt); return; }
-    wyvTick(dt);
+    wyvTick(dt); partsTick(dt);
     if (spec().heli) { updateHeli(dt); return; }
     const sp = spec(), keys = walk.on || foot.on ? NOKEYS : KEYS;
     let rollIn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
@@ -4870,7 +4927,66 @@
       npcAnim(n, dt, talk);
       if (n.sit && d < 9) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz); let dy = Math.atan2(foot.x - wx, foot.z - wz) - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.userData.head.rotation.y = Math.max(-1, Math.min(1, dy)); } if (d < 2.6 && (!foot.near || d < 1.6)) foot.near = { id: 'npc', npc: n, x: n.lx, z: n.lz, label: 'talk to ' + (n.id === 'marlow' ? 'the man in the loud jacket' : n.name.toLowerCase()) };
       if (n.id === 'marlow' && d < 14 && !n.hi && !dlg.open) { n.hi = 1; say(save.marlowN ? 'Hey! Pilot! Over here, by the stove. Mind the tyres.' : 'Psst. Pilot. Over here, in the warm corner. You look like somebody who needs a car.', 'DEX MARLOW', 3); } }
+    for (const r of rare.list) { const d = Math.hypot(r.sx - lx, r.sz - lz); if (d < 3.4 && (!foot.near || d < 2)) foot.near = { id: 'rare', r, x: r.sx, z: r.sz, label: 'look at the ' + PLANES[r.k].name }; }
     if (rc.g && rc.ap === apNpc.ap && !rc.on) { const [cx, cz] = apL(apNpc.ap, rc.x, rc.z); if (Math.hypot(cx - lx, cz - lz) < 3.2) foot.near = { id: 'rent', x: cx, z: cz, label: 'get in the car' }; }
+  }
+
+  /* ---------- Seltene Maschinen: stehen in Hallen fremder Flughäfen, nicht im Laden. Große nur an großen Flughäfen ---------- */
+  // [Maschine, Flughafen, Halle, Größe falls der Flughafen fehlt]
+  const RARE = [['concorde', 'ap1', 3, 'large'], ['tu160', 'ap7', 3, 'large'], ['v280', 'ap11', 0, 'medium'], ['chinook', 'ap6', 0, 'medium'], ['a10', 'ap2', 1, 'medium'], ['u2', 'ap5', 0, 'small'], ['ju52', 'ap8', 0, 'small'], ['bizjet', 'ap3', 1, 'small']];
+  const RARE_TXT = {
+    concorde: 'A long white airliner with her nose tipped down, as if she were looking at the floor. A card on the front wheel: <i>For sale by the airline, which no longer exists. She has been to the other side of the world and back before lunch. Ask the night man for the keys.</i>',
+    tu160: 'The hangar is barely big enough. A white bomber with wings spread wide, four engines, a nose like a needle. Someone has chalked a price on the nose wheel door and, under it, <i>she is too big for us, take her away</i>.',
+    v280: 'Two big rotors pointing at the roof, a stubby wing, a tail like a V. The logbook in the cockpit is full of short hops: lighthouses, oil rigs, a hospital on a hill. A note: <i>she does both. Sold as seen.</i>',
+    chinook: 'A long green box with a rotor at each end, the ramp at the back half open. Inside: folding seats, a crate of tinned peaches, a child\'s drawing taped to the bulkhead. The price is on the drawing.',
+    a10: 'A grey jet built around a gun. The barrels stick out of the nose like the spokes of a wheel. The paint is patched, the armour dented. <i>Ex-forces, demilitarised</i>, says the card. Somebody has crossed out <i>demilitarised</i>.',
+    u2: 'A black glider with a jet inside it, wings so long they almost touch the walls. Little wheels on stalks under the wingtips. A note in neat handwriting: <i>she goes very high. You will see the curve of the world. Wear warm socks.</i>',
+    ju52: 'Three engines, corrugated metal like an old garden shed, wicker seats inside. She smells of oil and pipe smoke. On a hook by the door: a pilot\'s cap and a card, <i>auntie wants to fly again</i>.',
+    bizjet: 'A small, glossy jet with gold pinstripes. Leather seats, a crystal decanter in a holder, an envelope with the price under the windscreen wiper. The previous owner left in a hurry and did not come back for her.' };
+  const rare = { ap: null, list: [] };
+  let rareMap = null;
+  function rareWhere() {   // fest verteilt; fehlt ein Flughafen, nimmt die Maschine den nächsten freien dieser Größe
+    if (rareMap) return rareMap; rareMap = {}; const used = new Set();
+    const ok = (a) => a && !a.own && !a.mimic && !a.sea && !a.gone;
+    for (const [k, id, h, size] of RARE) { let a = World.AIRPORTS.find((q) => q.id === id); if (!ok(a) || a.size !== size || used.has(a.id)) a = World.AIRPORTS.find((q) => ok(q) && q.size === size && !used.has(q.id) && q.id !== '0,0');
+      if (!a) continue; used.add(a.id); rareMap[k] = { ap: a.id, hall: h }; }
+    return rareMap;
+  }
+  function rareFree() { for (const r of rare.list) { r.mg.parent && r.mg.parent.remove(r.mg); r.mg.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }
+    if (rare.A) rare.A.g.userData.solids = rare.A.g.userData.solids.filter((q) => !q.rr); rare.list = []; rare.A = null; }
+  function rareSync(A) {
+    const ap = A && !A.ap.own ? A.ap : null, sig = ap ? ap.id + RARE.map((q) => save.owned[q[0]] ? 1 : 0).join('') : '';
+    if (rare.sig === sig) return; rareFree(); rare.sig = sig; rare.ap = ap; if (!ap) return; rare.A = A;
+    const M = rareWhere();
+    for (const k in M) { if (M[k].ap !== ap.id || save.owned[k]) continue;
+      const hg = A.halls[M[k].hall] || A.halls.slice().sort((a, b) => b.S.w * b.S.d - a.S.w * a.S.d)[0], m = mkPlane(k); paintPlane(m.group, k);
+      m.group.traverse((o) => { if (o.userData.gear) o.visible = true; if (o.isSprite) o.visible = false; }); if (m.gunners) m.gunners.visible = false; if (m.afterburner) m.afterburner.visible = false;
+      const bb = new THREE.Box3().setFromObject(m.group), sz = bb.getSize(new THREE.Vector3()), cz0 = (bb.min.z + bb.max.z) / 2, d = hg.S.d;
+      const zc = sz.z > d - 4 ? 0 : Math.min(d / 2 - 2.2 - sz.z / 2, Math.max(-d / 2 + 2 + sz.z / 2, d * 0.06));
+      const mg = Hangars.mergeModel(m.group, false); mg.position.set(0, m.gearY + 0.12, zc - cz0); hg.group.add(mg);
+      const fz = hg.z + zc, fw = Math.min(2.2, sz.x / 2), r = [hg.x - fw, hg.x + fw, fz - sz.z / 2, fz + sz.z / 2]; r.rr = 1; A.g.userData.solids.push(r);
+      rare.list.push({ k, mg, hg, sx: hg.x - fw - 1.6, sz: fz - sz.z * 0.28 }); }
+  }
+  function rareTalk(r) {
+    const k = r.k, p = PLANES[k]; save.rareSeen = save.rareSeen || {}; if (!save.rareSeen[k]) { save.rareSeen[k] = rare.ap.id; persist(); }
+    dlgShow(p.name.toUpperCase(), RARE_TXT[k] + '<br><br><span style="opacity:.75">' + p.desc + '</span>', [
+      { t: 'Buy her and fly her out now (● ' + p.price + ')', off: save.coins < p.price, f: () => rareBuy(r, true) },
+      { t: 'Buy her, send her home to Lantern Field (● ' + p.price + ')', off: save.coins < p.price, f: () => rareBuy(r, false) },
+      { t: 'Not today.', f: null }]);
+  }
+  function rareBuy(r, fly) {
+    const k = r.k, p = PLANES[k]; if (save.coins < p.price) return; save.coins -= p.price; save.owned[k] = true; updateCoins(); Snd.coin(); persist(); dlgClose();
+    const hg = r.hg, ap = rare.ap, A = rare.A;
+    if (!fly) { rare.sig = ''; rareSync(A); say('The ' + p.name + ' is yours. A crew will fly her to Lantern Field tonight; she will be in your collection.', '', 5); return; }
+    fade.style.opacity = 1;
+    setTimeout(() => {
+      const zc = r.mg.position.z; rare.sig = ''; setPlane(k); rareSync(A);
+      if (foot.on) footOff(); if (walk.on) exitWalk(true);
+      const D = planeDims(), [wx, wz] = apW(ap, hg.x, Math.max(hg.doorZ + D.len / 2 + 1, Math.min(hg.z + hg.S.d / 2 - D.len / 2 - 1.5, hg.z + zc))); P.pos.set(wx, ap.h + model.gearY, wz); P.yaw = ap.ang; P.pitch = 0; P.roll = 0; P.speed = 0; P.throttle = 0; P.vel.set(0, 0, 0); P.onGround = true;
+      P.quat.setFromEuler(new THREE.Euler(0, P.yaw, 0, 'YXZ')); applyPlane(); camQuat.copy(P.quat); hcPrev.copy(P.pos); mode = 'flying'; lockPtr();
+      fade.style.opacity = 0;
+      say('You are in the seat of the ' + p.name + ', nose to the door. The doors open when you roll. She is yours.', '', 5);
+    }, 650);
   }
 
   /* ---------- Mietwagen: frei über das Gelände, auf Schnee und Straße ---------- */
@@ -5256,6 +5372,9 @@
     if (mission && mission.ghost && mission.ghost.st === 'ride') side.push(['wo', 'The grey passengers want to go to ' + esc(mission.ghost.V.name) + '. Fly low over it.']);
     if (save.jack && save.jack.st === 1) side.push(['jack', 'A man called Jack radioed from <b>Saltmere</b>: come over for a beer once you touch down. Land nearby and walk into the village.', 'A Beer with Jack', 'Land near Saltmere and find Jack in the village.']);
     if (save.jack && save.jack.st === 2) done.push('Had a beer with Jack in Saltmere.');
+    { const S2 = save.rareSeen || {}, seen = Object.keys(S2), got = RARE.filter((q) => save.owned[q[0]]).length, open = seen.filter((k) => !save.owned[k]);
+      if (seen.length && got < RARE.length) side.push(['rare' + seen.length + got, 'Rare aircraft stand in hangars at other airfields, never in any shop. ' + (open.length ? 'Still waiting for you: ' + open.map((k) => 'the <b>' + PLANES[k].name + '</b> at ' + esc((World.AIRPORTS.find((a) => a.id === S2[k]) || {}).name || '?')).join(', ') + '. ' : '') + 'Found ' + seen.length + ' of ' + RARE.length + ', bought ' + got + '. The big ones only fit the heavy hangars of large airports.', 'Rare aircraft', 'Look into the hangars of other airfields.']);
+      if (got === RARE.length) done.push('Bought every rare aircraft that was out there.'); }
     if (Q.st >= 3) done.push('Flew with the lost squadron one last time.');
     if (save.wdKill) done.push('Killed something that walked on two legs.');
     if (save.wdHome) done.push('The skull sits on its plinth in the hangar.');
@@ -5795,6 +5914,7 @@
     if (q.id === 'board' || q.id === 'desk' || q.id === 'office') { Snd.click(); foot.menu = true; menuTab = q.id === 'desk' && ap.own && !flOn() ? 'office' : 'jobs'; menuHJ = q.id === 'board'; mode = 'docked'; unlockPtr(); lastDock = ap; openMenu(ap, q.id === 'board' ? '' : '<i style="opacity:.75">The dispatch desk. Repairs, the shop and the hangar list are all here.</i>'); return; }
     if (q.id === 'npc') { dlg.npc = q.npc; if (q.npc.id === 'marlow') marlowTalk(A.ap); return; }
     if (q.id === 'rent') { rcEnter(); return; }
+    if (q.id === 'rare') { rareTalk(q.r); return; }
     if (homeAct(q)) return;
     const t = HG_TXT[q.id]; if (!t) return;
     if (q.id === 'radio') Snd.click(); else if (q.id === 'kettle') Snd.ping();
@@ -7482,7 +7602,7 @@
   }
   // Hallentore auf fremden Flughäfen: standardmäßig zu, sie gehen auf, wenn ein Flugzeug darauf zurollt oder heranfliegt; die Personaltür, wenn man davorsteht
   function apDoorTick(dt) {
-    if (mode !== 'flying') return; const A = foot.on && foot.A ? foot.A : airCtxHere(); if (!A || A.ap.own) return; const ap = A.ap;
+    if (mode !== 'flying') return; const A = foot.on && foot.A ? foot.A : airCtxHere(); rareSync(A && !A.ap.own ? A : null); if (!A || A.ap.own) return; const ap = A.ap;
     for (const hg of A.halls) { const gd = hg.glass; if (!gd) continue;
       const cx = hg.x, cz = hg.doorZ, hw = hg.S.doorW / 2; let want = false;
       if (!foot.on && !walk.on) { const [a, b] = apL(ap, P.pos.x, P.pos.z); if (Math.abs(a - cx) < hw + 30 && b > cz - 90 && b < cz + hg.S.d && P.pos.y - ap.h < 90 && (P.speed > 0.4 || P.throttle > 0.04 || !P.onGround || inHangar(A, P.pos.x, P.pos.z, 0) === hg)) want = true; }
@@ -8190,7 +8310,7 @@
       if (ui.open && ui.o && ui.o.bird && ui.cam) { const hh = ui.cam.y - (homeAp() ? homeAp().h : 0); scene.fog.near = Math.max(scene.fog.near, hh * 0.9); scene.fog.far = Math.max(scene.fog.far, hh * 2.6 + 300); }   // Lageplan: klare Sicht von oben
       cnApplyDark();
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
-      Snd.update({ type: spec().airship ? 'prop' : spec().heli && !spec().vtol ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && !engQ && engK > 0.15, throttle: P.throttle * engK, danger: dangerSm, storm: Math.max(stormK, wx.storm * 0.75 * (foot.room ? 0.4 : 1)), rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
+      Snd.update({ type: spec().airship ? 'prop' : spec().heli && !spec().vtol ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier', 'ju52', 'v280'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && !engQ && engK > 0.15, throttle: P.throttle * engK, danger: dangerSm, storm: Math.max(stormK, wx.storm * 0.75 * (foot.room ? 0.4 : 1)), rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
       $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
       if (gearOn('radar')) { updateRadar(dt); drawRadar(); }
@@ -8281,6 +8401,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

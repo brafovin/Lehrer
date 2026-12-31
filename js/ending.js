@@ -481,6 +481,9 @@ const Ending = (function () {
   }
 
   WRECKS.wyvern = WRECKS.sr71;
+  // die seltenen Maschinen nehmen die Silhouette der nächstverwandten
+  const WR_ALIAS = { a10: 'jet', concorde: 'sr71', bizjet: 'jet', chinook: 'huey', v280: 'huey', tu160: 'b2', u2: 'jet', ju52: 'bomber' };
+  for (const k in WR_ALIAS) if (WRECKS[WR_ALIAS[k]]) WRECKS[k] = WRECKS[WR_ALIAS[k]];
   function drawWreck() {
     wreck = mk(W, H); frost = mk(W, H); topY = new Float32Array(W).fill(-1);
     if (scene === 'mimic' || scene === 'shipmimic' || scene === 'crater' || scene === 'tracks') return;   // nach dem Speer bleibt nichts zum Zudecken
@@ -991,7 +994,7 @@ const Ending = (function () {
     return 0.62 + 0.3 * Math.abs(nz) + 0.12 * Math.abs(nx);
   }
   const craftCache = {};
-  const craft = (k) => craftCache[k] || (craftCache[k] = craftModel(k));
+  const craft = (k) => { k = WR_ALIAS[k] || k; return craftCache[k] || (craftCache[k] = craftModel(k)); };
   // Seitenansicht, Nase nach rechts: Szenen 1–3. Größe wächst nur mäßig mit der echten Länge.
   // in vierfacher Auflösung zeichnen und weich herunterrechnen: auch winzige Fahrzeuge bleiben saubere Silhouetten
   let ss4 = null, ss2 = null;
