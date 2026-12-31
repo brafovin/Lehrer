@@ -945,12 +945,13 @@
     if (!aps.length) return [];
     // Story: feste Ziele und feste Bezahlung, damit jeder Spieler dieselben ersten Flüge fliegt
     const byName = (n, i) => World.AIRPORTS.find((q) => q.name === n) || aps[Math.min(i, aps.length - 1)].a;
-    const FIX = { mail: ['Stillhaven', 60], medicine: ['Greymoor International', 65], ferry: ['Ravenmere', 60] };
+    // alle drei führen nach Stillhaven, egal welchen man nimmt
+    const FIX = { mail: ['Stillhaven', 60], medicine: ['Stillhaven', 65], ferry: ['Stillhaven', 60] };
     const pick = (i) => byName(FIX[['mail', 'medicine', 'ferry'][i]][0], i), out = [];
     const mk = (v, dest, extra, who) => { const o = Object.assign({ v, cat: MV[v].cat, dest, origin: ap, fl: 1 }, extra || {}); o.dist = Math.hypot(dest.x - ap.x, dest.z - ap.z); o.minutes = o.dist / sp.cruise / 60; o.reward = FIX[v] ? FIX[v][1] : Math.round(MV[v].base + o.dist / 1000 * 0.3) + 40; o.who = who; out.push(o); };
     mk('mail', pick(0), { n: 3 }, 'the postmistress, on the back of an old invoice: "Welcome back to work."');
-    mk('medicine', pick(1), {}, 'a doctor who heard you had bought Lantern Field');
-    mk('ferry', pick(2), { n: 1 }, 'a man who was waiting on your doorstep when the snow stopped');
+    mk('medicine', pick(1), {}, 'a doctor in Stillhaven who heard you had bought Lantern Field');
+    mk('ferry', pick(2), { n: 1 }, 'a man who was waiting on your doorstep when the snow stopped. He is going home');
     return out.sort((a, b) => a.dist - b.dist);
   }
   function makeOffers(ap, key) {
@@ -1609,7 +1610,7 @@
         const offers = menuHJ ? hangarOffers(ap, P.key) : makeOffers(ap, P.key);
         if (menuHJ) h += '<div class="hint2">Pinned to the cork board in the hangar. Longer flights, stops on the way, better pay.</div>';
         const flStorm = flOn() && ap.own && wx.k === 'blizzard';
-        if (flOn() && ap.own) h += '<div class="hint2"><b>FIRST LIGHT.</b> Your first contracts, left on the desk. ' + (flStorm ? 'Nobody flies in this. Wait for the blizzard to blow out, or sleep it off in your bed.' : 'Pick one. The rest of the country is waiting to see if you are any good.') + '</div>';
+        if (flOn() && ap.own) h += '<div class="hint2"><b>FIRST LIGHT.</b> Your first contracts, left on the desk. All three are for Stillhaven. ' + (flStorm ? 'Nobody flies in this. Wait for the blizzard to blow out, or sleep it off in your bed.' : 'Pick one. The rest of the country is waiting to see if you are any good.') + '</div>';
         if (!offers.length) h += '<div class="card"><div>' + (flOn() && !ap.own ? 'Nobody here knows you yet. Your first contracts are waiting on your own desk at Lantern Field.' : menuHJ ? 'The board is empty today.' : 'No contracts for this aircraft. Weapons can be fitted in the shop.') + '</div></div>';
         const free = freeSlots(P.key);
         offers.forEach((o, i) => {
@@ -5101,7 +5102,7 @@
   const notes = { open: false, el: null, t: 0 };
   function notesList() {
     const main = [], con = [], side = [], done = [], Q = save.sq || {}, I = save.ice || {}, A = save.aa || {};
-    if (flOn()) main.push(['fl' + save.fl, '<b>First Light.</b> Your first contracts are on the desk in the hangar at Lantern Field. ' + (wx.k === 'blizzard' && save.fl === 1 ? 'Wait for the blizzard to blow out, or sleep it off, then fly one of them.' : 'Fly one of them.')]);
+    if (flOn()) main.push(['fl' + save.fl, '<b>First Light.</b> Your first contracts are on the desk in the hangar at Lantern Field, all three for Stillhaven. ' + (wx.k === 'blizzard' && save.fl === 1 ? 'Wait for the blizzard to blow out, or sleep it off, then fly one of them.' : 'Fly one of them.')]);
     else if (save.fl === 3) done.push('First Light: your first delivery as your own boss.');
     main.push(['main', 'The first night in your own hangar at Lantern Field was a good one. You woke under a blanket you do not remember pulling up. Nobody else has a key. Who tucked you in?']);
     if (mission) { const o = objective(), mv = mission.mv || {};
