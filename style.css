@@ -284,10 +284,12 @@ body.cmLock #gThr{background:#7dff9a!important}
 #toast .tst small{font-style:normal;color:#b8b0a0}
 #toast .tst.dev{border-top-color:#c05040}
 #toast{top:31%}
-#toast{top:auto!important}
 /* Neuer Ort */
 #discBanner{position:fixed;left:50%;top:21%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity 1s;z-index:26;color:#f3eadf;text-shadow:0 2px 8px #000;font-family:'Courier New',monospace}
 #discBanner.on{opacity:1}
 #discBanner small{display:block;font-size:13px;letter-spacing:.5em;color:#e0b050;margin-bottom:6px}
 #discBanner b{display:block;font-size:clamp(28px,3.2vw,52px);letter-spacing:.35em;font-weight:bold;border-top:1px solid rgba(224,176,80,.6);border-bottom:1px solid rgba(224,176,80,.6);padding:6px 28px}
 #discBanner{top:27%}
+/* Systemmeldungen oben in der Mitte */
+#toast{bottom:auto!important;top:16px;z-index:27}
+#toast .tst{font-style:normal;border-top:none;border-bottom:1px solid rgba(224,176,80,.45);background:rgba(18,14,10,.72)}

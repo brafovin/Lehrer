@@ -558,14 +558,14 @@
   }
   function say(text, who, dur, cb) {
     who = who || ''; const plain = String(text).replace(/<[^>]+>/g, '');
-    if (SYS_WHO.has(who) || /^\s*[✓✎]/.test(plain)) { toast(text, who, dur); if (cb) cb(); return; }
+    if (SYS_WHO.has(who) || /^\s*[✓✎]/.test(plain) || /^(Keepsake|Unlocked|CONTRACT COMPLETE)|\bunlocked\b|\+\d+ coins/i.test(plain)) { toast(text, who, dur); if (cb) cb(); return; }
     // Lesezeit: mindestens fünf Sekunden, dazu etwa eine Sekunde pro fünfzehn Zeichen
     msgQ.push({ text, who, cb, dur: Math.min(16, Math.max(dur || 5.5, 5 + plain.length / 15)) });
     Snd.radio();
   }
   function updateMsg(dt) {
     const el = $('msg'), tb = $('toast');
-    if (tb) { const r = el.getBoundingClientRect(), top = el.innerHTML ? r.top : innerHeight - 190; tb.style.bottom = Math.round(innerHeight - top + 8) + 'px'; }
+    if (tb) { const tu = $('tutBox'), y = tu && tu.style.display !== 'none' ? tu.getBoundingClientRect().bottom + 8 : 16; tb.style.top = Math.round(y) + 'px'; }
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) el.innerHTML = ''; }
     if (msgT <= 0 && msgQ.length) {
       const m = msgQ.shift(); msgT = m.dur; if (m.cb) setTimeout(m.cb, 1500);
@@ -823,12 +823,13 @@
     if (e.ctrlKey && started && (mode === 'flying' || mode === 'dead')) e.preventDefault();
     if (ui.open) { if (ed.on) { const dy = Math.max(-120, Math.min(120, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY)); edZoom(Math.exp(-dy * 0.0011)); } e.preventDefault(); return; }
     if (mode !== 'flying' || paused || walk.on || foot.on) return;
+    if (!$('fullmapWrap').classList.contains('hidden') || notes.open) return;   // Karte oder Notizbuch offen: das Rad zoomt nur
     const d = Math.sign(e.deltaY);
     if (d < 0) P.throttle = Math.min(1, P.throttle + 0.06);
     else if (d > 0) { if (P.throttle <= 0.001) brakeT = 0.4; P.throttle = Math.max(0, P.throttle - 0.06); }
   }, { passive: false });
   let mapAim = false;
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused && !ui.open && !bag.open && !dlg.open && !wd.killing && !mapAim && !dev.open && $('fullmapWrap').classList.contains('hidden')) togglePause(); });
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flying' && started && !paused && !ui.open && !bag.open && !dlg.open && !wd.killing && !mapAim && !dev.open && !notes.open && $('fullmapWrap').classList.contains('hidden')) togglePause(); });
   $('bigmap').addEventListener('mousedown', (e) => {
     if (!mapAim || mode !== 'flying') return;
     e.preventDefault(); e.stopPropagation();
@@ -960,6 +961,7 @@
     ['planner', 'The paint buckets by the ladder change your hangar: areas, furniture, decoration. <b>E</b> at the buckets.', 'Paint buckets: change your hangar, E.'],
     ['fleet', 'The screen at HANGAR CONTROL arranges your aircraft and their parking bays. <b>E</b> at the screen.', 'HANGAR CONTROL screen: your aircraft, E.'],
     ['notes', 'Your notebook: <b>Tab</b>. The story stands apart from everything else. Track what you want to follow; the rest can wait.', 'Open your notebook: Tab.'],
+    ['board', 'Every hangar works like this one: the <b>desk</b> has ordinary contracts, the <b>cork board</b> special ones, with stops on the way and better pay. Be warned: they can take a long time. <b>E</b> at the cork board.', 'Look at the cork board: E.'],
     ['desk', 'The desk: <b>E</b>. Repairs, the shop, and your first work.', 'Sit at the desk: E.']];
   const tutOn = () => !!save.tut && save.tut !== 9;
   function tutHit(id) {
