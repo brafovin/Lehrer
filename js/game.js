@@ -4719,27 +4719,82 @@
     flakes.visible = true;
   }
   /* ================= Menschen: Low-Poly-Figuren, Gespräche mit Antworten ================= */
-  function npcMesh(o) {   // o: coat, pants, skin, hair, hat, scarf, tie, plaid, belly, h
-    const g = new THREE.Group(), L = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, emissive: new THREE.Color(c).multiplyScalar(0.14) }), k = o.h || 1;
-    let coat = L(o.coat || 0x5a4a3a);
-    if (o.plaid) { const cv = document.createElement('canvas'); cv.width = cv.height = 16; const x = cv.getContext('2d'); x.fillStyle = '#' + o.coat.toString(16).padStart(6, '0'); x.fillRect(0, 0, 16, 16); x.fillStyle = 'rgba(40,20,10,.45)'; x.fillRect(0, 5, 16, 2); x.fillRect(5, 0, 2, 16); x.fillStyle = 'rgba(255,230,140,.35)'; x.fillRect(0, 12, 16, 1); x.fillRect(12, 0, 1, 16);
-      const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); coat = new THREE.MeshLambertMaterial({ map: t, flatShading: true }); }
-    const add = (geo, m, x, y, z) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); g.add(q); return q; };
-    const pants = L(o.pants || 0x2c2e34), skin = L(o.skin || 0xd8a888), hair = L(o.hair || 0x3a2a1c), boot = L(0x1e1a16);
-    const legs = []; for (const sx of [-1, 1]) { const lg = new THREE.Group(); lg.position.set(sx * 0.13, 0.86, 0); const m = add(new THREE.BoxGeometry(0.2, 0.84, 0.22), pants, 0, -0.42, 0); g.remove(m); lg.add(m); const bt = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.32), boot); bt.position.set(0, -0.8, 0.04); lg.add(bt); g.add(lg); legs.push(lg); }
-    const bw = o.belly ? 0.62 : 0.5; const body = add(new THREE.CylinderGeometry(bw * 0.5, bw * 0.56, 0.78, 6), coat, 0, 1.24, 0); body.scale.z = 0.72;
-    add(new THREE.CylinderGeometry(bw * 0.56, bw * 0.6, 0.22, 6), coat, 0, 0.9, 0).scale.z = 0.74;   // Mantelsaum
-    if (o.tie) add(new THREE.BoxGeometry(0.08, 0.36, 0.03), L(o.tie), 0, 1.36, bw * 0.38);
-    if (o.scarf) add(new THREE.CylinderGeometry(0.17, 0.2, 0.12, 6), L(o.scarf), 0, 1.66, 0);
-    const head = new THREE.Group(); head.position.set(0, 1.84, 0); g.add(head);
-    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.3), skin));
-    const hr = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.12, 0.33), hair); hr.position.y = 0.17; head.add(hr);
-    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.24, 0.08), hair); bk.position.set(0, 0.05, -0.14); head.add(bk);
-    if (o.mous) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.03), hair); m.position.set(0, -0.06, 0.16); head.add(m); }
-    for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.02), L(0x141414)); e.position.set(sx * 0.07, 0.03, 0.155); head.add(e); }
-    if (o.hat) { const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 8), L(o.hat)); hb.position.y = 0.26; head.add(hb); const br = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.16), L(o.hat)); br.position.set(0, 0.2, 0.18); head.add(br); }
-    const arms = []; for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * (bw * 0.5 + 0.06), 1.56, 0); const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.66, 0.18), coat); m.position.y = -0.3; a.add(m); const hd = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), skin); hd.position.y = -0.66; a.add(hd); g.add(a); arms.push(a); }
-    if (o.prop === 'clip') { const c = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.02), L(0x9a7a50)); c.position.set(0.02, -0.6, 0.12); c.rotation.x = -0.4; arms[0].add(c); }
+  // NPCs: realistische Proportionen, wenige Polygone, von Hand gemalte Pixeltexturen. Vom Leben gezeichnet, aber freundlich.
+  const NPCX = { tex: new Map() };
+  function npcHex(c) { const k = new THREE.Color(c), l = k.r * 0.3 + k.g * 0.59 + k.b * 0.11; k.lerp(new THREE.Color(l, l, l), 0.28).multiplyScalar(0.82); return '#' + k.getHexString(); }
+  function npcTex(key, w, h, draw, rep) {
+    let t = NPCX.tex.get(key); if (t) return t;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); draw(x, w, h);
+    t = new THREE.CanvasTexture(cv); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+    if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } NPCX.tex.set(key, t); return t;
+  }
+  const npx = (x, c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w || 1, h || 1); };
+  function npcRnd(s) { let v = 0; for (let i = 0; i < s.length; i++) v = (v * 31 + s.charCodeAt(i)) >>> 0; return () => { v = (v * 1664525 + 1013904223) >>> 0; return v / 4294967296; }; }
+  function npcNoise(x, R, w, h, n, cols) { for (let i = 0; i < n; i++) npx(x, cols[i % cols.length], R() * w | 0, R() * h | 0); }
+  function npcWear(x, R, w, h) { for (let i = 0; i < 5; i++) npx(x, '#00000030', R() * w | 0, R() * h | 0, 2 + R() * 3 | 0, 1 + R() * 2 | 0); for (let i = 0; i < 2; i++) npx(x, '#c8ccd040', R() * w | 0, R() * h | 0); }
+  function npcWool(c, rep) { return npcTex('w' + c + rep, 16, 16, (x) => { const R = npcRnd(c); npx(x, c, 0, 0, 16, 16); npcNoise(x, R, 16, 16, 60, ['#00000030', '#ffffff0c', '#00000020']); npcWear(x, R, 16, 16); }, [rep || 2, rep || 2]); }
+  function npcPlaid(c) { return npcTex('p' + c, 16, 16, (x) => { const R = npcRnd(c); npx(x, c, 0, 0, 16, 16); npx(x, '#1c121088', 0, 5, 16, 3); npx(x, '#1c121088', 5, 0, 3, 16); npx(x, '#8a806455', 0, 12, 16, 1); npx(x, '#8a806455', 12, 0, 1, 16);
+    npcNoise(x, R, 16, 16, 30, ['#00000028', '#ffffff0c']); npcWear(x, R, 16, 16); }, [6, 5]); }
+  function npcFur(c) { return npcTex('f' + c, 16, 16, (x) => { const R = npcRnd(c), k = new THREE.Color(c); npx(x, c, 0, 0, 16, 16);
+    for (let i = 0; i < 40; i++) npx(x, '#' + k.clone().multiplyScalar(i % 2 ? 0.62 : 1.25).getHexString(), R() * 16 | 0, R() * 16 | 0, 1, 2); }, [3, 2]); }
+  // Gesicht 64x32; die Vorderseite der Kugel liegt bei x = 16
+  function npcFace(f) { return npcTex('face' + JSON.stringify(f), 64, 32, (x) => {
+    const R = npcRnd(JSON.stringify(f)), c = 16; npx(x, f.skin, 0, 0, 64, 32); npcNoise(x, R, 64, 32, 70, [f.skinD, '#ffffff10']);
+    x.save(); x.translate(0, 3);
+    npx(x, '#00000026', c - 6, 15, 2, 4); npx(x, '#00000026', c + 4, 15, 2, 4);                             // Wangenknochen
+    npx(x, '#a8584860', c - 6, 16, 3, 2); npx(x, '#a8584860', c + 3, 16, 3, 2);                             // warme Wangen
+    npx(x, f.nose, c - 1, 14, 2, 3); npx(x, '#00000030', c - 1, 17, 2, 1);
+    npx(x, '#00000036', c - 5, 10, 4, 4); npx(x, '#00000036', c + 1, 10, 4, 4);                             // Augenhöhlen
+    npx(x, '#b0aca0', c - 4, 12, 2, 1); npx(x, '#b0aca0', c + 2, 12, 2, 1); npx(x, f.eye, c - 3, 12, 1, 1); npx(x, f.eye, c + 2, 12, 1, 1);
+    npx(x, '#00000030', c - 6, 12, 1, 1); npx(x, '#00000030', c + 5, 12, 1, 1);                             // Lachfältchen
+    npx(x, f.brow, c - 5, 10, 4, 1); npx(x, f.brow, c + 1, 10, 4, 1);
+    if (f.old) { npx(x, '#00000024', c - 6, 13, 1, 2); npx(x, '#00000024', c + 5, 13, 1, 2); npx(x, '#00000020', c - 3, 8, 6, 1); npx(x, '#0000001c', c - 4, 18, 1, 2); npx(x, '#0000001c', c + 3, 18, 1, 2); }
+    if (f.scar) { npx(x, '#e8c8c088', c + 3, 9); npx(x, '#e8c8c088', c + 4, 10, 1, 2); npx(x, '#e8c8c088', c + 5, 12, 1, 3); }
+    if (f.beard) { for (let y = 18; y < 28; y++) { const wd = y < 20 ? 6 : Math.max(2, 8 - (y - 20) * 0.6); for (let i = -wd; i < wd; i++) if (R() > 0.08) npx(x, R() > 0.3 ? f.beard : f.beardD, (c + i) | 0, y); }
+      for (let i = 0; i < 5; i++) npx(x, '#b8c0c8', c - 6 + R() * 12 | 0, 19 + R() * 8 | 0); }
+    else if (f.stub) for (let i = 0; i < 20; i++) { const yy = 19 + R() * 6 | 0, xx = c - 6 + R() * 12 | 0; if (Math.abs(xx - c) > 2 || yy > 21) npx(x, '#00000020', xx, yy); }
+    npx(x, f.lip, c - 2, 19, 4, 1); npx(x, f.lip, c - 3, 18); npx(x, f.lip, c + 2, 18);                      // kleines Lächeln
+    x.restore(); npx(x, f.hair, 0, 0, 64, 6); for (let i = 0; i < 64; i++) npx(x, f.hair, i, 6, 1, R() * 3 | 0); npx(x, f.hair, c + 12, 6, 24, 18);
+  }); }
+  function npcMesh(o) {   // o: coat, pants, skin, hair, hat, scarf, tie, plaid, belly, h, mous, prop
+    const g = new THREE.Group(), k = o.h || 1, child = k < 0.8, bulk = o.belly ? 1.16 : 1, key = JSON.stringify(o);
+    const L = (m) => new THREE.MeshLambertMaterial(Object.assign({ emissive: 0x15120e }, m));
+    const put = (par, geo, m, x, y, z, rx, ry, rz) => { const q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); par.add(q); return q; };
+    const cc = npcHex(o.coat || 0x5a4a3a), coat = L({ map: o.plaid ? npcPlaid(cc) : npcWool(cc) }), pants = L({ map: npcWool(npcHex(o.pants || 0x2c2e34)) }), boot = L({ map: npcWool('#1c1814') });
+    const hairC = new THREE.Color(o.hair || 0x3a2a1c), grey = hairC.r * 0.3 + hairC.g * 0.59 + hairC.b * 0.11 > 0.45, skinC = new THREE.Color(o.skin || 0xd8a888).lerp(new THREE.Color(0xa89488), 0.3);
+    const R = npcRnd(key), hairH = '#' + hairC.getHexString(), skinH = '#' + skinC.getHexString();
+    const face = { skin: skinH, skinD: '#' + skinC.clone().multiplyScalar(0.76).getHexString(), nose: '#' + skinC.clone().lerp(new THREE.Color(0x9a5a54), 0.35).getHexString(), eye: R() > 0.6 ? '#3a4a5a' : '#1a1a1a',
+      brow: '#' + hairC.clone().multiplyScalar(0.8).getHexString(), hair: hairH, lip: '#' + skinC.clone().lerp(new THREE.Color(0x6a4040), 0.6).getHexString(), old: grey,
+      beard: o.mous ? hairH : null, beardD: '#' + hairC.clone().multiplyScalar(0.55).getHexString(), stub: !o.mous && !child && R() > 0.5, scar: !child && R() > 0.85 };
+    const skin = L({ color: skinC }), glove = L({ map: npcWool('#3a3028') });
+    const legs = []; for (const sx of [-1, 1]) { const lg = new THREE.Group(); lg.position.set(sx * 0.11, 0.92, 0); g.add(lg); legs.push(lg);
+      put(lg, new THREE.CylinderGeometry(0.085 * bulk, 0.07, 0.82, 6), pants, 0, -0.43, 0); put(lg, new THREE.CylinderGeometry(0.075, 0.085, 0.24, 6), boot, 0, -0.8, 0.01); put(lg, new THREE.BoxGeometry(0.13, 0.08, 0.26), boot, 0, -0.9, 0.05); }
+    // Rumpf als Gruppe auf Brusthöhe, damit Atmen und Hüpfen um die Mitte wirken
+    const body = new THREE.Group(); body.position.y = 1.24; g.add(body);
+    const T = put(body, new THREE.LatheGeometry([[0, 0.76], [0.21 * bulk, 0.76], [0.2 * bulk, 0.98], [0.19 * bulk, 1.16], [0.22 * bulk, 1.37], [0.21, 1.45], [0.09, 1.51], [0, 1.52]].map((p) => new THREE.Vector2(p[0], p[1] - 1.24)), 8), coat); T.scale.z = 0.66;
+    put(body, new THREE.CylinderGeometry(0.205 * bulk, 0.205 * bulk, 0.05, 8), L({ color: 0x2a1e14 }), 0, 0.98 - 1.24, 0).scale.z = 0.68;
+    if (o.tie) put(body, new THREE.BoxGeometry(0.06, 0.28, 0.02), L({ color: new THREE.Color(npcHex(o.tie)) }), 0, 0.12, 0.15 * bulk);
+    if (o.scarf) { const sm = L({ map: npcWool(npcHex(o.scarf)) }); put(body, new THREE.TorusGeometry(0.1, 0.05, 5, 8), sm, 0, 0.29, 0.01, Math.PI / 2).scale.y = 0.85; put(body, new THREE.BoxGeometry(0.08, 0.3, 0.03), sm, 0.06, 0.12, 0.15, 0.1, 0, 0.08); }
+    else put(body, new THREE.TorusGeometry(0.11, 0.045, 5, 8), L({ map: npcFur('#6a5c4c') }), 0, 0.27, 0, Math.PI / 2).scale.y = 0.85;   // Kragen
+    const arms = []; for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * 0.25 * bulk, 1.43, 0.02); g.add(a); arms.push(a);
+      const sp = new THREE.Group(); sp.rotation.z = sx * 0.1; a.add(sp); put(sp, new THREE.CylinderGeometry(0.07, 0.062, 0.34, 6), coat, 0, -0.17, 0);
+      const f = new THREE.Group(); f.position.y = -0.34; f.rotation.x = -0.25; sp.add(f); put(f, new THREE.CylinderGeometry(0.06, 0.05, 0.3, 6), coat, 0, -0.15, 0); put(f, new THREE.BoxGeometry(0.08, 0.11, 0.06), glove, 0, -0.34, 0.01); a.userData.f = f; }
+    if (o.prop === 'clip') put(arms[0].userData.f, new THREE.BoxGeometry(0.18, 0.24, 0.02), L({ color: 0x7a6448 }), 0.02, -0.36, 0.08, -0.4, 0, 0);
+    put(g, new THREE.CylinderGeometry(0.055, 0.06, 0.1, 6), skin, 0, 1.57, 0.02);
+    const head = new THREE.Group(); head.position.set(0, 1.7, 0.05); g.add(head);
+    const hs = new THREE.Group(); hs.rotation.x = 0.06; if (child) hs.scale.setScalar(1.25); head.add(hs);
+    put(hs, new THREE.SphereGeometry(0.115, 8, 6), L({ map: npcFace(face) })).scale.set(0.92, 1.12, 1);
+    put(hs, new THREE.BoxGeometry(0.03, 0.045, 0.03), skin, 0, -0.005, 0.11, 0.3, 0, 0);
+    for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.02, 0.04, 0.03), skin, sx * 0.105, 0, 0);
+    if (o.mous) { const bm = L({ map: npcWool(hairH) }); put(hs, new THREE.BoxGeometry(0.12, 0.07, 0.05), bm, 0, -0.105, 0.075, 0.25, 0, 0); put(hs, new THREE.BoxGeometry(0.07, 0.04, 0.04), bm, 0, -0.145, 0.07, 0.35, 0, 0); }
+    if (o.hat) { const hc = npcHex(o.hat), hm = L({ map: npcWool(hc) });
+      if (o.hat === o.coat || R() > 0.5) { const fm = L({ map: npcFur('#5a4c3e') });   // Fellmütze mit Ohrenklappen
+        put(hs, new THREE.SphereGeometry(0.128, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.52), hm, 0, 0.04, -0.005).scale.set(0.95, 1.05, 1.02);
+        put(hs, new THREE.CylinderGeometry(0.132, 0.132, 0.05, 8, 1, true), fm, 0, 0.075, 0).scale.z = 1.04;
+        for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.035, 0.11, 0.09), fm, sx * 0.118, -0.03, -0.005, 0, 0, sx * 0.12); }
+      else { put(hs, new THREE.SphereGeometry(0.126, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), hm, 0, 0.04, -0.005).scale.set(0.96, 1.1, 1.02);   // Strickmütze
+        put(hs, new THREE.CylinderGeometry(0.128, 0.13, 0.04, 8), hm, 0, 0.06, 0); } }
+    else { const hm = L({ map: npcWool(hairH, 3) }); const hr = put(hs, new THREE.SphereGeometry(0.122, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.42), hm, 0, 0.012, -0.012); hr.scale.set(0.96, 1.12, 1.02); hr.rotation.x = -0.35; }
     g.scale.setScalar(k); g.userData = { arms, legs, head, body }; return g;
   }
   function npcAnim(n, dt, talk) {   // leises Atmen, Kopfdrehen, Gesten beim Reden
@@ -8197,6 +8252,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
