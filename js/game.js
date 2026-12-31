@@ -940,6 +940,19 @@
   }
   // Akt I · First Light: die ersten Aufträge liegen auf dem Schreibtisch in Lantern Field; vorher nimmt einen sonst niemand
   const flOn = () => !!save.fl && save.fl < 3;
+  // Akt I · Settling In: die Grundlagen im eigenen Hangar, bevor es losgeht. Reihenfolge egal, nichts wird gesperrt.
+  const TUT = [
+    ['out', 'Step out of the Wren: <b>O</b>.', 'Step out of the Wren: O.'],
+    ['kettle', 'Walk to the kettle by the wall (<b>WASD</b>, mouse to look) and make a pot of coffee: <b>E</b>.', 'Walk to the kettle (WASD) and make coffee: E.'],
+    ['notes', 'Open your notebook: <b>Tab</b>. It keeps the story apart from everything else. Choose what you follow; the rest can wait.', 'Open your notebook: Tab.'],
+    ['desk', 'Sit at the desk: <b>E</b>. Repairs, the shop and your aircraft are there. So is your first work.', 'Sit at the desk: E.']];
+  const tutOn = () => !!save.tut && save.tut !== 9;
+  function tutHit(id) {
+    if (!tutOn()) return; const T = save.tut = typeof save.tut === 'object' ? save.tut : {}; if (T[id] || !TUT.some((q) => q[0] === id)) return;
+    T[id] = 1; persist(); trkL = null; Snd.ping && Snd.ping();
+    if (TUT.every((q) => T[q[0]])) { save.tut = 9; persist(); setTimeout(() => say('Settled in. Now the work: the contracts on the desk are all for Stillhaven.', 'LANTERN FIELD', 6), 900); }
+    else setTimeout(() => say('✓ <i>' + TUT.find((q) => q[0] === id)[2].replace(/:.*$/, '') + '.</i>', '', 2.5), 300);
+  }
   function firstOffers(ap, key) {
     const sp = eff(key), aps = World.airportsNear(ap.x, ap.z, 90000).filter((a) => a.id !== ap.id && canLand(a, sp) && a.id !== 'platform' && !a.sea && !a.own).map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) })).filter((o) => o.d > 3000).sort((p, q) => p.d - q.d);
     if (!aps.length) return [];
@@ -3451,6 +3464,7 @@
     'PROGRESS': [
       ['Play the prologue again', () => prologue(() => { })],
       ['First Light: start again (blizzard, desk contracts)', () => { save.fl = 1; wxSet('blizzard', 420); persist(); say('First Light: the contracts are on the desk again.', 'TEST', 3); }],
+      ['Settling In: start the tutorial again', () => { save.tut = {}; persist(); say('Tutorial reset.', 'TEST', 3); }],
       ['First Light: finished', () => { save.fl = 3; persist(); say('First Light done. All boards open.', 'TEST', 3); }],
       ['Squadron: flown with them (seer waits)', () => { const Q = sqSave(); Q.st = 1; Q.vil = null; sqPickVil(); persist(); say('The seer waits in ' + Q.vil + '.', 'TEST', 4); }],
       ['Squadron: finished (Phantom Flier unlocked)', () => { const Q = sqSave(); Q.st = 3; if (!Q.vil) sqPickVil(); persist(); say('The squadron is at rest. Phantom Flier unlocked.', 'TEST', 4); }],
@@ -5101,12 +5115,14 @@
   const notes = { open: false, el: null, t: 0 };
   function notesList() {
     const main = [], con = [], side = [], done = [], Q = save.sq || {}, I = save.ice || {}, A = save.aa || {};
-    if (flOn()) { const on = mission && mission.o && mission.o.fl;
+    if (tutOn()) { const T = typeof save.tut === 'object' ? save.tut : {}, nx = TUT.find((q) => !T[q[0]]) || TUT[TUT.length - 1], n = TUT.filter((q) => T[q[0]]).length;
+      main.push(['tut', '<b>Settling In.</b> ' + (n ? '' : 'You woke under a blanket you do not remember pulling up. Nobody else has a key. ') + 'Your hangar, your airfield. Learn your way around before the work starts. <span style="opacity:.6">(' + n + '/' + TUT.length + ')</span><br>' + nx[1], 'Settling In', nx[2]]); }
+    else if (flOn()) { const on = mission && mission.o && mission.o.fl;
       main.push(['fl', '<b>First Light.</b> ' + (on ? 'Your first contract as your own boss. Bring it to Stillhaven.' : 'Your first contracts are on the desk in the hangar at Lantern Field, all three for Stillhaven. ' + (wx.k === 'blizzard' ? 'Wait for the blizzard to blow out, or sleep it off, then fly one of them.' : 'Fly one of them.')),
         'First Light', on ? 'Bring the contract to Stillhaven.' : wx.k === 'blizzard' ? 'Wait out the blizzard. Then take a contract from your desk at Lantern Field.' : 'Take a contract from your desk at Lantern Field to Stillhaven.']); }
     else main.push(['calm', 'Nothing presses for now. Fly, work, look around: the story will find you again.', 'For now', 'Nothing presses. Fly, work, look around.']);
+    if (save.tut === 9) done.push('Settled in at Lantern Field. Who tucked you in that first night is still a question.');
     if (save.fl === 3) done.push('First Light: your first delivery as your own boss.');
-    main.push(['main', 'The first night in your own hangar at Lantern Field was a good one. You woke under a blanket you do not remember pulling up. Nobody else has a key. Who tucked you in?']);
     if (mission) { const o = objective(), mv = mission.mv || {};
       con.push(['con', '<b>' + (mv.tag || 'CONTRACT') + ' · ' + esc(mission.mv && mission.mv.name || mission.type) + '</b><br>' + (o && o.hint ? esc(o.hint.charAt(0).toUpperCase() + o.hint.slice(1)) + (o.label && o.hint !== 'land' ? ' (' + esc(o.label) + ')' : '') + '. ' : '') + 'Then land at ' + esc(mission.dest.name) + '.' + (mission.reward ? ' Pays ' + mission.reward + '.' : '')]); }
     else con.push(['nocon', 'No contract. The boards at the airfields have work.']);
@@ -5147,10 +5163,10 @@
     if (!q) { save.trk = { c: 'main' }; return trkGet(L); }
     return { c: T.c, q };
   }
-  function trkSet(c, id) { const T = save.trk; save.trk = T && T.c === c && (T.id === id || !T.id) ? 0 : { c, id }; persist(); Snd.click(); if (notes.open) notesDraw(); }
+  function trkSet(c, id) { const T = save.trk; save.trk = T && T.c === c && (T.id === id || !T.id) ? 0 : { c, id }; persist(); trkL = null; Snd.click(); if (notes.open) notesDraw(); }
   let trkL = null, trkT = 0;
   function trkHtml(dt) {
-    trkT -= dt; if (!trkL || trkT <= 0) { trkL = notesList(); trkT = 1; }
+    const now = performance.now(); if (!trkL || now > trkT) { trkL = notesList(); trkT = now + 700; }
     const t = trkGet(trkL); if (!t) return '';
     if (t.c === 'con' && mission) return '';
     const [nm, col] = TRK[t.c];
@@ -5158,6 +5174,8 @@
   }
   function notesTick(dt) {
     notes.t -= dt; if (notes.t > 0 || !started) return; notes.t = 2;
+    if (foot.on) tutHit('out');
+    if (tutOn() && save.fl >= 2) { save.tut = 9; persist(); }
     const L = notesList(), seen = save.notesSeen = save.notesSeen || {}; let nw = null;
     for (const [id, txt] of L.side) if (!seen[id]) { seen[id] = 1; nw = txt; }
     if (nw) { persist(); say('✎ <i>Noted.</i> ' + nw.replace(/<[^>]+>/g, '').split('. ')[0] + '. <span style="opacity:.6">(Tab: notes)</span>', '', 4); }
@@ -5173,7 +5191,7 @@
   }
   function notesOpen(on) { notes.open = on; if (!notes.el) { notes.el = document.createElement('div'); notes.el.id = 'notes'; document.body.appendChild(notes.el);
       notes.el.addEventListener('click', (e) => { const d = e.target.closest('.ni[data-i]'); if (!d) return; const r = notes.rows[+d.dataset.i]; if (r) { notes.sel = +d.dataset.i; trkSet(r[0], r[1]); } }); }
-    if (on) { notes.sel = null; notesDraw(); Snd.click(); unlockPtr(); } notes.el.style.display = on ? 'flex' : 'none'; }
+    if (on) { tutHit('notes'); notes.sel = null; notesDraw(); Snd.click(); unlockPtr(); } notes.el.style.display = on ? 'flex' : 'none'; }
   addEventListener('keydown', (e) => { if (navTyping(e)) return; if (!started || ui.open || bag.open || dlg.open) return;
     if (e.code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); notesOpen(!notes.open); return; }
     if (notes.open && e.code === 'Escape') { notesOpen(false); e.stopImmediatePropagation(); } }, true);
@@ -5644,7 +5662,7 @@
     bed: ['You lie down for a minute and listen to the stove tick. The roof creaks under the snow. It is a good sound.', 'Ten minutes with your boots on. You dream of a sun that is a little too close.']
   };
   function footActAp(q) {
-    const A = foot.A, ap = A.ap;
+    const A = foot.A, ap = A.ap; tutHit(q.id);
     if (q.id === 'board' || q.id === 'desk' || q.id === 'office') { Snd.click(); foot.menu = true; menuTab = q.id === 'desk' && ap.own && !flOn() ? 'office' : 'jobs'; menuHJ = q.id === 'board'; mode = 'docked'; unlockPtr(); lastDock = ap; openMenu(ap, q.id === 'board' ? '' : '<i style="opacity:.75">The dispatch desk. Repairs, the shop and the hangar list are all here.</i>'); return; }
     if (q.id === 'npc') { dlg.npc = q.npc; if (q.npc.id === 'marlow') marlowTalk(A.ap); return; }
     if (q.id === 'rent') { rcEnter(); return; }
@@ -8082,7 +8100,7 @@
     $('hud').classList.remove('hidden');
     updateCoins();
     const A = hap && apCtx(hap);
-    if (A) { mode = 'flying'; homePlacePlane(); const first = !save.woke; parkInHangar(A, first); save.woke = 1; if (first) { wxSet('blizzard', 420); wx.storm = 1; wx.fog = 0.55; wx.said = 'blizzard'; if (!save.fl) save.fl = 1; } persist();
+    if (A) { mode = 'flying'; homePlacePlane(); const first = !save.woke; parkInHangar(A, first); save.woke = 1; if (first) { wxSet('blizzard', 420); wx.storm = 1; wx.fog = 0.55; wx.said = 'blizzard'; if (!save.fl) save.fl = 1; if (!save.tut) save.tut = {}; } persist();
       if (first) { setTimeout(() => say('You wake up in your own hangar, under a blanket you do not remember pulling up. The heater hums. Outside, a blizzard is shaking the doors.', '', 7), 1800); setTimeout(() => say('Your hangar. Your airfield. Bought with every coin you saved in years of flying for other people. The first contracts are on the desk.', '', 7), 9500); }
       else setTimeout(() => say('Lantern Field. Home. The board by the door has contracts; the runway is outside.', 'HOME', 6), 900); return; }
     mode = 'docked'; dock(ap);
@@ -8118,6 +8136,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
