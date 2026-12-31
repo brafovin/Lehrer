@@ -190,17 +190,28 @@
   let snowNearT = 0, snowNearD = 0, snowWk = 1;
   const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: 0xfff4e6, size: 1.3, transparent: true, opacity: 0.85, depthWrite: false }));
   flakes.frustumCulled = false; scene.add(flakes);
+  // Hallen-Maske: Teilchen innerhalb der Halle, in der man steht, werden nicht gezeichnet (draußen vor dem Tor schon)
+  const snowMask = { c: { value: new THREE.Vector2() }, a: { value: new THREE.Vector2(1, 0) }, h: { value: new THREE.Vector3(0, 0, -1e9) } };
+  function snowMasked(m) { m.onBeforeCompile = (sh) => { sh.uniforms.uMC = snowMask.c; sh.uniforms.uMA = snowMask.a; sh.uniforms.uMH = snowMask.h;
+    sh.vertexShader = 'uniform vec2 uMC; uniform vec2 uMA; uniform vec3 uMH;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 wq = modelMatrix * vec4(transformed, 1.0); vec2 d = wq.xz - uMC; float u = dot(d, uMA), v = dot(d, vec2(-uMA.y, uMA.x)); if (abs(u) < uMH.x && abs(v) < uMH.y && wq.y < uMH.z) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }'); }; m.needsUpdate = true; }
+  snowMasked(flakes.material);
+  function snowMaskSet(A, hg) {
+    if (!A || !hg || !hg.inside) { snowMask.h.value.set(0, 0, -1e9); return; }
+    const r = hg.inside, ap = A.ap, mx = (r[0] + r[1]) / 2, mz = (r[2] + r[3]) / 2, [cx, cz] = apW(ap, mx, mz), [ex, ez] = apW(ap, mx + 1, mz);
+    snowMask.c.value.set(cx, cz); snowMask.a.value.set(ex - cx, ez - cz).normalize();
+    // u entlang lokal x, v entlang lokal z (Vorzeichen egal, da symmetrisch)
+    snowMask.h.value.set((r[1] - r[0]) / 2 + 0.4, (r[3] - r[2]) / 2 + 0.4, ap.h + (hg.S && hg.S.hW ? hg.S.hW + 8 : 30)); }
   // Wetter-Nahfeld: dichter Schnee (Blizzard) und Regen direkt um die Kamera, ohne Nebel
   const NN = 2600, NL = 55, NH = 36, nearPos = new Float32Array(NN * 3);
   for (let i = 0; i < NN; i++) { nearPos[i * 3] = (Math.random() * 2 - 1) * NL; nearPos[i * 3 + 1] = (Math.random() * 2 - 1) * NH; nearPos[i * 3 + 2] = (Math.random() * 2 - 1) * NL; }
   const nearGeo = new THREE.BufferGeometry(); nearGeo.setAttribute('position', new THREE.BufferAttribute(nearPos, 3));
   const nearSnow = new THREE.Points(nearGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.32, transparent: true, opacity: 0, depthWrite: false, fog: false }));
-  nearSnow.frustumCulled = false; nearSnow.visible = false; scene.add(nearSnow);
+  nearSnow.frustumCulled = false; nearSnow.visible = false; scene.add(nearSnow); snowMasked(nearSnow.material);
   const NR = 700, nrPos = new Float32Array(NR * 3), nrSeg = new Float32Array(NR * 6);
   for (let i = 0; i < NR; i++) { nrPos[i * 3] = (Math.random() * 2 - 1) * NL; nrPos[i * 3 + 1] = (Math.random() * 2 - 1) * NH; nrPos[i * 3 + 2] = (Math.random() * 2 - 1) * NL; }
   const nrGeo = new THREE.BufferGeometry(); nrGeo.setAttribute('position', new THREE.BufferAttribute(nrSeg, 3));
   const nearRain = new THREE.LineSegments(nrGeo, new THREE.LineBasicMaterial({ color: 0xb8c8d4, transparent: true, opacity: 0, depthWrite: false, fog: false }));
-  nearRain.frustumCulled = false; nearRain.visible = false; scene.add(nearRain);
+  nearRain.frustumCulled = false; nearRain.visible = false; scene.add(nearRain); snowMasked(nearRain.material);
   function nearWxTick(dt, cam, vel, inRoom) {
     const sk = inRoom ? 0 : Math.min(1, wx.storm * 1.0 + wx.snow * 0.35), rk = inRoom ? 0 : wx.rain;
     nearSnow.visible = sk > 0.03; nearRain.visible = rk > 0.03;
@@ -227,6 +238,7 @@
   function wxPick(no) { const w = [['clear', 40], ['snow', 30], ['fog', 18], ['blizzard', 9], ['rain', 3]].filter((q) => q[0] !== no && q[0] !== wx.k); let r = Math.random() * w.reduce((a, q) => a + q[1], 0); for (const q of w) { r -= q[1]; if (r <= 0) return q[0]; } return 'clear'; }
   function wxSet(k, dur) { wx.k = k; const d = WX[k].d; wx.left = dur || d[0] + Math.random() * (d[1] - d[0]); save.wx = { k, left: Math.round(wx.left) }; persist(); }
   function wxTick(dt) {
+    if (!(foot.on && foot.room && foot.A)) snowMaskSet(null);
     if (!started) return;
     wx.left -= dt; if (wx.left <= 0) wxSet(wxPick());
     if (save.wx && Math.abs(save.wx.left - wx.left) > 20) { save.wx.left = Math.round(wx.left); persist(); }
@@ -3830,36 +3842,6 @@
     dlgShow(T[0], T[1], [{ t: 'Put it back.', f: () => { dlgClose(); if (first && (key === 'orders' || key === 'board' || key === 'map') && !save.esSaid) { save.esSaid = 1; persist(); say('Electrosphere. You say it once, quietly, to hear what it sounds like. Noted.', '', 4.5); } } }]);
   }
 
-  /* ================= Sturm am Hangar: draußen peitscht der Schnee an den Fenstern vorbei ================= */
-  const hst = { k: 0, gust: 0, gt: 3, ln: null, P: [], N: 1300 };
-  function homeStormTick(dt, ap) {
-    hst.k += ((wx.storm > 0.3 ? 1 : wx.snow > 0.5 ? 0.35 : 0) - hst.k) * Math.min(1, dt * 0.5);
-    const hg = home.g && home.g.userData.halls && home.g.userData.halls.find((q) => q.key === 'main');
-    if (!hg || hst.k < 0.02 || !(foot.on && foot.room)) { if (hst.ln) hst.ln.visible = false; return; }
-    hst.gt -= dt; if (hst.gt <= 0) { hst.gt = 2.5 + Math.random() * 5; hst.gust = 1; if (wx.storm > 0.3) Snd.knock(); }
-    hst.gust = Math.max(0, hst.gust - dt * 0.7);
-    const S = hg.S, hw = S.w / 2, hd = S.d / 2, X = hw + 26, Z0 = -hd - 30, Z1 = hd + 22;
-    const outside = (q) => Math.abs(q.x) > hw + 0.8 || q.z < -hd - 0.8 || q.z > hd + 0.8;
-    // dicht an den Seitenwänden (dort sind die Fenster), etwas lockerer vor dem Tor
-    const spawn = (q, anyX) => { const side = Math.random() < 0.85, sx = Math.random() < 0.5 ? -1 : 1;
-      if (side) { q.z = -hd + Math.random() * 2 * hd; q.x = sx * (hw + 0.8 + Math.random() * 9); q.y = 0.5 + Math.random() * (S.hW - 1); q.side = sx; q.x0 = q.x; q.xs = 0; }
-      else { do { q.x = (Math.random() * 2 - 1) * X; q.z = Z0 + Math.random() * (Z1 - Z0); q.y = Math.random() * (S.hW + 6); } while (!outside(q)); q.side = 0; }
-      q.v = 0.75 + Math.random() * 0.5; };
-    if (!hst.ln) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(hst.N * 6), 3));
-      hst.ln = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false })); hst.ln.frustumCulled = false; scene.add(hst.ln);
-      for (let i = 0; i < hst.N; i++) { const q = {}; spawn(q, true); hst.P.push(q); } }
-    hst.ln.visible = true; hst.ln.material.opacity = (0.45 + 0.35 * hst.gust) * hst.k;
-    const st = Math.max(wx.storm, 0.25), vx = (10 + 34 * st + 24 * hst.gust * st), vy = -(3 + 4 * st), vz = 4 * st * Math.sin(T * 0.4), L = 0.4 + 0.07 * vx;
-    const a = hst.ln.geometry.attributes.position.array, cx = hg.x, cz = hg.z;
-    for (let i = 0; i < hst.N; i++) { const q = hst.P[i];
-      let dx = 0, dz = 0;
-      if (q.side) { dz = vx * q.v * dt; q.z += dz; q.x += Math.sin(T * 2.1 + i) * 1.2 * st * dt; q.y += (vy * 0.6 + Math.sin(T * 3 + i) * 2.5 * st) * dt; if (q.z > hd + 4 || q.y < 0 || q.y > S.hW + 2) { spawn(q, false); q.z = -hd - 4; } }
-      else { dx = vx * q.v * dt; q.x += dx; q.y += (vy + Math.sin(T * 3 + i) * 2.5 * st) * dt; q.z += (vz + Math.sin(T * 1.3 + i * 0.7) * 1.5 * st) * dt; if (q.x > X || q.y < 0 || q.y > S.hW + 6 || !outside(q)) { spawn(q, false); if (!q.side) q.x = -X; } }
-      const lx = q.side ? 0 : L * q.v, lz = q.side ? L * q.v : vz * 0.03;
-      const [x0, z0] = apW(ap, cx + q.x, cz + q.z), [x1, z1] = apW(ap, cx + q.x - lx, cz + q.z - lz);
-      const j = i * 6; a[j] = x0; a[j + 1] = ap.h + q.y; a[j + 2] = z0; a[j + 3] = x1; a[j + 4] = ap.h + q.y - vy * 0.03; a[j + 5] = z1; }
-    hst.ln.geometry.attributes.position.needsUpdate = true;
-  }
   /* ================= Absturz: was danach erzählt wird ================= */
   const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
   function deathStory(reason) {
@@ -4653,11 +4635,11 @@
     let bd = 2.4; for (const h of A.halls) for (const q of h.spots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; foot.near = q; } }
     if (A.ap.own) homeFootTick(dt, lx, lz);
     apNpcSync(A); if (apNpc.ap) apNpcTick(dt, lx, lz);
-    const hg = inHangar(A, foot.x, foot.z, 0.3), ins = !!hg; foot.room = ins ? A : null;
+    const hg = inHangar(A, foot.x, foot.z, 0.3), ins = !!hg; foot.room = ins ? A : null; snowMaskSet(ins ? A : null, hg);
     if (ins) { const own = A.ap.own && hg === A.hg && home.g, Lz = own ? zonePos('living') : null, near = !!Lz && Math.hypot(lx - hg.x - Lz.x, lz - hg.z - Lz.z) < 12;
       const [wx, wz] = apW(A.ap, near ? hg.x + Lz.x : hg.x, near ? hg.z + Lz.z : hg.z); footLight.position.set(wx, A.ap.h + (near ? 3.4 + Lz.y : Math.min(hg.S.hW - 1.5, 14)), wz); footLight.color.setHex(near ? 0xffc27a : 0xffd49a); footLight.distance = near ? 30 : Math.min(110, Math.max(hg.S.w, hg.S.d) * 1.1); footLight.intensity = near ? 8 : 5.5; }
     else { footLight.intensity = 0; footLight.distance = 22; }
-    flakes.visible = !ins;
+    flakes.visible = true;
   }
   /* ================= Menschen: Low-Poly-Figuren, Gespräche mit Antworten ================= */
   function npcMesh(o) {   // o: coat, pants, skin, hair, hat, scarf, tie, plaid, belly, h
@@ -7318,7 +7300,6 @@
       const sa = false, tg = want ? 1 : 0; if (gd.k !== tg) { const rat = sa && Math.abs(tg - gd.k) < 0.12; if (!gd.mv && !rat) { gd.mv = 1; Snd.click(); } gd.set(gd.k + Math.sign(tg - gd.k) * Math.min(Math.abs(tg - gd.k), dt * (hg.S.zep ? 0.09 : rat ? 2.5 : 0.3))); if (gd.k === tg && gd.mv) { gd.mv = 0; if (!sa) Snd.knock(); } }
       const pd = hg.pd; if (pd) { let pw = false; if (foot.on && !foot.drive) { const [a, b] = apL(ap, foot.x, foot.z); if (Math.hypot(a - (hg.x + pd.x), b - cz) < 2.4 && foot.y - ap.h < 2) pw = true; }
         if (pd.k < 0) pd.set(0); const t2 = pw ? 1 : 0; if (pd.k !== t2) { if (pw && pd.k === 0) Snd.click(); pd.set(pd.k + Math.sign(t2 - pd.k) * Math.min(Math.abs(t2 - pd.k), dt * 2.4)); } } }
-    homeStormTick(dt, ap);
     // abgestellt mit der Nase zur Rückwand: der Schlepper dreht sie um
     if (mode === 'flying' && !foot.on && !walk.on && P.onGround && P.speed < 0.3 && P.throttle < 0.02) { const A = apCtx(ap), hg = A && inHangar(A, P.pos.x, P.pos.z, 0);
       if (hg && Math.cos(P.yaw - ap.ang) < 0.3) { home.turnT = (home.turnT || 0) + dt; if (home.turnT > 2.5) { home.turnT = 0; noseOut(A, hg); say('The tug hooks on and swings her round, nose to the door. Ready to roll straight out.', 'HOME', 4); } } else home.turnT = 0; }
@@ -7573,7 +7554,7 @@
   rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   let rainK = 0;
   function updateRain(dt) {
-    rainK = mode === 'title' ? 0 : Math.max(World.rainAt(P.pos.x, P.pos.z), WT.rain || 0, foot.room ? 0 : wx.rain);
+    rainK = mode === 'title' ? 0 : Math.max(World.rainAt(P.pos.x, P.pos.z), WT.rain || 0, wx.rain);
     rain.visible = rainK > 0.03; flakes.material.opacity = 0.85 * (1 - 0.7 * rainK);
     if (!rain.visible) return;
     rain.material.opacity = 0.6 * Math.min(1, rainK * 1.4);
@@ -7605,7 +7586,7 @@
     }
     flakeGeo.attributes.position.needsUpdate = true;
     flakes.position.copy(camera.position);
-    nearWxTick(dt, camera.position, snowFreeze > 0 ? _zv : snowVel, !!foot.room || !flakes.visible);
+    nearWxTick(dt, camera.position, snowFreeze > 0 ? _zv : snowVel, !flakes.visible);
   }
 
   /* ================= HUD ================= */
@@ -7986,7 +7967,7 @@
       if (ui.open && ui.o && ui.o.bird && ui.cam) { const hh = ui.cam.y - (homeAp() ? homeAp().h : 0); scene.fog.near = Math.max(scene.fog.near, hh * 0.9); scene.fog.far = Math.max(scene.fog.far, hh * 2.6 + 300); }   // Lageplan: klare Sicht von oben
       cnApplyDark();
       $('vignette').style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) ' + Math.round(45 - dangerSm * 30) + '%,rgba(' + Math.round(28 + dangerSm * 80) + ',' + Math.round(18 - dangerSm * 6) + ',12,' + (0.5 + dangerSm * 0.45) + ') 100%)';
-      Snd.update({ type: spec().airship ? 'prop' : spec().heli && !spec().vtol ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && !engQ && engK > 0.15, throttle: P.throttle * engK, danger: dangerSm, storm: Math.max(stormK, wx.storm * 0.75 * (foot.room ? 0.45 + 0.35 * hst.gust : 1)), rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
+      Snd.update({ type: spec().airship ? 'prop' : spec().heli && !spec().vtol ? 'heli' : P.key === 'cessna' ? 'wren' : ['prop', 'biplane', 'courier'].includes(P.key) ? 'prop' : P.key === 'bomber' || P.key === 'gunship' ? 'bomber' : 'jet', throttle: P.throttle, speed: P.speed, maxSpeed: spec().maxSpeed, flying: !P.onGround, active: mode === 'flying' && !engQ && engK > 0.15, throttle: P.throttle * engK, danger: dangerSm, storm: Math.max(stormK, wx.storm * 0.75 * (foot.room ? 0.4 : 1)), rain: rainK, gpws: gpws && mode === 'flying' && gearOn('gpws') });
       updateHUD(dt, dangerSm);
       $('radar').style.display = gearOn('radar') ? '' : 'none'; $('horizon').style.display = gearOn('horizon') ? '' : 'none';
       if (gearOn('radar')) { updateRadar(dt); drawRadar(); }
@@ -8077,6 +8058,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, hst, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
