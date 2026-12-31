@@ -943,8 +943,11 @@
   function firstOffers(ap, key) {
     const sp = eff(key), aps = World.airportsNear(ap.x, ap.z, 90000).filter((a) => a.id !== ap.id && canLand(a, sp) && a.id !== 'platform' && !a.sea && !a.own).map((a) => ({ a, d: Math.hypot(a.x - ap.x, a.z - ap.z) })).filter((o) => o.d > 3000).sort((p, q) => p.d - q.d);
     if (!aps.length) return [];
-    const pick = (i) => aps[Math.min(i, aps.length - 1)].a, out = [];
-    const mk = (v, dest, extra, who) => { const o = Object.assign({ v, cat: MV[v].cat, dest, origin: ap, fl: 1 }, extra || {}); o.dist = Math.hypot(dest.x - ap.x, dest.z - ap.z); o.minutes = o.dist / sp.cruise / 60; o.reward = Math.round(MV[v].base + o.dist / 1000 * 0.3) + 40; o.who = who; out.push(o); };
+    // Story: feste Ziele und feste Bezahlung, damit jeder Spieler dieselben ersten Flüge fliegt
+    const byName = (n, i) => World.AIRPORTS.find((q) => q.name === n) || aps[Math.min(i, aps.length - 1)].a;
+    const FIX = { mail: ['Stillhaven', 60], medicine: ['Greymoor International', 65], ferry: ['Ravenmere', 60] };
+    const pick = (i) => byName(FIX[['mail', 'medicine', 'ferry'][i]][0], i), out = [];
+    const mk = (v, dest, extra, who) => { const o = Object.assign({ v, cat: MV[v].cat, dest, origin: ap, fl: 1 }, extra || {}); o.dist = Math.hypot(dest.x - ap.x, dest.z - ap.z); o.minutes = o.dist / sp.cruise / 60; o.reward = FIX[v] ? FIX[v][1] : Math.round(MV[v].base + o.dist / 1000 * 0.3) + 40; o.who = who; out.push(o); };
     mk('mail', pick(0), { n: 3 }, 'the postmistress, on the back of an old invoice: "Welcome back to work."');
     mk('medicine', pick(1), {}, 'a doctor who heard you had bought Lantern Field');
     mk('ferry', pick(2), { n: 1 }, 'a man who was waiting on your doorstep when the snow stopped');
