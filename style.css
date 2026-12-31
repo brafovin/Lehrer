@@ -252,3 +252,14 @@ body.cmLock #gThr{background:#7dff9a!important}
 
 #btnDev{margin:10px auto 0;display:block;font-size:13px;padding:8px 20px;opacity:.75}
 #title .modeNote{font-size:10px;letter-spacing:.15em;color:#6c747c;margin-top:6px;text-transform:uppercase}
+/* Verfolgen */
+#missionBox .trk{margin-top:6px;padding:4px 0 2px 9px;border-left:2px solid var(--tc);color:#e8e2d0;font-size:.95em;line-height:1.35;max-width:340px}
+#missionBox .trk small{display:block;color:var(--tc);letter-spacing:.18em;font-size:.72em;margin-bottom:1px}
+#missionBox .trk:first-child{margin-top:0}
+#notes{pointer-events:auto}
+#notes .ni[data-i]{cursor:pointer;border-radius:3px}
+#notes .ni[data-i]:hover{background:rgba(120,90,40,.1)}
+#notes .ni.sel{background:rgba(120,90,40,.16)}
+#notes .ni.trk{background:rgba(200,150,40,.22)}
+#notes .ni .tkm{font-style:normal;font-size:.7em;letter-spacing:.2em;color:#8a5a10;margin-right:4px}
+.mtag.stag{background:#e0b050 !important;color:#201a10 !important}
