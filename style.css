@@ -263,3 +263,18 @@ body.cmLock #gThr{background:#7dff9a!important}
 #notes .ni.trk{background:rgba(200,150,40,.22)}
 #notes .ni .tkm{font-style:normal;font-size:.7em;letter-spacing:.2em;color:#8a5a10;margin-right:4px}
 .mtag.stag{background:#e0b050 !important;color:#201a10 !important}
+/* Meldungen: Story/Dialog unten mittig, System rechts */
+#msg{font-size:20px;line-height:1.55;bottom:150px}
+#msg .mb{display:inline-block;max-width:900px;background:linear-gradient(90deg,transparent,rgba(12,10,8,.62) 12%,rgba(12,10,8,.62) 88%,transparent);padding:10px 60px 12px;text-shadow:0 1px 3px #000}
+#msg .who{display:block;font-size:12px;letter-spacing:.3em;opacity:1;color:#e0b050;font-style:normal;margin-bottom:4px}
+#toast{position:fixed;right:18px;top:44%;width:300px;display:flex;flex-direction:column;gap:6px;z-index:30;pointer-events:none}
+#toast .tst{background:rgba(18,14,10,.7);border-left:2px solid #8a8478;color:#d8d2c4;font:13px/1.4 'Courier New',monospace;padding:6px 10px;transition:opacity .6s}
+#toast .tst small{display:block;font-size:10px;letter-spacing:.2em;color:#9a9488}
+#toast .tst.dev{border-left-color:#c05040}
+#toast .tst.out{opacity:0}
+#tutBox{position:fixed;left:50%;top:16px;transform:translateX(-50%);max-width:620px;text-align:center;background:rgba(18,14,10,.7);border:1px solid rgba(224,176,80,.5);border-top:3px solid #e0b050;color:#f3eadf;font-size:18px;line-height:1.45;padding:10px 22px 12px;z-index:25;pointer-events:none}
+#tutBox small{display:block;color:#e0b050;font-size:11px;letter-spacing:.3em;margin-bottom:4px}
+#tutBox b{color:#e0b050}
+#msg{bottom:190px!important}
+#tutBox{max-width:540px}
+#toast{top:auto;bottom:96px;width:280px;justify-content:flex-end}

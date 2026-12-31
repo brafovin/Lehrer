@@ -548,8 +548,19 @@
 
   /* ================= Meldungen ================= */
   const msgQ = []; let msgT = 0;
+  // Zwei Kanäle: Story und Dialog unten in der Mitte (groß, lange); System, Test und kurze Hinweise klein am rechten Rand
+  const SYS_WHO = new Set(['SYSTEM', 'TEST', 'DEV', 'AUTOPILOT', 'CAMERA', 'HOLD', 'UPLINK', 'TUNING', 'LOGBOOK', 'CONTRACT', 'HANGAR DECK']);
+  function toast(text, who, dur) {
+    let box = $('toast'); if (!box) { box = document.createElement('div'); box.id = 'toast'; document.body.appendChild(box); }
+    const d = document.createElement('div'); d.className = 'tst' + (who === 'TEST' || who === 'DEV' ? ' dev' : ''); d.innerHTML = (who ? '<small>' + who + '</small>' : '') + text; box.appendChild(d);
+    while (box.children.length > 4) box.firstChild.remove();
+    setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 600); }, Math.max(2500, (dur || 3) * 1000));
+  }
   function say(text, who, dur) {
-    msgQ.push({ text, who: who || '', dur: dur || 5.5 });
+    who = who || ''; const plain = String(text).replace(/<[^>]+>/g, '');
+    if (SYS_WHO.has(who) || /^\s*[✓✎]/.test(plain)) { toast(text, who, dur); return; }
+    // Lesezeit: mindestens fünf Sekunden, dazu etwa eine Sekunde pro fünfzehn Zeichen
+    msgQ.push({ text, who, dur: Math.min(16, Math.max(dur || 5.5, 5 + plain.length / 15)) });
     Snd.radio();
   }
   function updateMsg(dt) {
@@ -557,7 +568,7 @@
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) el.innerHTML = ''; }
     if (msgT <= 0 && msgQ.length) {
       const m = msgQ.shift(); msgT = m.dur;
-      el.innerHTML = (m.who ? '<span class="who">' + m.who + '</span>' : '') + m.text;
+      el.innerHTML = '<div class="mb">' + (m.who ? '<span class="who">' + m.who + '</span>' : '') + m.text + '</div>';
       const sp = voiceSay(m.text, m.who); if (sp) msgT = Math.max(msgT, sp + 0.6);
     }
   }
@@ -7242,10 +7253,10 @@
   }
   // Fortschritt beim Räumen: Anteil der Zellen ohne nennenswerten Schnee
   function homeBar(show) {
-    if (!home.bar) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);font:12px Courier New,monospace;letter-spacing:.12em;color:#e8dcc0;background:rgba(18,14,10,.55);border:1px solid rgba(232,220,192,.25);padding:7px 12px 8px;z-index:12;pointer-events:none;display:none;text-align:center';
-      d.innerHTML = '<div class="t"></div><div style="width:260px;height:7px;margin-top:6px;background:rgba(232,220,192,.15)"><div class="f" style="height:100%;width:0;background:#e8dcc0;transition:width .4s"></div></div>'; document.body.appendChild(d); home.bar = d; }
+    if (!home.bar) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:18px;bottom:96px;font:12px Courier New,monospace;letter-spacing:.12em;color:#e8dcc0;background:rgba(18,14,10,.55);border:1px solid rgba(232,220,192,.25);padding:7px 12px 8px;z-index:12;pointer-events:none;display:none;text-align:center';
+      d.innerHTML = '<div class="t"></div><div style="width:200px;height:6px;margin-top:6px;background:rgba(232,220,192,.15)"><div class="f" style="height:100%;width:0;background:#e8dcc0;transition:width .4s"></div></div>'; document.body.appendChild(d); home.bar = d; }
     const d = home.bar; d.style.display = show ? 'block' : 'none'; if (!show) return;
-    const p = Math.round(home.clr * 100); d.querySelector('.t').textContent = p >= 97 ? 'LANTERN FIELD · RUNWAY CLEAR' : 'LANTERN FIELD · RUNWAY ' + p + '% CLEAR'; const f = d.querySelector('.f'); f.style.width = p + '%'; f.style.background = p >= 97 ? '#9ad08a' : p > 60 ? '#e8dcc0' : '#e0a060';
+    const p = Math.round(home.clr * 100); d.querySelector('.t').textContent = p >= 97 ? 'RUNWAY CLEAR' : 'RUNWAY ' + p + '% CLEAR'; const f = d.querySelector('.f'); f.style.width = p + '%'; f.style.background = p >= 97 ? '#9ad08a' : p > 60 ? '#e8dcc0' : '#e0a060';
   }
   // Läuft jeden Frame, solange die Piste geladen ist
   /* ================= Büro: kleine Fluglinie, Piloten fliegen für dich ================= */
@@ -7788,7 +7799,11 @@
       if (wp) mb += (wp.d / 1000).toFixed(1) + ' km · ' + wp.hint;
     }
     if (hudGlitch > 0) mb = '<b>' + bagPick('gl', LINES.glitch) + '</b>';
-    if (hudGlitch <= 0) { const th = trkHtml(dt); if (th) mb = (mission ? mb : '') + th; }
+    { let tb = $('tutBox'); if (!tb) { tb = document.createElement('div'); tb.id = 'tutBox'; document.getElementById('hud') ? document.getElementById('hud').appendChild(tb) : document.body.appendChild(tb); }
+      const T = tutOn() && save.trk !== 0 && (!save.trk || save.trk.c === 'main') ? (typeof save.tut === 'object' ? save.tut : {}) : null, nx = T && TUT.find((q) => !T[q[0]]);
+      tb.style.display = nx && mode !== 'docked' && !notes.open ? 'block' : 'none';
+      if (nx) { const n = TUT.filter((q) => T[q[0]]).length, h = '<small>SETTLING IN · ' + (n + 1) + ' / ' + TUT.length + '</small>' + nx[1]; if (tb._h !== h) { tb._h = h; tb.innerHTML = h; } } }
+    if (hudGlitch <= 0) { const th = tutOn() && (!save.trk || save.trk.c === 'main') ? '' : trkHtml(dt); if (th) mb = (mission ? mb : '') + th; }
     $('missionBox').innerHTML = mb;
     // Warnungen
     let warn = '';
@@ -8136,6 +8151,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
