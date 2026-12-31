@@ -564,7 +564,8 @@
     Snd.radio();
   }
   function updateMsg(dt) {
-    const el = $('msg');
+    const el = $('msg'), tb = $('toast');
+    if (tb) { const r = el.getBoundingClientRect(), top = el.innerHTML ? r.top : innerHeight - 190; tb.style.bottom = Math.round(innerHeight - top + 8) + 'px'; }
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) el.innerHTML = ''; }
     if (msgT <= 0 && msgQ.length) {
       const m = msgQ.shift(); msgT = m.dur;
@@ -729,7 +730,7 @@
     const d = Math.hypot(mission.dest.x - P.pos.x, mission.dest.z - P.pos.z);
     const frac = Math.max(0, Math.min(1, 1 - d / Math.max(1, mission.dist)));
     const stage = frac < 0.33 ? 0 : frac < 0.7 ? 1 : 2;
-    const c = mission.cat === 'passenger' && mission.pick && !mission.pick.done ? 'small' : mission.cat, arr = TALK[c][stage];
+    const c = mission.cat === 'passenger' && mission.pick && !mission.pick.done ? 'small' : mission.cat; if (c === 'small' || c === 'large') return; const arr = TALK[c][stage];
     const who = c === 'passenger' ? 'PASSENGER' : (c === 'small' || c === 'large') ? 'HOLD' : 'RADIO';
     say(bagPick(c + stage, arr), who, 6.5);
     if ((c === 'small' || c === 'large') && Math.random() < 0.25) setTimeout(() => Snd.knock(), 900 + Math.random() * 1500);
@@ -953,10 +954,13 @@
   const flOn = () => !!save.fl && save.fl < 3;
   // Akt I · Settling In: die Grundlagen im eigenen Hangar, bevor es losgeht. Reihenfolge egal, nichts wird gesperrt.
   const TUT = [
-    ['out', 'Step out of the Wren: <b>O</b>.', 'Step out of the Wren: O.'],
-    ['kettle', 'Walk to the kettle by the wall (<b>WASD</b>, mouse to look) and make a pot of coffee: <b>E</b>.', 'Walk to the kettle (WASD) and make coffee: E.'],
-    ['notes', 'Open your notebook: <b>Tab</b>. It keeps the story apart from everything else. Choose what you follow; the rest can wait.', 'Open your notebook: Tab.'],
-    ['desk', 'Sit at the desk: <b>E</b>. Repairs, the shop and your aircraft are there. So is your first work.', 'Sit at the desk: E.']];
+    ['out', 'Step out of the Wren: <b>O</b>. Walk with <b>WASD</b>, look around with the mouse.', 'Step out of the Wren: O.'],
+    ['bed', 'Blizzard and fog keep you on the ground. Lie down in your bed and sleep through them: walk to the bed, <b>E</b>.', 'Sleep through the blizzard: bed, E.'],
+    ['plow', 'Snow on the strip stops any take-off. Climb into the snowcat by the hangar (<b>E</b>) and clear the runway until it says <b>RUNWAY CLEAR</b>.', 'Clear the runway with the snowcat.'],
+    ['planner', 'The paint buckets by the ladder change your hangar: areas, furniture, decoration. <b>E</b> at the buckets.', 'Paint buckets: change your hangar, E.'],
+    ['fleet', 'The screen at HANGAR CONTROL arranges your aircraft and their parking bays. <b>E</b> at the screen.', 'HANGAR CONTROL screen: your aircraft, E.'],
+    ['notes', 'Your notebook: <b>Tab</b>. The story stands apart from everything else. Track what you want to follow; the rest can wait.', 'Open your notebook: Tab.'],
+    ['desk', 'The desk: <b>E</b>. Repairs, the shop, and your first work.', 'Sit at the desk: E.']];
   const tutOn = () => !!save.tut && save.tut !== 9;
   function tutHit(id) {
     if (!tutOn()) return; const T = save.tut = typeof save.tut === 'object' ? save.tut : {}; if (T[id] || !TUT.some((q) => q[0] === id)) return;
@@ -1287,7 +1291,7 @@
     g.position.copy(P.pos).y -= 3; scene.add(g);
     crates.push({ g, ch, vel: P.vel.clone().multiplyScalar(0.85), t: 0, kit: !(mission.drop && !mission.drop.done) });
     if (mission.drop && !mission.drop.done) mission.drop.crates--;
-    Snd.click(); say('Crate away.', 'HOLD', 1.6);
+    Snd.click();
     return true;
   }
   let flareFx = null;
@@ -7393,6 +7397,7 @@
       if (hg && Math.cos(P.yaw - ap.ang) < 0.3) { home.turnT = (home.turnT || 0) + dt; if (home.turnT > 2.5) { home.turnT = 0; noseOut(A, hg); say('The tug hooks on and swings her round, nose to the door. Ready to roll straight out.', 'HOME', 4); } } else home.turnT = 0; }
     home.saveT -= dt; if (home.saveT <= 0) { home.saveT = 10; H.snow = Array.from(home.depth, (v) => Math.round(v * 100) / 100); H.berm = home.berm.map((b) => Array.from(b, (v) => Math.round(v * 100) / 100)); persist(); }
     home.avgT -= dt; if (home.avgT <= 0) { home.avgT = 0.5; let n = 0; for (const v of home.depth) if (v < 0.1) n++; home.clr = n / home.depth.length;
+      if (home.clr >= 0.97 && foot.drive && tutOn() && typeof save.tut === 'object') tutHit('plow');
       if (home.clr < 0.6) H.armed = 1; else if (H.armed && home.clr >= 0.97) { H.armed = 0; save.st.plow++; save.coins += 20; updateCoins(); Snd.coin(); persist(); say('The whole strip is clear, the berms are tidy. Lantern Field is open. +20 coins from the post office for keeping a field open.', 'HOME', 6); } }
     homeBar(d < 1500 && mode === 'flying' && (P.onGround || foot.on) && !plan.open && !ui.open && !heat);
     // Tiefer Schnee: das Flugzeug kommt nicht auf Startgeschwindigkeit
