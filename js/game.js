@@ -556,11 +556,11 @@
     while (box.children.length > 4) box.firstChild.remove();
     setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 600); }, Math.max(2500, (dur || 3) * 1000));
   }
-  function say(text, who, dur) {
+  function say(text, who, dur, cb) {
     who = who || ''; const plain = String(text).replace(/<[^>]+>/g, '');
-    if (SYS_WHO.has(who) || /^\s*[✓✎]/.test(plain)) { toast(text, who, dur); return; }
+    if (SYS_WHO.has(who) || /^\s*[✓✎]/.test(plain)) { toast(text, who, dur); if (cb) cb(); return; }
     // Lesezeit: mindestens fünf Sekunden, dazu etwa eine Sekunde pro fünfzehn Zeichen
-    msgQ.push({ text, who, dur: Math.min(16, Math.max(dur || 5.5, 5 + plain.length / 15)) });
+    msgQ.push({ text, who, cb, dur: Math.min(16, Math.max(dur || 5.5, 5 + plain.length / 15)) });
     Snd.radio();
   }
   function updateMsg(dt) {
@@ -568,7 +568,7 @@
     if (tb) { const r = el.getBoundingClientRect(), top = el.innerHTML ? r.top : innerHeight - 190; tb.style.bottom = Math.round(innerHeight - top + 8) + 'px'; }
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) el.innerHTML = ''; }
     if (msgT <= 0 && msgQ.length) {
-      const m = msgQ.shift(); msgT = m.dur;
+      const m = msgQ.shift(); msgT = m.dur; if (m.cb) setTimeout(m.cb, 1500);
       el.innerHTML = '<div class="mb">' + (m.who ? '<span class="who">' + m.who + '</span>' : '') + m.text + '</div>';
       const sp = voiceSay(m.text, m.who); if (sp) msgT = Math.max(msgT, sp + 0.6);
     }
@@ -1358,6 +1358,25 @@
     fair: 'A travelling fair that stopped travelling. The wheel, the carousel, the stalls, all frozen where they stood. A lamp burns in the showman\'s wagon. There is no strip. Only a helicopter or the airship can set down here.'
   };
   let discT = 2;
+  /* ================= Neue Orte: Banner wie ein Stempel im Logbuch, dazu je Ort ein eigener Kommentar oder ein Funkspruch ================= */
+  function discBanner(name, kind) {
+    let d = $('discBanner'); if (!d) { d = document.createElement('div'); d.id = 'discBanner'; document.body.appendChild(d); }
+    d.innerHTML = '<small>' + (kind || 'LOCATION DISCOVERED') + '</small><b>' + esc(name).toUpperCase() + '</b>'; d.classList.remove('on'); void d.offsetWidth; d.classList.add('on');
+    Snd.ping && Snd.ping(); clearTimeout(d._t); d._t = setTimeout(() => d.classList.remove('on'), 4200);
+  }
+  // Eigene Kommentare (Erzähler) oder Funksprüche, wenn man einem Ort zum ersten Mal nahe kommt. Weitere Orte folgen.
+  const PLACES = {
+    'Birchholm': { say: 'Down there is Birchholm. They got lucky: their sawmill keeps them warm. That, and the unbreakable spirit of a few lumberjacks.' },
+    'Kettle Hollow': { say: 'Kettle Hollow. The place has got a lovely little church.' },
+    'Saltmere': { radio: 'JACK', lines: ['Hey, you up there. I know your plane. You are the one who bought the airfield, right? Good luck to you.', 'I am Jack. Come over for a beer once you touch down, eh?'],
+      after: () => { const J = save.jack = save.jack || {}; if (!J.st) { J.st = 1; persist(); } } }
+  };
+  function placeEvent(name) {
+    const E = PLACES[name]; if (!E) return false;
+    if (E.say) setTimeout(() => say(E.say, '', 8), 600);
+    if (E.radio) { setTimeout(() => { Snd.radio(); E.lines.forEach((l, i) => say(l, E.radio, 6, i === E.lines.length - 1 ? E.after : null)); }, 1500); }
+    return true;
+  }
   function discover(id, title, text) {
     if (save.disc[id]) return; save.disc[id] = 1; save.coins += 3; persist(); updateCoins(); Snd.coin();
     say('<b>LOGBOOK · ' + title.toUpperCase() + '</b><br>' + text + ' <span style="color:#f1d36a">+3</span>', 'LOGBOOK', 9);
@@ -1376,6 +1395,7 @@
       const lf = S.ap ? 'Its lifeline is the airfield at ' + S.ap.name + '.' : 'No runway, no road. Only the sky reaches it.';
       const t = S.kind === 'village' ? 'Smoke from the chimneys, a lamp in every second window. ' + lf : S.kind === 'hamlet' ? 'A handful of houses, holding on. ' + lf : S.kind === 'camp' ? 'Tents, a snowcat and a fire. People who would not leave their land. ' + lf
         : S.survivors ? 'Buried to the roof ridges. One chimney still smokes. Someone is down there, keeping warm.' : 'Buried. No smoke, no light. The snow came in a single night.';
+      if (PLACES[S.name]) { if (!save.disc['S:' + S.name]) { save.disc['S:' + S.name] = 1; save.coins += 3; persist(); updateCoins(); placeEvent(S.name); } continue; }
       discover('S:' + S.name, S.name, t);
     }
     { const nk = dayCycle().k < 0.5; for (const S of World.SITES) { S.fx.night = nk; if (d(S) < 1600) discover('site:' + S.kind, S.name, SITE_DISC[S.kind]); } }
@@ -3353,11 +3373,12 @@
     chartT -= dt; if (chartT > 0 || !started) return; chartT = 1;
     const x = foot.on ? foot.x : P.pos.x, z = foot.on ? foot.z : P.pos.z; let nw = null;
     save.mapAp = save.mapAp || {}; save.mapS = save.mapS || {}; save.mapX = save.mapX || {};
-    for (const ap of World.airportsNear(x, z, 3200)) if (!ap.gone && !save.mapAp[ap.id] && Math.hypot(ap.x - x, ap.z - z) < 3200) { save.mapAp[ap.id] = 1; nw = ap.name; }
-    for (const S of World.SETTLE) if (!save.mapS[S.name] && Math.abs(S.x - x) < 2600 && Math.abs(S.z - z) < 2600 && Math.hypot(S.x - x, S.z - z) < 2600) { save.mapS[S.name] = 1; if (!nw) nw = S.name; }
-    for (const S of World.SITES) if (!save.mapX['site:' + S.name] && Math.hypot(S.x - x, S.z - z) < 2600) { save.mapX['site:' + S.name] = 1; if (!nw) nw = S.name; }
+    let bn = null;
+    for (const ap of World.airportsNear(x, z, 3200)) if (!ap.gone && !save.mapAp[ap.id] && Math.hypot(ap.x - x, ap.z - z) < 3200) { save.mapAp[ap.id] = 1; nw = ap.name; if (!ap.own && !ap.mimic) bn = bn || [ap.name, 'AIRFIELD DISCOVERED']; }
+    for (const S of World.SETTLE) if (!save.mapS[S.name] && Math.abs(S.x - x) < 2600 && Math.abs(S.z - z) < 2600 && Math.hypot(S.x - x, S.z - z) < 2600) { save.mapS[S.name] = 1; if (!nw) nw = S.name; bn = bn || [S.name, 'LOCATION DISCOVERED']; }
+    for (const S of World.SITES) if (!save.mapX['site:' + S.name] && Math.hypot(S.x - x, S.z - z) < 2600) { save.mapX['site:' + S.name] = 1; if (!nw) nw = S.name; bn = bn || [S.name, 'LOCATION DISCOVERED']; }
     for (const [k, q] of MAP_X()) if (!save.mapX[k] && Math.hypot(q.x - x, q.z - z) < 5000) { save.mapX[k] = 1; }
-    if (nw) { persist(); if (!foot.on) say('✎ ' + nw + ' — added to the map.', '', 2.5); }
+    if (nw) { persist(); if (bn && started) discBanner(bn[0], bn[1]); else if (!foot.on) say('✎ ' + nw + ' — added to the map.', '', 2.5); }
   }
   function drawFull() {
     const cv = $('fullmap'), c = cv.getContext('2d'), W = cv.width, R = World.BORDER * 1.04, z0 = fm.z, s = W / (2 * R) * z0;
@@ -5155,6 +5176,8 @@
     { const R = save.bkRead || {}, n = Object.keys(R).length; if (R.orders || R.board || R.map) side.push(['es' + (R.orders ? 1 : 0) + (R.board ? 1 : 0) + (R.map ? 1 : 0), 'Papers at Site 12 name a second site: the <b>Electrosphere</b>. Somewhere inside a mountain; things were shipped there by road, never by air. Nobody was supposed to say the name.' + (R.map ? ' A pin on the map table, far in the mountains, marked only with an E.' : '')]); else if ((save.ns || {}).got && n < 6) side.push(['bk' + n, 'The hall at Site 12 is full of papers nobody came back for. On foot, have a look around (E to read).']); if (n >= 6) done.push('Read everything left at Site 12.'); }
     { const W = save.sw || {}; if (W.on && save.swSeen) side.push(['sw' + (W.n || 0), 'Old drones hang over the runway at ' + esc((World.AIRPORTS.find((a) => a.id === W.ap) || {}).name || 'an airfield') + '. They follow anything that shines: onboard lights (L), flares (F). The tower says old machines go to the Boneyard.']); if (W.gift) side.push(['swg', 'The swarm sleeps at the Boneyard now. Land there; they might have something for you.']); if (save.mtN) done.push('A blue moth flew beside you' + (save.mtN > 1 ? ' (' + save.mtN + ' nights)' : '') + '. Nobody you ask has seen one.'); if (W.n) done.push('Herded the swarm to the Boneyard' + (W.n > 1 ? ' (' + W.n + ' times)' : '') + '.'); }
     if (mission && mission.ghost && mission.ghost.st === 'ride') side.push(['wo', 'The grey passengers want to go to ' + esc(mission.ghost.V.name) + '. Fly low over it.']);
+    if (save.jack && save.jack.st === 1) side.push(['jack', 'A man called Jack radioed from <b>Saltmere</b>: come over for a beer once you touch down. Land nearby and walk into the village.', 'A Beer with Jack', 'Land near Saltmere and find Jack in the village.']);
+    if (save.jack && save.jack.st === 2) done.push('Had a beer with Jack in Saltmere.');
     if (Q.st >= 3) done.push('Flew with the lost squadron one last time.');
     if (save.wdKill) done.push('Killed something that walked on two legs.');
     if (save.wdHome) done.push('The skull sits on its plinth in the hangar.');
@@ -5502,6 +5525,16 @@
     camera.position.copy(P.pos).addScaledVector(R, 5).addScaledVector(Up, 3.2).addScaledVector(F, -9); camera.up.copy(Up); camera.lookAt(_sqp.copy(g.position).addScaledVector(Up, 1.2)); camera.up.set(0, 1, 0);
     if (camera.fov !== 50) { camera.fov = 50; camera.near = 0.5; camera.updateProjectionMatrix(); } model.group.visible = true; return true;
   }
+  const JACK = { look: { coat: 0x7a4a2a, scarf: 0x3a5a7a, hair: 0x8a6a4a, pants: 0x2a2a30, skin: 0xd8a888 }, spot: 'hall', anim: 'still', title: 'Jack', v: [0.92, 1.0], hi: [], ask: [] };
+  function jackTalk(n) {
+    const J = save.jack = save.jack || {}, first = J.st !== 2; J.st = 2; persist();
+    const end = [{ t: 'Goodbye.', f: () => dlgClose() }];
+    dlgShow('JACK', first ? 'There he is. The man who bought Lantern Field. Sit down, sit down. The beer is cold, which is the one thing in Nordmark that is cold on purpose.'
+      : 'Back for another? The chair is still warm.', [
+      { t: 'Thanks for the welcome.', f: () => dlgShow('JACK', 'Somebody flying out of Lantern Field again. Feels a bit like the lights coming back on. Need anything, ask around Saltmere. We look after our own, and I reckon you are one of ours now.', end) },
+      { t: 'Cheers.', f: () => dlgShow('JACK', 'Cheers. To the ones who keep flying.', end) }]);
+    if (first) setTimeout(() => say('✎ <i>A beer with Jack in Saltmere.</i>', '', 3), 400);
+  }
   const SEER = { look: { coat: 0x4a3a6a, scarf: 0xb8a0e8, hair: 0xe8e8f0, pants: 0x2a2438, skin: 0xd8b8a0 }, spot: 'hall', anim: 'still', title: 'the seer', v: [1.12, 0.82], hi: [], ask: [] };
   function seerTalk(n) {
     const Q = sqSave(), active = mission && mission.mv && mission.mv.sq;
@@ -5608,6 +5641,8 @@
       vil.npcs.push({ id: 'seer', R: SEER, name: 'THE SEER', g: m, x, z, ph: 0.3, hx: x, hz: z, u: 0, dir: 1 }); VOX.map['THE SEER'] = { v: voxList()[2] || null, pitch: 1.12, rate: 0.82 }; }
     if (save.ice && save.ice.st >= 1 && save.ice.st !== 2 && save.ice.vil === S.name) { const [x0, z0] = vilSpot(S, 'hall', 0), L = S.lay, x = x0 - Math.sin(L.ang) * 7, z = z0 - Math.cos(L.ang) * 7, m = npcMesh(ICE_MAGE.look); m.position.set(x, World.meshHeight(x, z), z); g.add(m);
       vil.npcs.push({ id: 'icemage', R: ICE_MAGE, name: 'THE ICE-READER', g: m, x, z, ph: 0.6, hx: x, hz: z, u: 0, dir: 1 }); VOX.map['THE ICE-READER'] = { v: voxList()[1] || null, pitch: 0.95, rate: 0.85 }; }
+    if (save.jack && save.jack.st >= 1 && S.name === 'Saltmere') { const [x0, z0] = vilSpot(S, 'hall', 0), L = S.lay, x = x0 + Math.cos(L.ang) * 5, z = z0 - Math.sin(L.ang) * 5, m = npcMesh(JACK.look); m.position.set(x, World.meshHeight(x, z), z); g.add(m);
+      vil.npcs.push({ id: 'jack', R: JACK, name: 'JACK', g: m, x, z, ph: 0.9, hx: x, hz: z, u: 0, dir: 1 }); }
     if (S.kind !== 'camp') { const dm = dogMesh(); const [x, z] = vilSpot(S, 'door', 2); dm.position.set(x, World.meshHeight(x, z), z); g.add(dm); vil.dog = { g: dm, x, z, follow: false, t: 0 }; } else vil.dog = null;
   }
   function dogMesh() { const g = new THREE.Group(), fur = new THREE.MeshLambertMaterial({ color: 0x8a6a4a, flatShading: true }), dk = new THREE.MeshLambertMaterial({ color: 0x3a2a1a, flatShading: true });
@@ -5646,6 +5681,7 @@
   }
   function vilTalk(n) {
     if (n.id === 'seer') { dlg.npc = n; seerTalk(n); return; }
+    if (n.id === 'jack') { dlg.npc = n; jackTalk(n); return; }
     if (n.id === 'icemage') { dlg.npc = n; iceTalk(n); return; }
     const S = vil.S, V = vilSave(S), k = V[n.id] = (V[n.id] || 0) + 1, R = n.R; persist(); dlg.npc = n;
     const back = () => top(); const opts = () => {
@@ -8156,6 +8192,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
