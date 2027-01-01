@@ -706,10 +706,10 @@ const World = (function () {
 
     // Kiefern
     const trees = [];
-    const fkc = forestK(x0 + CHUNK / 2, z0 + CHUNK / 2), ntree = 34 + Math.floor(190 * fkc);
+    const fkc = forestK(x0 + CHUNK / 2, z0 + CHUNK / 2), gh = groveHit(x0, z0), ntree = 34 + Math.floor(190 * fkc) + (gh ? 900 : 0);
     for (let k = 0; k < ntree; k++) {
       const x = x0 + hash2(cx * 1000 + k, cz, 21) * CHUNK, z = z0 + hash2(cx, cz * 1000 + k, 22) * CHUNK;
-      const fkx = fkc > 0.05 ? forestK(x, z) : 0;
+      const fkx = Math.max(fkc > 0.05 ? forestK(x, z) : 0, gh ? groveK(x, z) : 0);
       if (fkx < 0.12 && forestMask(x, z) < 0.5) continue;
       if (fkx >= 0.12 && hash2(cx * 1000 + k, cz, 25) > 0.25 + fkx * 0.75) continue;
       const h = heightWith(x, z, aps);
@@ -1566,13 +1566,43 @@ const World = (function () {
     ROADS.push(r);
     for (let i = 0; i < P.length - 1; i++) segAdd(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], 'road', 5);
   }
+  // Stillhaven: geordnetes Netz. Zufahrt vom Tor gerade zum Knoten, von dort je eine Straße in jedes Dorf; an der Nordstraße ein Waldstück
+  const SH = { ready: false, hub: [-250, 980], gate: [-250, 282], legs: [], groves: [] };
+  function shW(lx, lz) { const ap = HOME, c = Math.cos(ap.ang), sn = Math.sin(ap.ang); return [ap.x + lx * c + lz * sn, ap.z - lx * sn + lz * c]; }
+  function shL(x, z) { const ap = HOME, c = Math.cos(ap.ang), sn = Math.sin(ap.ang), dx = x - ap.x, dz = z - ap.z; return [dx * c - dz * sn, dx * sn + dz * c]; }
+  function addRoadPts(P, kind) { const r = { pts: P, kind, x: (P[0][0] + P[P.length - 1][0]) / 2, z: (P[0][1] + P[P.length - 1][1]) / 2, len: P.length * 14 }; ROADS.push(r); for (let i = 0; i < P.length - 1; i++) segAdd(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], 'road', 5); return r; }
+  function planHomeRoads() {
+    const mine = SETTLE.filter((s) => s.ap === HOME && s.kind !== 'buried'); if (!mine.length) return;
+    const line = (pts) => resample(pts.map((q) => shW(q[0], q[1])), 14);
+    // Landseite: Straße am Zaun entlang, Zufahrt zum Knoten
+    addRoadPts(line([[-470, 300], [200, 300]]), 'sh');
+    addRoadPts(line([[-250, 300], SH.hub]), 'sh');
+    const H = SH.hub;
+    for (const s of mine) {
+      const [tx, tz] = shL(s.x, s.z), ang = Math.atan2(tx - H[0], tz - H[1]);
+      // Abzweig in eine der drei Richtungen: Norden gerade weiter, Westen und Osten entlang der Querstraße
+      const dir = Math.abs(ang) < 0.75 ? 'n' : ang < 0 ? 'w' : 'e';
+      const legEnd = dir === 'n' ? [H[0], H[1] + 420] : dir === 'w' ? [H[0] - 650, H[1]] : [H[0] + 700, H[1]];
+      if (!SH.legs.some((l) => l.dir === dir)) { SH.legs.push({ dir, a: H, b: legEnd }); addRoadPts(line([H, legEnd]), 'sh'); }
+      const st = shW(legEnd[0], legEnd[1]);
+      const P = resample(chaikin(routeAStar(st, [s.x, s.z], 'road'), 3), 14); if (P.length < 2) continue;
+      const r = addRoadPts(P, 'sh'); r.to = s.name; s.road = true; s.shDir = dir;
+      if (dir === 'n' && !SH.groves.length) for (const q of P) { const d = Math.hypot(q[0] - HOME.x, q[1] - HOME.z); if (d > 1250 && d < 2250) SH.groves.push({ x: q[0], z: q[1], r: 300 }); }
+    }
+    if (!SH.groves.length) { const [x, z] = shW(H[0], H[1] + 700); SH.groves.push({ x, z, r: 380 }); }
+    SH.groves = SH.groves.filter((_, i) => i % 3 === 0); SH.ready = true;
+  }
+  function groveK(x, z) { if (!SH.ready) return 0; let k = 0; for (const g of SH.groves) { const d = Math.hypot(x - g.x, z - g.z); if (d < g.r) k = Math.max(k, 1 - sstep(g.r * 0.45, g.r, d * (0.9 + 0.2 * vnoise(x * 0.01, z * 0.01)))); } return k; }
+  function groveHit(x0, z0) { if (!SH.ready) return false; for (const g of SH.groves) if (Math.abs(g.x - x0 - CHUNK / 2) < CHUNK / 2 + g.r && Math.abs(g.z - z0 - CHUNK / 2) < CHUNK / 2 + g.r) return true; return false; }
   function planRoads() {
+    planHomeRoads();
     for (const s of SETTLE) {
-      if (!s.ap || s.kind === 'buried') continue;
+      if (!s.ap || s.kind === 'buried' || s.ap === HOME) continue;
       if (Math.hypot(s.x - s.ap.x, s.z - s.ap.z) < 7200) { addRoad([s.x, s.z], apEdge(s.ap, s.x, s.z), 'ap'); s.road = true; }
     }
     for (let i = 0; i < SETTLE.length; i++) for (let j = i + 1; j < SETTLE.length; j++) {
       const a = SETTLE[i], b = SETTLE[j]; if (a.kind === 'buried' || b.kind === 'buried' || a.remote || b.remote) continue;
+      if (a.ap === HOME && b.ap === HOME) continue;   // die Dörfer um Stillhaven hängen am Knoten
       if (Math.hypot(a.x - b.x, a.z - b.z) < 4300) { addRoad([a.x, a.z], [b.x, b.z], 'link'); a.road = b.road = true; }
     }
     if (REFINERY.ready) { const [x, z] = (() => { const c = Math.cos(REFINERY.ang), sn = Math.sin(REFINERY.ang); return [REFINERY.x - 420 * c, REFINERY.z + 420 * sn]; })(); addRoad([x, z], apEdge(AIRPORTS.find((a) => a.name === 'Lastwell'), x, z), 'ref'); }
@@ -2314,5 +2344,5 @@ const World = (function () {
   plan();
   const setSnow = (k) => { SNOW_U.value = k; };
   const setGround = (k) => { GROUND_U.value = k; };
-  return { BUNKER, BKD, bunkerPad, bunkerIn, bunkerHit, bkLocal, bkWorld, settleSolid, iceAt, coastU, archH, setSnow, setGround, onRw2, refreshTerrain, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
+  return { SH, groveK, shW, shL, BUNKER, BKD, bunkerPad, bunkerIn, bunkerHit, bkLocal, bkWorld, settleSolid, iceAt, coastU, archH, setSnow, setGround, onRw2, refreshTerrain, SITES, siteNear, siteStrip, siteSolid, siteRoom, siteWorld, siteLocal, waterKind, settleNear, SETTLE, ROADS, HWYS, REFINERY, POI, hitWhat, segQuery, quarryK, init, update, RIVER, TRACK, Q, AIRPORTS, LIGHTHOUSE, TOWNS, ISL, apDist, waterAt, rainAt, seaCell, SEA_S, shipMimicNear, shipMimicsNear, stormProfile, PLATFORM, PLAT_S, MEGA, EXTRA, deckAt, waveAt, surfaceAt, platformHit, heightAt, meshHeight, mapHeight, biomeAt, coastX, BORDER, BIOMES: B, mimicNear, airportGroup, rebuildAirport, airportsNear, airportInCell, nearestAirport, hash2, fbm, CELL, CHUNK, FLAT_IN, LAKE, WATER_Y };
 })();
