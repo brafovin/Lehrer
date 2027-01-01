@@ -5043,10 +5043,14 @@
       for (const sx of [-1, 1]) put(body, new THREE.BoxGeometry(0.012, 0.2, 0.012), am, sx * 0.07, 0.06, 0.092, -0.15, 0, -sx * 0.3);
       put(body, new THREE.BoxGeometry(0.03, 0.12, 0.01), tie, 0.02, -0.29, -0.11, 0, 0, 0.2); put(body, new THREE.BoxGeometry(0.03, 0.11, 0.01), tie, -0.02, -0.29, -0.11, 0, 0, -0.25); }
     // Dinge in der Hand
-    const F0 = arms[0].userData.f;
+    const F0 = arms[0].userData.f, F1 = arms[1].userData.f;
     if (o.prop === 'flame') { const fl = new THREE.Group(); fl.position.set(0.0, -0.4, 0.06); F0.add(fl); const a1 = Models.glowSprite(0xff7a2a, 0.42), a2 = Models.glowSprite(0xffd890, 0.16); a2.position.y = 0.02; fl.add(a1, a2); fl.userData.base = fl.position.clone(); g.userData.flame = fl; }
-    if (o.prop === 'knit') { put(F0, new THREE.SphereGeometry(0.05, 7, 5), M({ map: npcWool(npcHex(0xc8a040)) }), 0.04, -0.38, 0.1); put(F0, new THREE.BoxGeometry(0.1, 0.08, 0.012), M({ map: npcWool(npcHex(0xc8a040)) }), 0.0, -0.33, 0.1, -0.5);
-      for (const a of [-0.3, 0.3]) put(F0, new THREE.CylinderGeometry(0.004, 0.004, 0.24, 4), M({ color: 0xd8d0c0 }), 0.02, -0.36, 0.08, 0.9, 0, a); }
+    if (o.prop === 'knit') {   // Strickzeug in beiden Händen: je eine Nadel quer, der rote Schal hängt von der rechten Nadel in den Schoß, das Knäuel liegt am Ende
+      const wl = M({ map: npcWool(npcHex(0xc8483a)) }), nd = M({ color: 0xd8d0c0 });
+      for (const [F, sx] of [[F0, 1], [F1, -1]]) { const n = put(F, new THREE.CylinderGeometry(0.0035, 0.0035, 0.2, 4), nd, sx * 0.07, -0.4, 0.01, 0, 0, Math.PI / 2 + sx * 0.25); n.rotation.y = sx * 0.3; }
+      put(F0, new THREE.BoxGeometry(0.11, 0.16, 0.014), wl, 0.07, -0.34, -0.035, -0.1);   // das fertige Stück liegt über dem Schoß
+      put(F0, new THREE.BoxGeometry(0.11, 0.014, 0.12), wl, 0.07, -0.265, -0.1);   // und hängt über die Knie
+      put(F0, new THREE.SphereGeometry(0.042, 7, 5), M({ map: npcWool(npcHex(0xa8382e)) }), -0.04, -0.33, -0.24); }
     if (o.prop === 'mug') { const mg = M({ color: 0xe8e0d0 }), cup = new THREE.Group(); cup.position.set(0.0, -0.38, 0.06); F0.add(cup);
       put(cup, new THREE.CylinderGeometry(0.042, 0.038, 0.1, 9), mg, 0.075, 0, 0); put(cup, new THREE.CylinderGeometry(0.043, 0.043, 0.02, 9), M({ color: 0x8a3a2a }), 0.075, 0.02, 0);
       const cof = put(cup, new THREE.CircleGeometry(0.037, 9), M({ color: 0x3a2414 }), 0.075, 0.046, 0); cof.rotation.x = -Math.PI / 2;
@@ -5115,7 +5119,7 @@
   function npcSit(g, y) {   // Oberschenkel waagrecht, Unterschenkel senkrecht, Hände auf den Lehnen; y = Sitzhöhe
     const u = g.userData; for (const lg of u.legs) { lg.rotation.x = -1.5; if (lg.userData.knee) lg.userData.knee.rotation.x = 1.5; }
     g.userData.sitDy = (y || 0.55) - 0.92; for (const a of u.arms) { a.rotation.x = -0.55; }
-    if (u.skirt) { u.skirt.rotation.x = -1.2; u.skirt.position.set(0, 0.9, 0.2); u.skirt.scale.set(1.05, 0.95, 0.7); }
+    if (u.skirt) { u.skirt.rotation.x = -1.42; u.skirt.position.set(0, 0.88, 0.2); u.skirt.scale.set(1.08, 0.9, 0.36); }
   }
   function npcAnim(n, dt, talk) {   // leises Atmen, Kopfdrehen, Gesten beim Reden
     const u = n.g.userData, t = T + n.ph; u.body.scale.y = 1 + Math.sin(t * 1.7) * 0.012;
@@ -5135,7 +5139,7 @@
       if (u.mug) {   // Becher bleibt zur Figur aufrecht; zum Schluck kippt der Boden hoch, der Rand bleibt an den Lippen
         const q = _mq.identity(); let o = u.mug.parent; while (o && o !== u.body.parent) { q.premultiply(o.quaternion); o = o.parent; }
         u.mug.quaternion.copy(q.invert()).multiply(_mq2.setFromEuler(_me.set(-up * (0.15 + sipB * 0.55), 0, 0))); } }
-    if (u.trait === 'knit' && !talk) { for (const [A, F, ph] of [[A0, F0, 0], [A1, F1, 1.6]]) { A.rotation.x = -0.75; A.rotation.z = 0; F.rotation.x = -0.9 + Math.sin(t * 7 + ph) * 0.14; } u.head.rotation.x = 0.28; u.head.rotation.y = Math.sin(t * 0.3) * 0.12; }
+    if (u.trait === 'knit') { for (const [A, F, ph, sx] of [[A0, F0, 0, 1], [A1, F1, 1.6, -1]]) { A.rotation.x = -0.32; A.rotation.z = sx * 0.2; F.rotation.x = -1.25 + (talk ? 0 : Math.sin(t * 7 + ph) * 0.1); } if (!talk) { u.head.rotation.x = 0.28; u.head.rotation.y = Math.sin(t * 0.3) * 0.12; } }
     if (u.trait === 'chin' && !talk) { A1.rotation.x = -1.05; A1.rotation.z = 0.05; F1.rotation.x = -1.75; u.head.rotation.x = 0.3; u.head.rotation.y = Math.sin(t * 0.2) * 0.1; }
     if (u.flame) { const fl = u.flame, b = fl.userData.base, c = t % 6, toss = c > 4.6 ? Math.sin((c - 4.6) / 1.4 * Math.PI) : 0;   // kleines Feuerspiel: hüpft in der Hand, wird hochgeworfen, gefangen
       A0.rotation.x = talk ? -0.55 : -0.5; F0.rotation.x = -1.25; fl.position.set(b.x + Math.sin(t * 2.3) * 0.02, b.y + 0.04 + toss * 0.32 + Math.sin(t * 6) * 0.01, b.z);
