@@ -1098,7 +1098,7 @@ const Hangars = (function () {
         b.box(6, 0.2, 4, 0x3a3e42, fx, 3.6, fz - 3); for (const q of [-2.8, 2.8]) b.box(0.2, 3.6, 0.2, 0x3a3e42, fx + q, 1.8, fz - 4.8); b.box(5.8, 0.06, 3.8, 0xfff0c8, fx, 3.48, fz - 3, 0, 0, 0, { b: true }); b.glow(0xffe0a8, 10, fx, 3, fz - 3);
         sign(b, 'AVGAS · JET A-1', fx, 4.2, fz - 5.02, PI, 4, 'yard'); b.solid(fx - 0.5, fx + 10, fz - 3.4, fz + 2.4); } }
     // Café / Aufenthaltsraum für die Crews: Holzhütte mit warmen Fenstern, Kamin, Bank, Schild
-    if (!strip) { const cx = hg.x + hg.S.w / 2 + 22, cz = hg.z + hg.S.d / 2 - 4;
+    if (!strip && ap.id !== '0,0') { const cx = hg.x + hg.S.w / 2 + 22, cz = hg.z + hg.S.d / 2 - 4;
       if (!near(cx, cz, 4)) b.at(cx, 0, cz, PI, () => { b.box(9, 3.4, 6, 0x6a4a34, 0, 1.7, 0, 0, 0, 0, { tex: 'fab' }); b.box(9.8, 0.4, 7, 0xe8edf2, 0, 3.6, 0, 0.0, 0, 0); b.geo(new THREE.CylinderGeometry(0.01, 5.6, 1.8, 4, 1), 0x4a3426, { tex: 'fab' }, 0, 4.6, 0, 0, PI / 4, 0, 1.15, 1, 0.8);
         for (const q of [-2.6, 0.2, 2.6]) b.box(1.5, 1.0, 0.05, 0xffc878, q, 1.9, -3.03, 0, 0, 0, { b: true }); b.box(1.0, 2.1, 0.06, 0x3a2416, -0.8 + 2.6, 1.05, -3.03); b.glow(0xffc070, 8, 0, 2, -4);
         b.box(0.6, 2.5, 0.6, 0x5a5a5a, 3.2, 5, 1.6); sign(b, 'CREW CAFE · OPEN', 0, 3.0, -3.08, PI, 3.4, 'wood');
@@ -1190,6 +1190,7 @@ const Hangars = (function () {
     P.lightPost(b, H[0] - 9, H[1] - 9, 8, 0xffc878); P.lightPost(b, H[0] + 9, H[1] + 9, 8, 0xffc878);
     P.snowpile(b, H[0] + 12, H[1] - 12, 6, 6, 1.6); P.snowpile(b, H[0] - 12, H[1] + 12, 7, 5, 1.4);
     tower(b, 40, 241);
+    cafe(b);
     // Flugfeldseite: blaue Rollwegfeuer, Standnummern, Flutlichtmasten am Vorfeld, geparkte Schneefräse
     const tw0 = side + 58, apZ = tw0 + 80;
     for (let x = -L * 0.44; x <= L * 0.24; x += 22) for (const dz of [-11, 11]) { b.box(0.06, 0.35, 0.06, 0x2a2a2a, x, 0.18, tw0 + dz); b.box(0.2, 0.14, 0.2, 0x3a6aff, x, 0.4, tw0 + dz, 0, 0, 0, { b: true }); }
@@ -1316,8 +1317,83 @@ const Hangars = (function () {
       b.box(11.6, 0.02, 11.6, 0xffc890, 0, 3.65, 0, 0, 0, 0, { em: 0.55 });   // warm angestrahlte Decke
       b.box(0.12, 0.35, 0.12, 0x2a2a2a, 1.8, 1.1, -H + 1.2, 0, 0, 0.3); b.cyl(0.05, 0.14, 0.14, 10, 0x2a5a3a, 1.9, 1.3, -H + 1.2, 0, 0, 0.6, { em: 0.15 }); b.glow(0xffd8a0, 1.4, 1.95, 1.2, -H + 1.2);
       b.spot({ id: 'towerDown', x: 3.1, z: 3.2, label: 'go down the stairs' });
+      for (const [x, z, lx, lz, lab] of [[3.45, -1.0, 4.5, -1.0, 'sit at the table'], [3.6, 0.35, 4.5, 0.35, 'sit at the table'], [-3.6, 3.4, -1, 0.5, 'sit in the armchair'], [0.9, -3.2, 0.9, -6, 'sit at the console']]) b.spot({ id: 'seat', x, z, seat: [TX + x, TZ + z], look: [TX + lx, TZ + lz], sy: Y, label: lab });
     });
     b.spot({ id: 'towerUp', x: TOWER.door[0], z: TOWER.door[1], label: 'climb the tower stairs' });
+  }
+
+  // Stillhavens Crew Café: Blockhütte mit Veranda, Kamin, Theke mit Kuchen, drei Tischen; innen begehbar
+  const CAFE = { x: -296, z: 262, ry: Math.PI, reb: [6.4, -2.2], guests: [], seats: [] };
+  function triGeo(len, w, h) {   // Dreiecksprisma entlang x: Giebel
+    const a = len / 2, c = w / 2, v = [[-a, 0, -c], [-a, 0, c], [-a, h, 0], [a, 0, -c], [a, 0, c], [a, h, 0]], f = [[0, 1, 2], [3, 5, 4], [0, 2, 5], [0, 5, 3], [1, 4, 5], [1, 5, 2], [0, 3, 4], [0, 4, 1]], pos = [];
+    for (const t of f) for (const i of t) pos.push(...v[i]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; }
+  function cafe(b) {
+    const C = CAFE, LOG = 0x6a4428, LOG2 = 0x5a3820, ST = 0x7a7670, WD = 0x8a5a34, WD2 = 0x6a4228; C.guests = []; C.seats = [];
+    b.at(C.x, 0, C.z, C.ry, () => { const W = 8, D = 6, H = 3.0;
+      // Fundament und Dielenboden
+      b.box(2 * W + 0.6, 0.35, 2 * D + 0.6, ST, 0, -0.12, 0, 0, 0, 0, { tex: 'metal' }); b.box(2 * W - 0.4, 0.04, 2 * D - 0.4, 0x7a4e2c, 0, 0.06, 0, 0, 0, 0, { tex: 'fab', em: 0.2 }); b.floor(-W + 0.2, W - 0.2, -D + 0.2, D + 2.2, 0.08);
+      for (let k = -W + 1; k < W; k += 1.1) b.box(0.02, 0.045, 2 * D - 0.5, 0x4a2e18, k, 0.07, 0);
+      // Blockwände: liegende Stämme, an den Ecken überstehend; vorne Türöffnung
+      for (let i = 0; i < 8; i++) { const y = 0.5 + i * 0.36, col = i % 2 ? LOG : LOG2;
+        for (const z of [-D, D]) { if (z === D && y < 2.5) { b.cyl(0.19, 0.19, W - 1, 7, col, -(W + 1) / 2, y, z, 0, 0, PI / 2, { tex: 'fab' }); b.cyl(0.19, 0.19, W - 1, 7, col, (W + 1) / 2, y, z, 0, 0, PI / 2, { tex: 'fab' }); }
+          else b.cyl(0.19, 0.19, 2 * W + 0.8, 7, col, 0, y, z, 0, 0, PI / 2, { tex: 'fab' }); }
+        for (const x of [-W, W]) b.cyl(0.19, 0.19, 2 * D + 0.8, 7, col, x, y + 0.18, 0, PI / 2, 0, 0, { tex: 'fab' }); }
+      for (const [x0, x1, z0, z1] of [[-W - 0.3, W + 0.3, -D - 0.3, -D + 0.25], [-W - 0.3, -1, D - 0.25, D + 0.3], [1, W + 0.3, D - 0.25, D + 0.3], [-W - 0.3, -W + 0.25, -D, D], [W - 0.25, W + 0.3, -D, D]]) b.solid(x0, x1, z0, z1);
+      // Giebeldach mit Schnee, Innendecke, Balken
+      b.geo(triGeo(2 * W + 0.8, 2 * D + 0.8, 2.6), LOG, { tex: 'fab' }, 0, H + 0.35, 0);
+      for (const s2 of [-1, 1]) { b.box(2 * W + 1.8, 0.22, D + 1.6, 0x3a2a22, 0, H + 1.7, s2 * (D + 0.9) / 2, s2 * 0.42, 0, 0, { tex: 'fab' }); b.box(2 * W + 1.6, 0.14, D + 1.3, 0xeef2f6, 0, H + 1.86, s2 * (D + 0.9) / 2 - s2 * 0.06, s2 * 0.42, 0, 0); }
+      b.box(2 * W - 0.4, 0.08, 2 * D - 0.4, 0x5a3a22, 0, H + 0.3, 0, 0, 0, 0, { tex: 'fab', em: 0.18 }); for (let k = -W + 2; k < W; k += 3) b.box(0.22, 0.26, 2 * D - 0.4, 0x4a2e18, k, H + 0.14, 0, 0, 0, 0, { tex: 'fab' });
+      // Kamin aus Feldstein, außen hoch bis übers Dach
+      b.box(1.6, 7.4, 1.2, ST, -4.5, 3.7, -D - 0.5, 0, 0, 0, { tex: 'metal' }); b.box(1.8, 0.2, 1.4, 0x5a5650, -4.5, 7.5, -D - 0.5);
+      b.at(-4.5, 0, -D + 0.6, 0, () => { b.box(2.8, 2.2, 0.9, ST, 0, 1.4, -0.1, 0, 0, 0, { tex: 'metal' }); b.box(1.5, 1.0, 0.5, 0x141010, 0, 0.95, 0.2); b.box(3.2, 0.14, 1.1, WD2, 0, 2.5, 0.1, 0, 0, 0, { tex: 'fab' });
+        for (const x of [-0.3, 0.2]) b.cyl(0.09, 0.09, 0.9, 6, 0x5a3420, x, 0.58, 0.3, 0, 0.5 + x, PI / 2); b.box(0.9, 0.4, 0.2, 0xff8a30, 0, 0.75, 0.3, 0, 0, 0, { b: true }); b.glow(0xff7a2a, 3.2, 0, 0.9, 0.7); b.glow(0xffa050, 8, 0, 1.2, 1.2);
+        for (const x of [-1.2, 1.1]) { b.cyl(0.04, 0.04, 0.2, 6, 0xf0e8d0, x, 2.67, 0.1); b.glow(0xffd890, 0.5, x, 2.85, 0.1); } P.mug(b, -0.4, 2.57, 0.1, 0xc8382a); P.mug(b, 0.5, 2.57, 0.15, 0xe8e0d0); P.clock(b, 0, 3.0, 0.2, 0);
+        b.solid(-1.4, 1.4, -0.6, 0.45); b.lamp(0, 1.2, 1.2);
+        // Katze schläft vor dem Feuer
+        b.sph(0.22, 0x3a2e28, 0.9, 0.45, 1.1, 1.4, 0.7, 1); b.sph(0.12, 0x3a2e28, 1.2, 0.5, 1.05); for (const sx of [-1, 1]) b.box(0.04, 0.07, 0.04, 0x3a2e28, 1.24 + sx * 0.05, 0.6, 1.05); });
+      P.rug(b, -4.5, -2.6, 3.4, 2.2, 0x8a2a22);
+      // Fenster mit Sprossen (warm, außen und innen)
+      const win = (x, z, ry) => b.at(x, 0, z, ry, () => { for (const o of [0.28, -0.28]) { b.box(1.4, 1.1, 0.04, 0xffc27a, 0, 1.75, o, 0, 0, 0, { b: true }); b.box(1.56, 0.08, 0.1, WD2, 0, 1.18, o); b.box(1.56, 0.08, 0.1, WD2, 0, 2.32, o); b.box(0.06, 1.1, 0.06, WD2, 0, 1.75, o); b.box(1.4, 0.05, 0.06, WD2, 0, 1.75, o); }
+        b.box(0.3, 1.2, 0.05, 0x2a4a6a, -0.88, 1.75, 0.3); b.box(0.3, 1.2, 0.05, 0x2a4a6a, 0.88, 1.75, 0.3); b.box(1.7, 0.1, 0.35, 0xeef2f6, 0, 1.16, 0.45); });
+      win(-5, D, 0); win(4.5, D, 0); win(-W, -2, -PI / 2); win(-W, 2.5, -PI / 2); win(W, 3.2, PI / 2); win(1.5, -D, PI);
+      // Veranda (das Dach hängt ein wenig schief), Laterne, Schild, Bank, Brennholz, Tafel
+      b.at(0, 0, D, 0, () => { b.box(5, 0.12, 2.4, WD2, 0, 0.03, 1.2, 0, 0, 0, { tex: 'fab' }); for (const x of [-2.3, 2.3]) b.box(0.22, 2.7, 0.22, LOG, x, 1.55, 2.2, 0, 0, x > 0 ? 0.03 : 0);
+        b.box(5.6, 0.16, 2.9, 0x3a2a22, 0, 2.98, 1.3, 0.18, 0, 0.02, { tex: 'fab' }); b.box(5.4, 0.1, 2.7, 0xeef2f6, 0, 3.1, 1.26, 0.18, 0, 0.02);
+        b.box(1.6, 2.35, 0.08, 0x4a2a16, -1.2, 1.5, 0.05, 0, 0.9, 0, { tex: 'fab' });   // Tür steht offen, nach innen geschwungen
+        b.box(0.3, 0.42, 0.3, 0x2a2a2a, 1.2, 2.45, 0.35); b.box(0.2, 0.28, 0.2, 0xffd08a, 1.2, 2.42, 0.35, 0, 0, 0, { b: true }); b.glow(0xffc070, 4, 1.2, 2.4, 0.6);
+        sign(b, 'CREW CAFE', 0, 2.62, 0.18, 0, 3.2, 'wood');
+        b.box(1.8, 0.08, 0.42, WD, 3.4, 0.62, 1.2, 0, PI / 2, 0); b.box(1.8, 0.45, 0.06, WD, 3.62, 0.9, 1.2, 0, PI / 2, 0);
+        for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) b.cyl(0.14, 0.14, 1.0, 6, 0x6a4428, -3.6 + k * 0.3 + r * 0.15, 0.38 + r * 0.26, 1.2, PI / 2, 0, 0);
+        b.at(-1.8, 0, 3.3, 0.5, () => { b.box(0.7, 0.95, 0.05, 0x1a1a1a, 0, 0.6, 0.1, -0.25, 0, 0); b.box(0.7, 0.95, 0.05, 0x1a1a1a, 0, 0.6, -0.1, 0.25, 0, 0); b.box(0.55, 0.7, 0.01, 0x2a3a2a, 0, 0.65, 0.14, -0.25, 0, 0, { em: 0.2 }); for (let k = 0; k < 4; k++) b.box(0.3 + (k % 2) * 0.12, 0.03, 0.005, 0xf0f0e0, -0.05, 0.86 - k * 0.12, 0.155 - k * 0.028, -0.25, 0, 0, { b: true }); }); });
+      // Theke mit Kuchenglocke, Kaffeekessel, Kasse, Gläser; Regal dahinter
+      b.at(5.0, 0, -2.2, 0, () => { b.box(1.0, 1.05, 5.4, WD2, 0, 0.82, 0, 0, 0, 0, { tex: 'fab', em: 0.15 }); b.box(1.25, 0.07, 5.6, 0x9a6a40, 0, 1.38, 0, 0, 0, 0, { em: 0.22 }); b.solid(-0.5, 0.5, -2.7, 2.7);
+        b.cyl(0.2, 0.2, 0.03, 14, 0xe8e0d0, 0, 1.44, -1.6, 0, 0, 0, { em: 0.25 }); b.cyl(0.17, 0.17, 0.12, 14, 0xc89050, 0, 1.52, -1.6, 0, 0, 0, { em: 0.3 }); b.box(0.15, 0.13, 0.16, 0xf0e0c0, 0.08, 1.52, -1.52, 0, 0.3, 0, { em: 0.25 });
+        b.sph(0.26, 0xd8e8f0, 0, 1.46, -1.6, 1, 0.9, 1, { b: true, op: 0.25 });
+        b.cyl(0.16, 0.16, 0.2, 12, 0x3a2414, 0, 1.5, -0.4, 0, 0, 0, { em: 0.15 }); b.cyl(0.19, 0.19, 0.03, 12, 0xc89050, 0, 1.6, -0.4, 0, 0, 0, { em: 0.2 });   // Pie
+        b.cyl(0.18, 0.2, 0.6, 10, 0x9aa0a0, 0, 1.72, 0.8, 0, 0, 0, { tex: 'metal' }); b.box(0.06, 0.06, 0.12, 0x2a2a2a, -0.2, 1.55, 0.8); b.glow(0xffe0b0, 0.6, 0, 2.1, 0.8);
+        for (let k = 0; k < 5; k++) P.mug(b, 0.1 - (k % 2) * 0.18, 1.41, 1.5 + k * 0.16, [0xe8e0d0, 0xc8382a, 0x3a6a4a, 0xc8a040, 0x2a4a6a][k]);
+        b.box(0.35, 0.25, 0.3, 0x3a3a3a, 0.05, 1.54, 2.3); b.box(0.3, 0.02, 0.2, 0xe8e0c8, 0.05, 1.68, 2.3, 0, 0, 0, { em: 0.2 });
+        P.radio(b, 0.1, 1.4, 2.55, -PI / 2); });
+      b.at(W - 0.35, 0, -2.2, -PI / 2, () => { for (const y of [1.3, 1.9, 2.5]) { b.box(4.6, 0.06, 0.4, WD, 0, y, 0, 0, 0, 0, { em: 0.18 }); for (let k = 0; k < 11; k++) { const c = [0xc8a040, 0x8a3a2a, 0x5a7a3a, 0xe8e0c8, 0x3a5a7a][(k + y * 3 | 0) % 5]; b.cyl(0.08, 0.08, 0.22 + (k % 3) * 0.05, 8, c, -2.1 + k * 0.42, y + 0.15, 0, 0, 0, 0, { em: 0.25 }); } } });
+      // Tafel mit Tageskarte
+      b.box(1.5, 1.0, 0.05, 0x1e2a1e, W - 0.2, 2.1, 1.6, 0, -PI / 2, 0, { em: 0.15 }); for (let k = 0; k < 4; k++) b.box(0.005, 0.03, 0.6 + (k % 2) * 0.4, 0xf0f0e0, W - 0.24, 2.35 - k * 0.18, 1.6, 0, 0, 0, { b: true });
+      // Tische mit Stühlen (Gäste und freie Plätze)
+      const table = (x, z, chairs) => { b.cyl(0.55, 0.55, 0.05, 12, WD, x, 0.98, z, 0, 0, 0, { tex: 'fab', em: 0.2 }); b.cyl(0.06, 0.06, 0.66, 6, WD2, x, 0.64, z); b.cyl(0.32, 0.32, 0.04, 8, WD2, x, 0.32, z); b.solid(x - 0.45, x + 0.45, z - 0.45, z + 0.45);
+        b.cyl(0.04, 0.05, 0.12, 6, 0xf0e8d0, x, 1.06, z); b.glow(0xffd080, 0.9, x, 1.2, z); b.box(0.25, 0.01, 0.18, 0xe8e0d0, x + 0.2, 1.01, z - 0.1, 0, 0.4, 0, { em: 0.2 });
+        for (const [a, g] of chairs) { const cx = x + Math.sin(a) * 0.95, cz = z + Math.cos(a) * 0.95, ry = Math.atan2(x - cx, z - cz) + PI; P.chair(b, cx, cz, ry, 0x5a3a24);
+          const rec = [cx, cz, Math.atan2(x - cx, z - cz)]; if (g) C.guests.push(rec.concat([g])); else C.seats.push(rec.concat([x, z])); } };
+      table(-3.2, 2.6, [[PI * 0.5, 'pilot'], [-PI * 0.5, 0], [PI, 0]]);
+      table(0.6, -2.2, [[0, 'mech'], [PI, 0], [PI * 0.5, 0]]);
+      table(-4.6, -1.2, [[PI * 0.3, 'tea'], [-PI * 0.7, 0]]);
+      // Hängelampen, Lichterkette, Bilder, Pflanzen, Garderobe
+      for (const [x, z] of [[-3.2, 2.6], [0.6, -2.2], [3.2, 2.4]]) { b.box(0.02, 0.6, 0.02, 0x2a2a2a, x, H - 0.0, z); b.cyl(0.08, 0.32, 0.24, 10, 0x2a3a2a, x, H - 0.36, z, 0, 0, 0, { em: 0.1 }); b.sph(0.09, 0xffd890, x, H - 0.48, z, 1, 0.8, 1, { b: true }); b.glow(0xffb060, 2.4, x, H - 0.6, z); b.lamp(x, H - 0.6, z); }
+      for (let k = 0; k < 14; k++) { const t = k / 13, x = -W + 0.6 + t * (2 * W - 1.2), y = H + 0.05 - Math.sin(t * PI * 3) * 0.2; b.glow([0xffd08a, 0xff9a7a, 0xa8d8ff][k % 3], 0.35, x, y, D - 0.5); }
+      for (const [x, y, w, h2, c] of [[-1.5, 1.9, 0.6, 0.45, 0x5a7a9a], [-0.6, 2.1, 0.4, 0.5, 0x9a6a4a], [-6.6, 2.0, 0.7, 0.5, 0x6a8a6a]]) { b.box(w + 0.08, h2 + 0.08, 0.04, 0x3a2414, x, y, -D + 0.3); b.box(w, h2, 0.045, c, x, y, -D + 0.29, 0, 0, 0, { em: 0.25 }); }
+      for (const [x, z] of [[-7.3, 5.3], [3.0, -5.3]]) { b.cyl(0.2, 0.16, 0.38, 8, 0x8a4a2a, x, 0.5, z, 0, 0, 0, { em: 0.15 }); for (let k = 0; k < 7; k++) b.box(0.06, 0.6, 0.16, 0x3a6a3a, x + Math.sin(k * 1.3) * 0.1, 0.95, z + Math.cos(k * 1.3) * 0.1, Math.sin(k * 2) * 0.4, k, 0, { em: 0.2 }); }
+      b.at(2.2, 0.3, D - 0.5, 0, () => { b.cyl(0.03, 0.03, 1.8, 6, 0x3a2a1e, 0, 0.9, 0); b.box(0.45, 0.8, 0.16, 0x7a3a2a, 0.12, 1.25, 0.05, 0.1, 0.4, 0, { tex: 'fab' }); b.box(0.4, 0.7, 0.14, 0x3a4a5a, -0.12, 1.3, -0.05, -0.1, -0.5, 0, { tex: 'fab' }); });
+      b.glow(0xffb060, 10, 0, 2.2, 0);
+    });
+    for (const q of C.seats) b.spot({ id: 'seat', x: C.x - q[0], z: C.z - q[1], seat: [C.x - q[0], C.z - q[1]], look: [C.x - q[3], C.z - q[4]], sy: 0.08, label: 'sit down' });
   }
 
   // Rund um die eigene Halle: Laternen entlang der Piste, Holzstapel, Tank, Briefkasten, Schild
@@ -1468,5 +1544,5 @@ const Hangars = (function () {
   }
 
   const paintMat = () => mat(0x9a7a58, { em: 0.16, tex: 'fab', id: 'paint' });
-  return { TOWER, ZONES, specsFor, zoneItem, homePiece, wallPiece, roofBuild, wallSample, WALL_G, WALL_H, FURN, furnItem, decorFurnId, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
+  return { TOWER, CAFE, ZONES, specsFor, zoneItem, homePiece, wallPiece, roofBuild, wallSample, WALL_G, WALL_H, FURN, furnItem, decorFurnId, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
 })();

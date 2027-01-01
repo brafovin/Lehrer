@@ -4694,7 +4694,7 @@
     if (!quiet) say(inHangar(A, foot.x, foot.z, 0) ? 'You climb down onto the hangar floor.' : 'You climb down onto the apron. The wind smells of fuel and snow.', 'SYSTEM', 3);
   }
   function footY(x, z, yAt) { const A = foot.A; x = x === undefined ? foot.x : x; z = z === undefined ? foot.z : z; yAt = yAt === undefined ? foot.y : yAt;
-    let y = World.meshHeight(x, z); if (!A) return y;
+    let y = World.meshHeight(x, z); if (!A) { const hf = vil.house ? vilHouseFloor(x, z) : null; return hf !== null ? hf : y; }
     y = Math.max(y, A.ap.h + (inHangar(A, x, z, 0.5) ? 0.12 : 0.2));
     const [lx, lz] = apL(A.ap, x, z), f = floorAt(A, lx, lz, yAt - A.ap.h); if (f > -1e8) y = Math.max(y, A.ap.h + f);
     return y; }
@@ -4728,7 +4728,7 @@
     if (foot.drive) { updateCat(dt); return; }
     if (rc.on) { if (mode !== 'flying' || !P.onGround) { rc.on = false; Snd.diesel(false); } else { rcTick(dt); return; } }
     if (mode !== 'flying' || !P.onGround) { foot.on = false; foot.near = null; foot.room = null; Snd.hum(false); footLight.intensity = 0; flakes.visible = true; return; }
-    if (foot.sitting) { if (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.Space) standUp(); else { foot.near = { id: 'stand', x: 0, z: 0, label: 'get up' }; if (foot.A) { const [lx, lz] = apL(foot.A.ap, foot.x, foot.z); updateFootAp(dt); foot.near = { id: 'stand', x: lx, z: lz, label: 'get up' }; } return; } }
+    if (foot.sitting) { if (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.Space) standUp(); else { foot.near = null; if (foot.A) updateFootAp(dt); else vilTick(dt); if (!(foot.near && (foot.near.id === 'npc' || foot.near.id === 'vnpc'))) foot.near = { id: 'stand', x: 0, z: 0, label: 'get up' }; return; } }
     const run = keys.ShiftLeft || keys.ShiftRight, sp = run ? 9.5 : 3;
     const fIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), sIn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     const A = foot.A, ah = A ? A.ap.h : 0;
@@ -4740,8 +4740,8 @@
         if (Math.hypot(nx - foot.ox, nz - foot.oz) > 560) return false;
         if (foot.S && World.siteSolid(foot.S, nx, nz)) return false;
         if (A) { if (!stuck && apSolid(A, nx, nz, foot.y - ah)) return false; const ny = footY(nx, nz); return ny - foot.y <= (foot.air ? 0.05 : L * 1.4 + 0.42); }
-        if (vil.S && World.settleSolid(vil.S, nx, nz)) return false;
-        const ny = World.meshHeight(nx, nz); return ny - foot.y <= L * 1.4 + (foot.air ? 0.05 : 0.02) || ny - foot.y < 0.05; };
+        if (vil.S && (World.settleSolid(vil.S, nx, nz) || vilHouseHit(nx, nz))) return false;
+        const hf = vilHouseFloor(nx, nz), ny = hf !== null ? hf : World.meshHeight(nx, nz); return ny - foot.y <= L * 1.4 + (foot.air ? 0.05 : 0.02) || ny - foot.y < 0.05; };
       const mv = slideMove(dx, dz, ok, A ? A.ap.ang : undefined);
       if (mv) { foot.x += mv[0]; foot.z += mv[1]; if (!foot.air) foot.bob += sp * dt * 2.4 * Math.hypot(mv[0], mv[1]) / Math.hypot(dx, dz); }
       if (!foot.air) { foot.step -= sp * dt; if (foot.step <= 0) { foot.step = run ? 2.2 : 1.3; Snd.step(); } }
@@ -4805,6 +4805,7 @@
     npx(x, '#b0aca0', c - 4, 12, 2, 1); npx(x, '#b0aca0', c + 2, 12, 2, 1); npx(x, f.eye, c - 3, 12, 1, 1); npx(x, f.eye, c + 2, 12, 1, 1);
     npx(x, '#00000030', c - 6, 12, 1, 1); npx(x, '#00000030', c + 5, 12, 1, 1);                             // Lachfältchen
     npx(x, f.brow, c - 5, 10, 4, 1); npx(x, f.brow, c + 1, 10, 4, 1);
+    if (f.fem) { npx(x, '#1a1010', c - 5, 11, 3, 1); npx(x, '#1a1010', c + 2, 11, 3, 1); npx(x, '#b84a4ac0', c - 2, 20, 4, 1); npx(x, '#d87a7a60', c - 1, 21, 2, 1); npx(x, '#d8787850', c - 6, 16, 3, 2); npx(x, '#d8787850', c + 3, 16, 3, 2); }
     if (f.old) { npx(x, '#00000024', c - 6, 13, 1, 2); npx(x, '#00000024', c + 5, 13, 1, 2); npx(x, '#00000020', c - 3, 8, 6, 1); npx(x, '#0000001c', c - 4, 18, 1, 2); npx(x, '#0000001c', c + 3, 18, 1, 2); }
     if (f.scar) { npx(x, '#e8c8c088', c + 3, 9); npx(x, '#e8c8c088', c + 4, 10, 1, 2); npx(x, '#e8c8c088', c + 5, 12, 1, 3); }
     if (f.beard) { for (let y = 18; y < 28; y++) { const wd = y < 20 ? 6 : Math.max(2, 8 - (y - 20) * 0.6); for (let i = -wd; i < wd; i++) if (R() > 0.08) npx(x, R() > 0.3 ? f.beard : f.beardD, (c + i) | 0, y); }
@@ -4814,7 +4815,7 @@
     x.restore(); npx(x, f.hair, 0, 0, 64, 6); for (let i = 0; i < 64; i++) npx(x, f.hair, i, 6, 1, R() * 3 | 0); npx(x, f.hair, c + 12, 6, 24, 18);
   }); }
   function npcMesh(o) {   // o: coat, pants, skin, hair, hat, scarf, tie, plaid, belly, h, mous, prop
-    const g = new THREE.Group(), k = o.h || 1, child = k < 0.8, bulk = o.belly ? 1.16 : 1, key = JSON.stringify(o);
+    const g = new THREE.Group(), k = o.h || 1, child = k < 0.8, bulk = o.belly ? 1.16 : o.fem ? 0.9 : 1, key = JSON.stringify(o);
     const L = (m) => new THREE.MeshLambertMaterial(Object.assign({ emissive: 0x15120e }, m));
     const put = (par, geo, m, x, y, z, rx, ry, rz) => { const q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); par.add(q); return q; };
     const cc = npcHex(o.coat || 0x5a4a3a), coat = L({ map: o.plaid ? npcPlaid(cc) : npcWool(cc) }), pants = L({ map: npcWool(npcHex(o.pants || 0x2c2e34)) }), boot = L({ map: npcWool('#1c1814') });
@@ -4822,7 +4823,7 @@
     const R = npcRnd(key), hairH = '#' + hairC.getHexString(), skinH = '#' + skinC.getHexString();
     const face = { skin: skinH, skinD: '#' + skinC.clone().multiplyScalar(0.76).getHexString(), nose: '#' + skinC.clone().lerp(new THREE.Color(0x9a5a54), 0.35).getHexString(), eye: R() > 0.6 ? '#3a4a5a' : '#1a1a1a',
       brow: '#' + hairC.clone().multiplyScalar(0.8).getHexString(), hair: hairH, lip: '#' + skinC.clone().lerp(new THREE.Color(0x6a4040), 0.6).getHexString(), old: grey,
-      beard: o.mous ? hairH : null, beardD: '#' + hairC.clone().multiplyScalar(0.55).getHexString(), stub: !o.mous && !child && R() > 0.5, scar: !child && R() > 0.85 };
+      beard: o.mous ? hairH : null, beardD: '#' + hairC.clone().multiplyScalar(0.55).getHexString(), stub: !o.mous && !o.fem && !child && R() > 0.5, scar: !child && !o.fem && R() > 0.85, fem: !!o.fem };
     const skin = L({ color: skinC }), glove = L({ map: npcWool('#3a3028') });
     const legs = []; for (const sx of [-1, 1]) { const lg = new THREE.Group(); lg.position.set(sx * 0.11, 0.92, 0); g.add(lg); legs.push(lg);
       put(lg, new THREE.CylinderGeometry(0.085 * bulk, 0.075, 0.46, 6), pants, 0, -0.22, 0); const kn = new THREE.Group(); kn.position.y = -0.44; lg.add(kn); lg.userData.knee = kn;   // Knie: damit man richtig sitzen kann
@@ -4837,6 +4838,10 @@
     const arms = []; for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * 0.25 * bulk, 1.43, 0.02); g.add(a); arms.push(a);
       const sp = new THREE.Group(); sp.rotation.z = sx * 0.1; a.add(sp); put(sp, new THREE.CylinderGeometry(0.07, 0.062, 0.34, 6), coat, 0, -0.17, 0);
       const f = new THREE.Group(); f.position.y = -0.34; f.rotation.x = -0.25; sp.add(f); put(f, new THREE.CylinderGeometry(0.06, 0.05, 0.3, 6), coat, 0, -0.15, 0); put(f, new THREE.BoxGeometry(0.08, 0.11, 0.06), glove, 0, -0.34, 0.01); a.userData.f = f; }
+    if (o.skirt) { const sk = put(g, new THREE.CylinderGeometry(0.18 * bulk, 0.27, 0.52, 8), L({ map: npcWool(npcHex(o.skirt)) }), 0, 0.74, 0); sk.scale.z = 0.78; g.userData.skirt = sk; }
+    if (o.apron) put(body, new THREE.BoxGeometry(0.3, 0.62, 0.02), L({ color: new THREE.Color(npcHex(o.apron)) }), 0, -0.18, 0.145 * bulk);
+    if (o.prop === 'knit') { const f = arms[0].userData.f; put(f, new THREE.SphereGeometry(0.06, 6, 5), L({ map: npcWool(npcHex(0xc8a040)) }), 0.04, -0.38, 0.1); for (const a of [-0.3, 0.3]) put(f, new THREE.CylinderGeometry(0.006, 0.006, 0.26, 4), L({ color: 0xd8d0c0 }), 0.02, -0.36, 0.08, 0.9, 0, a); }
+    if (o.prop === 'flame') { const fl = Models.glowSprite(0xff8a3a, 0.5); fl.position.set(0.02, -0.42, 0.06); arms[0].userData.f.add(fl); const f2 = Models.glowSprite(0xffd080, 0.18); f2.position.copy(fl.position); arms[0].userData.f.add(f2); }
     if (o.prop === 'mug') { const mg = L({ color: 0xe8e0d0 }); put(arms[0].userData.f, new THREE.CylinderGeometry(0.045, 0.04, 0.1, 8), mg, 0.02, -0.38, 0.07); }
     if (o.prop === 'clip') put(arms[0].userData.f, new THREE.BoxGeometry(0.18, 0.24, 0.02), L({ color: 0x7a6448 }), 0.02, -0.36, 0.08, -0.4, 0, 0);
     put(g, new THREE.CylinderGeometry(0.055, 0.06, 0.1, 6), skin, 0, 1.57, 0.02);
@@ -4853,12 +4858,15 @@
         for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.035, 0.11, 0.09), fm, sx * 0.118, -0.03, -0.005, 0, 0, sx * 0.12); }
       else { put(hs, new THREE.SphereGeometry(0.126, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), hm, 0, 0.04, -0.005).scale.set(0.96, 1.1, 1.02);   // Strickmütze
         put(hs, new THREE.CylinderGeometry(0.128, 0.13, 0.04, 8), hm, 0, 0.06, 0); } }
-    else { const hm = L({ map: npcWool(hairH, 3) }); const hr = put(hs, new THREE.SphereGeometry(0.122, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.42), hm, 0, 0.012, -0.012); hr.scale.set(0.96, 1.12, 1.02); hr.rotation.x = -0.35; }
+    else { const hm = L({ map: npcWool(hairH, 3) }); const hr = put(hs, new THREE.SphereGeometry(0.122, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.42), hm, 0, 0.012, -0.012); hr.scale.set(0.96, 1.12, 1.02); hr.rotation.x = -0.35;
+      if (o.hlen === 'long') { put(hs, new THREE.BoxGeometry(0.25, 0.34, 0.07), hm, 0, -0.1, -0.085, 0.12, 0, 0); for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.045, 0.26, 0.1), hm, sx * 0.108, -0.07, -0.01, 0, 0, -sx * 0.08); put(hs, new THREE.BoxGeometry(0.2, 0.05, 0.04), hm, 0.02, 0.085, 0.095, -0.5, 0, 0.15); }
+      if (o.hlen === 'bun') { put(hs, new THREE.SphereGeometry(0.065, 7, 5), hm, 0, 0.05, -0.125); for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.03, 0.1, 0.08), hm, sx * 0.112, -0.02, -0.01); } }
     g.scale.setScalar(k); g.userData = { arms, legs, head, body }; return g;
   }
   function npcSit(g, y) {   // Oberschenkel waagrecht, Unterschenkel senkrecht, Hände auf den Lehnen; y = Sitzhöhe
     const u = g.userData; for (const lg of u.legs) { lg.rotation.x = -1.5; if (lg.userData.knee) lg.userData.knee.rotation.x = 1.5; }
     g.userData.sitDy = (y || 0.55) - 0.92; for (const a of u.arms) { a.rotation.x = -0.55; }
+    if (u.skirt) { u.skirt.rotation.x = -1.2; u.skirt.position.set(0, 0.9, 0.2); u.skirt.scale.set(1.05, 0.95, 0.7); }
   }
   function npcAnim(n, dt, talk) {   // leises Atmen, Kopfdrehen, Gesten beim Reden
     const u = n.g.userData, t = T + n.ph; u.body.scale.y = 1 + Math.sin(t * 1.7) * 0.012;
@@ -4922,29 +4930,100 @@
     const [wx, wz] = apW(ap, lx, lz); g.position.set(wx, ap.h + 0.12 + (g.userData.sitDy || 0), wz); g.rotation.y = ap.ang + ry; scene.add(g);
     apNpc.list.push({ id: 'marlow', g, lx, lz, ry, sit: !!N, ph: Math.random() * 9, name: 'DEX MARLOW' });
     // Stillhaven: der alte Controller oben im Tower
-    if (ap.id === '0,0' && Hangars.TOWER) { const T2 = Hangars.TOWER, t = npcMesh(HOLLIS), tx = T2.x + T2.npc[0], tz = T2.z + T2.npc[1]; npcSit(t, 0.5);
-      const [ux, uz] = apW(ap, tx, tz); t.position.set(ux, ap.h + T2.y + 0.02 + (t.userData.sitDy || 0), uz); t.rotation.y = ap.ang + T2.npc[2]; scene.add(t);
-      apNpc.list.push({ id: 'tower', g: t, lx: tx, lz: tz, ry: T2.npc[2], y: T2.y, sit: true, ph: Math.random() * 9, name: 'BRAM HOLLIS' }); }
+    if (ap.id === '0,0') stillNpcs(ap);
   }
-  /* ---------- Bram Hollis, Tower Stillhaven: alt, rund, freundlich; erzählt, wie es ist, dort oben zu arbeiten ---------- */
-  const HOLLIS = { coat: 0x6a5a40, pants: 0x3a3a40, hair: 0xcac6be, scarf: 0x7a2a22, mous: true, belly: true, prop: 'mug', skin: 0xe4bc9c };
-  const HOLLIS_HI = ['Come in, come in, mind the hatch. Bram Hollis. Forty-one winters in this glass box, and the kettle has been on for most of them. You will be the new one. I have been watching you land. Not bad. A little fast over the fence.',
-    'Ah, the pilot. Sit, sit. The chair by the stove is the good one, the other one squeaks.', 'You again. Good. Nobody climbs forty-four stairs just to be polite. Tea? It is always tea.',
-    'Shut the hatch behind you, the warm runs down those stairs like a cat. There. Now we can talk.', 'Look at that snow. Nothing will fly for an hour. Perfect weather for company.'];
-  const HOLLIS_BYE = ['Mind the stairs. Forty-four of them. I have counted every night for forty years and they have never once been forty-five.', 'Go on then. I will keep a light on for you.', 'Fly slow over the fence.', 'Come back when it snows. I talk better when it snows.'];
+  // Stillhaven: Arthur oben im Tower, manchmal Elisabeth, Rebecca und drei Gäste im Café
+  function stillNpcs(ap) {
+    const add = (look, lx, lz, ry, o) => { const m = npcMesh(look); if (o.sit) npcSit(m, 0.5); const [wx, wz] = apW(ap, lx, lz); m.position.set(wx, ap.h + (o.y || 0) + (o.sit ? 0.02 + (m.userData.sitDy || 0) : 0.08), wz); m.rotation.y = ap.ang + ry; scene.add(m);
+      const n = Object.assign({ g: m, lx, lz, ry, ph: Math.random() * 9 }, o); apNpc.list.push(n); return n; };
+    const T2 = Hangars.TOWER; if (T2) { add(ARTHUR, T2.x + T2.npc[0], T2.z + T2.npc[1], T2.npc[2], { id: 'tower', y: T2.y, sit: true, name: 'ARTHUR McMURRAY', label: 'talk to Arthur' });
+      apNpc.eliz = window.__elizForce !== undefined ? window.__elizForce : Math.random() < 0.3;
+      if (apNpc.eliz) add(ELIZ, T2.x - 3.55, T2.z + 3.32, Math.PI * 0.8, { id: 'eliz', y: T2.y, sit: true, name: 'ELISABETH McMURRAY', label: 'talk to Elisabeth' }); }
+    const C = Hangars.CAFE; if (C && C.reb) { add(REBECCA, C.x - C.reb[0], C.z - C.reb[1], Math.PI / 2, { id: 'rebecca', name: 'REBECCA', label: 'talk to Rebecca' });
+      for (const q of C.guests) { const G = CAFE_GUESTS[q[3]]; add(G.look, C.x - q[0], C.z - q[1], q[2] + Math.PI, { id: 'guest', sit: true, name: G.name, label: 'talk to ' + G.title, G }); } }
+  }
+  /* ---------- Arthur McMurray, Tower Stillhaven: alt, rund, freundlich; vierzig Jahre dort oben, schon vor dem Krieg ---------- */
+  const ARTHUR = { coat: 0x6a5a40, pants: 0x3a3a40, hair: 0xcac6be, scarf: 0x7a2a22, mous: true, belly: true, prop: 'mug', skin: 0xe4bc9c };
+  const ELIZ = { fem: true, hlen: 'bun', coat: 0x6a4a5a, scarf: 0xc8a040, skirt: 0x4a3a40, pants: 0x3a3438, hair: 0xd8d4cc, skin: 0xe4bca4, prop: 'knit' };
+  const REBECCA = { fem: true, hlen: 'long', coat: 0x6a2a2e, apron: 0xe8e0d0, skirt: 0x3a2a2a, pants: 0x2a2226, hair: 0x9a3a1e, skin: 0xf0d0b8, prop: 'flame' };
+  const CAFE_GUESTS = {
+    pilot: { name: 'A PILOT', title: 'the pilot with the coffee', look: { coat: 0x5a3a24, scarf: 0xc8c0b0, hair: 0x2a1a10, pants: 0x2a2e34, skin: 0xd8a888, prop: 'mug' },
+      lines: ['Fourth coffee. Do not tell Rebecca, she cuts me off after four. Says my hands shake on the radio. They do not. Much.', 'Flew the coast road this morning. Nothing but white and the odd lighthouse. Then you come in here and it smells of apples. Makes a person sentimental.'] },
+    mech: { name: 'AN OLD MECHANIC', title: 'the old mechanic', look: { coat: 0x3a4a5a, hat: 0x3a4a5a, hair: 0x9a9a9a, pants: 0x2a2a30, belly: true, mous: true, prop: 'clip', skin: 0xd8b098 },
+      lines: ['The paper is from last month. The news is still new to me, so it counts.', 'Thirty years turning spanners on this field. Arthur up there, me down here. Between us we have kept more old crates flying than the factories ever built.'] },
+    tea: { name: 'A WOMAN WITH TEA', title: 'the woman with the tea', look: { fem: true, hlen: 'bun', coat: 0x7a5a6a, skirt: 0x4a3a44, hair: 0x6a4a2a, pants: 0x3a3438, skin: 0xe0b89c, prop: 'mug' },
+      lines: ['I come for the fire and stay for the cake. And the quiet. Mostly the quiet.', 'My husband flies the mail to Saltmere. I sit here until I hear his engine. Rebecca always knows before I do. She says she can feel the warm of it.'] } };
+  const ARTHUR_HI = ['Come in, come in, mind the hatch. Arthur McMurray. Forty years in this glass box, and I would not trade one night of it. Stay a while, if you like. Sit anywhere, the chairs do not bite. Well. The green one squeaks.',
+    'Ah, the pilot. Sit, sit, stay as long as you like. The kettle is always on.', 'You again. Good. Nobody climbs forty-four stairs just to be polite. Stay a bit. Tea? It is always tea.',
+    'Shut the hatch behind you, the warm runs down those stairs like a cat. There. Pull up a chair.', 'Look at that snow. Nothing will fly for an hour. Perfect weather for company. And cards.'];
+  const ARTHUR_BYE = ['Mind the stairs. Forty-four of them. I have counted every night for forty years and they have never once been forty-five.', 'Go on then. I will keep a light on for you.', 'Fly slow over the fence.', 'Come back when it snows. I talk better when it snows.'];
+  const ARTHUR_TS = { play: ['Ha!', 'Forty years of night shifts, pilot.', 'Hm. Hm hm hm.', 'Mind the stove, it is getting warm in here.'], win: ['Forty years of practice. You never stood a chance.', 'Another hand? I will go easy on you. I will not, but I will say I will.'],
+    lose: ['Well played! Elisabeth will never believe it.', 'Beaten fair and square. I will pretend that was the plan.'], caught: ['Oh, drat.', 'You saw that? Sharp eyes. Pilot eyes.'], catch: ['Ah-ah! You forgot to call it. Two, please.', 'You have to say TOWER, pilot. Two cards.'], take: ['Oof.', 'Cruel. Very cruel.'] };
+  const ELIZ_TS = { play: ['There we are.', 'Oh, dear. Sorry, Arthur.', 'Do not look at my cards, Arthur McMurray.'], win: ['Forty-three years married to a cheat. I learned a thing or two.', 'There. Now put the kettle on, the both of you.'],
+    lose: ['Well done, dear. Have a biscuit.'], caught: ['Oh! I was going to say it.', 'Fine, fine. Two.'], catch: ['You did not say it, dear. Two cards.'], take: ['Arthur!', 'Oh, you wretch.'] };
+  function tsScore() { const T = save.ts || {}; return 'hands won · you ' + (T.w || 0) + ' · the McMurrays ' + (T.l || 0); }
+  function tsPlay(withEliz) {
+    dlgClose(); unlockPtr(); const A = foot.A; if (A && Hangars.TOWER && !foot.sitting) { const T2 = Hangars.TOWER; seatAt(A.ap, [T2.x + 3.45, T2.z - 1.0], [T2.x + 4.5, T2.z - 1.0], T2.y); }
+    const pl = [{ name: 'ARTHUR', lines: ARTHUR_TS }]; if (withEliz) pl.push({ name: 'ELISABETH', lines: ELIZ_TS });
+    foot.menu = true;
+    TableGames.stacks({ players: pl, stack: !!save.tsStack, score: tsScore, sfx: (k) => { if (k === 'win') Snd.coin(); else if (k === 'call') Snd.ping(); else Snd.click(); },
+      onEnd: (w) => { save.ts = save.ts || {}; if (w === 0) save.ts.w = (save.ts.w || 0) + 1; else save.ts.l = (save.ts.l || 0) + 1; persist(); },
+      onQuit: () => { foot.menu = false; say(bagPick('tsbye', ['Arthur gathers the cards with the care of a man folding a flag. "Same time next snowfall."', 'The cards go back in their tin. The tin says BISCUITS. It has not held biscuits since before the war.', '"Good game," says Arthur, and means it.']), '', 5); } });
+  }
   function towerTalk() {
-    save.hollisN = (save.hollisN || 0) + 1; const first = save.hollisN === 1, back = { t: 'Tell me something else.', f: () => top() };
-    const say2 = (txt) => dlgShow('BRAM HOLLIS', txt, [back, { t: 'Thank you. I should go.', f: bye }]);
-    const bye = () => { dlgClose(); say(bagPick('hbye', HOLLIS_BYE), 'BRAM HOLLIS', 4); };
-    const top = (hi) => dlgShow('BRAM HOLLIS', hi || 'What else do you want to know? I have all night. Well. I have until the plough comes at six.', [
+    save.arthurN = (save.arthurN || 0) + 1; const first = save.arthurN === 1, M = save.mcm = save.mcm || {}, el = apNpc.eliz, back = { t: 'Tell me something else.', f: () => top() };
+    const say2 = (txt, more) => dlgShow('ARTHUR McMURRAY', txt, (more || []).concat([back, { t: 'Thank you. I should go.', f: bye }]));
+    const bye = () => { dlgClose(); say(bagPick('hbye', ARTHUR_BYE), 'ARTHUR McMURRAY', 4); };
+    const cards = { t: 'Fancy a game of cards?', f: () => dlgShow('ARTHUR McMURRAY', 'Towerstacks? Oh, you have made an old man happy. I have a deck older than the runway lights. Colour or number, wilds go on anything, and you shout TOWER when you are down to one. ' + (el ? 'Elisabeth! We have a third.' : 'Sit, sit. I will deal.'), [
+      { t: 'Deal me in.', f: () => tsPlay(el) }, { t: save.tsStack ? 'Let us play without stacking +2 and +4.' : 'Can we stack +2 and +4, like at home?', f: () => { save.tsStack = !save.tsStack; persist(); dlgShow('ARTHUR McMURRAY', save.tsStack ? 'Stacking! A rebel. Fine, fine, house rules: a +2 on a +2, a +4 on anything drawing.' : 'By the book, then. A +2 hits the next one straight away.', [{ t: 'Deal me in.', f: () => tsPlay(el) }, back]); } }, back]) };
+    const top = (hi) => dlgShow('ARTHUR McMURRAY', hi || 'What else do you want to know? I have all night. Well. I have until the plough comes at six.', [
+      ...(M.cake === 1 ? [{ t: 'Rebecca sent you a slice of cake.', f: () => { M.cake = 2; persist(); Snd.ping(); say2('Rebecca\'s apple cake! Still warm, too. You are a good soul, climbing all those stairs with cake. ' + (el ? 'Elisabeth, do not look at me like that, there is enough for two.' : 'I will save half for Elisabeth. I will not, but I will mean to.')); } }] : []),
       { t: 'What is it like, working up here?', f: () => say2('Quiet, mostly. People think it is all radios and shouting. It is not. It is sitting with the lamps low so you can see out, and listening to the stove tick, and waiting. Then one little light comes out of the snow and asks to come home, and you tell it where the ground is. That is the job. Telling people where the ground is.') },
-      { t: 'Do you not get lonely?', f: () => say2('Lonely? I have the radio, the stove, the lights of Birchholm when the snow lets me see them, and every pilot who calls in. The woman in the crew cafe sends up soup on Thursdays. No. A man with a window this big is never lonely. He is only, sometimes, a little bored. Boredom is fine. Boredom means everybody is home.') },
-      { t: 'What is the hardest part?', f: () => say2('Fog. Snow you can see through, a little. Fog sits on the runway like a lid on a pot. Years back I talked a mail pilot down with nothing but a stopwatch and his voice getting smaller. He made it. He still sends me a card every winter, always the same picture, a lighthouse. That was the hardest night and the best night, and they were the same night.') },
+      { t: 'How long have you been up here?', f: () => say2('Forty years this winter. I climbed these stairs for the first time before the war, when Stillhaven had two flights a day and a man selling hot chestnuts by the fence. Then the war. Then the Veil, and the long quiet after. Most people left. I stayed. Somebody has to tell the planes where the ground is. And I love it, if I am honest. This chair, this window, this stove. The radio crackles, and somebody out there says hello. I would not want to be anywhere else.') },
+      { t: 'Do you have family?', f: () => say2('My Elisabeth. Forty-three years married and she still laughs at my jokes, which is either love or pity. She keeps the house in Birchholm warm and sends me up here with more sandwiches than a man can eat. Some evenings she comes up and sits in that armchair with her knitting and tells the pilots on the radio to put a hat on. ' + (el ? 'She is right there, as it happens, pretending not to listen.' : 'If you ever meet her, be nice. She will feed you.')) },
+      { t: 'Who brings you cake?', f: () => say2('Ah. Rebecca. The young lady in the crew cafe, down by the big hangar. She came over the mountains after the war, from Gradland. Some people were funny about that at first. Not for long. She brings me a slice some nights, still warm, and will not take a coin for it. Apple, mostly. If you go down, tell her Arthur says the apple one was the best yet. It always is.') },
+      { t: 'Can I stay a while?', f: () => say2('Stay as long as you like. That is what the chairs are for. Sit by the stove, put your feet up, watch the runway lights. Nobody is in a hurry up here. The snow certainly is not. Just press yourself into a chair, pilot. E, I think you young people call it.') },
+      cards,
       { t: 'Any advice for landing here?', f: () => say2('The runway is a thousand metres, near enough east to west. The wind comes off the hills from the west most days, so land into it. Keep the lights beside the touchdown even, two red and two white, and you are on the slope. And slow down over the fence. It is a good fence. I would hate for you to meet it.') },
       { t: 'What do you see at night?', f: () => say2('Stars, when there are any. The villages going to bed, one window after another. Headlights on the north road, slow through the wood. The plough at six. And sometimes, far out, a little light that does not answer when I call it. I write it in the book and pour another cup. Not everything out there needs us to understand it. Most of it just wants to be seen.') },
       { t: 'Goodbye.', f: bye }]);
-    top(first ? HOLLIS_HI[0] : bagPick('hhi', HOLLIS_HI.slice(1)));
+    top(first ? ARTHUR_HI[0] : bagPick('hhi', ARTHUR_HI.slice(1)));
   }
+  function elizTalk() {
+    save.elizN = (save.elizN || 0) + 1; const M = save.mcm = save.mcm || {}, first = save.elizN === 1, back = { t: 'Tell me more.', f: () => top() }, W = 'ELISABETH McMURRAY';
+    const bye = () => { dlgClose(); say(bagPick('ebye', ['Mind the stairs, dear. And put a hat on.', 'Come by the house. I mean it.', 'Fly safe. Arthur worries, he just does not say.']), W, 4); };
+    const s2 = (txt, more) => dlgShow(W, txt, (more || []).concat([back, { t: 'Goodbye.', f: bye }]));
+    const invite = () => { if (!M.inv) { M.inv = 1; persist(); setTimeout(() => say('Notebook: Elisabeth has asked you to visit her son Thomas in Birchholm.', 'LOGBOOK', 5), 600); } };
+    const top = (hi) => dlgShow(W, hi || 'What else, dear? Ask away, my hands are busy but my ears are not.', [
+      { t: 'Where do you live?', f: () => s2('In Birchholm, down the road through the woods. The house with the blue shutters, past the birches, a little outside the village. Arthur built the porch himself the summer before the war. It leans a little to the left. So does Arthur. The stove in the kitchen has not gone out in seven years. I will not let it.') },
+      { t: 'Do you have children?', f: () => s2('Our son, Thomas. He lives with us again. He fixes things for half of Birchholm from the workshop corner of our kitchen: radios, stoves, the generator at the hall when it sulks. He had a family of his own once. A wife and a little girl, down in the south. They were there when the Cold Veil came down. He was here, visiting us.', [
+        { t: 'I am so sorry.', f: () => { invite(); s2('Thank you, dear. It is a long time ago, and no time at all. He does not talk about it much. He plays chess instead, at the kitchen table, against himself, every night. You should go and meet him. Really. Knock on the blue door and tell him his mother sent you. He will pretend to be annoyed, and then he will set up the board. He needs someone to lose to. Or to beat. Either will do him good.'); } }]) },
+      { t: 'What is it like, with Arthur up here every night?', f: () => s2('Forty years of sandwiches and thermos flasks. I used to mind. Now I come up, and knit, and listen to him talk to the planes. He has a voice for it. Soft, like he is reading them a bedtime story. Some nights I think the pilots come home just to hear it.') },
+      { t: 'Will you play Towerstacks with us?', f: () => dlgShow(W, 'Oh, go on then. But I warn you, I have been beating that man for forty-three years.', [{ t: 'Deal us in.', f: () => tsPlay(true) }, back]) },
+      { t: 'Goodbye.', f: bye }]);
+    top(first ? 'Oh! A visitor. Arthur, you did not say we were having company. I am Elisabeth. Sit down, dear, you look frozen. Have a biscuit. He will not eat them, he says they are for the pilots, and then he eats them.' : bagPick('ehi', ['There you are. Sit, sit. Biscuit?', 'Hello, dear. Arthur has been talking about you all week.', 'Oh, good, company. Arthur only talks to the radio.']));
+  }
+  function rebTalk() {
+    save.rebN = (save.rebN || 0) + 1; const M = save.mcm = save.mcm || {}, first = save.rebN === 1, back = { t: 'Can I ask you something else?', f: () => top() }, W = 'REBECCA';
+    const bye = () => { dlgClose(); say(bagPick('rbye', ['Stay warm out there!', 'Come back soon. The cat likes you. The cat likes nobody.', 'Mind the ice on the step, I melted it this morning but it grows back.']), W, 4); };
+    const s2 = (txt, more) => dlgShow(W, txt, (more || []).concat([back, { t: 'Goodbye.', f: bye }]));
+    const magic = { t: 'Could I learn magic?', f: () => s2('You? Maybe. Anyone can, a little. But it is like a language: if you did not learn it as a child, your hands never quite believe it. It takes years, and most people give up. ... I did teach a pilot once to freeze a glass of water. It took him the whole winter. He cried when it worked. Then he used it to chill his beer, which was not really the point, but I was proud of him anyway.', [{ t: 'Maybe one day you could teach me.', f: () => s2('Come back when the nights are long. They always are, here.') }]) };
+    const top = (hi) => dlgShow(W, hi || 'What else? I have a pot on, but it can wait a minute.', [
+      ...(save.arthurN && !M.cake ? [{ t: 'Arthur says the apple one was the best yet.', f: () => { M.cake = 1; persist(); s2('He always says that! Every single time. Here, take him a slice, would you? It saves my knees on those stairs. Forty-four of them. He counts them, did he tell you? Of course he told you.'); setTimeout(() => say('A slice of apple cake, wrapped in a napkin, for Arthur.', '', 4), 400); } }] : []),
+      { t: 'Where are you from?', f: () => s2('Gradland. From the other side of the mountains. Yes. That Gradland. ... Before the war it was beautiful. Orchards all along the river, lanterns in the trees every autumn, my grandmother teaching the little ones to warm their hands without a match. Magic was just something you did, like singing. Then the wrong people decided it was a weapon.') },
+      { t: 'Do you think about the war?', f: () => s2('Every day. I was seventeen when the Veil came down. I did not build it. I did not cast it. But my people made it, and it fell on yours. I cannot give anyone back the sun. So I make coffee, and I bake, and I try to be the reason somebody\'s night is a little warmer. It is not enough. It is what I have. I am so sorry, for all of it.') },
+      { t: 'How did you end up in Stillhaven?', f: () => s2('I walked. Then a fuel truck took me, then I walked again. Nobody on this side had any reason to be kind to someone with my accent, and Stillhaven was kind anyway. Arthur vouched for me, the old sweetheart. I have a room above the kitchen, a stove, a job, a cat who is not technically mine. I will never stop being grateful for it. Not one day.') },
+      { t: 'Is that fire in your hand?', f: () => s2('Oh! Sorry, habit. Yes, I am a fire mage. A small one. Enough to light the stove on a bad morning and keep the coffee warm. And when the plough breaks down, I go out and melt the runway clear. Arthur counts me down from the tower like I am a flight: Rebecca, cleared for the runway. It takes an hour, and a lot of soup afterwards.', [magic]) },
+      { t: 'A slice of apple cake, please. (● 4)', off: save.coins < 4, f: () => { save.coins -= 4; updateCoins(); Snd.coin(); persist(); dlgShow(W, bagPick('cake', ['Here, still warm. Cinnamon, and a little something from home I will not tell you about.', 'The corner piece. The corner piece is the best piece, everybody knows that.', 'Eat it by the fire. Cake tastes better by a fire, that is not magic, that is just true.']), [{ t: 'Thank you.', f: () => { dlgClose(); say('The cake is warm all the way through. For a minute the cold outside is somebody else\'s problem.', '', 5); } }]); } },
+      { t: 'Goodbye.', f: bye }]);
+    top(first ? 'Hello! Come in, shut the door, the warm runs away if you let it. I am Rebecca. Coffee? Tea? There is apple cake, and there is also apple cake.' : bagPick('rhi', ['You again! Good. Sit by the fire, you look like an icicle.', 'Hello, pilot. The pot is on.', 'Oh, good, a face I know. The last one only wanted directions.']));
+  }
+  function guestTalk(n) { const G = n.G; n.k = (n.k || 0) + 1; dlgShow(G.name, G.lines[(n.k - 1) % G.lines.length], [{ t: 'Goodbye.', f: () => dlgClose() }]); }
+  // Hinsetzen auf einen Stuhl am Flughafen (Tower, Café): Blick zum Tisch; Figuren bleiben ansprechbar
+  function seatAt(ap, seat, look, sy) {
+    const [wx, wz] = apW(ap, seat[0], seat[1]), [tx, tz] = apW(ap, look[0], look[1]);
+    foot.st = [foot.x, foot.z, foot.y]; foot.x = wx; foot.z = wz; foot.y = ap.h + (sy || 0) + 0.12; foot.yaw = Math.atan2(-(tx - wx), -(tz - wz)); foot.pitch = -0.15;
+    foot.sitting = 'chair'; foot.sitY = -0.55; Snd.click(); }
   function towerStairs(A, up) {
     const T2 = Hangars.TOWER, ap = A.ap; if (!T2) return; Snd.click(); fade.style.opacity = 1;
     setTimeout(() => { const p = up ? T2.up : [T2.door[0], T2.door[1] - 1.2], [x, z] = apW(ap, p[0], p[1]);
@@ -4955,8 +5034,9 @@
     for (const n of apNpc.list) { const talk = dlg.open && dlg.npc === n, lvl = Math.abs((foot.y - apNpc.ap.h) - (n.y || 0)) < 2.5, d = lvl ? Math.hypot(n.lx - lx, n.lz - lz) : 99;
       if (d < 9 && !talk && !n.sit) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz), want = Math.atan2(foot.x - wx, foot.z - wz); let dy = want - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.rotation.y += dy * Math.min(1, dt * 3); }
       npcAnim(n, dt, talk);
-      if (n.sit && d < 9) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz); let dy = Math.atan2(foot.x - wx, foot.z - wz) - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.userData.head.rotation.y = Math.max(-1, Math.min(1, dy)); } if (d < 2.6 && (!foot.near || d < 1.6)) foot.near = { id: 'npc', npc: n, x: n.lx, z: n.lz, label: 'talk to ' + (n.id === 'marlow' ? 'the man in the loud jacket' : n.id === 'tower' ? 'the old controller' : n.name.toLowerCase()) };
-      if (n.id === 'tower' && d < 7 && !n.hi && !dlg.open) { n.hi = 1; say(save.hollisN ? 'Ah! Come in, the kettle is on.' : 'Hello? Is that feet on my stairs? Come up, come up, it is warm.', 'BRAM HOLLIS', 3); }
+      if (n.sit && d < 9) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz); let dy = Math.atan2(foot.x - wx, foot.z - wz) - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.userData.head.rotation.y = Math.max(-1, Math.min(1, dy)); } if (d < (n.sit ? 2.9 : 2.6) && (!foot.near || d < 1.6 || (foot.near.id === 'seat' && Math.hypot(foot.near.x - lx, foot.near.z - lz) > 0.8))) foot.near = { id: 'npc', npc: n, x: n.lx, z: n.lz, label: 'talk to ' + (n.label ? n.label.replace(/^talk to /, '') : n.id === 'marlow' ? 'the man in the loud jacket' : n.name.toLowerCase()) };
+      if (n.id === 'tower' && d < 7 && !n.hi && !dlg.open) { n.hi = 1; say(save.arthurN ? 'Ah! Come in, come in, the kettle is on.' + (apNpc.eliz ? ' Look who is here tonight.' : '') : 'Hello? Is that feet on my stairs? Come up, come up, it is warm.', 'ARTHUR McMURRAY', 3); }
+      if (n.id === 'rebecca' && d < 8 && !n.hi && !dlg.open) { n.hi = 1; say(save.rebN ? 'Hello again! Sit anywhere, I will bring you something warm.' : 'Come in, come in, shut the door, the warm runs away!', 'REBECCA', 3); }
       if (n.id === 'marlow' && d < 14 && !n.hi && !dlg.open) { n.hi = 1; say(save.marlowN ? 'Hey! Pilot! Over here, by the stove. Mind the tyres.' : 'Psst. Pilot. Over here, in the warm corner. You look like somebody who needs a car.', 'DEX MARLOW', 3); } }
     for (const r of rare.list) { const d = Math.hypot(r.sx - lx, r.sz - lz); if (d < 3.4 && (!foot.near || d < 2)) foot.near = { id: 'rare', r, x: r.sx, z: r.sz, label: 'look at the ' + PLANES[r.k].name }; }
     if (rc.g && rc.ap === apNpc.ap && !rc.on) { const [cx, cz] = apL(apNpc.ap, rc.x, rc.z); if (Math.hypot(cx - lx, cz - lz) < 3.2) foot.near = { id: 'rent', x: cx, z: cz, label: 'get in the car' }; }
@@ -5395,6 +5475,9 @@
     if (mission) { const o = objective(), mv = mission.mv || {};
       con.push(['con', '<b>' + (mv.tag || 'CONTRACT') + ' · ' + esc(mission.mv && mission.mv.name || mission.type) + '</b><br>' + (o && o.hint ? esc(o.hint.charAt(0).toUpperCase() + o.hint.slice(1)) + (o.label && o.hint !== 'land' ? ' (' + esc(o.label) + ')' : '') + '. ' : '') + 'Then land at ' + esc(mission.dest.name) + '.' + (mission.reward ? ' Pays ' + mission.reward + '.' : '')]); }
     else con.push(['nocon', 'No contract. The boards at the airfields have work.']);
+    { const M = save.mcm || {}; if (M.inv && !M.met) side.push(['mcm', '<b>The blue shutters</b><br>Elisabeth McMurray asked you to visit her son Thomas. Their house is in Birchholm, a little outside the village, past the birches. Knock and say his mother sent you.']);
+      else if (M.met) done.push('The blue shutters: you met Thomas McMurray in Birchholm. The chessboard is always set up.');
+      if (M.cake === 1) side.push(['cake', '<b>A slice for Arthur</b><br>Rebecca wrapped a piece of apple cake for Arthur. Forty-four stairs up the Stillhaven tower.']); }
     if (Q.st === 1) side.push(['sq1', Q.vil ? 'The old squadron flew with you at dusk. In ' + esc(Q.vil) + ' there is a seer who felt them pass. Land nearby and walk into the village.' : 'The old squadron flew with you at dusk. Someone will call about it.']);
     if (Q.st === 2 && !(mission && mission.type === 'phantom')) side.push(['sq2', 'The seer showed you where the squadron fights. Talk to her again in ' + esc(Q.vil || 'her village') + '.']);
     if (Q.st >= 3 && !(save.ult && save.ult.prop && save.ult.prop.m && save.ult.prop.m.wing)) side.push(['sqraider', 'The Raider could fly like them now: the Phantom Flier refit, in the tuning shop.']);
@@ -5822,7 +5905,7 @@
       hi: ['You are further from home than you think.', 'They wave at you, here. Do you wave back? You should wave back.'],
       ask: [['Who are you?', 'Somebody who waited for a plane once. It came. I wish it had not.']] }
   };
-  const vil = { S: null, g: null, npcs: [], dog: null, fire: null, t: 0, said: {} };
+  const vil = { S: null, g: null, npcs: [], dog: null, fire: null, t: 0, said: {}, house: null };
   const vilSave = (S) => { save.vil = save.vil || {}; return save.vil[S.name] = save.vil[S.name] || {}; };
   function vilCast(S) {   // wer in diesem Ort lebt: fest pro Ort, aus seinem Namen abgeleitet
     let h = 0; for (const c of S.name) h = (h * 33 + c.charCodeAt(0)) >>> 0; const R = (k) => ((Math.sin(h * 0.001 + k * 12.9898) * 43758.5453) % 1 + 1) % 1;
@@ -5879,14 +5962,103 @@
       vil.npcs.push({ id: 'icemage', R: ICE_MAGE, name: 'THE ICE-READER', g: m, x, z, ph: 0.6, hx: x, hz: z, u: 0, dir: 1 }); VOX.map['THE ICE-READER'] = { v: voxList()[1] || null, pitch: 0.95, rate: 0.85 }; }
     if (save.jack && save.jack.st >= 1 && S.name === 'Saltmere') { const [x0, z0] = vilSpot(S, 'hall', 0), L = S.lay, x = x0 + Math.cos(L.ang) * 5, z = z0 - Math.sin(L.ang) * 5, m = npcMesh(JACK.look); m.position.set(x, World.meshHeight(x, z), z); g.add(m);
       vil.npcs.push({ id: 'jack', R: JACK, name: 'JACK', g: m, x, z, ph: 0.9, hx: x, hz: z, u: 0, dir: 1 }); }
+    vil.house = null; if (S.name === 'Birchholm') mcmHouse(S, g);
     if (S.kind !== 'camp') { const dm = dogMesh(); const [x, z] = vilSpot(S, 'door', 2); dm.position.set(x, World.meshHeight(x, z), z); g.add(dm); vil.dog = { g: dm, x, z, follow: false, t: 0 }; } else vil.dog = null;
+  }
+  /* ---------- Das Haus der McMurrays in Birchholm: blaue Fensterläden, schiefe Veranda, Thomas am Schachbrett ---------- */
+  const THOMAS = { coat: 0x4a5a4a, pants: 0x2a2e34, hair: 0x4a3a2c, skin: 0xdcb090, scarf: 0x6a5a40 };
+  const THOMAS_R = { look: THOMAS, spot: 'none', anim: 'still', title: 'Thomas', v: [0.9, 0.95], hi: [], ask: [] };
+  function mcmHouse(S, g) {
+    const L = S.lay; let best = null;
+    for (const v of [64, -64, 76, -76]) for (const u of [L.len * 0.3, -L.len * 0.3, 0]) { const [x, z] = L.W2(u, v); let hi = -1e9, lo = 1e9; for (const [a, c] of [[-7, -6], [7, -6], [-7, 6], [7, 6], [0, 0]]) { const h = World.meshHeight(x + a, z + c); hi = Math.max(hi, h); lo = Math.min(lo, h); }
+      if (World.settleSolid(S, x, z, 12)) continue; const sc = hi - lo; if (!best || sc < best.sc) best = { x, z, v, sc, hi }; }
+    const x = best.x, z = best.z, Hf = best.hi + 0.25, ry = L.ang + (best.v > 0 ? Math.PI : 0), b = Hangars.Builder(), PI = Math.PI, P2 = Hangars.P || null;
+    const RED = 0x7a2e22, TRIM = 0xe8e0d0, BLUE = 0x2a5a8a, WD = 0x8a5a34, WD2 = 0x5a3a22, W = 6, D = 4.5, H = 2.8;
+    // Sockel, Dielen, Wände mit Tür vorne (+z) und Fenstern
+    b.box(2 * W + 0.4, 1.6, 2 * D + 0.4, 0x6a6660, 0, -0.8, 0, 0, 0, 0, { tex: 'metal' }); b.box(2 * W - 0.3, 0.05, 2 * D - 0.3, 0x7a4e2c, 0, 0.02, 0, 0, 0, 0, { tex: 'fab', em: 0.2 });
+    for (let k = -W + 1; k < W; k += 1) b.box(0.02, 0.055, 2 * D - 0.4, 0x4a2e18, k, 0.03, 0);
+    const wall = (x0, x1, z0, z1, y0, y1) => { b.box(x1 - x0, y1 - y0, z1 - z0, RED, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0, 0, 0, { tex: 'fab' }); if (y0 < 1) b.solid(x0, x1, z0, z1); };
+    wall(-W, W, -D - 0.12, -D + 0.12, 0, H); wall(-W - 0.12, -W + 0.12, -D, D, 0, H); wall(W - 0.12, W + 0.12, -D, D, 0, H);
+    wall(-W, 2.0, D - 0.12, D + 0.12, 0, H); wall(3.3, W, D - 0.12, D + 0.12, 0, H); wall(2.0, 3.3, D - 0.12, D + 0.12, 2.2, H);
+    b.box(2 * W - 0.3, H - 0.1, 0.02, 0xb8a484, 0, H / 2, -D + 0.13, 0, 0, 0, { tex: 'fab', em: 0.18 }); for (const sx of [-1, 1]) b.box(0.02, H - 0.1, 2 * D - 0.3, 0xb8a484, sx * (W - 0.13), H / 2, 0, 0, 0, 0, { tex: 'fab', em: 0.18 });
+    b.box(2 * W - 0.3, H - 0.1, 0.02, 0xb8a484, 0, H / 2, D - 0.13, 0, 0, 0, { tex: 'fab', em: 0.18 });
+    for (const [cx, cz] of [[-W, -D], [W, -D], [-W, D], [W, D]]) b.box(0.3, H + 0.1, 0.3, TRIM, cx, H / 2, cz);
+    const win = (wx, wz, r) => b.at(wx, 0, wz, r, () => { for (const o of [0.14, -0.14]) { b.box(1.1, 1.0, 0.03, 0xffc27a, 0, 1.55, o, 0, 0, 0, { b: true }); b.box(0.06, 1.0, 0.05, TRIM, 0, 1.55, o); b.box(1.1, 0.05, 0.05, TRIM, 0, 1.55, o); }
+      b.box(1.3, 0.1, 0.32, TRIM, 0, 1.0, 0.2); b.box(1.3, 0.1, 0.1, TRIM, 0, 2.1, 0.16); for (const sx of [-1, 1]) { b.box(0.5, 1.1, 0.05, BLUE, sx * 0.85, 1.55, 0.2); for (let k = 0; k < 5; k++) b.box(0.42, 0.03, 0.02, 0x1e4470, sx * 0.85, 1.1 + k * 0.22, 0.23); }
+      b.box(1.3, 0.08, 0.35, 0xeef2f6, 0, 1.08, 0.28); });
+    win(-3.6, D, 0); win(-0.6, D, 0); win(-W, 0, -PI / 2); win(W, -1.5, PI / 2); win(-3.5, -D, PI);
+    // Dach mit Schnee, Kamin mit Rauchschwaden-Glut
+    const tri = (len, w, h) => { const a = len / 2, c = w / 2, v = [[-a, 0, -c], [-a, 0, c], [-a, h, 0], [a, 0, -c], [a, 0, c], [a, h, 0]], f = [[0, 1, 2], [3, 5, 4], [0, 2, 5], [0, 5, 3], [1, 4, 5], [1, 5, 2], [0, 3, 4], [0, 4, 1]], pos = []; for (const t of f) for (const i of t) pos.push(...v[i]); const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.computeVertexNormals(); return gg; };
+    b.geo(tri(2 * W + 0.3, 2 * D + 0.3, 2.4), RED, { tex: 'fab' }, 0, H, 0); b.box(2 * W - 0.2, 0.06, 2 * D - 0.2, 0x5a3a22, 0, H - 0.03, 0, 0, 0, 0, { tex: 'fab', em: 0.15 });
+    for (const s2 of [-1, 1]) { b.box(2 * W + 1.2, 0.2, D + 1.4, 0x2a2624, 0, H + 1.25, s2 * (D + 0.6) / 2, s2 * 0.48, 0, 0, { tex: 'fab' }); b.box(2 * W + 1.0, 0.16, D + 1.2, 0xeef2f6, 0, H + 1.4, s2 * (D + 0.6) / 2 - s2 * 0.07, s2 * 0.48, 0, 0); }
+    b.box(0.9, 3.4, 0.9, 0x6a6660, -3.8, H + 1.6, -1.6, 0, 0, 0, { tex: 'metal' }); b.glow(0xc8c0b8, 3, -3.8, H + 3.8, -1.6);
+    // Veranda (lehnt nach links), Stufe, Laterne, blaue Tür
+    b.box(3.6, 0.2, 2.2, WD2, 2.65, -0.05, D + 1.1, 0, 0, 0, { tex: 'fab' }); for (const [px, lean] of [[1.1, 0.05], [4.2, 0.05]]) b.box(0.18, 2.6, 0.18, TRIM, px, 1.25, D + 2.0, 0, 0, lean);
+    b.box(4.2, 0.14, 2.6, 0x2a2624, 2.55, 2.58, D + 1.2, 0.16, 0, 0.05, { tex: 'fab' }); b.box(4.0, 0.1, 2.4, 0xeef2f6, 2.55, 2.68, D + 1.18, 0.16, 0, 0.05);
+    b.box(1.2, 2.15, 0.06, BLUE, 2.1 + 0.6 * Math.cos(1.1), 1.08, D + 0.6 * Math.sin(1.1) - 0.1, 0, -1.1, 0, { tex: 'fab' });   // Tür steht einen Spalt offen
+    b.box(0.26, 0.36, 0.26, 0x2a2a2a, 3.6, 2.05, D + 0.3); b.box(0.16, 0.24, 0.16, 0xffd08a, 3.6, 2.02, D + 0.3, 0, 0, 0, { b: true }); b.glow(0xffc070, 3.5, 3.6, 2.0, D + 0.6);
+    Hangars.sign(b, 'McMURRAY', 2.65, 2.4, D + 0.16, 0, 1.4, 'wood');
+    for (const [bx, bz, h] of [[-5, D + 3.5, 7], [-7.5, D + 1, 8.5], [7.6, D + 2.5, 6.5], [8.5, -1, 7.5]]) { b.cyl(0.16, 0.2, h, 6, 0xe8e4da, bx, h / 2 - 0.3, bz); for (let k = 0; k < 5; k++) b.box(0.2, 0.08, 0.02, 0x2a2624, bx, 0.8 + k * h / 6, bz + 0.17); b.sph(1.6, 0x8a7a50, bx, h, bz, 1, 1.2, 1, { em: 0.08 }); b.solid(bx - 0.3, bx + 0.3, bz - 0.3, bz + 0.3); }
+    // Innen: Küche hinten, Herd glüht, Regal mit Gläsern
+    b.box(3.4, 0.9, 0.6, WD2, -4.0, 0.45, -D + 0.45, 0, 0, 0, { tex: 'fab', em: 0.15 }); b.box(3.5, 0.05, 0.65, 0x9a7a5a, -4.0, 0.92, -D + 0.45); b.solid(-5.75, -2.3, -D, -D + 0.8);
+    b.box(0.9, 0.85, 0.7, 0x1e1e1e, -1.6, 0.43, -D + 0.5, 0, 0, 0, { tex: 'metal' }); b.box(0.5, 0.3, 0.02, 0xff7a2a, -1.6, 0.35, -D + 0.86, 0, 0, 0, { b: true }); b.glow(0xff7a2a, 2.2, -1.6, 0.4, -D + 1.1); b.cyl(0.06, 0.06, 2.0, 6, 0x2a2a2a, -1.6, 1.85, -D + 0.5); b.solid(-2.1, -1.1, -D, -D + 0.9);
+    P2 && P2.kettle && P2.kettle(b, -1.5, 0.86, -D + 0.5);
+    for (const y of [1.6, 2.1]) { b.box(3.0, 0.05, 0.3, WD, -4.0, y, -D + 0.28); for (let k = 0; k < 8; k++) b.cyl(0.07, 0.07, 0.18, 7, [0xc8a040, 0x8a3a2a, 0x5a7a3a, 0xe8e0c8][k % 4], -5.3 + k * 0.37, y + 0.12, -D + 0.28, 0, 0, 0, { em: 0.25 }); }
+    // Tisch mit Schachbrett in der Mitte, zwei Stühle
+    b.box(1.3, 0.06, 1.3, WD, 0.3, 0.78, -0.5, 0, 0, 0, { tex: 'fab', em: 0.2 }); for (const [lx, lz] of [[-0.3, -1.1], [0.9, -1.1], [-0.3, 0.1], [0.9, 0.1]]) b.box(0.07, 0.76, 0.07, WD2, lx, 0.38, lz); b.solid(-0.35, 0.95, -1.15, 0.15);
+    b.box(0.58, 0.03, 0.58, 0x3a2414, 0.3, 0.82, -0.5); for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) b.box(0.066, 0.006, 0.066, (r + c) % 2 ? 0x8a5a34 : 0xe8d4b0, 0.3 - 0.231 + c * 0.066, 0.838, -0.5 - 0.231 + r * 0.066, 0, 0, 0, { em: 0.2 });
+    for (let c = 0; c < 8; c++) for (const [r, col] of [[0, 0x1e140e], [1, 0x1e140e], [6, 0xf0e8d8], [7, 0xf0e8d8]]) { if ((c * 3 + r) % 5 === 0) continue; b.cyl(0.018, 0.024, r === 1 || r === 6 ? 0.05 : 0.08, 6, col, 0.3 - 0.231 + c * 0.066, 0.86 + (r === 1 || r === 6 ? 0.025 : 0.04), -0.5 - 0.231 + r * 0.066, 0, 0, 0, { em: 0.2 }); }
+    b.box(0.04, 0.2, 0.04, 0xf0e8d8, 0.55, 0.92, -0.2); b.box(0.04, 0.24, 0.04, 0x1e140e, 0.07, 0.94, -0.8);
+    const chair = (cx, cz, r) => b.at(cx, 0, cz, r, () => { b.box(0.46, 0.06, 0.46, 0x5a3a24, 0, 0.46, 0, 0, 0, 0, { em: 0.12 }); b.box(0.46, 0.55, 0.06, 0x5a3a24, 0, 0.76, 0.21); for (const [lx, lz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) b.box(0.05, 0.44, 0.05, 0x4a2e18, lx, 0.22, lz); });
+    chair(0.3, -1.5, PI); chair(0.3, 0.55, 0);
+    b.box(0.02, 0.6, 0.02, 0x2a2a2a, 0.3, H - 0.32, -0.5); b.cyl(0.08, 0.3, 0.22, 10, 0x2a3a2a, 0.3, H - 0.7, -0.5, 0, 0, 0, { em: 0.1 }); b.sph(0.09, 0xffd890, 0.3, H - 0.8, -0.5, 1, 0.8, 1, { b: true }); b.glow(0xffb060, 2.6, 0.3, H - 0.9, -0.5);
+    // Werkstattecke: Werkbank mit Radios, Lötkolben, Lampe; ein Kinderbild an der Wand
+    b.box(0.8, 0.9, 2.6, WD2, -W + 0.55, 0.45, 2.2, 0, 0, 0, { tex: 'fab', em: 0.15 }); b.box(0.85, 0.05, 2.7, 0x8a6a4a, -W + 0.55, 0.92, 2.2); b.solid(-W, -W + 1.0, 0.85, 3.55);
+    for (const [zz, c] of [[1.4, 0x3a3028], [2.2, 0x5a4a3a], [3.0, 0x2a2e30]]) { b.box(0.45, 0.3, 0.5, c, -W + 0.55, 1.1, zz, 0, 0, 0, { tex: 'metal' }); b.box(0.02, 0.1, 0.2, 0xffa850, -W + 0.79, 1.15, zz, 0, 0, 0, { b: true }); }
+    b.box(0.6, 0.03, 0.05, 0x8a8a8a, -W + 0.6, 0.96, 1.8, 0, 0.5, 0); b.glow(0xffe0b0, 1.2, -W + 0.6, 1.5, 2.2);
+    b.box(0.02, 0.4, 0.3, 0xf4f0e4, -W + 0.14, 1.75, 2.6, 0, 0, 0, { em: 0.3 }); b.box(0.025, 0.12, 0.12, 0xf0c040, -W + 0.14, 1.85, 2.55, 0, 0, 0, { b: true }); b.box(0.025, 0.08, 0.2, 0x5a9a5a, -W + 0.14, 1.62, 2.6, 0, 0, 0, { em: 0.3 }); b.box(0.025, 0.14, 0.03, 0xd04a3a, -W + 0.14, 1.7, 2.7, 0, 0, 0, { em: 0.3 });
+    // Stube rechts: Sessel, Bücherregal, Bilder, Teppich, Strickkorb
+    b.at(W - 0.7, 0, 2.6, -PI / 2, () => { b.box(0.9, 0.45, 0.8, 0x6a3a2a, 0, 0.25, 0, 0, 0, 0, { tex: 'fab' }); b.box(0.9, 0.55, 0.2, 0x6a3a2a, 0, 0.75, 0.35, 0, 0, 0, { tex: 'fab' }); for (const sx of [-1, 1]) b.box(0.16, 0.3, 0.8, 0x5a2e20, sx * 0.45, 0.6, 0, 0, 0, 0, { tex: 'fab' }); b.box(0.7, 0.06, 0.5, 0x2a4a6a, 0, 0.5, -0.05, 0, 0, 0.1, { tex: 'fab' }); b.solid(-0.5, 0.5, -0.45, 0.45); });
+    b.at(W - 0.3, 0, -2.6, -PI / 2, () => { b.box(1.6, 2.0, 0.34, WD2, 0, 1.0, 0, 0, 0, 0, { tex: 'fab', em: 0.15 }); for (let r = 0; r < 4; r++) for (let k = 0; k < 8; k++) b.box(0.12, 0.3, 0.24, [0x7a2a22, 0x2a4a6a, 0x5a6a3a, 0xc8b070][(k + r) % 4], -0.62 + k * 0.17, 0.32 + r * 0.45, -0.02, 0, 0, (k % 3 - 1) * 0.06, { em: 0.2 }); b.solid(-0.8, 0.8, -0.2, 0.2); });
+    for (const [fx, fy, w, h, c] of [[1.4, 1.8, 0.4, 0.5, 0x6a8aa8], [2.0, 1.9, 0.5, 0.36, 0xb89a6a], [2.6, 1.75, 0.3, 0.4, 0x8aa88a]]) { b.box(w + 0.06, h + 0.06, 0.03, 0x3a2414, fx, fy, -D + 0.15); b.box(w, h, 0.035, c, fx, fy, -D + 0.14, 0, 0, 0, { em: 0.28 }); }
+    b.box(3.2, 0.02, 2.2, 0x8a2a22, 0.6, 0.06, 1.8, 0, 0, 0, { tex: 'fab', em: 0.12 }); b.cyl(0.22, 0.18, 0.25, 8, 0x8a6a3a, W - 1.5, 0.13, 3.6, 0, 0, 0, { em: 0.15 }); b.sph(0.1, 0xc8a040, W - 1.5, 0.3, 3.6);
+    b.glow(0xffb060, 3, 0.3, 1.6, -0.5); b.lamp(0.3, 2, -0.5);
+    b.done(); const grp = b.group; grp.position.set(x, Hf, z); grp.rotation.y = ry; g.add(grp);
+    const pl = new THREE.PointLight(0xffb870, 1.1, 12); pl.position.set(x, Hf + 2.2, z); g.add(pl);
+    const c = Math.cos(ry), sn = Math.sin(ry), W2 = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+    vil.house = { x, z, ry, Hf, sol: b.solids, W2, L2: (wx, wz) => { const dx = wx - x, dz = wz - z; return [dx * c - dz * sn, dx * sn + dz * c]; }, seat: W2(0.3, 0.55), look: W2(0.3, -0.5) };
+    // Thomas sitzt am Brett und wartet auf einen Gegner
+    const m = npcMesh(THOMAS); npcSit(m, 0.5); const [tx, tz] = W2(0.3, -1.45); m.position.set(tx, Hf + 0.02 + (m.userData.sitDy || 0), tz); m.rotation.y = ry; g.add(m);
+    vil.npcs.push({ id: 'thomas', R: THOMAS_R, name: 'THOMAS McMURRAY', g: m, x: tx, z: tz, ph: 0.4, hx: tx, hz: tz, u: 0, dir: 1, sit: true });
+  }
+  function vilHouseHit(wx, wz) { const h = vil.house; if (!h) return false; const [lx, lz] = h.L2(wx, wz); for (const r of h.sol) if (lx > r[0] - 0.3 && lx < r[1] + 0.3 && lz > r[2] - 0.3 && lz < r[3] + 0.3) return true; return false; }
+  function vilHouseFloor(wx, wz) { const h = vil.house; if (!h) return null; const [lx, lz] = h.L2(wx, wz); if (Math.abs(lx) < 6.2 && lz > -4.7 && lz < 4.6) return h.Hf + 0.05;
+    if (lx > 0.8 && lx < 4.5 && lz >= 4.6 && lz < 7.5) { const t = (lz - 4.6) / 2.9, g = World.meshHeight(wx, wz); return Math.max(g, h.Hf + 0.05 + (g - h.Hf - 0.05) * t); } return null; }
+  function thomasTalk(n) {
+    const M = save.mcm = save.mcm || {}, first = !M.met, W = 'THOMAS McMURRAY'; M.met = 1; M.tN = (M.tN || 0) + 1; persist();
+    const back = { t: 'Something else.', f: () => top() }, bye = () => { dlgClose(); say(bagPick('tbye', ['Come back. The board is always set up.', 'Mind the porch, it leans. Dad says it does not.', 'Tell Mum I ate something. She will ask.']), W, 4); };
+    const s2 = (t, more) => dlgShow(W, t, (more || []).concat([back, { t: 'Goodbye.', f: bye }]));
+    const play = () => { dlgClose(); unlockPtr(); const h = vil.house; if (h && !foot.sitting) { foot.st = [foot.x, foot.z, foot.y]; foot.x = h.seat[0]; foot.z = h.seat[1]; foot.y = h.Hf + 0.17; foot.yaw = Math.atan2(-(h.look[0] - h.seat[0]), -(h.look[1] - h.seat[1])); foot.pitch = -0.35; foot.sitting = 'chair'; foot.sitY = -0.55; }
+      foot.menu = true; const C = M.chess = M.chess || {};
+      TableGames.chess({ name: 'THOMAS McMURRAY', depth: 3, noise: 40, score: () => 'you ' + (C.w || 0) + ' · Thomas ' + (C.l || 0) + ' · draws ' + (C.d || 0), sfx: (k) => { if (k === 'win') Snd.coin(); else Snd.click(); },
+        lines: { think: ['Hm.', 'Careful with that bishop.', 'You are not bad. For a pilot.', 'Dad plays like this. All attack, no plan.'], win: ['Well played. Really. Mum will want to know. Do not tell her, she will make a cake.', 'You beat me. Good. Nobody has in a long time.'], loss: ['Mate. You almost had me in the middle there. Again?', 'Do not look so sad. I have had seven years of practice against a very good opponent. Me.'], draw: ['A draw. Fair. Neither of us loses tonight.'] },
+        onEnd: (r) => { C[r === 'win' ? 'w' : r === 'loss' ? 'l' : 'd'] = (C[r === 'win' ? 'w' : r === 'loss' ? 'l' : 'd'] || 0) + 1; persist(); },
+        onQuit: () => { foot.menu = false; say(bagPick('chbye', ['Thomas puts the pieces back, each on its square, without looking.', 'He turns the board around, so it is ready for whoever sits down next.', '"Good game," he says, and almost smiles.']), '', 5); } }); };
+    const top = (hi) => dlgShow(W, hi || 'What is it?', [
+      { t: 'A game of chess?', f: () => dlgShow(W, first ? 'Sit. You are white. I always give the guest white, Mum taught me that. It is the only manners I have left.' : 'Sit. You are white.', [{ t: 'Let us play.', f: play }, back]) },
+      { t: 'What do you do here?', f: () => s2('Fix things. Radios, stoves, the generator at the hall when it sulks. Half of Birchholm brings me something broken every week. I like it. Broken things tell you exactly what is wrong with them. People do not.') },
+      ...(M.inv ? [{ t: 'Your mother told me about your family.', f: () => s2('Did she. ... Anna and Lily. We lived in the south, near the coast. I came up here to help Dad with the porch roof. Three days. When the Veil came down, the roads went, the radio went, and then the south went quiet. I was here, visiting. They were not.', [
+        { t: 'I am sorry.', f: () => s2('Thank you. People usually do not ask. They think it will break something. It is already broken. It is alright to look at it. ... I play chess because everything stays on the board. You can see every piece. Nothing comes out of the dark that you did not see coming.') }]) }] : []),
+      { t: 'Your father talks about you.', f: () => s2('He talks about everything. Forty years on the radio does that. ... He is a good man. He climbs those stairs every night for people he has never met. I used to think it was a silly job. Now I think it might be the most important one left.') },
+      { t: 'Goodbye.', f: bye }]);
+    top(first ? (M.inv ? 'You must be the pilot. Mum phoned the mast to say you might come by. She phones the mast about everything. ... Thomas. Come in, shut the door. Do you play?' : 'Can I help you? ... Oh. You fly, don\'t you. Dad talks about you. Come in out of the cold, I suppose. Do you play chess?') : bagPick('thi', ['You came back. Good. The board is set.', 'Pilot. Sit, if you like.', 'Mum said you might come. She says a lot of things. This one was true.']));
   }
   function dogMesh() { const g = new THREE.Group(), fur = new THREE.MeshLambertMaterial({ color: 0x8a6a4a, flatShading: true }), dk = new THREE.MeshLambertMaterial({ color: 0x3a2a1a, flatShading: true });
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.8), fur); b.position.y = 0.5; g.add(b); const hd = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.32), fur); hd.position.set(0, 0.72, 0.5); g.add(hd);
     const sn = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.18), dk); sn.position.set(0, 0.66, 0.72); g.add(sn); for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.06), dk); e.position.set(sx * 0.1, 0.9, 0.42); g.add(e); }
     const legs = []; for (const [lx, lz] of [[-0.12, 0.3], [0.12, 0.3], [-0.12, -0.3], [0.12, -0.3]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.36, 0.09), fur); l.position.set(lx, 0.18, lz); g.add(l); legs.push(l); }
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.34), fur); tl.position.set(0, 0.66, -0.52); tl.rotation.x = -0.6; g.add(tl); g.userData = { legs, tail: tl, head: hd }; return g; }
-  function vilFree() { if (vil.g) { scene.remove(vil.g); vil.g.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); } vil.S = null; vil.g = null; vil.npcs = []; vil.dog = null; vil.fire = null; }
+  function vilFree() { if (vil.g) { scene.remove(vil.g); vil.g.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); } vil.S = null; vil.g = null; vil.npcs = []; vil.dog = null; vil.fire = null; vil.house = null; }
   function vilTick(dt) {
     const on = foot.on || rc.on, px = on ? foot.x : P.pos.x, pz = on ? foot.z : P.pos.z;
     vil.t -= dt; if (vil.t <= 0) { vil.t = 1; const S = on ? World.settleNear(px, pz, 650) : null, ok = S && S.lay && (S.kind !== 'buried') && S.survivors !== false;
@@ -5898,7 +6070,8 @@
       if (n.R.anim === 'walk' && !talk && d > 3) {   // der Laternenanzünder geht die Gasse auf und ab
         const L = vil.S.lay; n.u += n.dir * dt * 1.1; if (Math.abs(n.u) > L.len * 0.9) n.dir *= -1; const [x, z] = L.W2(n.u, 3.2); n.g.rotation.y = Math.atan2(x - n.x, z - n.z); n.x = x; n.z = z; n.g.position.set(x, World.meshHeight(x, z), z);
         u.legs[0].rotation.x = Math.sin(T * 5 + n.ph) * 0.5; u.legs[1].rotation.x = -u.legs[0].rotation.x; u.arms[0].rotation.x = -u.legs[0].rotation.x * 0.6; u.arms[1].rotation.x = u.legs[0].rotation.x * 0.6; continue; }
-      if (d < 10 && !talk && n.R.anim !== 'sway') { const want = Math.atan2(foot.x - n.x, foot.z - n.z); let dy = want - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.rotation.y += dy * Math.min(1, dt * 2.5); }
+      if (n.sit) { let dy = Math.atan2(foot.x - n.x, foot.z - n.z) - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.userData.head.rotation.y = d < 9 ? Math.max(-1, Math.min(1, dy)) : 0; }
+      else if (d < 10 && !talk && n.R.anim !== 'sway') { const want = Math.atan2(foot.x - n.x, foot.z - n.z); let dy = want - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.rotation.y += dy * Math.min(1, dt * 2.5); }
       else if (n.R.anim === 'warm' && vil.fire) n.g.rotation.y = Math.atan2(vil.fire.x - n.x, vil.fire.z - n.z);
       npcAnim(n, dt, talk);
       if (!talk) { const t = T + n.ph;
@@ -5907,7 +6080,7 @@
         else if (n.R.anim === 'stir') { u.arms[1].rotation.x = -0.9 + Math.sin(t * 3) * 0.2; u.arms[1].rotation.z = Math.cos(t * 3) * 0.2; }
         else if (n.R.anim === 'play') { u.body.position.y = 1.24 + Math.abs(Math.sin(t * 3)) * 0.06; u.arms[0].rotation.x = -0.6 + Math.sin(t * 6) * 0.5; }
         else if (n.R.anim === 'sway') { n.g.rotation.y = n.ph + t * 0.4; n.g.rotation.z = Math.sin(t * 1.6) * 0.05; u.arms[0].rotation.x = u.arms[1].rotation.x = -1.2; } }
-      if (d < 2.6 && (!foot.near || d < 1.6)) foot.near = { id: 'vnpc', npc: n, label: 'talk to ' + n.R.title };
+      if (d < (n.sit ? 2.9 : 2.6) && (!foot.near || d < 1.6)) foot.near = { id: 'vnpc', npc: n, label: 'talk to ' + n.R.title };
       if (d < 12 && !vil.said[n.id] && !dlg.open && n.R.anim !== 'sway' && Math.random() < dt * 0.5) { vil.said[n.id] = 1; const V = vilSave(vil.S), k = V[n.id] || 0; if (k > 0) say(['Oh, it is you again.', 'Hello again, pilot.', 'Look who it is.'][k % 3], n.name, 2.5); }
     }
     const dg = vil.dog; if (dg) { const u = dg.g.userData, d = Math.hypot(foot.x - dg.x, foot.z - dg.z); if (d < 8 && !dg.follow) dg.follow = true;
@@ -5917,6 +6090,7 @@
   }
   function vilTalk(n) {
     if (n.id === 'seer') { dlg.npc = n; seerTalk(n); return; }
+    if (n.id === 'thomas') { dlg.npc = n; thomasTalk(n); return; }
     if (n.id === 'jack') { dlg.npc = n; jackTalk(n); return; }
     if (n.id === 'icemage') { dlg.npc = n; iceTalk(n); return; }
     const S = vil.S, V = vilSave(S), k = V[n.id] = (V[n.id] || 0) + 1, R = n.R; persist(); dlg.npc = n;
@@ -5951,7 +6125,8 @@
   function footActAp(q) {
     const A = foot.A, ap = A.ap; tutHit(q.id);
     if (q.id === 'board' || q.id === 'desk' || q.id === 'office') { Snd.click(); foot.menu = true; menuTab = q.id === 'desk' && ap.own && !flOn() ? 'office' : 'jobs'; menuHJ = q.id === 'board'; mode = 'docked'; unlockPtr(); lastDock = ap; openMenu(ap, q.id === 'board' ? '' : '<i style="opacity:.75">The dispatch desk. Repairs, the shop and the hangar list are all here.</i>'); return; }
-    if (q.id === 'npc') { dlg.npc = q.npc; if (q.npc.id === 'marlow') marlowTalk(A.ap); else if (q.npc.id === 'tower') towerTalk(); return; }
+    if (q.id === 'npc') { dlg.npc = q.npc; const id = q.npc.id; if (id === 'marlow') marlowTalk(A.ap); else if (id === 'tower') towerTalk(); else if (id === 'eliz') elizTalk(); else if (id === 'rebecca') rebTalk(); else if (id === 'guest') guestTalk(q.npc); return; }
+    if (q.id === 'seat') { if (q.seat && apNpc.eliz && q.label === 'sit in the armchair') { say('That is Elisabeth\'s chair tonight. She smiles and points you to the table.', '', 3.5); return; } seatAt(A.ap, q.seat, q.look, q.sy); say(bagPick('sit', ['You sit. The chair creaks, settles, and so do you.', 'You sit for a while and let the warm find your hands.', 'A good chair. You could stay here.']), '', 3); return; }
     if (q.id === 'towerUp' || q.id === 'towerDown') { towerStairs(A, q.id === 'towerUp'); return; }
     if (q.id === 'rent') { rcEnter(); return; }
     if (q.id === 'rare') { rareTalk(q.r); return; }
@@ -7787,7 +7962,7 @@
     if (!foot.A && foot.near && foot.near.id === 'vnpc') { vilTalk(foot.near.npc); return; }
     if (!foot.A && foot.near && foot.near.id === 'dog') { Snd.click(); say(bagPick('dog', ['The dog leans its whole weight against your leg and sighs.', 'You scratch behind its ears. Its back leg goes, all on its own.', 'The dog sniffs your gloves very seriously, as if reading a letter.', 'It rolls over in the snow. You are now, apparently, friends.']), '', 4); return; }
     if (foot.drive) { exitCat(); return; }
-    if (foot.sitting) { standUp(); Snd.click(); return; }
+    if (foot.sitting && !(foot.near && foot.near.id === 'npc')) { standUp(); Snd.click(); return; }
     if (foot.A) { if (foot.near) footActAp(foot.near); return; }
     const q = foot.near, S = foot.S; if (!q || !S) return;
     const m = mission;
@@ -8468,6 +8643,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
