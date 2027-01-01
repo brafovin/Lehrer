@@ -4984,7 +4984,7 @@
     const only = dlg.opts.length === 1 && !dlg.opts[0].f;   // nur 'Goodbye.': Space schließt
     dlg.el.innerHTML = '<div class="who">' + dlg.who + '</div><div class="ln">' + dlg.text + '</div>' + (dlg.step === 0
       ? '<div class="nx">SPACE \u25b8 ' + (only ? 'end' : 'continue') + '</div>'
-      : dlg.opts.map((q, i) => '<button data-i="' + i + '"' + (q.off ? ' disabled' : '') + (q.old ? ' class="old" title="Already asked"' : '') + '>' + (i + 1) + '. ' + q.t + '</button>').join(''));
+      : dlg.opts.map((q, i) => '<button data-i="' + i + '"' + (q.off ? ' disabled' : '') + (q.lock ? ' class="lock" title="You have not met them yet"' : q.old ? ' class="old" title="Already asked"' : '') + '>' + (i + 1) + '. ' + q.t + (q.dot ? ' <span class="nd">\u25cf</span>' : '') + '</button>').join(''));
   }
   function dlgNext() { if (dlg.step === 0) { const only = dlg.opts.length === 1 && !dlg.opts[0].f; Snd.click(); if (only) dlgClose(); else { dlg.step = 1; dlgDraw(); } } }
   function dlgClose() { dlg.open = false; if (dlg.el) dlg.el.style.display = 'none'; foot.menu = false; lockPtr(); }
@@ -5002,13 +5002,22 @@
   const RENT_DAY = 45, RENT_CLUB = 380;
   const rentOK = (ap) => !!(save.club || (save.rent && save.rent[ap.id] && Date.now() - save.rent[ap.id] < 36e5 * 2));
   const rentP = () => Math.round(RENT_DAY * (repFriend('marlow') ? 0.6 : 1));
+  function marlowSell(ap, back) {
+    const W = 'DEX MARLOW', H = homeSave(), rows = ['pickup', 'lorry'].map((k) => { const V = VEH[k], own = !!H.veh.own[k];
+      return { t: V.name + (own ? ' (yours already)' : ' (● ' + V.price + ')'), off: own || save.coins < V.price, f: () => {
+        save.coins -= V.price; H.veh.own[k] = 1; updateCoins(); Snd.coin(); repAdd('marlow', 10, 'Dex Marlow'); persist();
+        dlgShow(W, (k === 'pickup' ? 'The red one, with the firewood. I will even leave the firewood in. ' : 'The big blue lorry. There is a bunk in the back and a kettle that runs off the battery. Do not tell the lorry I said this, but I will miss her. ') + 'She is yours: I will have her sent up to Lantern Field, and wherever you land, ask me and I bring her round.', [{ t: 'Bring it round now.', f: () => { dlgClose(); rentSpawn(ap, true, k); } }, { t: 'Back.', f: () => marlowSell(ap, back) }]); } }; });
+    dlgShow(W, obs('He pulls a fat ring of keys out of his coat and jingles it.') + 'To keep? Now you are speaking my language. Prices are prices. Every one comes with a full tank and my personal blessing.', [...rows, { t: 'Back.', f: back }]);
+  }
   function marlowTalk(ap) {
     save.marlowN = (save.marlowN || 0) + 1; const first = save.marlowN === 1, W = 'DEX MARLOW';
     const cv = convo(W, { id: 'marlow', rn: 'Dex Marlow', bye: () => { dlgClose(); say(bagPick('mbye', MARLOW_BYE), W, 3.5); }, hub: ['What else can Dex do for you?', 'Ask away. Questions are free. Almost nothing else is.'],
       extra: (hub) => [...(rentOK(ap) ? [{ t: 'I would like the car.', f: () => { dlgClose(); rentSpawn(ap, true); } }] : [
         { t: 'A car for the afternoon. (● ' + rentP() + (repFriend('marlow') ? ', friend price' : '') + ')', off: save.coins < rentP(), f: () => { save.coins -= rentP(); repAdd('marlow', 4, 'Dex Marlow'); updateCoins(); Snd.coin(); save.rent = save.rent || {}; save.rent[ap.id] = Date.now(); persist(); dlgShow(W, 'Two hours, give or take. I am generous with the take. She is parked by the hangar, the blue one. Well. It was blue.', [{ t: 'Thanks, Dex.', f: () => { dlgClose(); rentSpawn(ap, true); } }]); } },
         { t: 'The Motor Club card. Every airfield, forever. (● ' + RENT_CLUB + ')', off: save.coins < RENT_CLUB, f: () => { save.coins -= RENT_CLUB; repAdd('marlow', 15, 'Dex Marlow'); save.club = 1; updateCoins(); Snd.coin(); persist(); dlgShow(W, 'A woman of taste. A man of taste. A person of taste! Here is your card. It is laminated. I laminate them myself, at night.', [{ t: 'Where is the car?', f: () => { dlgClose(); rentSpawn(ap, true); } }]); } }]),
-        { t: 'Anything for the cold nights?', f: () => marlowGuns(() => hub()) }],
+        { t: 'Anything for the cold nights?', f: () => marlowGuns(() => hub()) },
+        { t: 'Do you sell them? To keep?', f: () => marlowSell(ap, () => hub()) },
+        ...ownVeh().filter((k) => k !== 'tank').map((k) => ({ t: 'Bring my ' + VEH[k].name.toLowerCase() + ' round.', f: () => { dlgClose(); rentSpawn(ap, true, k); say(bagPick('mbring', ['Dex whistles. Somebody in a cap drives it round from the back and hands you the keys.', 'Dex snaps his fingers at a boy by the door. Two minutes later, there is an engine running outside.']), 'DEX MARLOW', 4); } }))],
       topics: {
         drive: { root: true, rep: true, q: 'Where would I even drive?', a: () => 'Everywhere is somewhere. There is ' + nearbyHint(ap) + '. People live there, believe it or not. They have soup. They have stories. Some of them even pay their debts.', then: ['people'] },
         people: { q: 'What kind of people live out there?', a: 'The kind who stayed. Stubborn, warm, and very suspicious of anyone who arrives with a smile. So, not me. Bring them something, a letter, a bit of news. Out here that is worth more than coin.', then: [] },
@@ -5056,10 +5065,19 @@
         dlgShow(W, I.gun && !I.stack ? bagPick('jbuy', ['Cleaned, oiled, test-fired twice. Once for me, once for luck. It is yours.', 'Serial number filed off by somebody who is not me. Treat her well.', 'There. Do not point it at anything you want to keep.', 'It came out of a depot under six metres of snow. Now it is going back out into the snow. Funny, that.']) + (BAGI.rpg === I ? ' And please. Not indoors.' : '') : bagPick('jamm', ['Counted twice. Do not waste them on crows.', 'Here. They are heavier than they look.', 'That will keep you busy for a minute. Not longer.']), [{ t: 'Back.', f: () => jamesShop(back) }]); } }; });
     dlgShow(W, obs('He lifts the lid of the long crate. Inside, packed in straw and oilcloth, the things the war left lying about.') + 'Everything here was made for a war that is over. It still works. Prices are what they are: I dig these out by hand.', [...rows, { t: 'Back.', f: back }]);
   }
+  function jamesTank(ap, back) {
+    const W = 'JAMES REPO', pr = VEH.tank.james;
+    dlgShow(W, obs('He looks at you for a long moment. Then he walks you out the back and pulls a frozen tarpaulin off something enormous.') + 'A tank. Old, tired, and the last of her kind for a hundred kilometres. I dug her out of the depot under Kestrel with a shovel and a very bad attitude. The gun works. The heater does not. ' + pr + ' coins, and she lives at your field.', [
+      { t: 'I will take her. (● ' + pr + ')', off: save.coins < pr, f: () => { save.coins -= pr; homeSave().veh.own.tank = 1; updateCoins(); Snd.coin(); repAdd('james', 20, 'James Repo'); persist();
+        dlgShow(W, 'Good. She goes up to Lantern Field on a flatbed tonight, and whenever you are where I am, I will have her round. Do not park her on your runway. Do not fire her at your hangar. I say that because somebody did.', [{ t: 'Bring her round now.', f: () => { dlgClose(); rentSpawn(ap, true, 'tank'); } }, { t: 'Back.', f: back }]); } },
+      { t: 'Maybe later.', f: back }]);
+  }
   function jamesTalk(ap) {
     save.jamesN = (save.jamesN || 0) + 1; const first = save.jamesN === 1, W = 'JAMES REPO'; repVisit('james', 'James Repo');
     const cv = convo(W, { id: 'james', rn: 'James Repo', bye: () => { dlgClose(); say(bagPick('jbye', ['Stay in the light.', 'Keep the muzzle in the snow and your feet out of it.', 'Come back alive. It is better for business.']), W, 3.5); }, hub: ['Anything else?', 'Ask. I have all night, and the depots are not going anywhere.'],
-      extra: (hub) => [{ t: 'Show me what you have.', f: () => jamesShop(() => hub()) }],
+      extra: (hub) => [{ t: 'Show me what you have.', f: () => jamesShop(() => hub()) }, homeSave().veh.own.tank
+        ? { t: 'Bring the tank round.', f: () => { dlgClose(); rentSpawn(ap, true, 'tank'); say('James puts two fingers in his mouth and whistles. Something very heavy starts up behind the hangar.', 'JAMES REPO', 4); } }
+        : { t: 'What is under the tarpaulin out back? (● ' + VEH.tank.james + ')', f: () => jamesTank(ap, () => hub()) }],
       topics: {
         wd: { root: true, q: 'Will these kill a wendigo? Dex says nothing can.', a: 'Dex sells revolvers. A revolver makes it blink. ... These make it bleed. I have seen one go down, once, on the ridge above Kestrel. It took the whole belt, and the man who did it did not speak for a week. So: yes. If you are close enough to be sure, and far enough to live.', then: ['close', 'fire'] },
         close: { q: 'How close is close enough?', a: 'Close enough that you can see the ribs. Far enough that it cannot reach you before you finish. Those two distances are nearer together than you would like. Grenades and rockets do not care how far. Just do not stand where they land.', then: [] },
@@ -5150,10 +5168,15 @@
     for (const k in T) for (const n of T[k].then || []) if (T[n] && !T[n].root && !T[n].from) T[n].from = k;
     const qt = (k) => typeof T[k].q === 'function' ? T[k].q() : T[k].q;
     // schon gefragte Themen bleiben wählbar (zum Nochmal-Hören), aber ausgegraut
-    const can = (k) => { const t = T[k]; return !!t && (!t.need || t.need()) && knowsAll(qt(k), C.id); };
+    // Fragen über Leute, die man noch nicht kennt: sichtbar, aber dunkel und gesperrt
+    const can = (k) => { const t = T[k]; return !!t && (!t.need || t.need()); }, lock = (k) => !knowsAll(qt(k), C.id);
     const open = (k) => can(k) && (T[k].root || (T[k].from && H[T[k].from]));
-    const old = (k) => !!H[k] && !T[k].rep, rank = (k) => (old(k) ? 2 : T[k].rep ? 1 : 0);
-    const opt = (k) => ({ t: qt(k), f: () => go(k), old: old(k) });
+    const old = (k) => !!H[k] && !T[k].rep;
+    // weißer Punkt: hinter einer schon gestellten Frage wartet etwas Neues (z. B. weil man die Person inzwischen kennt)
+    const fresh = (k, seen) => { seen = seen || {}; if (seen[k]) return false; seen[k] = 1; return (T[k].then || []).some((n) => T[n] && can(n) && !lock(n) && (!H[n] || (H[n] && fresh(n, seen)))); };
+    const dot = (k) => old(k) && fresh(k);
+    const rank = (k) => (lock(k) ? 4 : old(k) ? (dot(k) ? 2 : 3) : T[k].rep ? 1 : 0);
+    const opt = (k) => lock(k) ? { t: qt(k), off: true, lock: true } : { t: qt(k), f: () => go(k), old: old(k), dot: dot(k) };
     const bye = { t: C.byeT || 'Goodbye.', f: () => (C.bye ? C.bye() : dlgClose()) };
     const hubOpts = () => Object.keys(T).filter(open).sort((a, b) => rank(a) - rank(b)).slice(0, 9).map(opt).concat(C.extra ? C.extra(hub) : [], [bye]);
     const pages = (list, end) => { let i = 0; const nx = () => { if (i === list.length - 1) end(list[i]); else dlgShow(W, list[i], [{ t: ['Mm-hm.', 'Go on.', 'And then?', 'Really?'][i % 4], f: () => { i++; nx(); } }]); }; nx(); };
@@ -5494,11 +5517,19 @@
   /* ---------- Mietwagen: frei über das Gelände, auf Schnee und Straße ---------- */
   const rc = { on: false, g: null, ap: null, x: 0, z: 0, y: 0, yaw: 0, v: 0, tp: true, pitch: 0, roll: 0 };
   const _rcQ = new THREE.Quaternion();
-  const RC = { v: 26, acc: 6, brake: 12, turn: 1.1, eye: [-0.35, 1.44, 0.5], tp: 8 };
-  function rentSpawn(ap, say1) {
-    if (!rc.g) { rc.g = Hangars.vehicle('car'); scene.add(rc.g); }
+  const RC0 = { v: 26, acc: 6, brake: 12, turn: 1.1, eye: [-0.35, 1.44, 0.5], tp: 8, f: 2.1 };
+  const RCK = { car: RC0, pickup: { v: 29, acc: 6, brake: 12, turn: 1.05, eye: [-0.35, 1.44, 0.5], tp: 9, f: 2.1, b: 3.6 },
+    lorry: { v: 23, acc: 3.8, brake: 9, turn: 0.72, eye: [-0.55, 2.72, -2.38], tp: 15, f: 3.7, b: 4.3 }, tank: { v: 15, acc: 3, brake: 10, turn: 0.8, eye: [0.45, 3.2, 0.62], tp: 16, f: 3.7, b: 3.7 } };
+  let RC = RC0;
+  const RC_NAME = { car: 'the car', pickup: 'your pickup', lorry: 'your lorry', tank: 'your tank' };
+  // eigene Fahrzeuge: an jedem Flugfeld bringt Dex sie vorbei (James den Panzer)
+  const ownVeh = () => ['pickup', 'lorry', 'tank'].filter((k) => homeSave().veh && homeSave().veh.own[k]);
+  function rentSpawn(ap, say1, kind) {
+    const k = kind || 'car'; if (rc.g && rc.k !== k) { scene.remove(rc.g); rc.g.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); rc.g = null; }
+    if (!rc.g) { rc.g = Hangars.vehicle(k); rc.k = k; scene.add(rc.g); } RC = RCK[k] || RC0;
     const A = apCtx(ap), h = A.halls[0], sh = ap.id === '0,0', lx = sh ? -303 : h.x + h.S.w / 2 + 11, lz = sh ? 312 : (h.doorZ !== undefined ? h.doorZ : h.z - h.S.d / 2) - 9, [wx, wz] = apW(ap, lx, lz);
     rc.ap = ap; rc.x = wx; rc.z = wz; rc.yaw = ap.ang + (sh ? Math.PI : 0); rc.v = 0; rc.g.visible = true; rcPose(0);
+    if (say1 && k !== 'car') { say(({ pickup: 'Your pickup is waiting ', lorry: 'Your lorry is idling ', tank: 'Your tank is sitting, engine ticking, ' })[k] + (sh ? 'in the car park behind the hangars, by the gate.' : 'beside the hangar.') + ' Walk up to it and press E.', '', 5); return; }
     if (say1) say(sh ? 'The car is in the car park behind the hangars, in the yellow bay by the gate. A little rust and a lot of heater. Walk up to it and press E.' : 'The car is a little rust and a lot of heater. Walk up to it and press E.', '', 5);
   }
   function rcPose(dt) {
@@ -5515,10 +5546,29 @@
     if (u.fresh) { const h = Math.min(0.05, dt || 0), tg = Math.max(-0.5, Math.min(0.5, (rc.lat || 0) * 0.04)); rc.fw = rc.fw || 0; rc.fa = rc.fa || 0; rc.fa += ((tg - rc.fw) * 30 - rc.fa * 2.2) * h; rc.fw += rc.fa * h; u.fresh.rotation.z = Math.max(-0.6, Math.min(0.6, rc.fw)); u.fresh.rotation.x = Math.sin((rc.t || 0) * 1.3) * 0.04; }
     if (u.wipers) { rc.wp = rc.on && wx.k !== 'clear' ? (rc.wp || 0) + (dt || 0) * 1.6 : 0; const a = rc.wp ? (1 - Math.cos(rc.wp)) * 0.7 : 0; u.wipers.forEach((w) => { w.rotation.z = a; }); }
   }
-  function rcEnter() { rc.on = true; rc.tp = false; foot.drive = false; rc.v = 0; foot.yaw = rc.yaw; foot.pitch = -0.12; Snd.diesel(true, 0.1); say('The old engine turns over on the third try. The heater smells of dust and somebody else\'s cigarettes.', '', 4); }
+  function rcEnter() { rc.on = true; rc.tp = false; foot.drive = false; rc.v = 0; foot.yaw = rc.yaw; foot.pitch = -0.12; Snd.diesel(true, 0.1); say(VEH_HI[rc.k] || 'The old engine turns over on the third try. The heater smells of dust and somebody else\'s cigarettes.', '', 4); }
+  const VEH_HI = { pickup: 'The pickup starts first time. Firewood shifts in the bed behind you.', lorry: 'You climb the two steps into the cab. The big diesel shakes the mirrors, then settles into a purr. The bunk curtain sways.',
+    tank: 'You stand up in the open hatch. The engine wakes like something very old and very angry. Left mouse fires the gun. Mind where you point it.' };
+  /* ---------- Panzer: Turm folgt dem Blick, linke Maustaste feuert ---------- */
+  const tk = { cd: 0 }, _tkV = new THREE.Vector3(), _tkD = new THREE.Vector3();
+  function tankTick(g, rel, pitch, dt) {
+    const u = g && g.userData; if (!u || !u.turret) return; tk.cd = Math.max(0, tk.cd - dt);
+    let d = ((rel - u.turret.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; u.turret.rotation.y += Math.max(-dt * 1.1, Math.min(dt * 1.1, d));
+    u.barrel.rotation.x += (Math.max(-0.12, Math.min(0.32, pitch + 0.08)) - u.barrel.rotation.x) * Math.min(1, dt * 3);
+    u.barrel.position.z += (-1.35 - u.barrel.position.z) * Math.min(1, dt * 4); if (u.flash.visible && tk.cd < 2.3) u.flash.visible = false;
+    if (keys.Mouse0 && tk.cd <= 0 && !foot.menu && !dlg.open) { keys.Mouse0 = false; tk.cd = 2.6; tankFire(g); }
+  }
+  function tankFire(g) {
+    const u = g.userData; u.flash.visible = true; u.barrel.position.z = -1.0; g.updateMatrixWorld(true);
+    u.flash.getWorldPosition(_tkV); _tkD.set(0, 0, -1).applyQuaternion(u.barrel.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    Snd.explosion(true, 30);
+    const p = _tkV.clone(); let hit = null;
+    for (let i = 0; i < 300; i++) { p.addScaledVector(_tkD, 3); if (p.y < World.meshHeight(p.x, p.z) + 0.3 || (wd.active && wd.g && wd.mode !== 'dead' && wd.g.position.distanceTo(p) < 3.5)) { hit = p; break; } }
+    if (!hit) return; setTimeout(() => explode(hit, 16, true, 200), Math.round(_tkV.distanceTo(hit) / 0.9));
+  }
   function rcExit() {
-    const rx = Math.cos(rc.yaw), rz = -Math.sin(rc.yaw); rc.on = false; rc.v = 0; Snd.diesel(false); vehLight.intensity = 0;
-    foot.x = rc.x - rx * 2.4; foot.z = rc.z - rz * 2.4; foot.ox = foot.x; foot.oz = foot.z; foot.vy = 0; foot.air = false;
+    const rx = Math.cos(rc.yaw), rz = -Math.sin(rc.yaw), out = rc.k === 'tank' ? 2.9 : rc.k === 'lorry' ? 2.2 : 2.4; rc.on = false; rc.v = 0; Snd.diesel(false); vehLight.intensity = 0;
+    foot.x = rc.x - rx * out; foot.z = rc.z - rz * out; foot.ox = foot.x; foot.oz = foot.z; foot.vy = 0; foot.air = false;
     const ap = rc.ap, near = ap && Math.hypot(foot.x - ap.x, foot.z - ap.z) < 900; foot.A = near ? apCtx(ap) : null; foot.S = near ? null : World.siteNear(foot.x, foot.z, 700);
     foot.y = near ? footY() : World.meshHeight(foot.x, foot.z); rcPose(0);
   }
@@ -5530,7 +5580,7 @@
     const ny = rc.yaw + dy, fx = -Math.sin(ny), fz = -Math.cos(ny), nx = rc.x + fx * rc.v * dt, nz = rc.z + fz * rc.v * dt;
     const sg = rc.v < -0.1 ? -1 : 1;
     const h0 = World.meshHeight(rc.x, rc.z), h1 = World.meshHeight(nx + fx * 2 * sg, nz + fz * 2 * sg), steep = (h1 - h0) / 2 > 0.75, wet = World.waterAt(nx + fx * 2.5 * sg, nz + fz * 2.5 * sg);
-    const ap = rc.ap, A = ap && apCtx(ap); let solid = false; if (A && Math.hypot(nx - ap.x, nz - ap.z) < 900 && !apSolid(A, rc.x, rc.z, 0.8)) solid = apSolid(A, nx + fx * 2.1 * sg, nz + fz * 2.1 * sg, 0.8);
+    const ap = rc.ap, A = ap && apCtx(ap); let solid = false; if (A && Math.hypot(nx - ap.x, nz - ap.z) < 900 && !apSolid(A, rc.x, rc.z, 0.8)) solid = apSolid(A, nx + fx * (sg > 0 ? RC.f : (RC.b || 2.1)) * sg, nz + fz * (sg > 0 ? RC.f : (RC.b || 2.1)) * sg, 0.8);
     rc.why = (steep ? "s" : "") + (wet ? "w" : "") + (solid ? "o" : "");
     if (vil.S && World.settleSolid(vil.S, nx + fx * 2 * sg, nz + fz * 2 * sg, 0.9)) solid = true;
     if (steep || wet || solid) { if (Math.abs(rc.v) > 4) Snd.knock(); if (wet && Math.abs(rc.v) > 1) say('Black water, right at the bumper. Not today.', '', 2.5); rc.v = 0; rc.yaw = ny; }
@@ -5541,6 +5591,7 @@
     { const lx = rc.x + fx * 2, lz = rc.z + fz * 2; vehLight.position.set(lx, rc.y + 1.3, lz); vehLight.target.position.set(rc.x + fx * 30, rc.y - 1, rc.z + fz * 30); vehLight.intensity = 3; vehLight.distance = 110; }
     footLight.intensity = 0; flakes.visible = true; foot.room = null; foot.near = null; vilTick(dt);
     // unterwegs: Orte in der Nähe melden
+    if (rc.k === 'tank') tankTick(rc.g, foot.yaw - rc.yaw, foot.pitch, dt);
     rc.chk = (rc.chk || 0) - dt; if (rc.chk <= 0) { rc.chk = 2; const S = World.siteNear(rc.x, rc.z, 600); if (S && rc.lastS !== S) { rc.lastS = S; say(S.name + '. You can park and walk from here.', '', 3.5); } }
   }
   /* ================= Inventar (Tasche) und Waffen zu Fuß ================= */
@@ -7701,6 +7752,7 @@
       look: () => { const c = home.c, ap = home.ap; if (!c) return null; const [wx, wz] = apW(ap, c.x, c.z), [cx, cz] = apW(ap, c.x + 7, c.z - 8); return [cx, ap.h + 4.2, cz, wx, ap.h + 1.0, wz]; },
       rows: () => { const out = [], cur = H.veh.cur || 'cat';
         for (const k in VEH) { const V = VEH[k], own = !!H.veh.own[k];
+          if (V.james && !own) { out.push({ label: '🔒 ' + V.name, right: 'James Repo', rc: '#8a8494', sub: 'Not for sale here. James Repo digs these out of old army depots, and he sells them himself.', act: () => { Snd.click(); say('Only James Repo sells those.', 'HOME', 3); } }); continue; }
           out.push({ label: V.name + (k === cur ? '  (keys on the hook)' : ''), right: own ? (k === cur ? 'IN USE' : 'owned') : '● ' + V.price, rc: k === cur ? '#f1d36a' : own ? '#b8d8a0' : '#e8c080', sub: V.desc + ' Top ' + Math.round(V.v * 3.6) + ' km/h.',
             act: () => { if (!own) { if (!buy(V.price, 'the ' + V.name.toLowerCase())) return; H.veh.own[k] = 1; say('The ' + V.name.toLowerCase() + ' comes on the back of the supply sledge. Someone has already filled the tank.', 'HOME', 4); }
               if (H.veh.cur !== k) { H.veh.cur = k; homeVehSwap(); persist(); Snd.click(); } } }); }
@@ -8501,6 +8553,9 @@
     cat: { name: 'Snowcat', price: 0, v: 13, acc: 4, turn: 0.9, blade: 7.8, bf: 3.3, eye: [-0.25, 2.35, 0.5], L: [-2.3, 3.2], W: 1.6, tp: 11, desc: 'Slow and sure. Its blade clears half the strip in one pass.' },
     sled: { name: 'Snowmobile', price: 180, v: 27, acc: 9, turn: 1.6, blade: 0, eye: [0, 1.55, 0.35], L: [-1.0, 1.8], W: 0.62, tp: 6, desc: 'Light and quick. Floats over deep snow. No blade.' },
     car: { name: 'Old 4x4', price: 260, v: 33, acc: 7, turn: 1.15, blade: 0, eye: [-0.35, 1.44, 0.5], L: [-2.1, 2.1], W: 0.95, tp: 8, desc: 'Fast on a clear strip, wallows in deep snow. A heater that works.' },
+    pickup: { name: 'Pickup', price: 380, v: 31, acc: 6.5, turn: 1.08, blade: 0, eye: [-0.35, 1.44, 0.5], L: [-2.1, 3.6], W: 0.95, tp: 9, desc: 'Crew cab and an open bed with firewood in it. Sold by Dex Marlow, or here.' },
+    lorry: { name: 'Lorry', price: 640, v: 25, acc: 4, turn: 0.72, blade: 0, eye: [-0.55, 2.72, -2.38], L: [-3.7, 4.3], W: 1.3, tp: 15, desc: 'A cab-over box lorry with a bunk behind the seats. Slow, tall and very warm.' },
+    tank: { name: 'Tank', price: 0, james: 9500, v: 15, acc: 3, turn: 0.8, blade: 0, eye: [0.45, 3.2, 0.62], L: [-3.6, 3.6], W: 1.75, tp: 16, desc: 'Dug out of a depot by James Repo. Tracks, a turret, and a gun that settles arguments. Left mouse: fire.' },
     truck: { name: 'Plough truck', price: 450, v: 21, acc: 4.5, turn: 0.72, blade: 9.5, bf: 4.4, eye: [-0.5, 2.12, -1.42], L: [-3.1, 4.4], W: 1.3, tp: 13, desc: 'Six wheels and a wide blade. Clears the strip quicker than the cat.' }
   };
   const VUP = [['eng', 'Engine', [90, 170, 280]], ['grip', 'Tracks and tyres', [60, 120, 200]], ['light', 'Lights', [40, 90]], ['blade', 'Blade wings', [80, 160]]];
@@ -8532,7 +8587,7 @@
     return false;
   }
   function enterCat() { const V = vStat(); foot.drive = true; home.c.v = 0; home.lb = null; foot.yaw = home.c.yaw + home.ap.ang; foot.pitch = -0.12; Snd.diesel(true, 0.1);
-    say((V.k === 'cat' ? 'The diesel coughs, catches, settles into a steady knock. One run down each half of the strip clears it.' : V.k === 'truck' ? 'The big diesel shakes the whole cab. The wide blade clears the strip in two runs.' : V.k === 'sled' ? 'The two-stroke screams into life. Hold on to your hat.' : 'The old engine turns over on the third try. The heater smells of dust and summer.') + ' W/S drive · A/D steer · V view · E climb out.', 'HOME', 5); }
+    say((V.k === 'cat' ? 'The diesel coughs, catches, settles into a steady knock. One run down each half of the strip clears it.' : V.k === 'truck' ? 'The big diesel shakes the whole cab. The wide blade clears the strip in two runs.' : V.k === 'sled' ? 'The two-stroke screams into life. Hold on to your hat.' : VEH_HI[V.k] ? VEH_HI[V.k] : 'The old engine turns over on the third try. The heater smells of dust and summer.') + ' W/S drive · A/D steer · V view · E climb out.', 'HOME', 5); }
   function exitCat() {
     const c = home.c, ap = home.ap, rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
     let ok = false; for (const s of [-1, 1]) { const lx = c.x - rx * 2.8 * s, lz = c.z - rz * 2.8 * s, [wx, wz] = apW(ap, lx, lz); if (!apSolid(foot.A, wx, wz)) { foot.x = wx; foot.z = wz; ok = true; break; } }
@@ -8549,7 +8604,7 @@
     const fx = -Math.sin(c.yaw + dy), fz = -Math.cos(c.yaw + dy), nx = c.x + fx * c.v * dt, nz = c.z + fz * c.v * dt;
     if (!catBlocked(nx, nz, c.yaw + dy) || catBlocked(c.x, c.z, c.yaw)) { c.x = nx; c.z = nz; c.yaw += dy; foot.yaw += dy; }
     else { if (Math.abs(c.v) > 2.5) Snd.knock(); c.v = 0; }
-    homeCatPose(dt);
+    homeCatPose(dt); if (V.k === 'tank') tankTick(home.cat, foot.yaw - c.yaw - ap.ang, foot.pitch, dt);
     // Räumen: Schild mit Flügeln räumt eine halbe Pistenbreite auf einmal; der Schnee geht zur nächsten Pistenkante
     const bf = V.V.bf || 3, bx = c.x + fx * bf, bz = c.z + fz * bf, lb = home.lb; home.lb = [bx, bz];
     if (V.blade && c.v > 0.3 && home.depth && lb && Math.hypot(bx - lb[0], bz - lb[1]) < 12) {
@@ -9562,6 +9617,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { magGameX: magGame, gfx, gfxW, gStat, gmodS, gunModelX: (id) => gunModel(id), openBench, itemBX: (id) => itemB(id), jamesTalk, jamesShop, wdHurt, gpuSweep, cvT: { rebTalk, towerTalk, elizTalk, marlowTalk }, get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { magGameX: magGame, homeSave, marlowSell, jamesTank, tk, VEH, gfx, gfxW, gStat, gmodS, gunModelX: (id) => gunModel(id), openBench, itemBX: (id) => itemB(id), jamesTalk, jamesShop, wdHurt, gpuSweep, cvT: { rebTalk, towerTalk, elizTalk, marlowTalk }, get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

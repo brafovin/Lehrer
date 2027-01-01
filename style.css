@@ -411,5 +411,7 @@ body.mgOn #hud, body.mgOn #msg, body.mgOn #tut, body.mgOn #hotbar, body.mgOn #st
 #scopeOv::before { width: 72vh; height: 1px; transform: translate(-50%, 0); }
 #scopeOv::after { width: 1px; height: 72vh; transform: translate(0, -50%); }
 
-#npcBox button.old { opacity: .5; font-style: italic; }
-#npcBox button.old:hover { opacity: .8; }
+#npcBox button.old { color: rgba(239,226,196,.45); border-color: rgba(240,220,180,.12); font-style: italic; }
+#npcBox button.old:hover { color: rgba(239,226,196,.75); }
+#npcBox button.lock, #npcBox button.lock[disabled] { opacity: 1; color: rgba(239,226,196,.18); border-color: rgba(240,220,180,.07); font-style: italic; }
+#npcBox button .nd { color: #fff; font-style: normal; font-size: 13px; margin-left: 8px; text-shadow: 0 0 6px rgba(255,255,255,.8); }
