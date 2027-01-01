@@ -4984,7 +4984,7 @@
     const only = dlg.opts.length === 1 && !dlg.opts[0].f;   // nur 'Goodbye.': Space schließt
     dlg.el.innerHTML = '<div class="who">' + dlg.who + '</div><div class="ln">' + dlg.text + '</div>' + (dlg.step === 0
       ? '<div class="nx">SPACE \u25b8 ' + (only ? 'end' : 'continue') + '</div>'
-      : dlg.opts.map((q, i) => '<button data-i="' + i + '"' + (q.off ? ' disabled' : '') + '>' + (i + 1) + '. ' + q.t + '</button>').join(''));
+      : dlg.opts.map((q, i) => '<button data-i="' + i + '"' + (q.off ? ' disabled' : '') + (q.old ? ' class="old" title="Already asked"' : '') + '>' + (i + 1) + '. ' + q.t + '</button>').join(''));
   }
   function dlgNext() { if (dlg.step === 0) { const only = dlg.opts.length === 1 && !dlg.opts[0].f; Snd.click(); if (only) dlgClose(); else { dlg.step = 1; dlgDraw(); } } }
   function dlgClose() { dlg.open = false; if (dlg.el) dlg.el.style.display = 'none'; foot.menu = false; lockPtr(); }
@@ -5141,21 +5141,28 @@
     const t0 = repTier(o), t1 = repTier(v); if (t1 > t0) setTimeout(() => { Snd.ping(); say('♥ ' + (save.repN[id] || id) + ' now counts you as ' + ['', 'an acquaintance', 'a friend', 'a close friend'][t1] + '.' + (id === 'reb' && t1 === 2 ? ' <span style="opacity:.7">She would not mind you seeing her room now.</span>' : ''), '', 5); }, 1200); }
   function repVisit(id, name) { save.repV = save.repV || {}; const now = Date.now(); if (now - (save.repV[id] || 0) > 20 * 60 * 1000) { save.repV[id] = now; repAdd(id, 2, name); } }
   const repName = (W) => W.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+  // Bekanntschaften: nach einer Person fragen kann man erst, wenn man selbst mit ihr gesprochen hat
+  const PPL = [[/\bRebecca\b/, 'reb'], [/\bArthur\b/, 'arthur'], [/\bElisabeth\b/, 'eliz'], [/\bThomas\b/, 'thomas'], [/\b(Dex|Marlow)\b/, 'marlow'], [/\b(James|Repo)\b/, 'james'], [/\bJack\b/, 'jack']];
+  const hasMet = (id) => !!((save.met && save.met[id]) || (save.cv && save.cv[id] && Object.keys(save.cv[id]).length));
+  const knowsAll = (txt, self) => PPL.every(([re, id]) => id === self || !re.test(txt) || hasMet(id));
   function convo(W, C) {
-    save.cv = save.cv || {}; const H = save.cv[C.id] = save.cv[C.id] || {}, T = C.topics;
+    save.cv = save.cv || {}; const H = save.cv[C.id] = save.cv[C.id] || {}, T = C.topics; save.met = save.met || {}; if (!save.met[C.id]) { save.met[C.id] = 1; persist(); }
     for (const k in T) for (const n of T[k].then || []) if (T[n] && !T[n].root && !T[n].from) T[n].from = k;
-    const can = (k) => { const t = T[k]; return !!t && (!t.need || t.need()) && (t.rep || !H[k]); };
+    const qt = (k) => typeof T[k].q === 'function' ? T[k].q() : T[k].q;
+    // schon gefragte Themen bleiben wählbar (zum Nochmal-Hören), aber ausgegraut
+    const can = (k) => { const t = T[k]; return !!t && (!t.need || t.need()) && knowsAll(qt(k), C.id); };
     const open = (k) => can(k) && (T[k].root || (T[k].from && H[T[k].from]));
-    const opt = (k) => ({ t: typeof T[k].q === 'function' ? T[k].q() : T[k].q, f: () => go(k) });
+    const old = (k) => !!H[k] && !T[k].rep, rank = (k) => (old(k) ? 2 : T[k].rep ? 1 : 0);
+    const opt = (k) => ({ t: qt(k), f: () => go(k), old: old(k) });
     const bye = { t: C.byeT || 'Goodbye.', f: () => (C.bye ? C.bye() : dlgClose()) };
-    const hubOpts = () => Object.keys(T).filter(open).sort((a, b) => (T[a].rep ? 1 : 0) - (T[b].rep ? 1 : 0)).slice(0, 7).map(opt).concat(C.extra ? C.extra(hub) : [], [bye]);
+    const hubOpts = () => Object.keys(T).filter(open).sort((a, b) => rank(a) - rank(b)).slice(0, 9).map(opt).concat(C.extra ? C.extra(hub) : [], [bye]);
     const pages = (list, end) => { let i = 0; const nx = () => { if (i === list.length - 1) end(list[i]); else dlgShow(W, list[i], [{ t: ['Mm-hm.', 'Go on.', 'And then?', 'Really?'][i % 4], f: () => { i++; nx(); } }]); }; nx(); };
     function hub(line) { const L = line || (typeof C.hub === 'function' ? C.hub() : bagPick('cvhub' + C.id, C.hub)); if (Array.isArray(L)) pages(L, (last) => dlgShow(W, last, hubOpts())); else dlgShow(W, L, hubOpts()); }
     if (!C.norep) repVisit(C.id, C.rn || repName(W));
     function go(k) {
-      const t = T[k], was = !!H[k]; H[k] = 1; persist(); if (!was && !C.norep) repAdd(C.id, 1, C.rn || repName(W)); if (t.act) t.act();
+      const t = T[k], was = !!H[k]; H[k] = 1; persist(); if (!was && !C.norep) repAdd(C.id, 1, C.rn || repName(W)); if (t.act && (!was || t.rep)) t.act();
       const a = typeof t.a === 'function' ? t.a(was) : t.a;
-      const next = (t.then || []).filter(can).filter((n) => !T[n].rep || !H[n]).map(opt), more = t.opts ? t.opts(hub) : [];
+      const next = (t.then || []).filter(can).filter((n) => !T[n].rep || !H[n]).sort((a, b) => rank(a) - rank(b)).map(opt), more = t.opts ? t.opts(hub) : [];
       const other = Object.keys(T).some((q) => q !== k && open(q) && !(t.then || []).includes(q)) || (C.extra && C.extra(hub).length);
       const end = (last) => dlgShow(W, last, next.concat(more, other ? [{ t: next.length ? 'Something else.' : 'Can I ask you something else?', f: () => hub() }] : [], [bye]));
       if (Array.isArray(a)) pages(a, end); else end(a);
@@ -6310,7 +6317,7 @@
     if (tutOn() && save.fl >= 2) { save.tut = 9; persist(); }
     const L = notesList(), seen = save.notesSeen = save.notesSeen || {}; let nw = null;
     for (const [id, txt] of L.side) if (!seen[id]) { seen[id] = 1; nw = txt; }
-    if (nw) { persist(); say('✎ <i>Noted.</i> ' + nw.replace(/<[^>]+>/g, '').split('. ')[0] + '. <span style="opacity:.6">(Tab: notes)</span>', '', 4); }
+    if (nw) { persist(); say('✎ <i>Noted.</i> ' + nw.replace(/<br>/g, ': ').replace(/<[^>]+>/g, '').split('. ')[0] + '. <span style="opacity:.6">(Tab: notes)</span>', '', 4); }
     if (notes.open) notesDraw();
   }
   function repHtml() { const R = save.rep || {}, N = save.repN || {}, ids = Object.keys(R).filter((k) => R[k] > 0 && N[k]).sort((a, b) => R[b] - R[a]); if (!ids.length) return '';

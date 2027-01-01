@@ -410,3 +410,6 @@ body.mgOn #hud, body.mgOn #msg, body.mgOn #tut, body.mgOn #hotbar, body.mgOn #st
 #scopeOv::before, #scopeOv::after { content: ''; position: absolute; left: 50%; top: 50%; background: rgba(10,10,10,.85); }
 #scopeOv::before { width: 72vh; height: 1px; transform: translate(-50%, 0); }
 #scopeOv::after { width: 1px; height: 72vh; transform: translate(0, -50%); }
+
+#npcBox button.old { opacity: .5; font-style: italic; }
+#npcBox button.old:hover { opacity: .8; }
