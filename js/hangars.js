@@ -1189,12 +1189,80 @@ const Hangars = (function () {
       b.solid(-0.3, 0.3, -0.3, 0.3); });
     P.lightPost(b, H[0] - 9, H[1] - 9, 8, 0xffc878); P.lightPost(b, H[0] + 9, H[1] + 9, 8, 0xffc878);
     P.snowpile(b, H[0] + 12, H[1] - 12, 6, 6, 1.6); P.snowpile(b, H[0] - 12, H[1] + 12, 7, 5, 1.4);
+    tower(b, 40, 241);
     // Flugfeldseite: blaue Rollwegfeuer, Standnummern, Flutlichtmasten am Vorfeld, geparkte Schneefräse
     const tw0 = side + 58, apZ = tw0 + 80;
     for (let x = -L * 0.44; x <= L * 0.24; x += 22) for (const dz of [-11, 11]) { b.box(0.06, 0.35, 0.06, 0x2a2a2a, x, 0.18, tw0 + dz); b.box(0.2, 0.14, 0.2, 0x3a6aff, x, 0.4, tw0 + dz, 0, 0, 0, { b: true }); }
     for (let k = 0; k < 5; k++) { const x = -L * 0.26 + k * 48; b.box(0.4, 0.02, 14, 0xd8b23a, x, 0.27, apZ, 0, 0, 0, { em: 0.2 }); sign(b, String(k + 1), x + 2.5, 0.29, apZ + 8, 0, 2.4, 'warn').rotation.x = -PI / 2; }
     for (const x of [-L * 0.26, -L * 0.02]) { b.box(0.5, 18, 0.5, 0x5a6068, x, 9, apZ + 58); b.box(3, 1.0, 0.8, 0x3a3e42, x, 18, apZ + 57.6); b.box(2.6, 0.7, 0.05, 0xfff4dc, x, 18, apZ + 57.15, 0, 0, 0, { b: true }); b.glow(0xffe8c0, 26, x, 17.6, apZ + 56.5); b.solid(x - 0.3, x + 0.3, apZ + 57.7, apZ + 58.3); }
     b.at(hg.x + hg.S.w / 2 + 14, 0, hg.z + 10, PI / 2, () => { b.box(2.2, 1.4, 3.4, 0xc84a2a, 0, 1.0, 0, 0, 0, 0, { tex: 'metal' }); b.box(2.6, 1.2, 1.4, 0xd8d0c0, 0, 0.8, -2.4); b.cyl(0.5, 0.5, 2.4, 10, 0x2a2a2a, 0, 0.6, -2.4, 0, 0, PI / 2); b.box(0.2, 1.6, 0.2, 0x3a3a3a, 0.7, 2.2, -1.9, 0.3, 0, 0); for (const z of [-0.9, 1.1]) for (const s2 of [-1, 1]) b.cyl(0.42, 0.42, 0.3, 10, 0x1a1a1a, s2 * 1.1, 0.42, z, 0, 0, PI / 2); b.solid(-1.3, 1.3, -3.2, 1.8); });
+  }
+
+  // Stillhavens Tower: schlanker Schaft mit Treppenhausfenstern, Eingangshaus, Kanzel mit Umgang; innen begehbar und warm
+  const TOWER = { x: 40, z: 241, y: 22, door: [40, 229.4], up: [41.6, 243.6], npc: [-1.9, -3.3, Math.PI - 0.55] };
+  function tower(b, TX, TZ) {
+    const Y = TOWER.y, CON = 0x8a8c88, DK = 0x3a3e42;
+    // Eingangshaus mit Tür zum Vorfeld
+    b.box(10, 3.6, 7, CON, TX, 1.8, TZ - 7.2, 0, 0, 0, { tex: 'metal' }); b.box(10.6, 0.3, 7.6, 0xe8edf2, TX, 3.75, TZ - 7.2); b.solid(TX - 5, TX + 5, TZ - 10.7, TZ - 3.5);
+    b.box(1.3, 2.2, 0.08, 0x3a2416, TX, 1.1, TZ - 10.74); b.box(1.5, 0.12, 0.6, DK, TX, 2.5, TZ - 11); b.box(0.3, 0.2, 0.2, 0xffd8a0, TX, 2.35, TZ - 11.1, 0, 0, 0, { b: true }); b.glow(0xffc870, 5, TX, 2.3, TZ - 11.4);
+    for (const x of [-3, 3]) b.box(1.6, 1.0, 0.05, 0xffc878, TX + x, 1.9, TZ - 10.73, 0, 0, 0, { b: true });
+    sign(b, 'TOWER · ATC', TX, 3.1, TZ - 10.78, PI, 3.2, 'dark');
+    // Schaft: Beton mit Lisenen und einem Fensterband, das wie die Treppe nach oben läuft
+    b.box(7, Y - 0.2, 7, CON, TX, (Y - 0.2) / 2, TZ, 0, 0, 0, { tex: 'metal' }); b.solid(TX - 3.5, TX + 3.5, TZ - 3.5, TZ + 3.5, -1, Y - 0.6);
+    for (const [x, z] of [[-3.55, -3.55], [3.55, -3.55], [-3.55, 3.55], [3.55, 3.55]]) b.box(0.4, Y - 0.2, 0.4, 0x6a6e72, TX + x, (Y - 0.2) / 2, TZ + z);
+    for (let k = 0; k < 8; k++) { const y = 2.2 + k * 2.4, x = -2 + (k % 4) * 1.3 * (Math.floor(k / 4) % 2 ? -1 : 1); b.box(0.7, 1.0, 0.05, k % 3 === 1 ? 0x3a4048 : 0xffc878, TX + x, y, TZ - 3.53, 0, 0, 0, k % 3 === 1 ? {} : { b: true }); }
+    // Umgang unter der Kanzel mit Geländer
+    b.box(14.6, 0.35, 14.6, DK, TX, Y - 0.35, TZ); for (const [x, z, w, d] of [[0, -7.2, 14.6, 0.06], [0, 7.2, 14.6, 0.06], [-7.2, 0, 0.06, 14.6], [7.2, 0, 0.06, 14.6]]) { b.box(w, 0.06, d, 0xc8c8c0, TX + x, Y + 0.85, TZ + z); b.box(w, 0.04, d, 0xc8c8c0, TX + x, Y + 0.4, TZ + z); }
+    for (let k = -7; k <= 7; k += 1.75) for (const s2 of [-1, 1]) { b.box(0.05, 0.9, 0.05, 0xc8c8c0, TX + k, Y + 0.4, TZ + s2 * 7.2); b.box(0.05, 0.9, 0.05, 0xc8c8c0, TX + s2 * 7.2, Y + 0.4, TZ + k); }
+    for (const [x, z] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) b.beam([TX + x * 0.7, Y - 3.5, TZ + z * 0.7], [TX + x * 1.4, Y - 0.4, TZ + z * 1.4], 0.18, DK);
+    // Kanzel (innen begehbar, Boden auf Y)
+    b.at(TX, Y, TZ, 0, () => { const H = 6, GL = 0xa8bccc, WD = 0x6a4a30, WD2 = 0x5a3a24;
+      b.box(12, 0.2, 12, WD, 0, -0.1, 0, 0, 0, 0, { tex: 'fab', em: 0.16 }); b.floor(-5.9, 5.9, -5.9, 5.9, 0);
+      P.rug(b, 0.6, 0.8, 4.2, 3.0, 0x7a2a22);
+      // Brüstung: außen Beton, innen Holz; darüber Glas mit Sprossen, oben nach außen geneigt
+      for (const [x, z, w, d] of [[0, -H, 12, 0.2], [0, H, 12, 0.2], [-H, 0, 0.2, 12], [H, 0, 0.2, 12]]) { b.box(w, 1.0, d, CON, x, 0.5, z, 0, 0, 0, { tex: 'metal' }); b.box(w > 1 ? 11.6 : 0.05, 0.9, w > 1 ? 0.05 : 11.6, WD2, x * 0.975, 0.5, z * 0.975, 0, 0, 0, { tex: 'fab', em: 0.15 }); }
+      for (const [x, z, ry] of [[0, -H - 0.15, 0], [0, H + 0.15, PI], [-H - 0.15, 0, -PI / 2], [H + 0.15, 0, PI / 2]]) b.at(x, 0, z, ry, () => { b.box(12.6, 2.7, 0.05, GL, 0, 2.35, 0, -0.14, 0, 0, { b: true, op: 0.22 }); for (let k = -6; k <= 6; k += 2) b.box(0.1, 2.75, 0.1, DK, k, 2.35, 0, -0.14, 0, 0); b.box(12.6, 0.12, 0.12, DK, 0, 1.0, 0.05); });
+      for (const [x, z, w, d] of [[0, -H, 12, 0.3], [0, H, 12, 0.3], [-H, 0, 0.3, 12], [H, 0, 0.3, 12]]) b.solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
+      // Decke und Dach
+      b.box(12.4, 0.12, 12.4, 0x4a3424, 0, 3.72, 0, 0, 0, 0, { tex: 'fab', em: 0.12 }); b.box(14.2, 0.45, 14.2, 0xe8edf2, 0, 4.0, 0); b.box(14.4, 0.5, 14.4, DK, 0, 3.72, 0);
+      b.box(3, 1.4, 3, CON, 2, 4.9, 2); b.box(0.12, 6, 0.12, 0xc84a2a, -4, 7, 4); b.box(0.08, 4, 0.08, 0xd8d8d0, 4.5, 6, -4.5); b.box(1.6, 0.06, 0.06, 0xd8d8d0, 4.5, 7.6, -4.5);
+      b.sph(0.3, 0xff2a1a, -4, 10.1, 4, 1, 1, 1, { b: true }); b.glow(0xff3322, 14, -4, 10.1, 4);
+      sign(b, 'STILLHAVEN', 0, 0.5, -H - 0.12, PI, 5, 'yard');
+      // Pult vorne (zum Vorfeld): Radarschirm, Funkgeräte, Streifenbrett, Mikrofon, Fernglas, Thermoskanne
+      b.box(10.4, 0.9, 1.1, 0x3a3630, 0, 0.45, -H + 0.85, 0, 0, 0, { tex: 'metal', em: 0.1 }); b.box(10.6, 0.06, 1.25, WD, 0, 0.93, -H + 0.85, 0, 0, 0, { em: 0.2, tex: 'fab' }); b.solid(-5.3, 5.3, -H + 0.2, -H + 1.45);
+      b.box(0.9, 0.55, 0.7, 0x2a2e2a, -1.9, 1.24, -H + 0.8, -0.3, 0, 0); b.cyl(0.3, 0.3, 0.02, 20, 0x3aff7a, -1.9, 1.3, -H + 0.5, 1.27, 0, 0, { b: true }); b.box(0.02, 0.28, 0.005, 0xb8ffc8, -1.9, 1.36, -H + 0.49, 1.27, 0, 0.7, { b: true }); b.glow(0x5aff8a, 2.2, -1.9, 1.32, -H + 0.35);
+      for (let k = 0; k < 3; k++) { const x = 0.6 + k * 0.9; b.box(0.8, 0.32, 0.5, 0x1e2022, x, 1.12, -H + 0.7, 0, 0, 0, { tex: 'metal' }); b.box(0.36, 0.08, 0.01, 0xffa850, x - 0.15, 1.16, -H + 0.44, 0, 0, 0, { b: true }); for (let q = 0; q < 3; q++) b.cyl(0.03, 0.03, 0.03, 8, 0xd8d0b0, x + 0.12 + q * 0.08, 1.08, -H + 0.44, PI / 2, 0, 0, { em: 0.3 }); }
+      b.box(1.6, 0.04, 0.6, 0x2a2420, -3.8, 0.98, -H + 0.9, 0.2, 0, 0); for (let k = 0; k < 7; k++) b.box(0.2, 0.02, 0.5, [0xd8c860, 0x8ac0e0, 0xe8e0d0, 0xe0907a][k % 4], -4.5 + k * 0.23, 1.0, -H + 0.9, 0.2, 0, 0, { em: 0.25 });
+      b.box(0.02, 0.4, 0.02, 0x2a2a2a, -0.6, 1.15, -H + 0.9); b.sph(0.05, 0x1a1a1a, -0.6, 1.36, -H + 0.85, 1.4, 1, 1);
+      b.box(0.24, 0.1, 0.14, 0x1a1a1a, 3.6, 1.01, -H + 1.0, 0, 0.3, 0); b.cyl(0.05, 0.05, 0.26, 10, 0x2a5a3a, 4.2, 1.09, -H + 1.1, 0, 0, 0, { em: 0.15 }); P.mug(b, 4.45, 0.96, -H + 1.2, 0xe8e0d0); P.mug(b, -2.8, 0.96, -H + 1.25, 0xc8382a);
+      b.box(0.4, 0.03, 0.3, 0x5a2a1a, 2.9, 0.98, -H + 1.2, 0, 0.2, 0); b.box(0.38, 0.01, 0.28, 0xe8e0c8, 2.9, 1.0, -H + 1.2, 0, 0.2, 0, { em: 0.2 });
+      // Seitenpult links mit Windmesser und Wetterkarte
+      b.box(1.0, 0.9, 5, 0x3a3630, -H + 0.75, 0.45, -1.5, 0, 0, 0, { tex: 'metal', em: 0.1 }); b.box(1.15, 0.06, 5.2, WD, -H + 0.75, 0.93, -1.5, 0, 0, 0, { em: 0.2, tex: 'fab' }); b.solid(-H + 0.2, -H + 1.3, -4.1, 1.1);
+      for (const z of [-3, -2]) { b.cyl(0.16, 0.16, 0.08, 14, 0x1a1a1a, -H + 0.7, 1.12, z, 0, 0, PI / 2 - 0.4); b.cyl(0.13, 0.13, 0.02, 14, 0xf0e4c8, -H + 0.78, 1.15, z, 0, 0, PI / 2 - 0.4, { b: true }); }
+      b.box(0.02, 0.6, 0.9, 0xe8e4d8, -H + 0.35, 1.5, 0, 0, 0, 0, { em: 0.25 }); b.box(0.025, 0.2, 0.3, 0x5a8ac0, -H + 0.34, 1.55, -0.1, 0, 0, 0, { em: 0.3 });
+      // Stuhl des Controllers
+      b.cyl(0.04, 0.04, 0.45, 6, 0x2a2a2a, -1.9, 0.23, -3.3); b.cyl(0.3, 0.3, 0.04, 5, 0x2a2a2a, -1.9, 0.03, -3.3); b.box(0.55, 0.1, 0.55, 0x5a3a2a, -1.9, 0.5, -3.3, 0, 0, 0, { tex: 'fab' });
+      // gemütliche Ecke hinten links: Ofen, Kessel, Sessel, Regal, Pflanze, Kalender, Mantel am Haken
+      P.heater(b, -4.9, 4.6); b.glow(0xff8a30, 2, -4.9, 0.6, 4.6); P.kettle(b, -4.9, 1.2, 4.6);
+      P.chair(b, -3.6, 3.4, PI * 0.8, 0x6a3a2a); b.box(0.5, 0.08, 0.5, 0x8a2a20, -3.6, 0.55, 3.4, 0, 0.5, 0, { tex: 'fab' });
+      b.at(-2.2, 0, H - 0.4, 0, () => { b.box(1.4, 1.8, 0.35, WD2, 0, 0.9, 0, 0, 0, 0, { tex: 'fab', em: 0.15 }); for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) b.box(0.12, 0.3, 0.24, [0x7a2a22, 0x2a4a6a, 0x5a6a3a, 0xc8b070][(k + r) % 4], -0.55 + k * 0.17, 0.35 + r * 0.55, -0.02, 0, 0, (k % 3 - 1) * 0.06, { em: 0.2 }); b.solid(-0.7, 0.7, -0.2, 0.2); });
+      P.radio(b, -1.8, 1.82, H - 0.45, PI); b.glow(0xffb060, 1.4, -1.8, 1.95, H - 0.55);
+      b.cyl(0.2, 0.15, 0.35, 8, 0x8a4a2a, -5.4, 0.18, -5.0 + 0.5, 0, 0, 0, { em: 0.15 }); for (let k = 0; k < 6; k++) b.box(0.05, 0.55, 0.15, 0x3a6a3a, -5.4 + Math.sin(k) * 0.1, 0.6, -4.5 + Math.cos(k) * 0.1, Math.sin(k * 2) * 0.4, k, 0, { em: 0.2 });
+      b.box(0.5, 0.65, 0.02, 0xf0e8d8, 1.6, 1.6, H - 0.28, 0, 0, 0, { em: 0.25 }); b.box(0.5, 0.25, 0.021, 0x3a6a9a, 1.6, 1.75, H - 0.29, 0, 0, 0, { em: 0.2 });
+      b.box(0.08, 0.08, 0.2, 0x2a2a2a, 3.0, 1.9, H - 0.35); b.box(0.5, 1.0, 0.18, 0x3a4a5a, 3.0, 1.35, H - 0.38, 0, 0, 0, { tex: 'fab' }); b.box(0.22, 0.2, 0.2, 0x7a3a22, 3.0, 2.0, H - 0.35, 0, 0, 0, { tex: 'fab' });
+      P.clock(b, 0, 2.7, H - 0.25, PI);
+      // Treppenluke hinten rechts mit Geländer
+      b.box(1.8, 0.02, 1.8, 0x0a0a0a, 4.3, 0.01, 4.3); for (let k = 0; k < 5; k++) b.box(1.6, 0.06, 0.3, 0x4a4e52, 4.3, -0.3 - k * 0.3, 3.6 + k * 0.32);
+      for (const [x, z, w, d] of [[3.4, 4.3, 0.05, 1.8], [4.3, 3.4, 1.8, 0.05]]) { b.box(w, 0.05, d, 0xc8b030, x, 1.0, z); b.box(w, 0.05, d, 0xc8b030, x, 0.5, z); }
+      for (const [x, z] of [[3.4, 3.4], [3.4, 5.2], [5.2, 3.4]]) b.box(0.06, 1.0, 0.06, 0xc8b030, x, 0.5, z);
+      b.solid(3.4, 5.9, 3.4, 5.9);
+      // Licht: dickes, warmes Licht von zwei Hängelampen, Schreibtischlampe, Glut
+      for (const [x, z] of [[-1.5, -2.2], [1.8, 1.8], [-3.6, 3.6]]) { b.box(0.02, 0.6, 0.02, 0x2a2a2a, x, 3.36, z); b.cyl(0.1, 0.42, 0.3, 10, 0x2a4a2a, x, 2.95, z, 0, 0, 0, { em: 0.1 }); b.sph(0.11, 0xffd890, x, 2.82, z, 1, 0.8, 1, { b: true }); b.glow(0xffb060, 2.6, x, 2.7, z); }
+      b.box(11.6, 0.02, 11.6, 0xffc890, 0, 3.65, 0, 0, 0, 0, { em: 0.55 });   // warm angestrahlte Decke
+      b.box(0.12, 0.35, 0.12, 0x2a2a2a, 1.8, 1.1, -H + 1.2, 0, 0, 0.3); b.cyl(0.05, 0.14, 0.14, 10, 0x2a5a3a, 1.9, 1.3, -H + 1.2, 0, 0, 0.6, { em: 0.15 }); b.glow(0xffd8a0, 1.4, 1.95, 1.2, -H + 1.2);
+      b.spot({ id: 'towerDown', x: 3.1, z: 3.2, label: 'go down the stairs' });
+    });
+    b.spot({ id: 'towerUp', x: TOWER.door[0], z: TOWER.door[1], label: 'climb the tower stairs' });
   }
 
   // Rund um die eigene Halle: Laternen entlang der Piste, Holzstapel, Tank, Briefkasten, Schild
@@ -1345,5 +1413,5 @@ const Hangars = (function () {
   }
 
   const paintMat = () => mat(0x9a7a58, { em: 0.16, tex: 'fab', id: 'paint' });
-  return { ZONES, specsFor, zoneItem, homePiece, wallPiece, roofBuild, wallSample, WALL_G, WALL_H, FURN, furnItem, decorFurnId, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
+  return { TOWER, ZONES, specsFor, zoneItem, homePiece, wallPiece, roofBuild, wallSample, WALL_G, WALL_H, FURN, furnItem, decorFurnId, FLOOR_DEF, build, furnish, decorItem, DECOR, PAINT, paintMat, floorSlots, textMat, sign: (b, ...a) => sign(b, ...a), Builder, mat, snowField, snowcat, vehicle, homeSite, dressAirport, specFor, homeLayout, homeCfg, HOME_MAIN, HOME_HALLS, exhibit, mergeModel, truck, P };
 })();

@@ -4766,7 +4766,7 @@
   }
   function updateFootAp(dt) {
     const A = foot.A, [lx, lz] = apL(A.ap, foot.x, foot.z);
-    let bd = 2.4; for (const h of A.halls) for (const q of h.spots) { const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; foot.near = q; } }
+    let bd = 2.4; const fyr = foot.y - A.ap.h; for (const h of A.halls) for (const q of h.spots) { if (q.y !== undefined && Math.abs(q.y - fyr) > 4) continue; const d = Math.hypot(q.x - lx, q.z - lz); if (d < bd) { bd = d; foot.near = q; } }
     if (A.ap.own) homeFootTick(dt, lx, lz);
     apNpcSync(A); if (apNpc.ap) apNpcTick(dt, lx, lz);
     const hg = inHangar(A, foot.x, foot.z, 0.3), ins = !!hg; foot.room = ins ? A : null; snowMaskSet(ins ? A : null, hg);
@@ -4837,6 +4837,7 @@
     const arms = []; for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * 0.25 * bulk, 1.43, 0.02); g.add(a); arms.push(a);
       const sp = new THREE.Group(); sp.rotation.z = sx * 0.1; a.add(sp); put(sp, new THREE.CylinderGeometry(0.07, 0.062, 0.34, 6), coat, 0, -0.17, 0);
       const f = new THREE.Group(); f.position.y = -0.34; f.rotation.x = -0.25; sp.add(f); put(f, new THREE.CylinderGeometry(0.06, 0.05, 0.3, 6), coat, 0, -0.15, 0); put(f, new THREE.BoxGeometry(0.08, 0.11, 0.06), glove, 0, -0.34, 0.01); a.userData.f = f; }
+    if (o.prop === 'mug') { const mg = L({ color: 0xe8e0d0 }); put(arms[0].userData.f, new THREE.CylinderGeometry(0.045, 0.04, 0.1, 8), mg, 0.02, -0.38, 0.07); }
     if (o.prop === 'clip') put(arms[0].userData.f, new THREE.BoxGeometry(0.18, 0.24, 0.02), L({ color: 0x7a6448 }), 0.02, -0.36, 0.08, -0.4, 0, 0);
     put(g, new THREE.CylinderGeometry(0.055, 0.06, 0.1, 6), skin, 0, 1.57, 0.02);
     const head = new THREE.Group(); head.position.set(0, 1.7, 0.05); g.add(head);
@@ -4920,12 +4921,42 @@
     if (N) { lx = h.x + N[0]; lz = h.z + N[1]; ry = N[2]; npcSit(g, 0.5); }   // in seiner Ecke im Sessel
     const [wx, wz] = apW(ap, lx, lz); g.position.set(wx, ap.h + 0.12 + (g.userData.sitDy || 0), wz); g.rotation.y = ap.ang + ry; scene.add(g);
     apNpc.list.push({ id: 'marlow', g, lx, lz, ry, sit: !!N, ph: Math.random() * 9, name: 'DEX MARLOW' });
+    // Stillhaven: der alte Controller oben im Tower
+    if (ap.id === '0,0' && Hangars.TOWER) { const T2 = Hangars.TOWER, t = npcMesh(HOLLIS), tx = T2.x + T2.npc[0], tz = T2.z + T2.npc[1]; npcSit(t, 0.5);
+      const [ux, uz] = apW(ap, tx, tz); t.position.set(ux, ap.h + T2.y + 0.02 + (t.userData.sitDy || 0), uz); t.rotation.y = ap.ang + T2.npc[2]; scene.add(t);
+      apNpc.list.push({ id: 'tower', g: t, lx: tx, lz: tz, ry: T2.npc[2], y: T2.y, sit: true, ph: Math.random() * 9, name: 'BRAM HOLLIS' }); }
+  }
+  /* ---------- Bram Hollis, Tower Stillhaven: alt, rund, freundlich; erzählt, wie es ist, dort oben zu arbeiten ---------- */
+  const HOLLIS = { coat: 0x6a5a40, pants: 0x3a3a40, hair: 0xcac6be, scarf: 0x7a2a22, mous: true, belly: true, prop: 'mug', skin: 0xe4bc9c };
+  const HOLLIS_HI = ['Come in, come in, mind the hatch. Bram Hollis. Forty-one winters in this glass box, and the kettle has been on for most of them. You will be the new one. I have been watching you land. Not bad. A little fast over the fence.',
+    'Ah, the pilot. Sit, sit. The chair by the stove is the good one, the other one squeaks.', 'You again. Good. Nobody climbs forty-four stairs just to be polite. Tea? It is always tea.',
+    'Shut the hatch behind you, the warm runs down those stairs like a cat. There. Now we can talk.', 'Look at that snow. Nothing will fly for an hour. Perfect weather for company.'];
+  const HOLLIS_BYE = ['Mind the stairs. Forty-four of them. I have counted every night for forty years and they have never once been forty-five.', 'Go on then. I will keep a light on for you.', 'Fly slow over the fence.', 'Come back when it snows. I talk better when it snows.'];
+  function towerTalk() {
+    save.hollisN = (save.hollisN || 0) + 1; const first = save.hollisN === 1, back = { t: 'Tell me something else.', f: () => top() };
+    const say2 = (txt) => dlgShow('BRAM HOLLIS', txt, [back, { t: 'Thank you. I should go.', f: bye }]);
+    const bye = () => { dlgClose(); say(bagPick('hbye', HOLLIS_BYE), 'BRAM HOLLIS', 4); };
+    const top = (hi) => dlgShow('BRAM HOLLIS', hi || 'What else do you want to know? I have all night. Well. I have until the plough comes at six.', [
+      { t: 'What is it like, working up here?', f: () => say2('Quiet, mostly. People think it is all radios and shouting. It is not. It is sitting with the lamps low so you can see out, and listening to the stove tick, and waiting. Then one little light comes out of the snow and asks to come home, and you tell it where the ground is. That is the job. Telling people where the ground is.') },
+      { t: 'Do you not get lonely?', f: () => say2('Lonely? I have the radio, the stove, the lights of Birchholm when the snow lets me see them, and every pilot who calls in. The woman in the crew cafe sends up soup on Thursdays. No. A man with a window this big is never lonely. He is only, sometimes, a little bored. Boredom is fine. Boredom means everybody is home.') },
+      { t: 'What is the hardest part?', f: () => say2('Fog. Snow you can see through, a little. Fog sits on the runway like a lid on a pot. Years back I talked a mail pilot down with nothing but a stopwatch and his voice getting smaller. He made it. He still sends me a card every winter, always the same picture, a lighthouse. That was the hardest night and the best night, and they were the same night.') },
+      { t: 'Any advice for landing here?', f: () => say2('The runway is a thousand metres, near enough east to west. The wind comes off the hills from the west most days, so land into it. Keep the lights beside the touchdown even, two red and two white, and you are on the slope. And slow down over the fence. It is a good fence. I would hate for you to meet it.') },
+      { t: 'What do you see at night?', f: () => say2('Stars, when there are any. The villages going to bed, one window after another. Headlights on the north road, slow through the wood. The plough at six. And sometimes, far out, a little light that does not answer when I call it. I write it in the book and pour another cup. Not everything out there needs us to understand it. Most of it just wants to be seen.') },
+      { t: 'Goodbye.', f: bye }]);
+    top(first ? HOLLIS_HI[0] : bagPick('hhi', HOLLIS_HI.slice(1)));
+  }
+  function towerStairs(A, up) {
+    const T2 = Hangars.TOWER, ap = A.ap; if (!T2) return; Snd.click(); fade.style.opacity = 1;
+    setTimeout(() => { const p = up ? T2.up : [T2.door[0], T2.door[1] - 1.2], [x, z] = apW(ap, p[0], p[1]);
+      foot.x = x; foot.z = z; foot.ox = x; foot.oz = z; foot.vy = 0; foot.air = false; foot.y = up ? ap.h + T2.y + 0.02 : footY(x, z, ap.h + 0.2); foot.yaw = ap.ang + (up ? 0.6 : Math.PI); foot.pitch = up ? -0.05 : 0;
+      fade.style.opacity = 0; say(up ? 'Forty-four steps up. Warm air, old coffee, the tick of a stove. The whole airfield under the glass.' : 'Forty-four steps down, into the cold.', '', 3.5); }, 600);
   }
   function apNpcTick(dt, lx, lz) {
-    for (const n of apNpc.list) { const d = Math.hypot(n.lx - lx, n.lz - lz), talk = dlg.open && dlg.npc === n;
+    for (const n of apNpc.list) { const talk = dlg.open && dlg.npc === n, lvl = Math.abs((foot.y - apNpc.ap.h) - (n.y || 0)) < 2.5, d = lvl ? Math.hypot(n.lx - lx, n.lz - lz) : 99;
       if (d < 9 && !talk && !n.sit) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz), want = Math.atan2(foot.x - wx, foot.z - wz); let dy = want - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.rotation.y += dy * Math.min(1, dt * 3); }
       npcAnim(n, dt, talk);
-      if (n.sit && d < 9) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz); let dy = Math.atan2(foot.x - wx, foot.z - wz) - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.userData.head.rotation.y = Math.max(-1, Math.min(1, dy)); } if (d < 2.6 && (!foot.near || d < 1.6)) foot.near = { id: 'npc', npc: n, x: n.lx, z: n.lz, label: 'talk to ' + (n.id === 'marlow' ? 'the man in the loud jacket' : n.name.toLowerCase()) };
+      if (n.sit && d < 9) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz); let dy = Math.atan2(foot.x - wx, foot.z - wz) - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.userData.head.rotation.y = Math.max(-1, Math.min(1, dy)); } if (d < 2.6 && (!foot.near || d < 1.6)) foot.near = { id: 'npc', npc: n, x: n.lx, z: n.lz, label: 'talk to ' + (n.id === 'marlow' ? 'the man in the loud jacket' : n.id === 'tower' ? 'the old controller' : n.name.toLowerCase()) };
+      if (n.id === 'tower' && d < 7 && !n.hi && !dlg.open) { n.hi = 1; say(save.hollisN ? 'Ah! Come in, the kettle is on.' : 'Hello? Is that feet on my stairs? Come up, come up, it is warm.', 'BRAM HOLLIS', 3); }
       if (n.id === 'marlow' && d < 14 && !n.hi && !dlg.open) { n.hi = 1; say(save.marlowN ? 'Hey! Pilot! Over here, by the stove. Mind the tyres.' : 'Psst. Pilot. Over here, in the warm corner. You look like somebody who needs a car.', 'DEX MARLOW', 3); } }
     for (const r of rare.list) { const d = Math.hypot(r.sx - lx, r.sz - lz); if (d < 3.4 && (!foot.near || d < 2)) foot.near = { id: 'rare', r, x: r.sx, z: r.sz, label: 'look at the ' + PLANES[r.k].name }; }
     if (rc.g && rc.ap === apNpc.ap && !rc.on) { const [cx, cz] = apL(apNpc.ap, rc.x, rc.z); if (Math.hypot(cx - lx, cz - lz) < 3.2) foot.near = { id: 'rent', x: cx, z: cz, label: 'get in the car' }; }
@@ -5920,7 +5951,8 @@
   function footActAp(q) {
     const A = foot.A, ap = A.ap; tutHit(q.id);
     if (q.id === 'board' || q.id === 'desk' || q.id === 'office') { Snd.click(); foot.menu = true; menuTab = q.id === 'desk' && ap.own && !flOn() ? 'office' : 'jobs'; menuHJ = q.id === 'board'; mode = 'docked'; unlockPtr(); lastDock = ap; openMenu(ap, q.id === 'board' ? '' : '<i style="opacity:.75">The dispatch desk. Repairs, the shop and the hangar list are all here.</i>'); return; }
-    if (q.id === 'npc') { dlg.npc = q.npc; if (q.npc.id === 'marlow') marlowTalk(A.ap); return; }
+    if (q.id === 'npc') { dlg.npc = q.npc; if (q.npc.id === 'marlow') marlowTalk(A.ap); else if (q.npc.id === 'tower') towerTalk(); return; }
+    if (q.id === 'towerUp' || q.id === 'towerDown') { towerStairs(A, q.id === 'towerUp'); return; }
     if (q.id === 'rent') { rcEnter(); return; }
     if (q.id === 'rare') { rareTalk(q.r); return; }
     if (homeAct(q)) return;

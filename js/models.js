@@ -1732,8 +1732,9 @@ const Models = (function () {
       tower.add(box(17 * s2, 1.4 * s2, 17 * s2, roof, 0, 33.2 * s2, 0));
       tower.add(box(1, 10 * s2, 1, lam(0x8a929a), 4 * s2, 38 * s2, 4 * s2));
       const tx = big ? L * 0.36 : 40, tz = big ? hz + 20 : hz - 10;
-      tower.position.set(tx, 0, tz); inner.add(tower); sol.push([tx - 5 * s2, tx + 5 * s2, tz - 5 * s2, tz + 5 * s2], [tx + 61, tx + 79, tz - 6, tz + 6]);
-      tglow = glowSprite(0xffb870, 120 * s2); tglow.position.set(tx, 30 * s2, tz); inner.add(tglow);
+      const shT = ap.id === '0,0';   // Stillhaven: eigener, begehbarer Tower (Hangars.stillhaven)
+      tower.position.set(tx, 0, tz); if (!shT) inner.add(tower); sol.push(...(shT ? [] : [[tx - 5 * s2, tx + 5 * s2, tz - 5 * s2, tz + 5 * s2]]), [tx + 61, tx + 79, tz - 6, tz + 6]);
+      tglow = glowSprite(0xffb870, shT ? 40 : 120 * s2); tglow.position.set(tx, shT ? 33 : 30 * s2, tz); inner.add(tglow);
       mast(tx + 110, tz + 10, 60);
       tanks(big ? L * 0.26 : 200, big ? hz + 120 : hz - 40, big ? 5 : 3, big ? 9 : 7);
       inner.add(box(18, 8, 12, wall, tx + 70, 4, tz)); inner.add(box(19, 1.4, 13, roof, tx + 70, 8.6, tz));
@@ -1758,7 +1759,7 @@ const Models = (function () {
       for (const o of dr.spots) halls[0].spots.push(o);
       if (ap.own) { const hx = Hangars.homeSite(ap, L, Wd, halls, runwayTexture(true)); inner.add(hx.group); for (const o of hx.spots) halls[0].spots.push(o); for (const f of hx.ticks) extraTick.push(f); sol.push(...hx.solids); g.userData.site = hx; hgl.push(...(hx.group.userData.glows || [])); }
       g.userData.hangar = halls[0]; g.userData.halls = halls;
-      g.userData.solids = sol.concat(hsol, dr.solids); g.userData.floors = hfl;
+      g.userData.solids = sol.concat(hsol, dr.solids); g.userData.floors = hfl.concat(dr.floors || []);
       g.userData.hglows = hgl.concat(dr.group.userData.glows || []);
     } else g.userData.solids = sol;
     g.userData.mimic = ap.mimic;
