@@ -5654,95 +5654,173 @@
     const V = invS(), n = INV_N; if (e.code === 'ArrowRight' || e.code === 'KeyD') bag.sel = (bag.sel + 1) % n; if (e.code === 'ArrowLeft' || e.code === 'KeyA') bag.sel = (bag.sel - 1 + n) % n;
     if (e.code === 'ArrowUp' || e.code === 'KeyW') bag.sel = (bag.sel - HOT_N + n) % n; if (e.code === 'ArrowDown' || e.code === 'KeyS') bag.sel = (bag.sel + HOT_N) % n;
     if ((e.code === 'KeyE' || e.code === 'Enter') && V[bag.sel] && BAGI[V[bag.sel].id].gun) bagAct('eq'); bagDraw(); }, true);
-  // Waffenmodelle für die Ich-Ansicht. Vorne ist -z, der Griff sitzt am Ursprung. userData: mz Mündung, sy Visierhöhe.
-  function gunModel(id) {
-    const g = new THREE.Group(), MO = gmodS(id), TI = GTINTS.find((t) => t[0] === MO.tint), metal = TI && TI[3] ? TI[3] : 0x2e3034;
-    const mat = (c, e) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, emissive: new THREE.Color(c).multiplyScalar(e === undefined ? 0.25 : e) });
-    const st = mat(metal), bk = mat(0x17181b), wd = mat(0x6e4426), wd2 = mat(0x4e301a), br = mat(0xb08a40, 0.35), gr = mat(0x3c4044), od = mat(0x4a5436), lt = mat(0x5a3a24), ln = mat(0x9ad0ff, 0.8);
-    const bx = (w, h, d, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; };
-    const cz = (r, l, m, x, y, z, seg, r2, par) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r2 === undefined ? r : r2, r, l, seg || 8), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); (par || g).add(o); return o; };
-    const has = (k) => !!MO[k]; let mz = -0.3, sy = 0.06, my = 0.03;
-    const scope = (y, z, L, R) => { cz(R, L, bk, 0, y, z, 10); cz(R * 1.35, L * 0.22, bk, 0, y, z - L * 0.5, 10); cz(R * 1.25, L * 0.18, bk, 0, y, z + L * 0.48, 10); bx(R * 0.9, 0.025, 0.02, bk, 0, y - R - 0.01, z - L * 0.28); bx(R * 0.9, 0.025, 0.02, bk, 0, y - R - 0.01, z + L * 0.28); const l = cz(R * 1.2, 0.004, ln, 0, y, z - L * 0.61, 10); l.material.transparent = true; l.material.opacity = 0.6; bx(0.02, 0.02, 0.03, bk, 0, y + R, z); return y; };
-    const torch = (y, z) => { cz(0.013, 0.07, bk, 0, y, z, 8); const l = cz(0.014, 0.004, mat(0xfff2c0, 1), 0, y, z - 0.037, 8); bx(0.01, 0.018, 0.03, bk, 0, y + 0.018, z); return l; };
-    if (id === 'revolver') {
-      const L = has('barrel') ? 0.24 : 0.16; cz(has('barrel') ? 0.019 : 0.016, L, st, 0, 0.045, -0.08 - L / 2); bx(0.012, 0.012, L, st, 0, 0.064, -0.08 - L / 2); cz(0.008, L - 0.03, st, 0, 0.024, -0.075 - L / 2);
-      bx(0.006, 0.018, 0.012, st, 0, 0.074, -0.075 - L); mz = -0.085 - L; my = 0.045; sy = 0.078;
-      bx(0.034, 0.062, 0.1, st, 0, 0.04, -0.03); bx(0.03, 0.02, 0.05, st, 0, 0.075, 0.02);
-      const cy = cz(0.036, 0.068, st, 0, 0.042, -0.035, 12); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, f = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.06, 0.008), bk); f.position.set(Math.cos(a) * 0.035, 0, Math.sin(a) * 0.035); cy.add(f); } g.userData.cyl = cy;
-      bx(0.014, 0.032, 0.02, st, 0, 0.082, 0.038, -0.5); bx(0.008, 0.006, 0.055, st, 0, -0.016, -0.015); bx(0.008, 0.032, 0.006, st, 0, 0.0, -0.043); bx(0.006, 0.026, 0.006, st, 0, 0.0, -0.012, 0.3);
-      bx(0.032, 0.115, 0.046, wd, 0, -0.038, 0.048, -0.35); bx(0.034, 0.014, 0.052, st, 0, -0.094, 0.07, -0.35); cz(0.006, 0.036, br, 0, -0.03, 0.045, 6).rotation.set(0, 0, Math.PI / 2);
-      if (has('brake')) { bx(0.034, 0.032, 0.045, st, 0, 0.045, mz - 0.02); for (const s of [-1, 1]) bx(0.004, 0.02, 0.03, bk, s * 0.017, 0.05, mz - 0.02); mz -= 0.045; }
-      if (has('scope')) { bx(0.03, 0.012, 0.09, bk, 0, 0.078, -0.06); sy = scope(0.1, -0.06, 0.08, 0.011) ; }
-      if (has('flash')) g.userData.lens = torch(0.0, -0.13);
-    } else if (id === 'rifle') {
-      const R = has('barrel') ? 0.015 : 0.011; cz(R, 0.62, st, 0, 0.03, -0.5); cz(R * 1.2, 0.02, st, 0, 0.03, -0.81); bx(0.006, 0.02, 0.012, st, 0, 0.05, -0.79); mz = -0.82; my = 0.03; sy = 0.06;
-      cz(0.02, 0.22, st, 0, 0.03, -0.07, 10); bx(0.008, 0.012, 0.03, st, 0, 0.054, 0.01); bx(0.055, 0.008, 0.008, st, 0.03, 0.03, 0.02); const kn = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), st); kn.position.set(0.06, 0.028, 0.025); g.add(kn); g.userData.bolt = kn;
-      bx(0.046, 0.048, 0.44, wd, 0, 0.002, -0.38); bx(0.04, 0.03, 0.44, wd2, 0, -0.024, -0.38); bx(0.05, 0.012, 0.014, st, 0, 0.012, -0.55); bx(0.052, 0.012, 0.014, st, 0, 0.012, -0.24);
-      bx(0.042, 0.056, 0.15, wd, 0, -0.018, 0.085, 0.14); bx(0.046, 0.115, 0.25, wd, 0, -0.05, 0.27, 0.07); bx(0.048, 0.12, 0.016, bk, 0, -0.056, 0.397, 0.07); bx(0.047, 0.04, 0.12, wd2, 0, -0.005, 0.3);
-      bx(0.008, 0.006, 0.06, st, 0, -0.03, -0.01); bx(0.006, 0.028, 0.006, st, 0, -0.012, -0.005, 0.25);
-      bx(0.014, 0.02, 0.012, st, 0, -0.03, -0.5); bx(0.014, 0.02, 0.012, st, 0, -0.1, 0.3); bx(0.006, 0.012, 0.8, lt, 0.03, -0.075, -0.1, -0.09);   // Riemenbügel und Riemen an der Seite
-      if (has('scope')) sy = scope(0.085, -0.09, 0.26, 0.018);
-      if (has('sup')) { cz(0.021, 0.19, bk, 0, 0.03, -0.92, 10); mz = -1.02; } else if (has('brake')) { bx(0.03, 0.03, 0.06, st, 0, 0.03, -0.85); for (const s of [-1, 1]) bx(0.004, 0.018, 0.04, bk, s * 0.016, 0.034, -0.85); mz = -0.88; }
-      if (has('mag')) bx(0.032, 0.05, 0.065, bk, 0, -0.035, -0.08);
-      if (has('flash')) g.userData.lens = torch(-0.02, -0.62);
-    } else if (id === 'ar') {
-      bx(0.046, 0.072, 0.28, st, 0, 0.02, -0.05); bx(0.05, 0.058, 0.24, st, 0, 0.024, -0.31); bx(0.02, 0.012, 0.5, bk, 0, 0.063, -0.18); for (let k = 0; k < 14; k++) bx(0.022, 0.006, 0.012, bk, 0, 0.071, -0.42 + k * 0.034);
-      for (let k = 0; k < 4; k++) for (const s of [-1, 1]) bx(0.004, 0.02, 0.03, bk, s * 0.026, 0.024, -0.38 + k * 0.05);
-      cz(0.009, 0.16, bk, 0, 0.03, -0.5); bx(0.018, 0.03, 0.014, bk, 0, 0.06, -0.46); mz = -0.58; my = 0.03; sy = 0.088;
-      bx(0.012, 0.02, 0.02, bk, 0, 0.078, 0.05); bx(0.012, 0.008, 0.03, bk, 0.027, 0.03, -0.02); bx(0.004, 0.02, 0.05, bk, 0.024, 0.03, -0.08);
-      bx(0.034, 0.095, 0.042, bk, 0, -0.045, 0.045, -0.3); bx(0.008, 0.006, 0.06, bk, 0, -0.028, -0.005); bx(0.006, 0.026, 0.006, bk, 0, -0.012, 0.0, 0.25);
-      const ml = has('mag') ? 1.6 : 1; bx(0.03, 0.085 * ml, 0.056, st, 0, -0.03 - 0.04 * ml, -0.1, 0.18); bx(0.03, 0.07 * ml, 0.052, st, 0, -0.02 - 0.1175 * ml, -0.08 + 0.012 * ml, 0.38);
-      cz(0.012, 0.16, bk, 0, 0.025, 0.16, 8); bx(0.036, 0.06, 0.13, bk, 0, 0.005, 0.2); bx(0.04, 0.1, 0.028, bk, 0, -0.012, 0.275);
-      if (has('sup')) { cz(0.02, 0.16, bk, 0, 0.03, -0.66, 10); mz = -0.74; } else if (has('brake')) { bx(0.028, 0.028, 0.05, bk, 0, 0.03, -0.6); mz = -0.63; } else cz(0.013, 0.04, bk, 0, 0.03, -0.58);
-      if (has('barrel')) cz(0.013, 0.2, st, 0, 0.03, -0.5);
-      if (has('grip')) bx(0.025, 0.07, 0.03, bk, 0, -0.03, -0.33, 0.15);
-      if (has('scope')) sy = scope(0.1, -0.06, 0.2, 0.017);
-      if (has('flash')) g.userData.lens = torch(-0.012, -0.4);
-    } else if (id === 'mg') {
-      bx(0.06, 0.09, 0.32, st, 0, 0.02, -0.04); bx(0.064, 0.02, 0.26, st, 0, 0.074, -0.06); cz(0.024, 0.36, gr, 0, 0.03, -0.38, 10); for (let k = 0; k < 6; k++) for (const s of [-1, 1]) bx(0.006, 0.014, 0.025, bk, s * 0.023, 0.03, -0.26 - k * 0.05);
-      cz(has('barrel') ? 0.016 : 0.012, 0.25, bk, 0, 0.03, -0.66); mz = -0.79; my = 0.03; sy = 0.1;
-      bx(0.012, 0.045, 0.02, bk, 0, 0.11, 0.06); bx(0.012, 0.04, 0.012, bk, 0, 0.08, -0.7); // Kimme, Korn
-      bx(0.012, 0.05, 0.012, bk, 0.0, 0.11, -0.16); bx(0.012, 0.05, 0.012, bk, 0.0, 0.11, -0.3); bx(0.012, 0.012, 0.15, bk, 0, 0.14, -0.23);   // Tragegriff
-      for (const s of [-1, 1]) bx(0.01, 0.01, 0.26, bk, s * 0.018, 0.0, -0.58, 0, s * 0.06);   // Zweibein, eingeklappt
-      bx(0.09, 0.085, 0.11, od, -0.07, -0.02, -0.04); for (let k = 0; k < 5; k++) bx(0.012, 0.016, 0.018, br, -0.025, 0.02 + k * 0.004, -0.09 + k * 0.022, 0, 0, 0.5);
-      bx(0.038, 0.1, 0.045, bk, 0, -0.055, 0.08, -0.3); bx(0.05, 0.075, 0.22, st, 0, 0.0, 0.22); bx(0.054, 0.11, 0.03, bk, 0, -0.01, 0.33);
-      if (has('mag')) bx(0.1, 0.1, 0.13, od, -0.075, -0.03, -0.04);
-      if (has('sup')) { cz(0.024, 0.18, bk, 0, 0.03, -0.87, 10); mz = -0.96; } else if (has('brake')) { bx(0.034, 0.034, 0.06, bk, 0, 0.03, -0.8); mz = -0.83; }
-      if (has('grip')) bx(0.028, 0.075, 0.032, bk, 0, -0.035, -0.32, 0.15);
-      if (has('scope')) sy = scope(0.125, -0.04, 0.2, 0.019);
-      if (has('flash')) g.userData.lens = torch(-0.015, -0.44);
-    } else if (id === 'mini') {
-      const rot = new THREE.Group(); rot.position.set(0, 0, 0); g.add(rot); g.userData.rot = rot;
-      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; cz(0.011, 0.62, st, Math.cos(a) * 0.036, Math.sin(a) * 0.036, -0.52, 6, undefined, rot); }
-      for (const z of [-0.3, -0.62, -0.8]) cz(0.055, 0.025, bk, 0, 0, z, 10, undefined, rot);
-      cz(0.065, 0.24, st, 0, 0, -0.06, 12); cz(0.05, 0.08, bk, 0, 0, 0.1, 10); bx(0.11, 0.1, 0.1, st, 0, -0.03, 0.16);
-      bx(0.015, 0.015, 0.22, bk, 0, 0.1, -0.08); bx(0.015, 0.05, 0.015, bk, 0, 0.078, 0.02); bx(0.015, 0.05, 0.015, bk, 0, 0.078, -0.18);
-      bx(0.03, 0.09, 0.035, bk, 0.06, -0.07, 0.05, -0.25); bx(0.03, 0.09, 0.035, bk, -0.06, -0.07, -0.08, -0.25);
-      for (let k = 0; k < 6; k++) bx(0.03, 0.012, 0.02, br, 0.08 + k * 0.012, -0.03 - k * 0.018, 0.0, 0, 0, -0.5);
-      bx(0.12, 0.1, 0.14, od, 0.14, -0.14, 0.05); mz = -0.84; my = 0; sy = 0.1;
-      if (has('drum')) bx(0.16, 0.12, 0.16, od, 0.16, -0.16, 0.08);
-    } else if (id === 'flame') {
-      cz(0.018, 0.32, st, 0, 0.02, -0.4, 8); cz(0.026, 0.05, bk, 0, 0.02, -0.58, 8); mz = -0.62; my = 0.02; sy = 0.07;
-      bx(0.05, 0.07, 0.24, st, 0, 0.01, -0.1); bx(0.036, 0.1, 0.04, bk, 0, -0.06, 0.02, -0.25); bx(0.032, 0.09, 0.036, bk, 0, -0.055, -0.22, 0.1);
-      cz(0.045, 0.24, od, -0.06, -0.03, -0.12, 10); cz(0.047, 0.02, bk, -0.06, -0.03, -0.24, 10); cz(0.012, 0.03, br, -0.06, 0.02, -0.12, 6).rotation.set(0, 0, 0);
-      if (has('tank')) cz(0.04, 0.22, od, 0.06, -0.035, -0.12, 10);
-      if (has('nozzle')) { cz(0.016, 0.16, st, 0, 0.02, -0.66, 8); mz = -0.74; }
-      bx(0.012, 0.012, 0.06, br, 0, -0.01, mz + 0.05); const pf = Models.glowSprite(0x6aa0ff, 0.09); pf.position.set(0, -0.005, mz + 0.01); g.add(pf); g.userData.pilot = pf;
-      cz(0.012, 0.18, bk, -0.06, -0.08, 0.04, 6); 
-    } else if (id === 'rpg') {
-      cz(0.045, 0.92, od, 0, 0, -0.12, 12); cz(0.05, 0.04, bk, 0, 0, -0.57, 12); cz(0.045, 0.14, bk, 0, 0, 0.37, 12, 0.06);
-      const w = new THREE.Group(); g.add(w); g.userData.war = w; cz(0.028, 0.07, od, 0, 0, -0.62, 8, undefined, w); const cn = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 10), od); cn.rotation.x = -Math.PI / 2; cn.position.set(0, 0, -0.73); w.add(cn);
-      bx(0.03, 0.09, 0.04, bk, 0, -0.08, -0.05, -0.2); bx(0.03, 0.08, 0.035, bk, 0, -0.075, -0.3, 0.1); bx(0.04, 0.05, 0.1, bk, -0.06, 0.04, -0.12); cz(0.016, 0.04, ln, -0.06, 0.04, -0.18, 8);
-      bx(0.012, 0.03, 0.012, bk, 0, 0.055, -0.4); bx(0.012, 0.03, 0.012, bk, 0, 0.055, 0.05); mz = -0.82; my = 0; sy = 0.07;
-    } else if (id === 'nade') {
-      const s0 = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), od); s0.scale.set(1, 1.2, 1); g.add(s0);
-      for (let k = 0; k < 3; k++) { const rg = new THREE.Mesh(new THREE.TorusGeometry(0.036 - Math.abs(k - 1) * 0.008, 0.003, 4, 14), mat(0x2e3424)); rg.rotation.x = Math.PI / 2; rg.position.y = -0.024 + k * 0.024; g.add(rg); } bx(0.02, 0.025, 0.02, st, 0, 0.048, 0); bx(0.012, 0.07, 0.006, st, 0.015, 0.025, 0.022, 0.1);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.003, 5, 12), st); ring.position.set(-0.02, 0.055, 0); ring.rotation.y = Math.PI / 2; g.add(ring); mz = 0; sy = 0.05;
-    }
-    const fl = Models.glowSprite(id === 'flame' ? 0xff8030 : 0xffc070, id === 'mini' || id === 'mg' ? 0.55 : id === 'rpg' ? 0.9 : 0.45); fl.position.set(0, my, mz); fl.visible = false; g.add(fl);
-    g.userData.flash = fl; g.userData.mz = mz; g.userData.my = my; g.userData.sy = sy;
-    g.traverse((o) => { if (o.material) { o.material.depthTest = false; o.renderOrder = 999; } }); return g;
+  // Waffenmodelle für die Ich-Ansicht, aus Seitenprofilen gebaut. u = Abstand nach vorn (Welt -z), v = Höhe. userData: mz Mündung, sy Visierhöhe.
+  let _woodTex = null;
+  function gunWoodTex() {
+    if (_woodTex) return _woodTex; const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
+    x.fillStyle = '#8a5530'; x.fillRect(0, 0, 128, 64);
+    for (let i = 0; i < 46; i++) { const y = Math.random() * 64, a = 0.08 + Math.random() * 0.22; x.strokeStyle = 'rgba(' + (Math.random() < 0.5 ? '60,30,12,' : '170,110,60,') + a + ')'; x.lineWidth = 0.6 + Math.random() * 1.6; x.beginPath(); x.moveTo(0, y);
+      for (let k = 0; k <= 8; k++) x.lineTo(k * 16, y + Math.sin(k * 0.9 + i) * (1 + Math.random() * 2)); x.stroke(); }
+    _woodTex = new THREE.CanvasTexture(c); _woodTex.wrapS = _woodTex.wrapT = THREE.RepeatWrapping; _woodTex.repeat.set(7, 14); return _woodTex;
   }
+  function gunModel(id) {
+    const g = new THREE.Group(), MO = gmodS(id), TI = GTINTS.find((t) => t[0] === MO.tint), tc = TI && TI[3] ? TI[3] : null, has = (k) => !!MO[k];
+    const shiny = MO.tint === 'gold' || MO.tint === 'plat';
+    const ph = (c, sh, e, sp) => new THREE.MeshPhongMaterial({ color: c, shininess: sh, specular: new THREE.Color(sp === undefined ? 0x505458 : sp), emissive: new THREE.Color(c).multiplyScalar(e === undefined ? 0.2 : e) });
+    const st = ph(tc || 0x50555d, shiny ? 110 : 60, 0.2, shiny ? 0x9a8a60 : 0x5a5e64), st2 = ph(tc ? new THREE.Color(tc).multiplyScalar(0.7).getHex() : 0x3b3f46, 50, 0.2), bk = ph(0x383b40, 18, 0.22, 0x2a2a2a), bk2 = ph(0x26282c, 10, 0.2, 0x181818);
+    const wd = new THREE.MeshPhongMaterial({ color: 0xffffff, map: gunWoodTex(), shininess: 30, specular: new THREE.Color(0x2a2016), emissive: new THREE.Color(0x3a2210).multiplyScalar(0.5) });
+    const od = ph(0x5f6b45, 12, 0.22, 0x202418), br = ph(0xc09a48, 80, 0.3, 0x806a30), lt = ph(0x5a3a22, 10, 0.2, 0x1a1008), gl = ph(0x6a90b0, 90, 0.5, 0xffffff);
+    const ext = (pts, th, m, x, holes) => { const s = new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1]))); for (const h of holes || []) s.holes.push(new THREE.Path(h.map((p) => new THREE.Vector2(p[0], p[1]))));
+      const geo = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: true, bevelThickness: Math.min(0.003, th * 0.15), bevelSize: 0.0022, bevelSegments: 1, curveSegments: 4 }); geo.translate(0, 0, -th / 2); geo.rotateY(Math.PI / 2);
+      const o = new THREE.Mesh(geo, m); o.position.x = x || 0; g.add(o); return o; };
+    const tube = (r1, r2, u0, u1, v, m, seg, x, par) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, u1 - u0, seg || 12), m); o.rotation.x = -Math.PI / 2; o.position.set(x || 0, v, -(u0 + u1) / 2); (par || g).add(o); return o; };   // r1 hinten, r2 vorne
+    const box = (w, v0, v1, u0, u1, m, x, rz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, v1 - v0, u1 - u0), m); o.position.set(x || 0, (v0 + v1) / 2, -(u0 + u1) / 2); if (rz) o.rotation.x = rz; g.add(o); return o; };
+    const rail = (u0, u1, v, x) => { box(0.022, v, v + 0.006, u0, u1, bk2, x); for (let u = u0 + 0.004; u < u1 - 0.004; u += 0.01) box(0.024, v + 0.006, v + 0.011, u, u + 0.006, bk2, x); };
+    const screw = (u, v, s) => { for (const x of [-1, 1]) { const o = new THREE.Mesh(new THREE.CylinderGeometry(s || 0.004, s || 0.004, 0.003, 8), br); o.rotation.z = Math.PI / 2; o.position.set(x * 0.02, v, -u); g.add(o); } };
+    const scope = (u0, u1, v, R) => { tube(R, R, u0 + (u1 - u0) * 0.22, u0 + (u1 - u0) * 0.78, v, bk, 16); tube(R * 1.2, R, u0 + (u1 - u0) * 0.78, u0 + (u1 - u0) * 0.86, v, bk, 16); tube(R * 1.38, R * 1.38, u0 + (u1 - u0) * 0.86, u1, v, bk, 16); tube(R * 1.25, R * 1.25, u0, u0 + (u1 - u0) * 0.14, v, bk, 16); tube(R * 1.25, R, u0 + (u1 - u0) * 0.14, u0 + (u1 - u0) * 0.22, v, bk, 16);
+      const tur = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.55, R * 0.55, R * 0.9, 10), bk); tur.position.set(0, v + R, -(u0 + u1) / 2); g.add(tur); const t2 = tur.clone(); t2.rotation.z = Math.PI / 2; t2.position.set(R, v, -(u0 + u1) / 2); g.add(t2);
+      const l = tube(R * 1.3, R * 1.3, u1 - 0.002, u1, v, gl, 16); l.material = gl.clone(); l.material.transparent = true; l.material.opacity = 0.55;
+      for (const k of [0.3, 0.7]) { const uu = u0 + (u1 - u0) * k; box(R * 2.2, v - R - 0.012, v - R * 0.3, uu - 0.008, uu + 0.008, bk2); } return v; };
+    const torch = (u, v, x) => { tube(0.013, 0.015, u - 0.04, u + 0.04, v, bk, 12, x); tube(0.016, 0.016, u + 0.04, u + 0.046, v, bk, 12, x); const l = tube(0.013, 0.013, u + 0.046, u + 0.048, v, ph(0xfff4c8, 60, 1), 12, x); return l; };
+    const guard = (u0, u1, vt, vb, th, m) => ext([[u1, vt], [u1 - 0.004, vb + 0.01], [u1 - 0.02, vb], [u0 + 0.01, vb + 0.002], [u0, vb + 0.014], [u0 + 0.002, vt]], th || 0.01, m || st,
+      0, [[[u1 - 0.006, vt - 0.001], [u1 - 0.01, vb + 0.013], [u1 - 0.022, vb + 0.006], [u0 + 0.013, vb + 0.008], [u0 + 0.007, vb + 0.016], [u0 + 0.008, vt - 0.001]]]);
+    const trig = (u, v) => ext([[u + 0.004, v], [u + 0.01, v - 0.012], [u + 0.007, v - 0.024], [u + 0.002, v - 0.022], [u + 0.004, v - 0.01], [u - 0.002, v]], 0.007, st2);
+    const pgrip = (u, v, m, L) => ext([[u + 0.018, v], [u + 0.012, v - 0.02], [u - 0.004, v - 0.06 * L], [u - 0.012, v - 0.088 * L], [u - 0.036, v - 0.09 * L], [u - 0.038, v - 0.078 * L], [u - 0.024, v - 0.03], [u - 0.022, v]], 0.03, m);
+    let mz = 0.3, my = 0.03, sy = 0.06;
+    if (id === 'revolver') {
+      const L = has('barrel') ? 0.2 : 0.15, f = 0.074, fe = f + L; my = 0.054;
+      ext([[-0.034, 0.07], [0.066, 0.07], [f, 0.064], [f, 0.026], [0.06, 0.02], [0.036, 0.016], [0.004, 0.016], [-0.014, 0.024], [-0.028, 0.05], [-0.034, 0.06]], 0.032, st);
+      tube(0.0125, 0.0125, f, fe, 0.054, st, 14); ext([[f, 0.05], [fe, 0.05], [fe, 0.036], [fe - 0.012, 0.029], [f + 0.01, 0.028], [f, 0.024]], 0.02, st);
+      ext([[f, 0.068], [fe - 0.022, 0.068], [fe - 0.006, 0.081], [fe, 0.081], [fe, 0.063], [f, 0.063]], 0.011, st); tube(0.006, 0.006, fe - 0.001, fe + 0.001, 0.054, bk2, 10); mz = fe;
+      for (let k = 0; k < 6; k++) box(0.004, 0.03, 0.034, f + 0.02 + k * 0.018, f + 0.03 + k * 0.018, st2, 0.0062);   // Lüftungsschlitze oben
+      const cy = tube(0.031, 0.031, 0.006, 0.064, 0.044, st, 18); for (let k = 0; k < 6; k++) { const a = (k + 0.5) / 6 * Math.PI * 2, fl = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.034, 0.004), st2); fl.position.set(Math.cos(a) * 0.0295, 0, Math.sin(a) * 0.0295); fl.rotation.y = -a; cy.add(fl);
+        const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.002, 8), bk2); ch.position.set(Math.cos(a + 0.52) * 0.019, -0.03, Math.sin(a + 0.52) * 0.019); cy.add(ch); } g.userData.cyl = cy;
+      tube(0.008, 0.01, 0.064, 0.074, 0.044, st2, 10);
+      ext([[-0.026, 0.066], [-0.036, 0.078], [-0.046, 0.084], [-0.052, 0.08], [-0.044, 0.07], [-0.036, 0.058]], 0.01, st2); box(0.012, 0.07, 0.076, -0.032, -0.02, st2);   // Hahn, Kimme
+      guard(-0.016, 0.034, 0.018, -0.03, 0.009); trig(0.006, 0.016);
+      ext([[-0.004, 0.018], [-0.024, 0.04], [-0.036, 0.046], [-0.046, 0.036], [-0.056, 0.0], [-0.066, -0.034], [-0.068, -0.05], [-0.058, -0.06], [-0.038, -0.058], [-0.026, -0.044], [-0.018, -0.016], [-0.008, 0.004]], 0.036, wd);
+      ext([[-0.044, 0.04], [-0.05, 0.042], [-0.072, -0.034], [-0.073, -0.052], [-0.068, -0.05], [-0.066, -0.034]], 0.022, st); ext([[-0.07, -0.05], [-0.056, -0.064], [-0.036, -0.062], [-0.036, -0.058], [-0.058, -0.06]], 0.03, st);   // Griffrahmen hinten, Griffkappe
+      for (const x of [-1, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.002, 12), br); m.rotation.z = Math.PI / 2; m.position.set(x * 0.0195, -0.012, 0.038); g.add(m); }
+      screw(0.05, 0.05, 0.003); sy = 0.081;
+      if (has('brake')) { tube(0.017, 0.017, fe, fe + 0.04, 0.054, st, 12); for (let k = 0; k < 3; k++) for (const x of [-1, 1]) box(0.004, 0.05, 0.062, fe + 0.008 + k * 0.011, fe + 0.014 + k * 0.011, bk2, x * 0.016); mz = fe + 0.04; }
+      if (has('scope')) { rail(-0.03, 0.065, 0.07); tube(0.014, 0.014, -0.02, 0.06, 0.1, bk, 14); box(0.03, 0.082, 0.1, 0.0, 0.04, bk); tube(0.017, 0.017, 0.045, 0.062, 0.1, bk, 14); sy = 0.1; }
+      if (has('flash')) g.userData.lens = torch(0.13, 0.018);
+    } else if (id === 'rifle') {
+      my = 0.03;
+      ext([[-0.44, 0.03], [-0.32, 0.036], [-0.2, 0.03], [-0.12, 0.016], [-0.08, 0.008], [-0.05, 0.012], [0.4, 0.012], [0.44, 0.006], [0.445, -0.006], [0.42, -0.016], [0.2, -0.03], [0.06, -0.034], [0.05, -0.036], [-0.03, -0.036], [-0.05, -0.046], [-0.062, -0.07], [-0.07, -0.084], [-0.092, -0.086], [-0.11, -0.068], [-0.2, -0.086], [-0.32, -0.104], [-0.44, -0.118]], 0.042, wd);
+      ext([[-0.2, 0.031], [-0.34, 0.037], [-0.4, 0.034], [-0.4, 0.004], [-0.2, 0.004]], 0.012, wd, 0.022);   // Wangenauflage
+      ext([[-0.44, 0.034], [-0.455, 0.034], [-0.458, -0.114], [-0.44, -0.114]], 0.045, bk2);
+      for (let k = 0; k < 5; k++) box(0.044, -0.07 + k * 0.004, -0.068 + k * 0.004, -0.07 - k * 0.002, -0.05 - k * 0.002, lt);   // Fischhaut am Griff, angedeutet
+      const RB = has('barrel') ? 0.018 : 0.0135, RF = has('barrel') ? 0.015 : 0.0095;
+      tube(0.019, 0.019, -0.055, 0.16, 0.03, st, 16); tube(0.0135, 0.018, -0.09, -0.055, 0.03, st2, 14); tube(RB, RF, 0.16, 0.78, 0.03, st, 14); tube(RF + 0.002, RF + 0.002, 0.775, 0.78, 0.03, st2, 14); mz = 0.78;
+      box(0.012, 0.048, 0.054, 0.0, 0.05, bk2, 0.016);   // Auswurföffnung
+      const bh = new THREE.Group(); bh.position.set(0.02, 0.03, 0.02); g.add(bh); const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.05, 8), st); arm.rotation.z = -Math.PI / 2 + 0.5; arm.position.set(0.022, -0.012, 0); bh.add(arm);
+      const kn = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 10), st); kn.position.set(0.044, -0.025, 0); bh.add(kn); g.userData.bolt = bh;
+      guard(-0.03, 0.05, -0.028, -0.062, 0.012); trig(0.006, -0.03); box(0.03, -0.036, -0.03, 0.055, 0.14, st);
+      ext([[0.76, 0.044], [0.768, 0.056], [0.776, 0.056], [0.776, 0.044]], 0.006, st2); ext([[0.3, 0.043], [0.31, 0.05], [0.32, 0.05], [0.322, 0.043]], 0.016, st2);   // Korn, Kimme
+      for (const [u, v] of [[0.33, -0.03], [-0.36, -0.1]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.008, 0.002, 5, 10), st); t.position.set(0, v - 0.007, -u); t.rotation.y = Math.PI / 2; g.add(t); }
+      screw(0.06, -0.01, 0.003); screw(-0.02, -0.02, 0.003);
+      if (has('scope')) { sy = scope(-0.12, 0.2, 0.078, 0.013); }
+      if (has('sup')) { tube(0.02, 0.02, 0.78, 0.96, 0.03, bk, 16); mz = 0.96; } else if (has('brake')) { tube(0.014, 0.014, 0.78, 0.83, 0.03, st, 12); for (let k = 0; k < 4; k++) for (const x of [-1, 1]) box(0.004, 0.022, 0.04, 0.788 + k * 0.01, 0.794 + k * 0.01, bk2, x * 0.013); mz = 0.83; }
+      if (has('mag')) ext([[0.0, -0.03], [0.09, -0.03], [0.09, -0.072], [0.005, -0.072]], 0.03, st2);
+      if (has('flash')) g.userData.lens = torch(0.36, -0.005, -0.028);
+    } else if (id === 'ar') {
+      my = 0.036;
+      ext([[-0.08, 0.02], [0.12, 0.02], [0.12, 0.056], [-0.058, 0.056], [-0.08, 0.048]], 0.03, st); rail(-0.07, 0.115, 0.056);
+      ext([[-0.08, 0.02], [0.11, 0.02], [0.112, 0.0], [0.094, -0.004], [0.094, -0.034], [0.044, -0.034], [0.042, -0.006], [0.0, -0.008], [-0.062, -0.008], [-0.088, 0.008]], 0.031, st);
+      guard(-0.018, 0.04, -0.006, -0.032, 0.008, st2); trig(0.008, -0.006); pgrip(-0.03, -0.006, bk, 1);
+      for (let k = 0; k < 4; k++) box(0.032, -0.046 - k * 0.012, -0.043 - k * 0.012, -0.05 - k * 0.0035, -0.03 - k * 0.0035, bk2);
+      const ml = has('mag') ? 1.55 : 1, M = (u, v) => [u + (v < -0.034 ? (-0.034 - v) * 0.35 : 0), -0.034 + (v + 0.034) * ml];
+      ext([[0.047, -0.03], [0.091, -0.03], M(0.091, -0.06), M(0.096, -0.1), M(0.104, -0.14), M(0.11, -0.16), M(0.072, -0.168), M(0.066, -0.14), M(0.058, -0.1), M(0.05, -0.06)].map((p, i) => i < 2 ? p : p), 0.024, st2);
+      box(0.028, -0.034 - 0.135 * ml, -0.034 - 0.128 * ml, 0.07, 0.12, bk2);
+      const hg = tube(0.027, 0.027, 0.12, 0.38, 0.036, st, 8); hg.rotation.y = Math.PI / 8; rail(0.125, 0.375, 0.062);
+      for (let k = 0; k < 5; k++) for (const x of [-1, 1]) box(0.004, 0.028, 0.044, 0.15 + k * 0.045, 0.178 + k * 0.045, bk2, x * 0.0255);
+      tube(0.0085, 0.0085, 0.38, 0.52, 0.036, bk, 10); box(0.024, 0.024, 0.052, 0.39, 0.415, bk); ext([[0.392, 0.052], [0.413, 0.052], [0.408, 0.094], [0.398, 0.094]], 0.012, bk2); tube(0.004, 0.004, 0.38, 0.47, 0.054, bk2, 6);
+      tube(0.011, 0.012, 0.52, 0.565, 0.036, bk2, 10); for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2; box(0.003, 0.033, 0.039, 0.535, 0.562, bk, Math.cos(a) * 0.011).position.y = 0.036 + Math.sin(a) * 0.011; } mz = 0.565;
+      tube(0.014, 0.014, -0.27, -0.08, 0.032, bk, 12); ext([[-0.16, 0.046], [-0.3, 0.052], [-0.312, -0.05], [-0.292, -0.056], [-0.22, -0.012], [-0.16, 0.012]], 0.036, bk); ext([[-0.3, 0.054], [-0.318, 0.054], [-0.32, -0.054], [-0.31, -0.058]], 0.038, bk2);
+      box(0.03, 0.05, 0.058, -0.095, -0.075, bk2); box(0.008, 0.036, 0.05, 0.0, 0.045, bk2, 0.016); tube(0.006, 0.006, -0.03, -0.01, 0.046, st2, 8, 0.021);
+      ext([[-0.06, 0.068], [-0.056, 0.092], [-0.036, 0.092], [-0.032, 0.068]], 0.02, bk2); sy = 0.09;   // Kimme auf der Schiene
+      if (has('sup')) { tube(0.018, 0.018, 0.52, 0.68, 0.036, bk, 16); mz = 0.68; } else if (has('brake')) { box(0.028, 0.022, 0.05, 0.52, 0.575, bk2); for (let k = 0; k < 3; k++) for (const x of [-1, 1]) box(0.004, 0.028, 0.044, 0.53 + k * 0.014, 0.538 + k * 0.014, bk, x * 0.014); mz = 0.575; }
+      if (has('barrel')) tube(0.012, 0.011, 0.38, 0.52, 0.036, st, 12);
+      if (has('grip')) ext([[0.24, 0.01], [0.27, 0.01], [0.268, -0.062], [0.262, -0.068], [0.248, -0.068], [0.242, -0.062]], 0.026, bk);
+      if (has('scope')) { sy = scope(-0.05, 0.11, 0.088, 0.015); }
+      if (has('flash')) g.userData.lens = torch(0.31, 0.036, 0.034);
+    } else if (id === 'mg') {
+      my = 0.04;
+      ext([[-0.12, 0.0], [0.16, 0.0], [0.16, 0.074], [0.0, 0.08], [-0.1, 0.078], [-0.12, 0.06]], 0.056, st); ext([[-0.06, 0.078], [0.14, 0.076], [0.14, 0.092], [-0.04, 0.096]], 0.06, st2);
+      for (let k = 0; k < 6; k++) box(0.062, 0.084, 0.087, -0.03 + k * 0.028, -0.02 + k * 0.028, bk2);
+      ext([[0.0, -0.02], [0.13, -0.02], [0.13, -0.115], [0.0, -0.115]], 0.07, od, -0.062); for (const u of [0.02, 0.11]) box(0.072, -0.118, -0.018, u, u + 0.006, bk, -0.062); box(0.04, -0.03, -0.02, 0.05, 0.08, bk, -0.062);
+      for (let k = 0; k < 7; k++) { const a = k / 6, c = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.03, 6), br); c.rotation.x = Math.PI / 2 - 0.3; c.position.set(-0.03 - a * 0.002, -0.02 + a * 0.06, -(0.03 + a * 0.04)); g.add(c); }
+      const RB = has('barrel') ? 0.017 : 0.014; tube(RB, RB * 0.9, 0.16, 0.72, 0.04, st2, 14); tube(0.008, 0.008, 0.16, 0.52, 0.018, st2, 10);
+      const hs = tube(0.028, 0.028, 0.16, 0.42, 0.034, bk, 10); for (let k = 0; k < 6; k++) for (const x of [-1, 1]) box(0.004, 0.024, 0.044, 0.18 + k * 0.038, 0.2 + k * 0.038, bk2, x * 0.0272);
+      ext([[0.33, 0.05], [0.35, 0.102], [0.45, 0.102], [0.47, 0.05], [0.455, 0.05], [0.44, 0.089], [0.36, 0.089], [0.345, 0.05]], 0.012, bk);
+      ext([[0.68, 0.052], [0.69, 0.078], [0.7, 0.078], [0.705, 0.052]], 0.008, st2); tube(0.014, 0.02, 0.72, 0.78, 0.04, bk2, 10); mz = 0.78;
+      for (const x of [-1, 1]) { box(0.007, 0.004, 0.012, 0.3, 0.6, bk, x * 0.012); } box(0.034, 0.002, 0.018, 0.6, 0.63, bk);
+      guard(-0.02, 0.04, 0.0, -0.028, 0.009, st2); trig(0.01, 0.0); pgrip(-0.03, 0.0, bk, 1.05);
+      ext([[-0.12, 0.066], [-0.4, 0.048], [-0.412, -0.06], [-0.382, -0.066], [-0.12, -0.002]], 0.04, bk, 0, [[[-0.17, 0.042], [-0.35, 0.03], [-0.352, -0.032], [-0.17, 0.012]]]); ext([[-0.41, 0.05], [-0.424, 0.05], [-0.426, -0.064], [-0.414, -0.066]], 0.044, bk2);
+      box(0.014, 0.096, 0.13, -0.08, -0.06, bk2); sy = 0.13;
+      if (has('mag')) ext([[-0.01, -0.02], [0.14, -0.02], [0.15, -0.15], [-0.01, -0.15]], 0.078, od, -0.066);
+      if (has('sup')) { tube(0.024, 0.024, 0.72, 0.9, 0.04, bk, 16); mz = 0.9; } else if (has('brake')) { tube(0.02, 0.02, 0.72, 0.78, 0.04, st2, 12); for (let k = 0; k < 3; k++) for (const x of [-1, 1]) box(0.004, 0.028, 0.052, 0.73 + k * 0.016, 0.74 + k * 0.016, bk2, x * 0.019); }
+      if (has('grip')) ext([[0.24, 0.006], [0.27, 0.006], [0.268, -0.07], [0.262, -0.076], [0.248, -0.076], [0.242, -0.07]], 0.028, bk);
+      if (has('scope')) { rail(-0.08, 0.12, 0.096); sy = scope(-0.07, 0.12, 0.13, 0.016); }
+      if (has('flash')) g.userData.lens = torch(0.36, 0.034, 0.036);
+    } else if (id === 'mini') {
+      const rot = new THREE.Group(); rot.position.set(0, 0.0, 0); g.add(rot); g.userData.rot = rot; my = 0;
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; tube(0.0105, 0.0095, 0.1, 0.8, 0, st, 10, 0, rot).position.set(Math.cos(a) * 0.034, Math.sin(a) * 0.034, -0.45); }
+      for (const [u, r] of [[0.34, 0.052], [0.62, 0.05], [0.775, 0.049]]) { const c = tube(r, r, u, u + 0.018, 0, st2, 12, 0, rot); c.position.set(0, 0, -(u + 0.009)); }
+      tube(0.036, 0.046, 0.08, 0.12, 0, st2, 14, 0, rot).position.set(0, 0, -0.1);
+      tube(0.064, 0.064, -0.14, 0.09, 0, st, 18); tube(0.05, 0.064, -0.2, -0.14, 0, st2, 18); box(0.07, -0.04, 0.05, -0.12, 0.06, st2, 0.07); tube(0.03, 0.03, -0.1, 0.02, -0.05, bk, 12, 0.07);
+      ext([[-0.18, 0.06], [-0.18, 0.12], [0.05, 0.12], [0.05, 0.06], [0.03, 0.06], [0.03, 0.105], [-0.16, 0.105], [-0.16, 0.06]], 0.016, bk);
+      for (const x of [-1, 1]) ext([[-0.2, -0.02], [-0.19, 0.03], [-0.218, 0.03], [-0.236, -0.08], [-0.216, -0.085]], 0.026, bk, x * 0.06);
+      box(0.13, -0.002, 0.012, -0.235, -0.215, st2);
+      for (let k = 0; k < 9; k++) { const a = k / 8, b2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.03), bk); b2.position.set(0.08 + a * 0.08, -0.03 - a * 0.13, 0.02 + Math.sin(a * 3) * 0.02); b2.rotation.z = -0.5 - a * 0.6; g.add(b2); }
+      ext([[-0.08, -0.15], [0.1, -0.15], [0.1, -0.28], [-0.08, -0.28]], 0.14, od, 0.15); box(0.146, -0.2, -0.19, -0.082, 0.102, bk, 0.15);
+      if (has('drum')) ext([[-0.1, -0.15], [0.12, -0.15], [0.12, -0.32], [-0.1, -0.32]], 0.18, od, 0.17);
+      mz = 0.8; sy = 0.12;
+    } else if (id === 'flame') {
+      my = 0.02;
+      tube(0.022, 0.022, -0.1, 0.42, 0.02, st, 14); tube(0.022, 0.03, 0.42, 0.5, 0.02, st2, 14); tube(0.018, 0.014, 0.5, 0.6, 0.02, st, 12); mz = 0.6;
+      tube(0.013, 0.013, 0.3, 0.56, -0.016, st2, 10); tube(0.016, 0.016, 0.54, 0.566, -0.016, br, 10);   // Zünder unter der Düse
+      for (let k = 0; k < 4; k++) box(0.052, 0.0, 0.04, 0.44 + k * 0.012, 0.446 + k * 0.012, bk2);   // Kühlrippen
+      pgrip(-0.02, 0.0, bk, 1.1); guard(-0.012, 0.04, 0.0, -0.03, 0.008, st2); trig(0.01, 0.0);
+      ext([[0.2, 0.0], [0.23, 0.0], [0.226, -0.08], [0.218, -0.088], [0.204, -0.088], [0.198, -0.08]], 0.03, bk); ext([[0.21, 0.0], [0.24, 0.002], [0.236, -0.016]], 0.01, st2);
+      tube(0.046, 0.046, -0.05, 0.22, -0.04, od, 16, -0.068); tube(0.046, 0.04, 0.22, 0.24, -0.04, od, 16, -0.068); tube(0.04, 0.046, -0.07, -0.05, -0.04, od, 16, -0.068);
+      { const w = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 14), br); w.position.set(-0.068, 0.02, -0.08); w.rotation.x = Math.PI / 2; g.add(w); tube(0.005, 0.005, 0.07, 0.1, -0.005, st2, 6, -0.068); }
+      if (has('tank')) { tube(0.04, 0.04, -0.04, 0.2, -0.05, od, 16, 0.068); }
+      if (has('nozzle')) { tube(0.014, 0.012, 0.6, 0.76, 0.02, st, 12); mz = 0.76; }
+      for (let k = 0; k < 5; k++) { const a = k / 4, h = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 8), bk); h.position.set(-0.02 - a * 0.03, -0.02 - a * 0.1, a * 0.03 + 0.11); h.rotation.x = 0.4 + a * 0.5; g.add(h); }
+      const pf = Models.glowSprite(0x6aa0ff, 0.09); pf.position.set(0, -0.016, -(mz + 0.006)); g.add(pf); g.userData.pilot = pf; sy = 0.05;
+    } else if (id === 'rpg') {
+      my = 0;
+      tube(0.042, 0.042, -0.45, 0.46, 0, st, 18); tube(0.047, 0.047, -0.06, 0.2, 0, wd, 18); for (const u of [-0.06, 0.2]) tube(0.049, 0.049, u - 0.006, u + 0.006, 0, st2, 18);
+      tube(0.042, 0.066, -0.58, -0.45, 0, st2, 18); tube(0.046, 0.046, 0.46, 0.475, 0, st2, 18);
+      pgrip(0.0, -0.04, bk, 1); guard(-0.01, 0.04, -0.04, -0.066, 0.009); trig(0.01, -0.04); ext([[0.1, -0.04], [0.13, -0.04], [0.126, -0.12], [0.118, -0.126], [0.104, -0.126], [0.098, -0.12]], 0.03, bk);
+      box(0.03, -0.044, -0.036, -0.04, 0.14, st2);
+      ext([[0.0, 0.04], [0.12, 0.04], [0.12, 0.08], [0.02, 0.08], [0.0, 0.07]], 0.03, bk, -0.06); tube(0.012, 0.012, -0.01, 0.0, 0.066, gl, 10, -0.06); tube(0.014, 0.014, 0.12, 0.13, 0.066, gl, 10, -0.06);
+      ext([[0.4, 0.04], [0.405, 0.07], [0.412, 0.07], [0.415, 0.04]], 0.01, st2); ext([[0.05, 0.04], [0.055, 0.068], [0.07, 0.068], [0.075, 0.04]], 0.016, st2);
+      const w = new THREE.Group(); g.add(w); g.userData.war = w;
+      const lp = [[0.0, 0], [0.012, 0], [0.016, 0.03], [0.034, 0.05], [0.05, 0.11], [0.042, 0.17], [0.024, 0.22], [0.008, 0.25], [0.0, 0.255]].map((p) => new THREE.Vector2(p[0], p[1]));
+      const wh = new THREE.Mesh(new THREE.LatheGeometry(lp, 14), od); wh.rotation.x = -Math.PI / 2; wh.position.z = -0.46; w.add(wh);
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.02, 8), st2); tip.rotation.x = -Math.PI / 2; tip.position.z = -0.725; w.add(tip);
+      mz = 0.47; sy = 0.08;
+    } else if (id === 'nade') {
+      const lp = [[0, -0.046], [0.018, -0.044], [0.03, -0.034], [0.036, -0.016], [0.036, 0.008], [0.03, 0.028], [0.02, 0.04], [0.013, 0.044], [0, 0.045]].map((p) => new THREE.Vector2(p[0], p[1]));
+      g.add(new THREE.Mesh(new THREE.LatheGeometry(lp, 16), od));
+      for (let r = 0; r < 5; r++) for (let k = 0; k < 8; k++) { const y = -0.03 + r * 0.015, rad = Math.sqrt(Math.max(0, 0.037 * 0.037 - y * y * 0.6)), a = (k + r * 0.5) / 8 * Math.PI * 2, b2 = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.011, 0.005), od); b2.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad); b2.lookAt(0, y, 0); g.add(b2); }
+      tube(0.012, 0.012, -0.01, 0.01, 0.052, st2, 10).rotation.x = 0; const fz = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.02, 10), st2); fz.position.y = 0.054; g.add(fz);
+      ext([[0.0, 0.066], [0.014, 0.066], [0.03, 0.05], [0.042, 0.0], [0.038, -0.03], [0.034, -0.03], [0.036, 0.0], [0.026, 0.046], [0.012, 0.06], [0.0, 0.06]], 0.012, st2);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0025, 6, 16), st); ring.position.set(0.02, 0.058, 0); ring.rotation.y = Math.PI / 2; g.add(ring); mz = 0; sy = 0.05; g.rotation.y = 0.5;
+    }
+    const fl = Models.glowSprite(id === 'flame' ? 0xff8030 : 0xffc070, id === 'mini' || id === 'mg' ? 0.55 : id === 'rpg' ? 0.9 : 0.45); fl.position.set(0, my, -mz); fl.visible = false; g.add(fl);
+    g.userData.flash = fl; g.userData.mz = -mz; g.userData.my = my; g.userData.sy = sy;
+    return g;
+  }
+  // Die Waffe in der Hand wird in einer eigenen Szene nach der Welt gezeichnet: eigener Tiefenpuffer, nichts scheint durch, nichts steckt in Wänden
+  const gunScene = new THREE.Scene(), gHemi = new THREE.HemisphereLight(0xffffff, 0x404040, 1), gSun = new THREE.DirectionalLight(0xffffff, 1); gunScene.add(gHemi, gSun, gSun.target);
+  function gunRender() { if (!gun.vm || !gun.vm.visible || gun.vm.parent !== gunScene) return;
+    gHemi.color.copy(hemi.color); gHemi.groundColor.copy(hemi.groundColor); gHemi.intensity = Math.max(0.35, hemi.intensity * 0.95); gSun.color.copy(sun.color); gSun.intensity = Math.max(0.35, sun.intensity * 1.3);
+    gSun.position.copy(camera.position).add(_gp.set(-0.6, 1.2, 0.4).applyQuaternion(camera.quaternion)); gSun.target.position.copy(camera.position);
+    const ac = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(gunScene, camera); renderer.autoClear = ac; }
   /* Schnellleiste: 11 Plätze (1–9, 0, ß), zu Fuß auch per Mausrad. Sie zeigt sich nur beim Wechseln und blendet dann aus. */
   const HOT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'ß'], hot = { el: null, t: 0, sig: '', lt: 0 };
   function hotS() { if (typeof save.hotSel !== 'number') save.hotSel = 0; return invS().slice(0, HOT_N).map((q) => q && q.id); }
@@ -5792,7 +5870,7 @@
     if (!gun.hud) { gun.hud = document.createElement('div'); gun.hud.style.cssText = 'position:fixed;right:22px;bottom:70px;font:12px monospace;letter-spacing:.15em;color:#e8dcc0;text-shadow:0 0 4px #000;pointer-events:none;z-index:6'; document.body.appendChild(gun.hud); }
     if (!gun.sc) { gun.sc = document.createElement('div'); gun.sc.id = 'scopeOv'; document.body.appendChild(gun.sc); }
     const id = G.eq, show = gun.drawn && can && id && BAGI[id] && BAGI[id].gun && bagCount(id); gun.hud.style.display = show ? 'block' : 'none';
-    if (gun.vm && (!show || gun.vmSig !== gunSig(id))) { scene.remove(gun.vm); gun.vm = null; }
+    if (gun.vm && (!show || gun.vmSig !== gunSig(id))) { gunScene.remove(gun.vm); gun.vm = null; }
     if (!show) { gun.was0 = !!keys.Mouse0; gun.fov = 0; gun.ads = 0; gun.spinV = 0; gun.sc.style.display = 'none'; if (gun.spot) gun.spot.intensity = 0; return; }
     const S = gStat(id), thr = S.kind === 'throw'; if ((G.mag[id] || 0) > S.mag) G.mag[id] = S.mag;
     const loaded = thr ? bagCount('nade') : G.mag[id] || 0;
@@ -5869,7 +5947,7 @@
   }
   function gunPose() {
     const G = gunSave(); if (!gun.drawn || !G.eq || !foot.on || rc.on || foot.drive || foot.menu || mode !== 'flying' || wd.killing || !bagCount(G.eq)) { if (gun.vm) gun.vm.visible = false; return; }
-    const id = G.eq; if (!gun.vm) { gun.vm = gunModel(id); gun.vmId = id; gun.vmSig = gunSig(id); scene.add(gun.vm); }
+    const id = G.eq; if (!gun.vm) { gun.vm = gunModel(id); gun.vmId = id; gun.vmSig = gunSig(id); gunScene.add(gun.vm); }
     const S = BAGI[id].gun, u = gun.vm.userData, k = gun.kick, rl = gun.rl > 0 && S.reload ? Math.min(1, gun.rl * 2, (gStat(id).reload - gun.rl) * 2) : 0, a = gun.ads || 0, B = VMP[id];
     const bob = Math.sin(T * 7) * 0.004 * (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD ? 1 : 0.2), L = (x, y) => x + (y - x) * a;
     const scoped = gHas(id, 'scope') && id !== 'revolver' && a > 0.92;
@@ -9305,7 +9383,7 @@
       drawMap(mini, 7000, true, true);
     }
     if (hangarActive()) { hangarFrame(dt); renderer.render(hangar.scene, hangar.cam); }
-    else if (started && !(ui.open && ui.o && ui.o.full)) { cnPlaceScare(); planPlace(); if (window.__camHook) window.__camHook(camera, scene); renderer.render(scene, camera); }
+    else if (started && !(ui.open && ui.o && ui.o.full)) { cnPlaceScare(); planPlace(); if (window.__camHook) window.__camHook(camera, scene); renderer.render(scene, camera); gunRender(); }
     perfMon(now, performance.now() - w0);
   }
 
