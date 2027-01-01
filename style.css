@@ -372,3 +372,13 @@ body.cmLock #gThr{background:#7dff9a!important}
 #notes .ni.rep{font-style:normal}
 #notes .ni.rep .rb{display:inline-block;vertical-align:middle;width:90px;height:7px;margin-left:10px;background:#cbbd9c;border-radius:4px;overflow:hidden}
 #notes .ni.rep .rb i{display:block;height:100%;background:#b8482a}
+/* Schnellleiste */
+#hotbar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 40; pointer-events: none; opacity: 0; transition: opacity .25s; text-align: center; font-family: 'Courier New', monospace; }
+#hotbar .hn { color: #efe6cf; font-size: 13px; letter-spacing: .08em; text-shadow: 0 1px 3px #000; margin-bottom: 6px; min-height: 16px; }
+#hotbar .hr { display: flex; gap: 3px; padding: 3px; background: rgba(12, 12, 14, .55); border: 1px solid rgba(200, 190, 160, .25); }
+#hotbar .hs { position: relative; width: 44px; height: 44px; background: rgba(40, 38, 34, .75); border: 2px solid rgba(120, 112, 96, .5); box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
+#hotbar .hs.on { border-color: #e8d9a8; background: rgba(70, 64, 52, .85); box-shadow: 0 0 6px rgba(232, 217, 168, .45); }
+#hotbar .hs.eq b { color: #f0c060; }
+#hotbar .hs i { position: absolute; left: 3px; top: 1px; font-style: normal; font-size: 10px; color: rgba(232, 224, 204, .55); }
+#hotbar .hs b { font-size: 10px; color: #e8e0cc; letter-spacing: .02em; }
+#hotbar .hs u { position: absolute; right: 3px; bottom: 1px; text-decoration: none; font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; }

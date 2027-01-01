@@ -840,7 +840,7 @@
     if (plan.open) { planKey(e.code); return; }
     if (e.code === 'KeyO' && started) footKey();
     if (foot.on && e.code === 'KeyF' && !foot.drive && home.g && foot.A && foot.A.ap === homeAp() && !ui.open && !ed.on) { openFleetBig(); return; }
-    if (foot.on && e.code === 'KeyQ' && !foot.menu && !rc.on && !foot.drive) { gunDraw(!gun.drawn); return; }
+    if (foot.on && e.code === 'KeyQ' && !foot.menu && !rc.on && !foot.drive) { gunDraw(!gun.drawn); const G = gunSave(), k = hotS().indexOf(G.eq); if (gun.drawn && k >= 0) save.hotSel = k; hot.t = 2.6; hotDraw(); return; }
     if (foot.on) { if (e.code === 'KeyE') footAct(); if (e.code === 'Space') footJump(); if (e.code === 'KeyV' && foot.drive) { foot.tp = !foot.tp; foot.pitch = foot.tp ? -0.25 : -0.12; } if (e.code === 'KeyV' && rc.on) { rc.tp = !rc.tp; foot.pitch = rc.tp ? -0.25 : -0.12; } if (['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV', 'KeyT', 'KeyE'].includes(e.code)) return; }
     if (e.code === 'KeyT' && mode === 'flying') { if (walk.on) exitWalk(); else if (canDismount()) enterWalk(); else if (hasInner(P.key)) say('Slow down to leave the controls.', 'SYSTEM', 2); }
     if (e.code === 'KeyE' && walk.on) interact();
@@ -865,7 +865,8 @@
     if (e.code === 'KeyV') { look.y = 0; look.p = 0; laser.act = false; if (mode === 'flying') { fp = !fp; if (fp) cockpit = false; } }
     if (e.code === 'KeyH' && started) { const t = $('title'); t.classList.add('ingame'); t.classList.toggle('hidden'); $('btnStart').innerHTML = 'CONTINUE'; if (!t.classList.contains('hidden')) mmOpen('pControls'); }
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
-    const gk = { Digit1: 'radar', Digit2: 'horizon', Digit3: 'gpws' }[e.code];
+    if (hotKey(e)) return;
+    const gk = e.shiftKey ? { Digit1: 'radar', Digit2: 'horizon', Digit3: 'gpws' }[e.code] : null;   // Instrumente: Shift + 1 / 2 / 3 (die Ziffern wählen die Schnellleiste)
     if (gk && started && save.gear[gk]) { save.gearOff[gk] = !save.gearOff[gk]; persist(); say(GEAR[gk].name + (save.gearOff[gk] ? ' off' : ' on'), 'SYSTEM', 1.8); }
     if (e.code === 'KeyR' && mode === 'flying') { if (gsCam()) fireGs(1); else if (!fireHoming()) fireMissile(); }
     if (e.code === 'Space' && mode === 'flying') { fireCruise(); fireSpeer(); }
@@ -903,6 +904,7 @@
     // Strg ist die Bremse: Strg + Rad darf im Flug nicht die ganze Seite zoomen
     if (e.ctrlKey && started && (mode === 'flying' || mode === 'dead')) e.preventDefault();
     if (ui.open) { if (ed.on) { const dy = Math.max(-120, Math.min(120, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY)); edZoom(Math.exp(-dy * 0.0011)); } e.preventDefault(); return; }
+    if (started && !paused && (foot.on || walk.on) && !foot.menu && !bag.open && !notes.open && !dlg.open && !foot.drive && !rc.on && $('fullmapWrap').classList.contains('hidden')) { hotStep(Math.sign(e.deltaY)); return; }
     if (mode !== 'flying' || paused || walk.on || foot.on) return;
     if (!$('fullmapWrap').classList.contains('hidden') || notes.open) return;   // Karte oder Notizbuch offen: das Rad zoomt nur
     const d = Math.sign(e.deltaY);
@@ -5465,11 +5467,49 @@
     const fl = Models.glowSprite(0xffc070, 0.5); fl.position.set(0, 0.04, id === 'rifle' ? -0.95 : -0.3); fl.visible = false; g.add(fl); g.userData.flash = fl;
     g.traverse((o) => { if (o.material) { o.material.depthTest = false; o.renderOrder = 999; } }); return g;
   }
+  /* Schnellleiste: 11 Plätze (1–9, 0, ß), zu Fuß auch per Mausrad. Sie zeigt sich nur beim Wechseln und blendet dann aus. */
+  const HOT_N = 11, HOT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'ß'], hot = { el: null, t: 0, sig: '', lt: 0 };
+  function hotS() { if (!Array.isArray(save.hot) || save.hot.length !== HOT_N) save.hot = new Array(HOT_N).fill(null); if (typeof save.hotSel !== 'number') save.hotSel = 0; return save.hot; }
+  function hotSync() {   // Leiste und Tasche abgleichen: Weg ist weg, Neues kommt auf den ersten freien Platz
+    const H = hotS(), ids = [...new Set(bagS().map((q) => q.id))];
+    for (let i = 0; i < HOT_N; i++) if (H[i] && !ids.includes(H[i])) H[i] = null;
+    for (const id of ids) if (!H.includes(id)) { const k = H.indexOf(null); if (k >= 0) H[k] = id; }
+  }
+  function hotDraw() {
+    if (!hot.el) { const d = document.createElement('div'); d.id = 'hotbar'; document.body.appendChild(d); hot.el = d; }
+    const H = hotS(), G = gunSave(); let h = '';
+    for (let i = 0; i < HOT_N; i++) { const id = H[i], I = id && BAGI[id], n = id ? bagCount(id) : 0;
+      h += '<div class="hs' + (i === save.hotSel ? ' on' : '') + (id && G.eq === id && gun.drawn ? ' eq' : '') + '"><i>' + HOT_KEYS[i] + '</i>' + (I ? '<b>' + I.ic + '</b>' + (n > 1 ? '<u>' + n + '</u>' : '') : '') + '</div>'; }
+    const cur = H[save.hotSel] && BAGI[H[save.hotSel]];
+    hot.el.innerHTML = '<div class="hn">' + (cur ? cur.name : 'Empty hands') + '</div><div class="hr">' + h + '</div>';
+  }
+  function hotPick(i) {
+    hotSync(); save.hotSel = (i + HOT_N) % HOT_N; const id = hotS()[save.hotSel], I = id && BAGI[id], G = gunSave();
+    if (foot.on || walk.on) {   // eine Waffe in der Leiste wird gezogen, alles andere steckt sie weg
+      if (I && I.gun) { if (G.eq !== id || !gun.drawn) { G.eq = id; if (G.mag[id] === undefined) G.mag[id] = 0; if (foot.on) gunDraw(true); } }
+      else if (gun.drawn) { gun.drawn = false; Snd.gunClick(1); }
+    } else if (I && I.gun) G.eq = id;
+    Snd.click(); persist(); hot.t = 2.6; hotDraw();
+  }
+  function hotStep(d) { if (d) hotPick(save.hotSel + (d > 0 ? 1 : -1)); }
+  function hotKey(e) {   // true: Taste gehört der Leiste
+    if (!started || paused || e.shiftKey || e.ctrlKey || e.altKey || ui.open || dlg.open || bag.open || notes.open || (foot.on && foot.menu)) return false;
+    if (!(foot.on || mode === 'flying')) return false;
+    const i = e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : /^Digit[1-9]$/.test(e.code) ? +e.code.slice(5) - 1 : -1;
+    if (i < 0) return false; hotPick(i); return true;
+  }
+  function hotTick(dt) {
+    hot.lt -= dt; if (hot.lt <= 0) { hot.lt = 0.5; hotSync(); const sig = JSON.stringify(save.hot) + bagS().map((q) => q.id + q.n).join(); if (sig !== hot.sig) { const first = !hot.sig; hot.sig = sig; if (!first && (foot.on || mode === 'flying')) hot.t = Math.max(hot.t, 2.6); hotDraw(); } }
+    hot.t -= dt; if (!hot.el) hotDraw();
+    const show = hot.t > 0 && started && !paused && (foot.on || mode === 'flying') && !ui.open && !bag.open && !dlg.open;
+    hot.el.style.opacity = show ? Math.min(1, hot.t / 0.5) : 0;
+  }
   function gunDraw(on) { const G = gunSave();
     if (on && !G.eq) { const f = ['rifle', 'revolver'].find((k) => bagCount(k)); if (!f) { say('You have nothing to draw. The bag (I) is where things go.', 'SYSTEM', 3); return; } G.eq = f; if (G.mag[f] === undefined) G.mag[f] = 0; }
     if (on && !bagCount(G.eq)) { G.eq = null; return; }
     gun.drawn = on; Snd.gunClick(on ? 2 : 1); if (on && (G.mag[G.eq] || 0) === 0) say('It is empty. R to load it.', 'SYSTEM', 2.5); }
   function gunTick(dt) {
+    hotTick(dt);
     const G = gunSave(), can = foot.on && !rc.on && !foot.drive && !foot.menu && !bag.open && mode === 'flying' && !wd.killing;
     gun.cd -= dt; gun.kick = Math.max(0, gun.kick - dt * 5);
     if (!gun.hud) { gun.hud = document.createElement('div'); gun.hud.style.cssText = 'position:fixed;right:22px;bottom:70px;font:12px monospace;letter-spacing:.15em;color:#e8dcc0;text-shadow:0 0 4px #000;pointer-events:none;z-index:6'; document.body.appendChild(gun.hud); }
