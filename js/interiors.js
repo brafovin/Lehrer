@@ -1154,7 +1154,253 @@ const Interiors = (function () {
     return Object.assign(r, { pilot, start: { x: 0, y: FL, z: 0.9, yaw: 0 }, hide: (c) => inBox(c, -1.5, 1.5, -1.0, 1.58, -7.9, 4.6) ? 'hull' : null });
   }
 
-  const BUILDERS = { courier, bomber, gunship, galaxy, b2, airship, huey, blackhawk };
+  /* ================= geheime Flugzeuge: gemeinsame Bausteine ================= */
+  const gauge = (b, x, y, z) => { b.cyl(0.034, 0.034, 0.02, 10, 0x8f8a76, x, y, z, PI / 2, 0, 0, { basic: true }); b.cyl(0.027, 0.027, 0.02, 10, 0x15181a, x, y, z + 0.01, PI / 2, 0, 0, { basic: true }); b.box(0.004, 0.022, 0.01, 0xe8dfc0, x, y + 0.006, z + 0.02, 0, 0, 0.6, { basic: true }); };
+  // Frontscheibe als volle Ellipse (der untere Teil verschwindet hinter dem Brett)
+  function frontGlass(b, sec, z) {
+    const s = sec(z), n = 18, P = (a) => { const sn = Math.sin(a); return [s[0] * Math.cos(a) * 0.99, s[3] + (sn > 0 ? s[1] : s[2]) * sn * 0.99, z]; }, c = [0, s[3], z];
+    for (let i = 0; i < n; i++) { const p = P(i / n * PI * 2), q = P((i + 1) / n * PI * 2); b.gquad(c, p, q, q); }
+  }
+  // Flugdeck: Brett mit Uhren oder Schirmen, Blendschutz, Sitze, Steuerhorn oder Knüppel, Mittelkonsole, Dachpult
+  function deck(b, o) {
+    const FL = o.FL, h = o.h || 0.45, eyeY = FL + h + 0.72, PT = o.PT === undefined ? eyeY - 0.42 : o.PT, D = o.dark || 0x1c1f22, zP = o.zP, zS = o.zS, fz = zP + 0.135, lev = o.lev || 2;
+    b.box(o.pw, PT - FL, 0.26, D, 0, (PT + FL) / 2, zP);
+    b.box(o.pw + 0.04, 0.05, 0.3, D, 0, PT + 0.025, zP - 0.1);
+    for (const x of o.xs) {
+      if (o.screens) for (const k of [-1, 1]) b.box(0.19, 0.15, 0.02, k < 0 ? 0x2f7a4c : 0x1d4a6e, x + k * 0.12, PT - 0.13, fz, 0, 0, 0, { basic: true, op: 0.8 });
+      else for (let k = 0; k < 6; k++) gauge(b, x - 0.15 + (k % 3) * 0.15, PT - 0.09 - Math.floor(k / 3) * 0.13, fz);
+      if (o.yoke) { const ch = PT - FL - 0.32; b.box(0.06, ch, 0.06, D, x, FL + ch / 2, zP + 0.3); b.box(0.3, 0.045, 0.045, D, x, PT - 0.3, zP + 0.32); for (const s of [-1, 1]) b.box(0.045, 0.13, 0.045, D, x + s * 0.14, PT - 0.26, zP + 0.32); }
+      else { b.cyl(0.02, 0.025, 0.5, 6, D, x, FL + 0.25, zS - 0.42, 0.15, 0, 0); b.box(0.045, 0.12, 0.05, 0x2a2a2a, x, FL + 0.55, zS - 0.46, 0.15, 0, 0); b.box(0.015, 0.015, 0.02, 0xc03a2a, x, FL + 0.62, zS - 0.48, 0, 0, 0, { basic: true }); }
+      b.seat(x, FL, zS, 0, o.seat || 0x4a3a2e, null, { h });
+    }
+    if (o.ped !== false) { const L = Math.max(0.2, zS - zP - 0.45), ph = PT - FL - 0.2; b.box(0.22, ph, L, D, 0, FL + ph / 2, zP + 0.13 + L / 2); for (let k = 0; k < lev; k++) b.box(0.022, 0.12, 0.022, 0x7a8086, -0.07 + k * 0.14 / Math.max(1, lev - 1), FL + ph + 0.05, zP + 0.13 + L * 0.35); }
+    if (o.top !== undefined) { b.box(0.42, 0.04, 0.5, D, 0, o.top - 0.03, zS + 0.05); for (let k = 0; k < 6; k++) b.box(0.03, 0.012, 0.03, [0xd8d0b0, 0xc03a2a, 0x6fd38a][k % 3], -0.13 + (k % 3) * 0.13, o.top - 0.055, zS - 0.1 + Math.floor(k / 3) * 0.25, 0, 0, 0, { basic: true }); }
+    const sp = o.xs.map((x, i) => b.spot({ type: i ? 'seat' : 'pilot', x, y: FL, z: zS, eye: [x, eyeY + 0.07, zS - 0.05], yaw: 0, label: i ? 'Sit in the co-pilot seat' : 'Take the controls' }));
+    return sp[0];
+  }
+  // Scheibenrahmen: Streben längs der Schale bei den Winkeln as, Bögen quer bei den z in arcs
+  function frames(b, sec, z0, z1, as, arcs, c) {
+    const P = (z, a) => { const q = sec(z), sn = Math.sin(a); return [q[0] * Math.cos(a) * 0.975, q[3] + (sn > 0 ? q[1] : q[2]) * sn * 0.975, z]; };
+    for (const a of as) { const n = Math.max(1, Math.round((z1 - z0) / 0.4)); for (let i = 0; i < n; i++) b.beam(P(z0 + (z1 - z0) * i / n, a), P(z0 + (z1 - z0) * (i + 1) / n, a), 0.05, c); }
+    const a0 = Math.min(...as), a1 = Math.max(...as);
+    for (const z of arcs) for (let i = 0; i < 12; i++) b.beam(P(z, a0 + (a1 - a0) * i / 12), P(z, a0 + (a1 - a0) * (i + 1) / 12), 0.05, c);
+  }
+  const aYof = (sec) => (y, z) => { const s = sec(z === undefined ? -1 : z), d = y - s[3]; return Math.asin(Math.max(-1, Math.min(1, d / (d > 0 ? s[1] : s[2])))); };
+  // Wand quer zur Flugrichtung mit Durchgang (x0..x1 frei)
+  function bulk(b, sec, hw, z, FL, x0, x1, c, hh) {
+    const s = sec(z), tp = s[3] + s[1], w = hw(z, s[3]) + 0.02, H = tp - FL;
+    b.box(Math.max(0.02, x0 + w), H, 0.06, c, (x0 - w) / 2, FL + H / 2, z); b.box(Math.max(0.02, w - x1), H, 0.06, c, (x1 + w) / 2, FL + H / 2, z);
+    if (hh !== undefined) b.box(x1 - x0, tp - FL - hh, 0.06, c, (x0 + x1) / 2, FL + hh + (tp - FL - hh) / 2, z);
+  }
+
+  /* ================= Gull BJ-7: Ledersessel, Pantry, Sofa ================= */
+  function bizjet() {
+    const b = Builder();
+    const ST = [[-7.4, 0.12, 0.12, 0.12, -0.2], [-6.8, 0.48, 0.45, 0.42, -0.12], [-5.6, 0.78, 0.78, 0.72, 0], [-3.8, 0.9, 0.95, 0.85, 0.05], [2.4, 0.9, 0.95, 0.85, 0.05], [4.8, 0.7, 0.8, 0.62, 0.22], [6.6, 0.35, 0.5, 0.3, 0.45], [7.3, 0.12, 0.22, 0.12, 0.55]];
+    const sec = secST(ST, 0.94), hw = halfW(sec), aY = aYof(sec), FL = -0.5, top = (z) => { const s = sec(z); return s[3] + s[1]; };
+    const SKIN = 0xe8e2d4, DARK = 0x1c1f22, WOOD = 0x6b4a2e, LEATHER = 0xc8b48e, CARPET = 0x2e3a52, GOLD = 0xb8923a, LAMP = 0xffe4b8;
+    const W = [[-6.3, -5.2, 0.5, PI - 0.5], ...both(-5.3, -4.5, aY(0.1, -4.9), aY(0.5, -4.9))];
+    for (let i = 0; i < 6; i++) { const z = -3.0 + i * 0.95; W.push(...both(z, z + 0.4, aY(0.12), aY(0.45))); }
+    const zs = brk(-7.2, 7.1, 0.3, edgesZ(W)), as = abrk(28, edgesA(W));
+    b.tube(sec, zs, as, holes(W), SKIN); b.glass(sec, zs, as, holes(W)); b.disc(sec, -7.15, SKIN, 1.0);
+    frames(b, sec, -6.3, -5.2, [0.5, 1.1, PI / 2, PI - 1.1, PI - 0.5], [-5.2], DARK);
+    b.box(2 * hw(-1, FL) - 0.04, 0.06, 7.6, CARPET, 0, FL - 0.03, -1.6, 0, 0, 0, { tex: 'fab' });
+    for (const sx of [-1, 1]) b.box(0.03, 0.03, 5.6, GOLD, sx * (hw(-0.5, 0.05) - 0.05), 0.05, -0.5, 0, 0, 0, { em: 0.6 });   // Zierleiste
+    const pilot = deck(b, { FL, h: 0.32, zP: -5.3, zS: -4.62, xs: [-0.29, 0.29], pw: 2 * hw(-5.3, 0.1) - 0.04, yoke: true, screens: true, ped: false, seat: 0x3a3028, top: top(-4.7) });
+    bulk(b, sec, hw, -4.05, FL, -0.2, 0.2, WOOD, 1.25);
+    // Clubsitze mit Klapptisch
+    for (const sx of [-1, 1]) {
+      b.seat(sx * 0.36, FL, -3.3, PI, LEATHER, sx < 0 ? 'Sink into the leather seat' : null, { h: 0.4 });
+      b.seat(sx * 0.36, FL, -2.0, 0, LEATHER, sx > 0 ? 'Sink into the leather seat' : null, { h: 0.4 });
+      b.box(0.36, 0.03, 0.42, WOOD, sx * 0.38, FL + 0.66, -2.65); b.box(0.05, 0.62, 0.05, GOLD, sx * 0.38, FL + 0.33, -2.65);
+      b.box(0.07, 0.1, 0.07, 0xe8e4dc, sx * 0.45, FL + 0.72, -2.7, 0, 0, 0, { basic: true });   // Tassen
+    }
+    // Sofa rechts, Pantry links
+    for (const z of [-0.75, -0.25, 0.25]) b.seat(0.44, FL, z, PI / 2, LEATHER, z === -0.25 ? 'Stretch out on the sofa' : null, { h: 0.38, noArm: true, noHead: true });
+    b.box(0.34, 0.95, 1.3, WOOD, -0.5, FL + 0.475, -0.25); b.box(0.36, 0.03, 1.32, 0xd8d2c4, -0.5, FL + 0.96, -0.25);
+    b.box(0.16, 0.18, 0.16, 0x2a2c2e, -0.5, FL + 1.06, -0.6); b.box(0.04, 0.02, 0.02, 0xc03a2a, -0.42, FL + 1.1, -0.6, 0, 0, 0, { basic: true });
+    for (let k = 0; k < 4; k++) b.cyl(0.03, 0.03, 0.2, 6, [0x3a5a2a, 0x6a2a22, 0x8a7a3a, 0x3a4a6a][k], -0.52, FL + 1.07, -0.2 + k * 0.1);
+    // Waschraum hinten, Vorhang
+    bulk(b, sec, hw, 1.55, FL, -0.22, 0.22, WOOD, 1.28); b.box(0.44, 1.2, 0.02, 0x7a2a2a, 0, FL + 0.62, 1.53, 0, 0, 0, { tex: 'fab' });
+    b.disc(sec, 7.0, DARK, 0.99);
+    for (const z of [-3.4, -2.0, -0.5, 0.9]) b.box(0.35, 0.02, 0.1, LAMP, 0, top(z) - 0.03, z, 0, 0, 0, { basic: true });
+    b.zone(-0.14, 0.14, -4.3, 1.4, FL, FL, top(-1) - FL);
+    b.zone(-0.35, 0.35, -1.5, 1.4, FL, FL, top(-1) - FL);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: FL, z: 0.9, yaw: 0 }, hide: (c) => inBox(c, -1.0, 1.0, -1.0, 1.05, -7.5, 7.4) ? 'hull' : null });
+  }
+
+  /* ================= Concorde: schmale Kabine, winzige Fenster, Flugingenieur ================= */
+  function concorde() {
+    const b = Builder();
+    const ST = [[-24.5, 1.05, 1.15, 1.05, 0.02], [-22.0, 1.4, 1.5, 1.4, 0], [-18.0, 1.5, 1.6, 1.5, 0], [14.0, 1.5, 1.6, 1.5, 0], [20.0, 1.25, 1.35, 1.25, 0.2], [25.0, 0.7, 0.8, 0.6, 0.55], [27.5, 0.2, 0.25, 0.18, 0.75]];
+    const sec = secST(ST, 0.94), hw = halfW(sec), aY = aYof(sec), FL = -0.7, FC = -0.02, top = (z) => { const s = sec(z); return s[3] + s[1]; };
+    const SKIN = 0xdedcd4, DARK = 0x1c1f22, SEAT = 0x8a8f98, CARPET = 0x3a4058, BIN = 0xd6d4cc, LAMP = 0xfff0d8, METAL = 0x8a9096, BLUE = 0x1e3a6a;
+    const W = [[-24.3, -22.75, 0.75, PI - 0.75], ...both(-23.7, -22.6, aY(0.15, -23), aY(0.7, -23))];
+    for (let i = 0; i < 26; i++) { const z = -19.5 + i * 1.25; W.push(...both(z + 0.02, z + 0.32, aY(0.22), aY(0.5))); }
+    const zs = brk(-24.3, 27.2, 0.45, edgesZ(W)), as = abrk(28, edgesA(W));
+    b.tube(sec, zs, as, holes(W), SKIN); b.glass(sec, zs, as, holes(W));
+    frontGlass(b, sec, -24.3); frames(b, sec, -24.3, -22.75, [0.75, 1.2, PI / 2, PI - 1.2, PI - 0.75], [-22.75, -23.5], DARK);
+    b.box(2 * hw(-2, FL) - 0.04, 0.06, 34, CARPET, 0, FL - 0.03, -4.4, 0, 0, 0, { tex: 'fab' });
+    b.box(2 * hw(-23, FC) - 0.04, 0.06, 2.3, 0x2a2d30, 0, FC - 0.03, -22.75); b.slab(-21.6, FC, -21.0, FL, -0.3, 0.3, 0x2a2d30);   // Cockpit eine Stufe höher: Blick über die Nase
+    const pilot = deck(b, { FL: FC, zP: -23.7, zS: -22.85, xs: [-0.5, 0.5], pw: 2 * hw(-23.7, 0.05) - 0.04, yoke: true, lev: 4, seat: 0x3a3e44, top: top(-22.9) });
+    // Flugingenieur: Seitenpult rechts voller Uhren
+    { const x = hw(-21.9, 0.2) - 0.16; b.box(0.24, 1.0, 1.2, DARK, x, FC + 0.7, -21.9);
+      for (let k = 0; k < 24; k++) b.cyl(0.03, 0.03, 0.02, 8, k % 5 ? 0x8f8a76 : 0xc9a43a, x - 0.13, FC + 0.38 + Math.floor(k / 6) * 0.15, -22.35 + (k % 6) * 0.18, 0, 0, PI / 2, { basic: true });
+      b.seat(x - 0.6, FC, -21.9, -PI / 2, 0x3a3e44, "Sit at the flight engineer's panel", { h: 0.45 }); }
+    bulk(b, sec, hw, -21.15, FL, -0.33, 0.33, 0xc8c4b8, 1.9);
+    // Kabine: 2+2, Gepäckfächer, Lichtband
+    for (let r = 0; r < 35; r++) { const z = -20.2 + r * 0.87; for (const x of [-0.92, -0.43, 0.43, 0.92]) b.seat(x, FL, z, 0, SEAT, r % 6 === 2 && Math.abs(x) < 0.5 ? 'Take a seat' : null, { h: 0.44 }); }
+    for (const sx of [-1, 1]) { b.box(0.4, 0.28, 31, BIN, sx * 0.95, 0.72, -5.0); b.box(0.02, 0.02, 31, BLUE, sx * 0.76, 0.6, -5.0, 0, 0, 0, { basic: true }); }
+    b.box(0.34, 0.02, 31, LAMP, 0, top(0) - 0.03, -5.0, 0, 0, 0, { basic: true, op: 0.85 });
+    // Pantry hinten, Schott
+    for (const sx of [-1, 1]) { b.box(0.5, 1.25, 1.3, METAL, sx * 0.86, FL + 0.62, 11.8); b.box(0.44, 0.04, 1.2, 0xffd9a0, sx * 0.86, FL + 0.9, 11.8 - 0.0, 0, 0, 0, { basic: true, op: 0.5 }); }
+    b.disc(sec, 12.75, 0xc8c4b8, 0.99);
+    b.zone(-0.28, 0.28, -22.6, -21.6, FC, FC, top(-22) - FC);
+    b.zone(-0.28, 0.28, -21.6, -21.0, FC, FL, top(-21.3) - FC);
+    b.zone(0.25, hw(-21.9, FC) - 0.3, -22.3, -21.6, FC, FC, top(-22) - FC);
+    b.zone(-0.2, 0.2, -21.0, 12.6, FL, FL, top(0) - FL);
+    b.zone(-0.58, 0.58, 10.8, 12.6, FL, FL, top(0) - FL);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: FL, z: -20.6, yaw: 0 }, hide: (c) => inBox(c, -1.7, 1.7, -1.7, 1.8, -24.4, 27.6) ? 'hull' : null });
+  }
+
+  /* ================= Tante Ju: Korbsessel, Gepäcknetze, Messinglampen ================= */
+  function ju52() {
+    const b = Builder();
+    const ST = [[-8.4, 0.62, 0.62, 0.62, 0], [-7.6, 0.98, 1.05, 1.0, 0.05], [-5.6, 1.1, 1.35, 1.15, 0.1], [2.0, 1.05, 1.3, 1.1, 0.15], [6.0, 0.7, 0.9, 0.62, 0.35], [9.2, 0.25, 0.35, 0.22, 0.7]];
+    const sec = secST(ST, 0.94), hw = halfW(sec), aY = aYof(sec), FL = -0.45, top = (z) => { const s = sec(z); return s[3] + s[1]; };
+    const SKIN = 0x8a9094, RIB = 0x6a7074, DARK = 0x22201c, WOOD = 0x5a4030, WICKER = 0xb0905a, CLOTH = 0x5a4a38, BRASS = 0xb08d4a, LAMP = 0xffd9a0;
+    const W = [[-7.0, -5.6, 0.45, PI - 0.45], ...both(-6.2, -5.3, aY(0.3, -5.8), aY(0.85, -5.8))];
+    for (let i = 0; i < 6; i++) { const z = -3.6 + i * 1.05; W.push(...both(z, z + 0.6, aY(0.25), aY(0.8))); }
+    const zs = brk(-7.0, 9.0, 0.3, edgesZ(W)), as = abrk(28, edgesA(W));
+    b.tube(sec, zs, as, holes(W), SKIN); b.glass(sec, zs, as, holes(W));
+    frontGlass(b, sec, -7.0); frames(b, sec, -7.0, -5.6, [0.45, 0.95, PI / 2, PI - 0.95, PI - 0.45], [-5.6, -6.3], DARK);
+    for (let z = -5.0; z < 2.2; z += 0.7) b.ring(sec, z, 0.025, RIB);
+    b.box(2 * hw(-2, FL) - 0.04, 0.06, 8.4, WOOD, 0, FL - 0.03, -2.3);
+    const pilot = deck(b, { FL, zP: -6.45, zS: -5.7, xs: [-0.38, 0.38], pw: 2 * hw(-6.45, 0.2) - 0.04, yoke: true, lev: 3, seat: 0x4a3a2a, top: top(-5.7) });
+    bulk(b, sec, hw, -5.1, FL, -0.25, 0.25, WOOD, 1.75);
+    // Korbsessel einzeln links und rechts
+    for (let r = 0; r < 6; r++) { const z = -4.3 + r * 0.95; for (const sx of [-1, 1]) b.seat(sx * 0.5, FL, z, 0, WICKER, r % 2 === 0 && sx < 0 ? 'Sit in a wicker seat' : null, { h: 0.42, frame: WOOD, noHead: true }); }
+    for (const sx of [-1, 1]) {
+      b.box(0.26, 0.025, 6.2, 0x3a3228, sx * 0.62, 0.95, -1.6); for (let k = 0; k < 9; k++) b.box(0.02, 0.02, 0.02, BRASS, sx * 0.62, 0.93, -4.6 + k * 0.75);   // Gepäcknetz
+      for (let r = 0; r < 3; r++) { const z = -3.6 + r * 2.1; b.box(0.05, 0.12, 0.05, BRASS, sx * (hw(z, 0.75) - 0.04), 0.75, z, 0, 0, 0, { em: 0.6 }); b.box(0.06, 0.06, 0.06, LAMP, sx * (hw(z, 0.75) - 0.07), 0.82, z, 0, 0, 0, { basic: true }); }
+      b.box(0.02, 0.5, 0.7, CLOTH, sx * (hw(1.6, 0.3) - 0.02), 0.3, 1.6, 0, 0, 0, { tex: 'fab' });   // Vorhang an der Tür
+    }
+    b.box(0.5, 0.4, 0.4, 0x6a4a30, -0.45, FL + 0.2, 1.75); b.box(0.42, 0.3, 0.38, 0x4a5a3a, 0.45, FL + 0.15, 1.8);   // Koffer
+    b.disc(sec, 2.25, WOOD, 0.99);
+    b.zone(-0.24, 0.24, -5.35, 1.5, FL, FL, top(-2) - FL);
+    b.zone(-0.24, 0.24, -5.5, -5.1, FL, FL, top(-5.5) - FL);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: FL, z: 1.2, yaw: 0 }, hide: (c) => inBox(c, -1.2, 1.2, -1.3, 1.6, -7.7, 6.0) ? 'hull' : null });
+  }
+
+  /* ================= Chinook CH-47: Laderaum, Gurtsitze, Türgeschütze ================= */
+  function chinook() {
+    const b = Builder();
+    const ST = [[-7.9, 0.5, 0.5, 0.6, -0.2], [-7.3, 1.35, 1.2, 1.4, -0.1], [-6.4, 1.75, 1.6, 1.6, 0], [5.8, 1.75, 1.75, 1.6, 0], [7.4, 1.6, 1.8, 0.9, 0.45], [7.9, 1.4, 1.65, 0.3, 0.6]];
+    const sec = secST(ST, 0.94), hw = halfW(sec), aY = aYof(sec), FL = -1.0, top = (z) => { const s = sec(z); return s[3] + s[1]; };
+    const SKIN = 0x505a42, DARK = 0x1e2022, FLOOR = 0x3a3e34, RED = 0x7a2a22, METAL = 0x6a7076, OLIVE = 0x4d5536, LAMP = 0xff4a30;
+    const GL = [[-7.85, -6.55, 0.05, PI - 0.05], ...both(-7.7, -6.9, aY(-0.9, -7.3), aY(-0.35, -7.3)), ...both(-6.9, -6.15, aY(-0.2, -6.5), aY(0.85, -6.5))];
+    for (let i = 0; i < 6; i++) { const z = -4.5 + i * 1.6; if (i) GL.push(...both(z, z + 0.5, aY(0.45), aY(0.95))); }
+    const PORT = both(-5.3, -4.4, aY(-0.35), aY(0.6)), W = GL.concat(PORT);
+    const zs = brk(-7.85, 7.8, 0.35, edgesZ(W)), as = abrk(28, edgesA(W));
+    b.tube(sec, zs, as, holes(W), SKIN); b.glass(sec, zs, as, holes(GL));
+    frontGlass(b, sec, -7.85); frames(b, sec, -7.85, -6.55, [0.05, 0.6, 1.1, PI / 2, PI - 1.1, PI - 0.6, PI - 0.05], [-6.55, -7.2], DARK);
+    b.box(2 * hw(0, FL) - 0.04, 0.06, 12.6, FLOOR, 0, FL - 0.03, -0.4);
+    for (const x of [-0.6, -0.2, 0.2, 0.6]) b.box(0.05, 0.02, 9.6, METAL, x, FL + 0.01, -0.5);   // Rollenbahnen
+    const pilot = deck(b, { FL, zP: -7.15, zS: -6.45, xs: [0.55, -0.55], pw: 2 * hw(-7.15, -0.25) - 0.1, top: top(-6.4), lev: 2 });
+    for (const sx of [-1, 1]) b.box(0.05, 1.9, 0.05, DARK, sx * 0.34, FL + 0.95, -5.85);
+    // Gurtsitze an den Wänden
+    for (const sx of [-1, 1]) for (let i = 0; i < 13; i++) { const z = -3.6 + i * 0.62; b.seat(sx * 1.08, FL, z, sx * PI / 2, RED, i % 4 === 1 ? 'Sit down' : null, { h: 0.42, noHead: true, noArm: true, frame: METAL }); }
+    for (const sx of [-1, 1]) { b.box(0.03, 0.5, 8.2, 0x5a4a2a, sx * (hw(0.5, -0.1) - 0.04), -0.1, 0.5, 0, 0, 0, { tex: 'fab' }); b.box(0.05, 0.05, 11, DARK, sx * 0.5, top(0) - 0.1, -0.5); }
+    // Fracht hinten, festgezurrt
+    for (const [x, z, w, h, c] of [[-0.55, 4.6, 0.9, 0.8, 0x8a7048], [0.5, 4.5, 0.8, 0.6, OLIVE], [0.5, 4.5, 0.6, 0.45, OLIVE], [-0.1, 5.3, 1.6, 0.5, 0x8a7048]]) b.box(w, h, 0.9, c, x, FL + h / 2 + (c === OLIVE && h < 0.5 ? 0.6 : 0), z);
+    for (const z of [4.3, 4.9]) b.box(1.9, 0.02, 0.05, 0xb0903a, 0, FL + 0.82, z);
+    b.disc(sec, 5.85, 0x3a402c, 0.99); b.box(2.2, 0.08, 0.1, METAL, 0, FL + 0.05, 5.78);
+    for (const z of [-4.0, -1.0, 2.0]) b.box(0.6, 0.03, 0.1, LAMP, 0, top(z) - 0.05, z, 0, 0, 0, { basic: true });
+    // Türgeschütze vorn, links und rechts
+    for (const sx of [-1, 1]) {
+      b.box(0.06, 0.85, 0.06, DARK, sx * 1.35, FL + 0.42, -4.85);
+      b.spot({ type: 'gun', wpn: 'mg', mesh: b.gun('single'), x: sx * 0.95, y: FL, z: -4.85, eye: [sx * 1.3, FL + 1.4, -4.85], yaw: -sx * PI / 2, yawR: 1.25, p0: -1.0, p1: 0.45, label: 'Man the ' + (sx < 0 ? 'left' : 'right') + ' door gun' });
+    }
+    b.zone(-0.3, 0.3, -6.2, -5.6, FL, FL, top(-6) - FL);
+    b.zone(-0.75, 0.75, -5.6, 3.9, FL, FL, 2.3);
+    b.zone(-1.1, 1.1, -5.4, -4.3, FL, FL, 2.3);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: FL, z: 2.6, yaw: 0 }, hide: (c) => inBox(c, -1.8, 1.8, -1.7, 1.8, -7.95, 8.0) ? 'hull' : null });
+  }
+
+  /* ================= Valor V-280: Truppenraum mit offenen Türen ================= */
+  function v280() {
+    const b = Builder();
+    const ST = [[-7.6, 0.15, 0.15, 0.15, -0.3], [-7.0, 0.62, 0.55, 0.55, -0.25], [-5.6, 1.05, 1.0, 0.95, -0.05], [-3.5, 1.15, 1.25, 1.05, 0], [3.0, 1.15, 1.25, 1.05, 0], [5.6, 0.8, 0.9, 0.55, 0.35], [7.8, 0.3, 0.35, 0.22, 0.75]];
+    const sec = secST(ST, 0.94), hw = halfW(sec), aY = aYof(sec), FL = -0.62, top = (z) => { const s = sec(z); return s[3] + s[1]; };
+    const SKIN = 0x4a5055, DARK = 0x16181b, FLOOR = 0x2a2e33, SEAT = 0x3c3a36, METAL = 0x5d646b, GRN = 0x2f7a4c, RED = 0xff3a2a;
+    const GL = [[-6.9, -5.5, 0.35, PI - 0.35], ...both(-5.45, -4.45, aY(0.0, -5), aY(0.7, -5))], PORT = both(-2.5, -0.9, aY(-0.45), aY(0.75)), W = GL.concat(PORT);
+    const zs = brk(-7.5, 7.7, 0.3, edgesZ(W)), as = abrk(28, edgesA(W));
+    b.tube(sec, zs, as, holes(W), SKIN); b.glass(sec, zs, as, holes(GL));
+    b.disc(sec, -7.45, SKIN, 1.0); frames(b, sec, -6.9, -5.5, [0.35, 0.9, PI / 2, PI - 0.9, PI - 0.35], [-5.5, -6.2], DARK);
+    b.box(2 * hw(0, FL) - 0.04, 0.06, 8.6, FLOOR, 0, FL - 0.03, -1.2);
+    const pilot = deck(b, { FL, zP: -5.3, zS: -4.6, xs: [-0.42, 0.42], pw: 2 * hw(-5.3, 0.15) - 0.04, screens: true, seat: SEAT, top: top(-4.6) });
+    bulk(b, sec, hw, -3.6, FL, -0.25, 0.25, 0x30353b, 1.85);
+    for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) { const z = -0.3 + i * 0.62; b.seat(sx * 0.62, FL, z, sx * PI / 2, SEAT, i === 2 ? 'Sit down' : null, { h: 0.42, noArm: true }); }
+    for (const sx of [-1, 1]) { b.box(0.06, 1.7, 0.06, DARK, sx * (hw(-2.5, 0) - 0.03), FL + 0.85, -2.5); b.box(0.06, 1.7, 0.06, DARK, sx * (hw(-0.9, 0) - 0.03), FL + 0.85, -0.9); }
+    b.box(0.5, 0.3, 0.02, GRN, 0, FL + 1.3, 3.08, 0, 0, 0, { basic: true, op: 0.8 });
+    for (const z of [-2.0, 0.5, 2.3]) b.box(0.4, 0.03, 0.08, RED, 0, top(z) - 0.04, z, 0, 0, 0, { basic: true });
+    b.disc(sec, 3.15, 0x30353b, 0.99);
+    for (const sx of [-1, 1]) {
+      b.box(0.06, 0.85, 0.06, DARK, sx * 0.85, FL + 0.42, -1.7);
+      b.spot({ type: 'gun', wpn: 'mg', mesh: b.gun('single'), x: sx * 0.45, y: FL, z: -1.7, eye: [sx * 0.75, FL + 1.38, -1.7], yaw: -sx * PI / 2, yawR: 1.25, p0: -1.0, p1: 0.45, label: 'Man the ' + (sx < 0 ? 'left' : 'right') + ' door gun' });
+    }
+    b.zone(-0.2, 0.2, -4.25, -3.6, FL, FL, top(-4) - FL);
+    b.zone(-0.32, 0.32, -3.6, 3.0, FL, FL, top(0) - FL);
+    b.zone(-0.6, 0.6, -2.4, -1.0, FL, FL, top(-1.7) - FL);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: FL, z: 2.4, yaw: 0 }, hide: (c) => inBox(c, -1.25, 1.25, -1.2, 1.3, -7.7, 5.0) ? 'hull' : null });
+  }
+
+  /* ================= Blackjack Tu-160: Vierer-Cockpit, Ruheraum, Trommelwerfer ================= */
+  function tu160() {
+    const b = Builder();
+    const ST = [[-27.0, 0.05, 0.05, 0.05, -0.6], [-24.5, 0.8, 0.75, 0.7, -0.45], [-20.0, 1.5, 1.5, 1.4, -0.2], [-15.0, 1.9, 1.85, 1.7, 0], [-6.0, 2.4, 1.8, 1.7, 0], [10.0, 2.2, 1.7, 1.5, 0], [20.0, 1.3, 1.4, 1.0, 0.3], [26.0, 0.4, 0.6, 0.3, 0.7]];
+    const sec = secST(ST, 0.94), hw = halfW(sec), aY = aYof(sec), FL = 0.0, top = (z) => { const s = sec(z); return s[3] + s[1]; };
+    const SKIN = 0xd4d6d4, DARK = 0x1c1f22, FLOOR = 0x2e3236, SEAT = 0x4a4438, GREY = 0x6c737a, CREAM = 0xbab4a4, LAMP = 0xffe0b0, RED = 0xff3a2a, MIS = 0x9aa0a4;
+    const W = [[-21.0, -16.8, 0.6, PI - 0.6], ...both(-19.4, -17.2, aY(0.55, -18), aY(1.05, -18))];
+    const zs = brk(-26.6, 25.6, 0.5, edgesZ(W)), as = abrk(28, edgesA(W));
+    b.tube(sec, zs, as, holes(W), SKIN); b.glass(sec, zs, as, holes(W));
+    b.disc(sec, -26.55, SKIN, 1.0); frames(b, sec, -21.0, -16.8, [0.6, 1.1, PI / 2, PI - 1.1, PI - 0.6], [-16.8, -18.3, -19.6], DARK);
+    b.box(2 * hw(-15, FL) - 0.04, 0.06, 28.5, FLOOR, 0, FL - 0.03, -5.2);
+    const pilot = deck(b, { FL, zP: -18.35, zS: -17.45, xs: [-0.55, 0.55], pw: 2 * hw(-18.35, 0.62) - 0.04, seat: SEAT, top: top(-17.4), lev: 4 });
+    // Navigator und Waffenoffizier dahinter, mit eigenen Pulten
+    for (const sx of [-1, 1]) {
+      b.box(0.62, 0.75, 0.35, DARK, sx * 0.6, FL + 0.6, -16.5); b.box(0.42, 0.26, 0.02, sx < 0 ? 0x2f7a4c : 0x1d4a6e, sx * 0.6, FL + 0.82, -16.32, -0.3, 0, 0, { basic: true, op: 0.8 });
+      b.seat(sx * 0.6, FL, -15.75, 0, SEAT, sx < 0 ? "Sit at the navigator's station" : 'Sit at the weapons station', { h: 0.45 });
+    }
+    bulk(b, sec, hw, -14.8, FL, -0.33, 0.33, CREAM, 1.9);
+    // Ruheraum: Koje, Kocher, Schrank
+    b.box(0.75, 0.3, 2.0, GREY, -1.0, FL + 0.15, -13.2); b.box(0.7, 0.12, 1.9, 0x5a6248, -1.0, FL + 0.36, -13.2, 0, 0, 0, { tex: 'fab' }); b.box(0.5, 0.1, 0.3, 0xd8d0b8, -1.0, FL + 0.47, -14.0, 0, 0, 0, { tex: 'fab' });
+    b.spot({ type: 'seat', x: -0.5, y: FL, z: -13.2, eye: [-0.9, FL + 0.75, -13.2], yaw: PI / 2, label: 'Lie down on the bunk' });
+    b.box(0.5, 0.95, 0.9, GREY, 1.0, FL + 0.475, -12.6); b.box(0.2, 0.22, 0.2, 0x3a3c3e, 1.0, FL + 1.06, -12.8); b.box(0.12, 0.04, 0.12, 0xff8a40, 1.0, FL + 0.98, -12.4, 0, 0, 0, { basic: true });
+    b.box(0.5, 1.5, 0.7, CREAM, 1.05, FL + 0.75, -13.9);
+    bulk(b, sec, hw, -11.3, FL, -0.33, 0.33, CREAM, 1.9);
+    // zwei Schächte mit je zwei Trommelwerfern
+    const drum = (x, z0, z1) => { const zc = (z0 + z1) / 2, L = z1 - z0, y = FL + 0.72; b.cylZ(0.1, L + 0.4, 8, GREY, x, y, zc);
+      for (const zz of [z0 + 0.2, z1 - 0.2]) b.cyl(0.52, 0.52, 0.06, 12, DARK, x, y, zz, PI / 2, 0, 0);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2, mx = x + Math.cos(a) * 0.34, my = y + Math.sin(a) * 0.34; b.cylZ(0.12, L - 0.9, 8, MIS, mx, my, zc + 0.2); b.cyl(0.02, 0.12, 0.5, 8, 0x2a2c2e, mx, my, z0 + 0.25, -PI / 2, 0, 0); }
+      b.box(0.3, y - FL - 0.4, 0.2, DARK, x, FL + (y - FL - 0.4) / 2, z0 + 0.5); b.box(0.3, y - FL - 0.4, 0.2, DARK, x, FL + (y - FL - 0.4) / 2, z1 - 0.5); };
+    for (const [z0, z1] of [[-9.6, -2.0], [0.6, 8.2]]) for (const sx of [-1, 1]) drum(sx * 1.08, z0, z1);
+    for (let z = -10.5; z < 9; z += 1.5) { b.box(0.08, 0.03, 0.08, LAMP, 0, top(z) - 0.04, z, 0, 0, 0, { basic: true }); if (Math.round(z * 2) % 3 === 0) b.box(0.3, 0.02, 0.05, RED, 0, FL + 0.02, z, 0, 0, 0, { basic: true }); }
+    for (const sx of [-1, 1]) b.box(0.04, 0.04, 20, 0xc9a43a, sx * 0.42, FL + 0.85, -1.0);   // Handläufe
+    b.disc(sec, 9.2, CREAM, 0.99);
+    b.zone(-0.3, 0.3, -17.0, -14.8, FL, FL, top(-16) - FL);
+    b.zone(-0.6, 0.6, -14.8, -11.3, FL, FL, top(-13) - FL);
+    b.zone(-0.3, 0.3, -11.3, 9.0, FL, FL, top(0) - FL);
+    const r = b.done();
+    return Object.assign(r, { pilot, start: { x: 0, y: FL, z: -12.2, yaw: 0 }, hide: (c) => inBox(c, -2.5, 2.5, -1.9, 1.9, -27.2, 26.5) ? 'hull' : null });
+  }
+
+  const BUILDERS = { courier, bomber, gunship, galaxy, b2, airship, huey, blackhawk, bizjet, concorde, ju52, chinook, v280, tu160 };
   const has = (key) => !!BUILDERS[key];
   function build(key) { return BUILDERS[key] ? BUILDERS[key]() : null; }
 
@@ -1190,6 +1436,8 @@ const Interiors = (function () {
     sr71: { cw: 0.45, S: -0.3, top: 0.24, kind: 'frame', col: 0x26292c, roof: true },
     wyvern: { cw: 0.46, S: -0.34, top: 0.28, kind: 'bubble', col: 0x202326, hud: true },
     tiger: { cw: 0.46, S: -0.5, top: 0.42, kind: 'bubble', col: 0x343a30, heli: true },
+    a10: { cw: 0.5, S: -0.36, top: 0.36, kind: 'bubble', col: 0x4e545a, hud: true, seat: 0x3a3e30 },
+    u2: { cw: 0.44, S: -0.3, top: 0.3, kind: 'bubble', col: 0x1e2024, yoke: true, seat: 0x5a5a48 },
     cessna: { cw: 0.58, S: -0.42, top: 0.34, kind: 'cabin', col: 0x5c5f62, yoke: true }
   };
   function dash(model, key) {
