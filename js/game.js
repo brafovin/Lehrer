@@ -4868,6 +4868,7 @@
     x.restore(); npx(x, f.hair, 0, 0, 64, 6); for (let i = 0; i < 64; i++) npx(x, f.hair, i, 6, 1, R() * 3 | 0); npx(x, f.hair, c + 12, 6, 24, 18);
   }); }
   function npcMesh(o) {   // o: coat, pants, skin, hair, hat, scarf, tie, plaid, belly, h, mous, prop
+    if (o.fine) return npcFine(o);
     const g = new THREE.Group(), k = o.h || 1, child = k < 0.8, bulk = o.fat ? 1.34 : o.belly ? 1.16 : o.fem ? 0.9 : 1, key = JSON.stringify(o);
     const L = (m) => new THREE.MeshLambertMaterial(Object.assign({ emissive: 0x241c14 }, m));
     const put = (par, geo, m, x, y, z, rx, ry, rz) => { const q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); par.add(q); return q; };
@@ -4930,6 +4931,97 @@
         for (const sx of [-1, 1]) { put(hs, new THREE.BoxGeometry(0.045, 0.34, 0.07), hm, sx * 0.112, -0.14, 0.02, 0.08, 0, -sx * 0.05); put(hs, new THREE.SphereGeometry(0.04, 6, 5), hm, sx * 0.11, -0.31, 0.05).scale.set(0.9, 1.4, 1); }
         put(hs, new THREE.SphereGeometry(0.018, 6, 5), L({ color: 0xffb040, emissive: 0x5a2a00 }), -0.095, 0.06, 0.05); }
       if (o.hlen === 'bun') { put(hs, new THREE.SphereGeometry(0.065, 7, 5), hm, 0, 0.05, -0.125); for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.03, 0.1, 0.08), hm, sx * 0.112, -0.02, -0.01); } }
+    g.scale.setScalar(k); g.userData = Object.assign(g.userData, { arms, legs, head, body, trait: o.trait }); return g;
+  }
+  /* ---------- Feine Figuren: facettierter Low-Poly-Körper mit echten Proportionen, gemaltes Pixel-Gesicht, eigenes Haar ----------
+     Gleiches Gerüst wie npcMesh (legs/knee, body, arms/f, head, skirt, flame), damit Sitzen, Reden und die Eigenheiten weiterlaufen. */
+  function npcFaceFine(f) { return npcTex('ff' + JSON.stringify(f), 128, 64, (x) => {
+    const c = 32, P = (col, a, b, w, h) => npx(x, col, a, b, w || 1, h || 1), sk = new THREE.Color(f.skin), hx = (k) => '#' + k.getHexString();
+    const sD = hx(sk.clone().multiplyScalar(0.86)), sD2 = hx(sk.clone().multiplyScalar(0.74)), sL = hx(sk.clone().lerp(new THREE.Color(0xffffff), 0.22)), bl = hx(sk.clone().lerp(new THREE.Color(0xe0707a), 0.38));
+    P(f.skin, 0, 0, 128, 64);
+    for (let y = 0; y < 64; y++) for (let X = 0; X < 128; X++) { const d = Math.abs(((X - c + 64) % 128) - 64); if (d > 15 && (X + y) % 2 === 0) P(sD, X, y); if (d > 20) P(sD, X, y); if (d > 26 && (X + y) % 2 === 0) P(sD2, X, y); }   // weiche Schatten zu den Seiten, gedithert
+    for (let y = 30; y < 44; y++) for (let X = c - 7; X <= c + 7; X++) if ((X + y) % 2 === 0 && Math.abs(X - c) < 6) P(sL + '60', X, y);   // Licht auf Nase und Wangen
+    for (const sx of [-1, 1]) { const ex = c + sx * 7;
+      // Brauen: dünn, leicht geschwungen
+      for (let i = 0; i < 7; i++) P(f.brow, ex - 3 + i, 25 - (i > 1 && i < 5 ? 1 : 0) + (-sx * (i - 3) > 1.5 ? 1 : 0));
+      // Auge: große Mandelform, Iris mit dunklem Rand oben, Lichtpunkt, kräftige Wimpernlinie mit Schwung nach außen
+      P('#f6f2ec', ex - 3, 29, 7, 6); P(sD, ex - 3, 34, 1, 1); P(sD, ex + 3, 34, 1, 1);
+      P(f.irisD, ex - 2, 29, 5, 6); P(f.iris, ex - 2, 31, 5, 4); P(f.irisL, ex - 1, 33, 3, 1); P('#14100c', ex - 1, 30, 3, 3); P('#ffffff', ex - (sx > 0 ? 1 : 0), 30, 1, 2); P('#ffffffa0', ex + 1, 33, 1, 1);
+      P('#1a120e', ex - 4, 28, 9, 1); P('#1a120e', ex - 3, 27, 7, 1); P('#1a120e', ex + sx * 5, 27, 1, 2); P('#1a120e', ex + sx * 6, 26, 1, 1);
+      P('#3a2420a0', ex - 2, 35, 5, 1); P(sD2, ex - 3, 36, 7, 1);
+      // Wangenröte, gedithert
+      for (let y = 37; y < 40; y++) for (let X = ex - 3 + sx; X < ex + 3 + sx; X++) if ((X + y) % 2 === 0) P(bl, X, y); }
+    P(sD, c, 37, 1, 2); P(sD2, c - 1, 39, 2, 1); P(sL, c + 1, 37, 1, 1);   // kleine Nase
+    P(hx(sk.clone().lerp(new THREE.Color(0xb04a4a), 0.45)), c - 2, 42, 5, 1); P(hx(sk.clone().lerp(new THREE.Color(0xd06a6a), 0.35)), c - 1, 43, 3, 1); P(sD2, c - 3, 41, 1, 1); P(sD2, c + 3, 41, 1, 1);   // Lippen, leichtes Lächeln
+    for (let X = c - 7; X <= c + 7; X++) if ((X) % 2 === 0) P(sD2, X, 47);   // Kinnschatten
+    if (f.freck) for (const [a, b] of [[-5, 37], [-4, 39], [-7, 38], [-3, 38], [4, 37], [5, 39], [3, 38], [7, 38], [-1, 36], [1, 36]]) P(hx(sk.clone().lerp(new THREE.Color(0x9a5a3a), 0.5)), c + a, b);
+    P(f.hair, 0, 0, 128, 15); for (let X = 0; X < 128; X++) if (X % 3) P(f.hair, X, 15);   // Haaransatz
+  }); }
+  function npcHairTex(h) { return npcTex('hf' + h, 32, 32, (x) => { const k = new THREE.Color(h), R = npcRnd(h), d = '#' + k.clone().multiplyScalar(0.7).getHexString(), d2 = '#' + k.clone().multiplyScalar(0.52).getHexString(), l = '#' + k.clone().lerp(new THREE.Color(0xffd8b0), 0.3).getHexString();
+    npx(x, h, 0, 0, 32, 32); for (let X = 0; X < 32; X++) { const w = R() * 3 | 0; if (R() < 0.35) npx(x, d, X, 0, 1, 32); if (R() < 0.15) npx(x, d2, X, R() * 16 | 0, 1, 16); }
+    for (let i = 0; i < 6; i++) { const X = R() * 30 | 0; npx(x, l, X, 2 + (R() * 6 | 0), 2, 8 + (R() * 6 | 0)); } for (let X = 0; X < 32; X += 2) npx(x, d2, X, 31); }, [2, 1]); }
+  function npcFine(o) {
+    const g = new THREE.Group(), k = o.h || 1, key = JSON.stringify(o), R = npcRnd(key);
+    const M = (m) => new THREE.MeshLambertMaterial(Object.assign({ emissive: 0x1e1812, flatShading: true }, m));
+    const put = (par, geo, m, x, y, z, rx, ry, rz) => { const q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); par.add(q); return q; };
+    const lathe = (pts, n) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), n || 8);
+    const skinC = new THREE.Color(o.skin || 0xf0d0b8), hairH = '#' + new THREE.Color(o.hair || 0x7a4a2a).getHexString(), skin = M({ color: skinC, emissive: 0x2a1a14 });
+    const top = M({ map: npcWool(npcHex(o.coat || 0x7a2a34), 3) }), tights = M({ color: new THREE.Color(o.pants || 0x2a2226).multiplyScalar(0.9) }), boot = M({ map: npcWool('#4a2e1c') }), sole = M({ color: 0x1a1410 });
+    const hairM = M({ map: npcHairTex(hairH), side: THREE.DoubleSide, emissive: 0x20140c });
+    // Beine: schlanke Oberschenkel, Knie, Wade, Stiefeletten mit Spitze
+    const legs = []; for (const sx of [-1, 1]) { const lg = new THREE.Group(); lg.position.set(sx * 0.088, 0.92, 0); g.add(lg); legs.push(lg);
+      put(lg, lathe([[0.001, -0.44], [0.052, -0.44], [0.06, -0.38], [0.074, -0.2], [0.086, -0.06], [0.08, 0.02], [0.001, 0.03]], 7), tights);
+      const kn = new THREE.Group(); kn.position.y = -0.44; lg.add(kn); lg.userData.knee = kn;
+      put(kn, lathe([[0.001, -0.4], [0.034, -0.4], [0.036, -0.32], [0.05, -0.2], [0.056, -0.1], [0.05, 0.0], [0.001, 0.02]], 7), tights);
+      put(kn, lathe([[0.001, -0.47], [0.05, -0.47], [0.052, -0.42], [0.046, -0.34], [0.05, -0.26], [0.054, -0.22], [0.001, -0.22]], 7), boot);
+      put(kn, new THREE.BoxGeometry(0.085, 0.06, 0.16), boot, 0, -0.44, 0.045).geometry.translate(0, 0, 0); const toe = put(kn, new THREE.SphereGeometry(0.045, 6, 4), boot, 0, -0.445, 0.115); toe.scale.set(0.95, 0.62, 1.05);
+      put(kn, new THREE.BoxGeometry(0.09, 0.018, 0.2), sole, 0, -0.475, 0.055); put(kn, new THREE.TorusGeometry(0.052, 0.008, 4, 8), M({ color: 0x6a4428 }), 0, -0.225, 0, Math.PI / 2); }
+    // Rumpf: Hüfte, schmale Taille, Brust, schmale Schultern (Pullover)
+    const body = new THREE.Group(); body.position.y = 1.24; g.add(body);
+    const T = put(body, lathe([[0.001, 0.86], [0.16, 0.86], [0.172, 0.92], [0.15, 0.99], [0.12, 1.05], [0.126, 1.12], [0.148, 1.2], [0.156, 1.29], [0.152, 1.36], [0.165, 1.41], [0.12, 1.47], [0.05, 1.51], [0.001, 1.52]].map((q) => [q[0], q[1] - 1.24]), 9), top); T.scale.z = 0.64;
+    for (const sx of [-1, 1]) { const br = put(body, new THREE.SphereGeometry(0.062, 7, 5), top, sx * 0.058, 1.265 - 1.24, 0.058); br.scale.set(1, 0.9, 0.78); }
+    put(body, new THREE.CylinderGeometry(0.044, 0.056, 0.06, 9), top, 0, 1.52 - 1.24, 0.004); put(body, new THREE.TorusGeometry(0.046, 0.014, 5, 9), top, 0, 1.55 - 1.24, 0.004, Math.PI / 2);   // Rollkragen
+    for (let i = 0; i < 7; i++) put(body, new THREE.BoxGeometry(0.004, 0.26, 0.004), M({ color: new THREE.Color(o.coat || 0x7a2a34).multiplyScalar(0.7) }), -0.075 + i * 0.025, 1.12 - 1.24, 0.092 + (Math.abs(i - 3) < 2 ? 0.006 : 0));   // Strickrippen
+    put(body, new THREE.CylinderGeometry(0.152, 0.164, 0.05, 9), top, 0, 0.885 - 1.24, 0).scale.z = 0.66;   // Bündchen
+    // Arme: Schulterkugel, Oberarm, Unterarm, aufgekrempelte Ärmel, feine Hand mit Daumen
+    const arms = []; for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * 0.19, 1.43, 0.005); g.add(a); arms.push(a);
+      put(a, new THREE.SphereGeometry(0.047, 7, 5), top, -sx * 0.008, -0.012, 0).scale.set(1, 0.9, 0.9);
+      const sp = new THREE.Group(); sp.rotation.z = sx * 0.09; a.add(sp);
+      put(sp, lathe([[0.001, -0.34], [0.038, -0.34], [0.042, -0.24], [0.045, -0.1], [0.044, 0.0], [0.001, 0.02]], 7), top);
+      const f = new THREE.Group(); f.position.y = -0.34; f.rotation.x = -0.25; sp.add(f);
+      put(f, lathe([[0.001, -0.18], [0.045, -0.18], [0.048, -0.08], [0.044, 0.0], [0.001, 0.01]], 7), top); put(f, new THREE.TorusGeometry(0.044, 0.014, 4, 8), top, 0, -0.18, 0, Math.PI / 2);
+      put(f, lathe([[0.001, -0.3], [0.026, -0.3], [0.03, -0.24], [0.034, -0.18], [0.001, -0.17]], 6), skin);
+      const hd = new THREE.Group(); hd.position.y = -0.3; f.add(hd); put(hd, new THREE.BoxGeometry(0.052, 0.07, 0.024), skin, 0, -0.035, 0.004);
+      for (let q = 0; q < 4; q++) put(hd, new THREE.BoxGeometry(0.011, 0.04, 0.014), skin, -0.018 + q * 0.012, -0.085 + Math.abs(q - 1.5) * 0.004, 0.006, 0.18);
+      put(hd, new THREE.BoxGeometry(0.012, 0.038, 0.014), skin, -sx * 0.03, -0.045, 0.014, 0.3, 0, sx * 0.4); a.userData.f = f; }
+    // Rock (knielang, leicht ausgestellt) und Schürze mit Bändern und Tasche
+    if (o.skirt) { const sk = put(g, new THREE.CylinderGeometry(0.168, 0.24, 0.44, 10, 1, true), M({ map: npcWool(npcHex(o.skirt)), side: THREE.DoubleSide }), 0, 0.74, 0); sk.scale.z = 0.74; g.userData.skirt = sk; }
+    if (o.apron) { const am = M({ map: npcWool(npcHex(o.apron)) }), tie = M({ color: new THREE.Color(o.apron).multiplyScalar(0.8) });
+      const ap = put(g, new THREE.BoxGeometry(0.3, 0.44, 0.012), am, 0, 0.75, 0.182, -0.1, 0, 0); put(g, new THREE.BoxGeometry(0.12, 0.08, 0.006), tie, 0.06, 0.7, 0.195, -0.1, 0, 0);
+      put(body, new THREE.BoxGeometry(0.15, 0.16, 0.01), am, 0, 1.13 - 1.24, 0.094, -0.05, 0, 0); put(body, new THREE.BoxGeometry(0.3, 0.025, 0.2), tie, 0, 1.0 - 1.24, 0.0).scale.set(1, 1, 0.55);
+      for (const sx of [-1, 1]) put(body, new THREE.BoxGeometry(0.012, 0.2, 0.012), am, sx * 0.07, 1.3 - 1.24, 0.092, -0.15, 0, -sx * 0.3);
+      put(body, new THREE.BoxGeometry(0.03, 0.12, 0.01), tie, 0.02, 0.95 - 1.24, -0.11, 0, 0, 0.2); put(body, new THREE.BoxGeometry(0.03, 0.11, 0.01), tie, -0.02, 0.95 - 1.24, -0.11, 0, 0, -0.25); }
+    if (o.prop === 'flame') { const fl = new THREE.Group(); fl.position.set(0.0, -0.4, 0.06); arms[0].userData.f.add(fl); const a1 = Models.glowSprite(0xff7a2a, 0.42), a2 = Models.glowSprite(0xffd890, 0.16); a2.position.y = 0.02; fl.add(a1, a2); fl.userData.base = fl.position.clone(); g.userData.flame = fl; }
+    // Hals und Kopf: schmales Kinn, gemaltes Gesicht
+    put(g, lathe([[0.001, 1.5], [0.034, 1.5], [0.029, 1.57], [0.03, 1.62], [0.001, 1.63]], 7), skin);
+    const head = new THREE.Group(); head.position.set(0, 1.675, 0.02); g.add(head);
+    const hs = new THREE.Group(); hs.rotation.x = 0.04; hs.scale.setScalar(1.1); head.add(hs);
+    const hg = new THREE.SphereGeometry(0.1, 12, 9), pa = hg.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); let sxz = 1; if (y < 0) sxz = 1 - Math.pow(-y / 0.1, 1.6) * 0.42; if (y < -0.03 && pa.getZ(i) > 0) pa.setZ(i, pa.getZ(i) * 1.04); pa.setX(i, pa.getX(i) * sxz * 0.92); pa.setZ(i, pa.getZ(i) * sxz); pa.setY(i, y * 1.0); }
+    hg.computeVertexNormals();
+    const fc = { skin: '#' + skinC.getHexString(), brow: '#' + new THREE.Color(o.hair).multiplyScalar(0.62).getHexString(), hair: hairH, freck: !!o.freck,
+      iris: '#' + new THREE.Color(o.eyeC || 0x5a3a24).getHexString(), irisD: '#' + new THREE.Color(o.eyeC || 0x5a3a24).multiplyScalar(0.5).getHexString(), irisL: '#' + new THREE.Color(o.eyeC || 0x5a3a24).lerp(new THREE.Color(0xffffff), 0.35).getHexString() };
+    put(hs, hg, new THREE.MeshLambertMaterial({ map: npcFaceFine(fc), emissive: 0x2a1a14 }));
+    for (const sx of [-1, 1]) put(hs, new THREE.SphereGeometry(0.018, 5, 4), skin, sx * 0.088, -0.005, -0.005).scale.set(0.5, 1, 0.8);
+    // Haar: Kappe mit Volumen, seitlicher Pony, Bob bis übers Kinn, hinten gestuft; eine Strähne hinters Ohr
+    const cap = put(hs, new THREE.SphereGeometry(0.112, 11, 7, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM, 0, 0.012, -0.008); cap.scale.set(0.98, 1.08, 1.06); cap.rotation.x = -0.32;
+    put(hs, new THREE.SphereGeometry(0.1, 9, 6), hairM, 0, 0.03, -0.045).scale.set(1.1, 1.0, 1.08);
+    const bob = put(hs, new THREE.CylinderGeometry(0.106, 0.12, 0.17, 16, 2, true, 0.78, Math.PI * 2 - 1.56), hairM, 0, -0.055, -0.012); bob.scale.set(0.98, 1, 0.98);
+    { const bp = bob.geometry.attributes.position; for (let i = 0; i < bp.count; i++) { const y = bp.getY(i), ang = Math.atan2(bp.getX(i), bp.getZ(i)); if (y < 0) bp.setY(i, y - Math.cos(ang) * 0.025 + Math.sin(ang * 5) * 0.008); } bob.geometry.computeVertexNormals(); }
+    for (const [x, y, z, rz, w, h] of [[-0.045, 0.078, 0.086, 0.55, 0.07, 0.026], [0.005, 0.08, 0.09, 0.42, 0.075, 0.024], [0.05, 0.068, 0.084, 0.35, 0.06, 0.028], [0.08, 0.04, 0.066, 0.15, 0.024, 0.06]]) put(hs, new THREE.BoxGeometry(w, h, 0.014), hairM, x, y, z, -0.35, 0, rz);   // seitlicher Pony
+    put(hs, new THREE.BoxGeometry(0.018, 0.09, 0.02), hairM, -0.092, -0.03, 0.03, 0, 0, 0.15);   // Strähne hinterm Ohr
+    if (o.clip !== false) put(hs, new THREE.BoxGeometry(0.03, 0.008, 0.008), M({ color: 0xe8b84a, emissive: 0x4a3010 }), -0.078, 0.055, 0.07, 0, 0, 0.5);   // Haarspange
+    if (o.pretty) for (const sx of [-1, 1]) put(hs, new THREE.SphereGeometry(0.006, 5, 4), M({ color: 0xe8c060, emissive: 0x4a3010 }), sx * 0.09, -0.03, 0);
     g.scale.setScalar(k); g.userData = Object.assign(g.userData, { arms, legs, head, body, trait: o.trait }); return g;
   }
   function npcSit(g, y) {   // Oberschenkel waagrecht, Unterschenkel senkrecht, Hände auf den Lehnen; y = Sitzhöhe
@@ -5122,7 +5214,7 @@
   /* ---------- Arthur McMurray, Tower Stillhaven: alt, rund, freundlich; vierzig Jahre dort oben, schon vor dem Krieg ---------- */
   const ARTHUR = { coat: 0x7a6248, pants: 0x3a3a40, hair: 0xd8d4cc, scarf: 0x8a2a22, mous: true, fat: true, jolly: true, glasses: true, bare: true, prop: 'mug', trait: 'sip', skin: 0xecc0a0 };
   const ELIZ = { fem: true, hlen: 'bun', coat: 0x7a4a5e, scarf: 0xc8a040, skirt: 0x4a3a40, pants: 0x3a3438, hair: 0xe0dcd4, skin: 0xecc4ac, prop: 'knit', trait: 'knit', glasses: true, bare: true, eyeC: 0x4a6a8a };
-  const REBECCA = { fem: true, pretty: true, freck: true, hlen: 'long', coat: 0x7a2a34, apron: 0xefe6d6, skirt: 0x3a2a2e, pants: 0x2a2226, hair: 0xb0441e, skin: 0xf4d8c4, eyeC: 0x3a8a5a, bare: true, prop: 'flame' };
+  const REBECCA = { fine: true, fem: true, pretty: true, freck: true, hlen: 'long', coat: 0x7a2a34, apron: 0xefe6d6, skirt: 0x3a2a2e, pants: 0x2a2226, hair: 0xb0441e, skin: 0xf4d8c4, eyeC: 0x3a8a5a, bare: true, prop: 'flame' };
   const CAFE_GUESTS = {
     pilot: { name: 'A PILOT', title: 'the pilot with the coffee', look: { coat: 0x5a3a24, scarf: 0xc8c0b0, hair: 0x2a1a10, pants: 0x2a2e34, skin: 0xd8a888, prop: 'mug', trait: 'sip', bare: true },
       lines: ['Fourth coffee. Do not tell Rebecca, she cuts me off after four. Says my hands shake on the radio. They do not. Much.', 'Flew the coast road this morning. Nothing but white and the odd lighthouse. Then you come in here and it smells of apples. Makes a person sentimental.'] },
@@ -9661,6 +9753,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { magGameX: magGame, homeSave, marlowSell, jamesTank, tk, VEH, gfx, gfxW, gStat, gmodS, gunModelX: (id) => gunModel(id), openBench, itemBX: (id) => itemB(id), jamesTalk, jamesShop, wdHurt, gpuSweep, cvT: { rebTalk, towerTalk, elizTalk, marlowTalk }, get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { magGameX: magGame, npcMeshX: (o) => npcMesh(o), REBX: REBECCA, homeSave, marlowSell, jamesTank, tk, VEH, gfx, gfxW, gStat, gmodS, gunModelX: (id) => gunModel(id), openBench, itemBX: (id) => itemB(id), jamesTalk, jamesShop, wdHurt, gpuSweep, cvT: { rebTalk, towerTalk, elizTalk, marlowTalk }, get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
