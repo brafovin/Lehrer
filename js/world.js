@@ -1252,7 +1252,24 @@ const World = (function () {
     for (let i = 0; i < P.length - 1; i++) { const a = 2 * i, b = 2 * i + 1, c2 = 2 * i + 2, d = 2 * i + 3; idx.push(a, c2, b, b, c2, d); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, m.road); mesh.frustumCulled = false; mesh.userData.keep = true; g.add(mesh);
+    if (R.kind === 'sh') roadLamps(g, R, m);
     return bakeStatic(g);
+  }
+  // Laternen an Stillhavens Straßen in die Dörfer: alle 70 m, abwechselnd links und rechts, warmer Lichtkegel auf dem Schnee
+  let LPM = null;
+  function roadLamps(g, R, m) {
+    if (!LPM) LPM = { head: new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), pool: new THREE.MeshBasicMaterial({ color: 0x4a3418, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), poolG: new THREE.CircleGeometry(7, 14).rotateX(-Math.PI / 2) };
+    const P = R.pts, i0 = R.i0 || 0;
+    for (let i = 1; i < P.length - 1; i++) { const gi = i0 + i; if (gi % 5) continue;
+      const [lx, lz] = shL(P[i][0], P[i][1]); if (lz < 330 || (lz < 990 && Math.abs(lx + 250) < 40)) continue;   // Zaunstraße und Zufahrt haben schon Laternen
+      if (settleNear(P[i][0], P[i][1], 120)) continue;   // im Dorf stehen eigene
+      const a = P[i - 1], b = P[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      const sd = (gi / 5) % 2 ? 1 : -1, nx = -tz * sd, nz = tx * sd, x = P[i][0] + nx * 5.2, z = P[i][1] + nz * 5.2, h = meshHeight(x, z), ry = Math.atan2(nx, nz);
+      g.add(bx(0.28, 7, 0.28, m.dark, x, h + 3.5, z)); g.add(bx(0.5, 0.6, 0.5, m.dark, x, h + 0.3, z));
+      const arm = bx(0.14, 0.14, 1.9, m.dark, x - nx * 0.9, h + 7.05, z - nz * 0.9, ry); g.add(arm); g.add(bx(0.12, 0.5, 0.12, m.dark, x - nx * 0.35, h + 6.75, z - nz * 0.35, ry));
+      const hx = x - nx * 1.75, hz = z - nz * 1.75; g.add(bx(0.7, 0.2, 0.45, m.dark, hx, h + 7.0, hz, ry)); g.add(bx(0.55, 0.1, 0.35, LPM.head, hx, h + 6.86, hz, ry)); g.add(bx(0.75, 0.12, 0.5, m.snow, hx, h + 7.16, hz, ry));
+      const sp = Models.glowSprite(0xffd090, 9); sp.position.set(hx, h + 6.6, hz); sp.userData.detail = true; g.add(sp);
+      const pool = new THREE.Mesh(LPM.poolG, LPM.pool); pool.position.set(hx, meshHeight(hx, hz) + 0.5, hz); pool.userData.keep = true; pool.renderOrder = 2; g.add(pool); }
   }
   // Verschüttete Autobahn: Leitpfosten, Laternen, eingeschneite Autos, Schilderbrücken – je Kachel zusammengeführt
   function highwayChunk(cx, cz, aps) {
@@ -1416,7 +1433,7 @@ const World = (function () {
     FIXED = [];
     SETTLE.forEach((S, i) => FIXED.push({ id: 'set' + i, x: S.x, z: S.z, r: S.kind === 'buried' && !S.survivors ? 4500 : 7500, mk: () => buildSettlement(S) }));
     // Straßen in kurzen Stücken: jedes baut in wenigen Millisekunden, so ruckelt das Nachladen nicht
-    ROADS.forEach((Rd, i) => { for (let a = 0, k = 0; a < Rd.pts.length - 1; a += 90, k++) { const pts = Rd.pts.slice(a, Math.min(Rd.pts.length, a + 91)), mid = pts[pts.length >> 1], len = pts.length * 14; FIXED.push({ id: 'road' + i + '_' + k, x: mid[0], z: mid[1], r: 3200 + len / 2, mk: () => buildRoad({ pts }) }); } });
+    ROADS.forEach((Rd, i) => { for (let a = 0, k = 0; a < Rd.pts.length - 1; a += 90, k++) { const pts = Rd.pts.slice(a, Math.min(Rd.pts.length, a + 91)), mid = pts[pts.length >> 1], len = pts.length * 14; FIXED.push({ id: 'road' + i + '_' + k, x: mid[0], z: mid[1], r: 3200 + len / 2, mk: () => buildRoad({ pts, kind: Rd.kind, i0: a }) }); } });
     if (REFINERY.ready) FIXED.push({ id: 'refinery', x: REFINERY.x, z: REFINERY.z, r: 14000, mk: () => { const g = bakeStatic(Models.buildRefinery()); g.position.set(REFINERY.x, REFINERY.h, REFINERY.z); g.rotation.y = REFINERY.ang; return g; } });
     SITES.forEach((S) => FIXED.push({ id: S.id, x: S.x, z: S.z, r: 7000, mk: () => buildSite(S) }));
     if (BUNKER.ready) FIXED.push({ id: 'bunker', x: BUNKER.x, z: BUNKER.z, r: 7000, mk: () => buildBunker() });
