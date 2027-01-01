@@ -311,7 +311,7 @@
   function wxPick(no) { const w = [['clear', 40], ['snow', 30], ['fog', 18], ['blizzard', 9], ['rain', 3]].filter((q) => q[0] !== no && q[0] !== wx.k); let r = Math.random() * w.reduce((a, q) => a + q[1], 0); for (const q of w) { r -= q[1]; if (r <= 0) return q[0]; } return 'clear'; }
   function wxSet(k, dur) { if (wx.k === 'blizzard' && k !== 'blizzard' && save.fl === 1) setTimeout(() => say('The blizzard has blown itself out. The contracts on your desk will not fly themselves.', '', 5.5), 9000); wx.k = k; const d = WX[k].d; wx.left = dur || d[0] + Math.random() * (d[1] - d[0]); save.wx = { k, left: Math.round(wx.left) }; persist(); }
   function wxTick(dt) {
-    if (!(foot.on && foot.room && foot.A) && !roofTick()) snowMaskSet(null);
+    foot.roofIn = roofTick(); if (!(foot.on && foot.room && foot.A) && !foot.roofIn) snowMaskSet(null);
     if (!started) return;
     wx.left -= dt; if (wx.left <= 0) wxSet(wxPick());
     if (save.wx && Math.abs(save.wx.left - wx.left) > 20) { save.wx.left = Math.round(wx.left); persist(); }
@@ -8631,7 +8631,7 @@
       if (mode === 'flying') { updateFlight(dt); updateGear(dt); hangarCollide(); }
       else if (mode === 'docked') { P.pos.y = P.pos.y; for (const p of model.props) p.rotation.z += 2 * dt * engK; }
       { const q = engQ = mode === 'docked' ? (() => { const A = airCtxHere(); return !!(A && inHangar(A, P.pos.x, P.pos.z, 2)); })() : mode === 'flying' ? engineQuiet() : false; engK += ((q ? 0 : 1) - engK) * Math.min(1, dt * (q ? 0.9 : 2.5)); if (q && engK < 0.02) engK = 0; }
-      { let k = 0; if (mode === 'flying' || mode === 'docked') { const A = airCtxHere(); if (A) { const x = foot.on ? foot.x : P.pos.x, z = foot.on ? foot.z : P.pos.z; if ((foot.on || P.onGround) && inHangar(A, x, z, 0)) k = 1; } } Snd.indoor(k); }   // drinnen: der Sturm heult draußen
+      { let k = 0; if (mode === 'flying' || mode === 'docked') { const A = airCtxHere(); if (A) { const x = foot.on ? foot.x : P.pos.x, z = foot.on ? foot.z : P.pos.z; if ((foot.on || P.onGround) && inHangar(A, x, z, 0)) k = 1; } } if (foot.on && (foot.roofIn || (!foot.A && foot.room))) k = 1; Snd.indoor(k); }   // drinnen: der Sturm heult draußen
       homeTick(dt); apDoorTick(dt); rewardsTick(dt); if (mode === 'flying' && !P.onGround) save.st.km += P.speed * dt / 1000;
       if (mode !== 'dead' || true) applyPlane();
       if (model.rotors) { const rf = (mode === 'flying' ? 0.5 + 0.5 * P.throttle : 0.15) * engK; for (const r of model.rotors) r.g.rotation[r.axis] += r.w * rf * dt; }

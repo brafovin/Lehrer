@@ -445,7 +445,7 @@ const Snd = (function () {
 
   // s: {type:'prop'|'jet'|'bomber', throttle, speed, maxSpeed, flying, danger, dt, gpws}
   // drinnen in der Halle: der Wind draußen, gedämpft, in Böen; manchmal pfeift es durch eine Ritze, das Blech knackt
-  let inK = 0, inT = 0, howl = null;
+  let inK = 0, inT = 0, howl = null, stK = 0;
   function indoor(k) {
     if (!ctx) return; inK += (k - inK) * 0.08;
     if (!howl && inK > 0.01) { const n = noiseSource(true), lp = ctx.createBiquadFilter(), g = ctx.createGain(), wh = ctx.createBiquadFilter(), wg = ctx.createGain(), n2 = noiseSource(true);
@@ -454,9 +454,10 @@ const Snd = (function () {
       howl = { g, lp, wh, wg, ph: Math.random() * 9 }; }
     if (!howl) return; const t = ctx.currentTime; if (t < inT) return; inT = t + 0.12;
     const T = t + howl.ph, gust = 0.5 + 0.3 * Math.sin(T * 0.21) + 0.2 * Math.sin(T * 0.53 + 1.7) + 0.12 * Math.sin(T * 1.31);
-    howl.g.gain.setTargetAtTime(inK * (0.028 + gust * 0.05), t, 0.5); howl.lp.frequency.setTargetAtTime(260 + gust * 260, t, 0.6);
-    const wk = Math.max(0, gust - 0.72) * 3.2; howl.wg.gain.setTargetAtTime(inK * wk * 0.05, t, 0.4); howl.wh.frequency.setTargetAtTime(700 + gust * 380 + Math.sin(T * 0.9) * 60, t, 0.8);
-    if (inK > 0.5 && Math.random() < 0.004) { const tt = t + 0.05; nb(tt, 0.35, 0.025 * inK, 'bandpass', 180 + Math.random() * 120, 90, 3); ring(tt, 70 + Math.random() * 50, 1.2, 0.006 * inK); }   // Blech knackt im Wind
+    const sw = 0.25 + stK * 0.75;   // drinnen: nur ein fernes, tiefes Brummen und ab und zu ein leises Pfeifen durch die Ritzen
+    howl.g.gain.setTargetAtTime(inK * sw * (0.005 + gust * 0.01), t, 0.5); howl.lp.frequency.setTargetAtTime(260 + gust * 260, t, 0.6);
+    const wk = Math.max(0, gust - 0.72) * 3.2; howl.wg.gain.setTargetAtTime(inK * sw * (0.0025 + wk * 0.016) * (0.6 + 0.4 * Math.sin(T * 0.37)), t, 0.6); howl.wh.frequency.setTargetAtTime(700 + gust * 380 + Math.sin(T * 0.9) * 60, t, 0.8);
+    if (inK > 0.5 && Math.random() < 0.004) { const tt = t + 0.05; nb(tt, 0.35, 0.012 * inK, 'bandpass', 180 + Math.random() * 120, 90, 3); ring(tt, 70 + Math.random() * 50, 1.2, 0.006 * inK); }   // Blech knackt im Wind
   }
   function update(s) {
     if (!ctx) return;
@@ -474,8 +475,8 @@ const Snd = (function () {
       musicUpdate(t, 1);
       return;
     }
-    const sp = s.flying ? Math.min(1.3, s.speed / s.maxSpeed) : 0;
-    windG.gain.setTargetAtTime((0.02 + Math.min(sp, 1) * 0.018 + s.danger * 0.03 + (s.storm || 0) * 0.25 + (s.rain || 0) * 0.08) * (1 - inK * 0.75), t, 0.4);
+    const sp = s.flying ? Math.min(1.3, s.speed / s.maxSpeed) : 0; stK = s.storm || 0;
+    windG.gain.setTargetAtTime((0.02 + Math.min(sp, 1) * 0.018 + s.danger * 0.03 + stK * 0.12 + (s.rain || 0) * 0.06) * (1 - inK * 0.96), t, 0.4);
     const th = s.throttle, on = s.active;
     let f, g, rg, rf, ff;
     eng1.type = 'sine'; eng2.type = s.type === 'prop' || s.type === 'wren' ? 'sine' : 'triangle';
