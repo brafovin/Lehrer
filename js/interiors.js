@@ -1234,13 +1234,13 @@ const Interiors = (function () {
   function concorde() {
     const b = Builder();
     const ST = [[-24.5, 1.05, 1.15, 1.05, 0.02], [-22.0, 1.4, 1.5, 1.4, 0], [-18.0, 1.5, 1.6, 1.5, 0], [14.0, 1.5, 1.6, 1.5, 0], [20.0, 1.25, 1.35, 1.25, 0.2], [25.0, 0.7, 0.8, 0.6, 0.55], [27.5, 0.2, 0.25, 0.18, 0.75]];
-    const sec = secST(ST, 0.94), hw = halfW(sec), aY = aYof(sec), FL = -0.7, FC = -0.02, top = (z) => { const s = sec(z); return s[3] + s[1]; };
+    const sec = secST(ST, 0.94), hw = halfW(sec), aY = aYof(sec), FL = -0.7, FC = -0.22, top = (z) => { const s = sec(z); return s[3] + s[1]; };
     const SKIN = 0xdedcd4, DARK = 0x1c1f22, SEAT = 0x8a8f98, CARPET = 0x3a4058, BIN = 0xd6d4cc, LAMP = 0xfff0d8, METAL = 0x8a9096, BLUE = 0x1e3a6a;
-    const W = [[-24.3, -22.75, 0.75, PI - 0.75], ...both(-23.7, -22.6, aY(0.15, -23), aY(0.7, -23))];
+    const W = [[-24.3, -22.75, 0.5, PI - 0.5], ...both(-23.7, -22.6, aY(0.0, -23), aY(0.45, -23))];
     for (let i = 0; i < 26; i++) { const z = -19.5 + i * 1.25; W.push(...both(z + 0.02, z + 0.32, aY(0.22), aY(0.5))); }
     const zs = brk(-24.3, 27.2, 0.45, edgesZ(W)), as = abrk(28, edgesA(W));
     b.tube(sec, zs, as, holes(W), SKIN); b.glass(sec, zs, as, holes(W));
-    frontGlass(b, sec, -24.3); frames(b, sec, -24.3, -22.75, [0.75, 1.2, PI / 2, PI - 1.2, PI - 0.75], [-22.75, -23.5], DARK);
+    frontGlass(b, sec, -24.3); frames(b, sec, -24.3, -22.75, [0.5, PI - 0.5], [-22.75, -24.26], DARK);
     b.box(2 * hw(-2, FL) - 0.04, 0.06, 34, CARPET, 0, FL - 0.03, -4.4, 0, 0, 0, { tex: 'fab' });
     b.box(2 * hw(-23, FC) - 0.04, 0.06, 2.3, 0x2a2d30, 0, FC - 0.03, -22.75); b.slab(-21.6, FC, -21.0, FL, -0.3, 0.3, 0x2a2d30);   // Cockpit eine Stufe höher: Blick über die Nase
     const pilot = deck(b, { FL: FC, zP: -23.7, zS: -22.85, xs: [-0.5, 0.5], pw: 2 * hw(-23.7, 0.05) - 0.04, yoke: true, lev: 4, seat: 0x3a3e44, top: top(-22.9) });

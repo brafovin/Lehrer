@@ -5096,9 +5096,11 @@
       cap(0.32, 0.018, -0.6).material = hairM;
       for (const x of [-0.03, 0.0, 0.03]) strand(x, 0.1, 0.01, 0.09, 0.012, 1.45, 0, 0); }
     else {   // kurzes Männerhaar, zur Seite gekämmt, Scheitel links
-      cap(0.5, 0.016, -0.36); put(hs, new THREE.SphereGeometry(0.104, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM, 0, 0.012, -0.03).scale.set(1.06, 1.06, 1.06);
-      for (const [x, y, rz] of [[-0.05, 0.085, -1.2], [-0.02, 0.09, -1.35], [0.015, 0.088, -1.45], [0.05, 0.078, -1.6]]) strand(x, y, 0.078, 0.08, 0.018, rz, -0.5, 0);
-      for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.008, 0.04, 0.022), hairM, sx * 0.089, -0.012, 0.042, 0, sx * 0.35, 0); }
+      const cp = cap(0.4, 0.02, -0.52); cp.scale.set(0.97, 1.02, 1.02);   // eng anliegend, Stirn frei
+      const bk = put(hs, new THREE.CylinderGeometry(0.1, 0.092, 0.09, 14, 1, true, 1.5, Math.PI * 2 - 3.0), hairM, 0, -0.01, -0.006); bk.scale.z = 1.04;   // kurz an Seiten und Nacken
+      for (const [x, z, rz, len] of [[-0.055, 0.06, -1.25, 0.09], [-0.028, 0.068, -1.35, 0.1], [0.0, 0.07, -1.42, 0.1], [0.028, 0.066, -1.5, 0.09], [0.055, 0.056, -1.6, 0.07], [-0.02, 0.03, -1.4, 0.1], [0.02, 0.03, -1.5, 0.09]])   // Tolle, zur Seite gestrichen
+        { const q = strand(x, 0.1, z, len, 0.02, rz, -0.15, 0); q.scale.set(1, 1, 0.5); }
+      for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.006, 0.032, 0.018), hairM, sx * 0.088, -0.018, 0.045, 0, sx * 0.35, 0); }
     if (o.hat) { const hm = M({ map: npcWool(npcHex(o.hat)) });
       put(hs, new THREE.SphereGeometry(0.122, 11, 7, 0, Math.PI * 2, 0, Math.PI * 0.5), hm, 0, 0.045, -0.006).scale.set(0.98, 1.1, 1.04);
       if (R() > 0.5) { const fm = M({ map: npcFur('#5a4c3e') });   // Fellmütze mit Ohrenklappen
