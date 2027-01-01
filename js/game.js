@@ -5410,56 +5410,92 @@
     letter: { name: 'Letter', w: 1, ic: 'MAIL', key: true, stack: 9, desc: 'A letter, folded twice, with a name and a village on the front. Someone is waiting for it.' },
     skull: { name: 'Wendigo skull', w: 2, ic: 'SKULL', key: true, desc: 'Antlers, long teeth, and a cold that stays in your hands for an hour. It belongs in the hangar. Bring it home.' }
   };
-  const BAG_W = 4, BAG_H = 2;
+  /* Plätze wie in Minecraft: 0–10 sind die Schnellleiste (1–0, ß), 11–32 der Rucksack. Jeder Platz hält einen Stapel. */
+  const HOT_N = 11, INV_N = 33;
   // kleiner Botengang: der Kuchen liegt wirklich in der Tasche; ist sie voll, trägt man ihn eben in der Hand
   function cakeBag() { if (bagCount('cake') || bagAdd('cake')) setTimeout(() => say('Slice of apple cake added to your bag (I).', 'BAG', 3), 1600); }
-  const bagS = () => { save.bag = save.bag || []; return save.bag; };
-  const bagUsed = () => bagS().reduce((a, q) => a + BAGI[q.id].w, 0);
+  function invS() {
+    if (!Array.isArray(save.inv) || save.inv.length !== INV_N) {   // alter Stand: Tasche als Liste, Leiste als Namen
+      const inv = new Array(INV_N).fill(null), old = (save.bag || []).map((q) => ({ id: q.id, n: q.n || 1 })), H = Array.isArray(save.hot) ? save.hot : [];
+      H.forEach((id, k) => { if (k < HOT_N && id) { const o = old.findIndex((q) => q.id === id); if (o >= 0) inv[k] = old.splice(o, 1)[0]; } });
+      for (const q of old) { const k = inv.indexOf(null); if (k >= 0) inv[k] = q; }
+      save.inv = inv; delete save.bag; delete save.hot; }
+    return save.inv; }
+  const bagS = () => invS().filter(Boolean);
+  const bagUsed = () => bagS().length;
   const bagCount = (id) => bagS().filter((q) => q.id === id).reduce((a, q) => a + (q.n || 1), 0);
-  function bagFits(id) { const w = BAGI[id].w; return bagLayout(bagS().concat([{ id, n: 1 }])) !== null && bagUsed() + w <= BAG_W * BAG_H; }
-  function bagAdd(id, n) { const I = BAGI[id], B = bagS(); n = n || 1;
-    if (I.stack) { for (const q of B) if (q.id === id && q.n < I.stack) { const k = Math.min(n, I.stack - q.n); q.n += k; n -= k; } while (n > 0) { if (!bagFits(id)) { persist(); return false; } const k = Math.min(n, I.stack); B.push({ id, n: k }); n -= k; } persist(); return true; }
-    if (!bagFits(id)) return false; B.push({ id, n: 1 }); persist(); return true; }
-  function bagTake(id, n) { const B = bagS(); n = n || 1; for (let i = B.length - 1; i >= 0 && n > 0; i--) if (B[i].id === id) { const k = Math.min(n, B[i].n || 1); B[i].n = (B[i].n || 1) - k; n -= k; if (B[i].n <= 0) B.splice(i, 1); } persist(); }
-  function bagLayout(list) {   // Rasterplätze wie in einem Koffer: breite Dinge brauchen zwei Felder nebeneinander
-    const occ = new Array(BAG_W * BAG_H).fill(-1), out = [];
-    for (let i = 0; i < list.length; i++) { const w = BAGI[list[i].id].w; let ok = -1;
-      for (let c = 0; c < occ.length && ok < 0; c++) { const x = c % BAG_W; if (x + w > BAG_W) continue; let f = true; for (let k = 0; k < w; k++) if (occ[c + k] >= 0) f = false; if (f) ok = c; }
-      if (ok < 0) return null; for (let k = 0; k < w; k++) occ[ok + k] = i; out.push(ok); }
-    return out; }
+  const stackOf = (id) => BAGI[id].stack || 1;
+  function bagFits(id) { const V = invS(); return V.some((q) => !q || (q.id === id && q.n < stackOf(id))); }
+  function bagAdd(id, n) { const V = invS(), S = stackOf(id); n = n || 1;
+    for (const q of V) if (q && q.id === id && q.n < S && n > 0) { const k = Math.min(n, S - q.n); q.n += k; n -= k; }
+    // neue Dinge zuerst in die Leiste, dann in den Rucksack
+    while (n > 0) { const k = V.indexOf(null); if (k < 0) { persist(); return false; } const m = Math.min(n, S); V[k] = { id, n: m }; n -= m; }
+    persist(); return true; }
+  function bagTake(id, n) { const V = invS(); n = n || 1; for (let i = INV_N - 1; i >= 0 && n > 0; i--) { const q = V[i]; if (q && q.id === id) { const k = Math.min(n, q.n); q.n -= k; n -= k; if (q.n <= 0) V[i] = null; } } persist(); }
   const gun = { drawn: false, cd: 0, rl: 0, kick: 0, vm: null, vmId: '', flash: null, hud: null, was0: false };
   const gunSave = () => { save.gun = save.gun || { eq: null, mag: {} }; return save.gun; };
   const bag = { open: false, sel: 0, el: null };
   function bagOpen(on) {
     if (on === bag.open) return; bag.open = on;
     if (!bag.el) { bag.el = document.createElement('div'); bag.el.id = 'bag'; document.body.appendChild(bag.el);
-      bag.el.addEventListener('click', (e) => { const c = e.target.closest('[data-c]'); if (c) { bag.sel = +c.dataset.c; Snd.click(); bagDraw(); return; } const b = e.target.closest('[data-a]'); if (b) bagAct(b.dataset.a); }); }
+      const slotOf = (e) => { const c = e.target.closest('[data-s]'); return c ? +c.dataset.s : -1; };
+      bag.el.addEventListener('mousedown', (e) => { const b = e.target.closest('[data-a]'); if (b) { bagAct(b.dataset.a); e.preventDefault(); return; }
+        const k = slotOf(e); if (k < 0) { if (!e.target.closest('.bw')) bagOpen(false); return; } e.preventDefault(); invClick(k, e.button === 2, e.shiftKey); });
+      bag.el.addEventListener('contextmenu', (e) => e.preventDefault());
+      bag.el.addEventListener('mousemove', (e) => { bag.mx = e.clientX; bag.my = e.clientY; const h = slotOf(e); if (h !== bag.hov) { bag.hov = h; if (h >= 0 && invS()[h]) bag.sel = h; bagDraw(); } else bagCur(); }); }
     bag.el.style.display = on ? 'flex' : 'none';
-    if (on) { if (foot.on) foot.menu = true; unlockPtr(); Snd.click(); bagDraw(); } else { if (foot.on && !dlg.open) { foot.menu = false; lockPtr(); } }
+    if (on) { if (foot.on) foot.menu = true; unlockPtr(); Snd.click(); bag.hov = -1; if (!invS()[bag.sel]) bag.sel = invS().findIndex(Boolean); bagDraw(); }
+    else { invDrop(); if (foot.on && !dlg.open) { foot.menu = false; lockPtr(); } hot.sig = ''; }
   }
+  // was man gerade mit der Maus trägt, geht beim Schließen zurück in den ersten freien Platz
+  function invDrop() { if (!bag.hold) return; const q = bag.hold; bag.hold = null; if (!bagAdd(q.id, q.n)) { const V = invS(); V[bag.from] = q; } persist(); }
+  function invClick(k, right, shift) {
+    const V = invS(), q = V[k], H = bag.hold;
+    if (shift && !H && q) {   // Shift + Klick: zwischen Leiste und Rucksack schieben
+      const [a, b] = k < HOT_N ? [HOT_N, INV_N] : [0, HOT_N]; let left = q.n; const S = stackOf(q.id);
+      for (let i = a; i < b && left > 0; i++) if (V[i] && V[i].id === q.id && V[i].n < S) { const m = Math.min(left, S - V[i].n); V[i].n += m; left -= m; }
+      for (let i = a; i < b && left > 0; i++) if (!V[i]) { V[i] = { id: q.id, n: left }; left = 0; }
+      if (left > 0) q.n = left; else V[k] = null; Snd.click(); persist(); bagDraw(); return; }
+    if (!H) { if (!q) return; bag.from = k;   // aufnehmen: links alles, rechts die Hälfte
+      if (right && q.n > 1) { const m = Math.ceil(q.n / 2); bag.hold = { id: q.id, n: m }; q.n -= m; } else { bag.hold = q; V[k] = null; }
+      bag.sel = k; Snd.click(); bagDraw(); return; }
+    const S = stackOf(H.id);
+    if (right) {   // rechts: einen ablegen
+      if (!q) { V[k] = { id: H.id, n: 1 }; H.n--; } else if (q.id === H.id && q.n < S) { q.n++; H.n--; }
+      if (H.n <= 0) bag.hold = null; }
+    else if (!q) { V[k] = H; bag.hold = null; }
+    else if (q.id === H.id && S > 1) { const m = Math.min(H.n, S - q.n); q.n += m; H.n -= m; if (H.n <= 0) bag.hold = null; }
+    else { V[k] = H; bag.hold = q; }   // tauschen
+    bag.sel = k; Snd.click(); persist(); bagDraw(); }
+  function invCell(k) { const q = invS()[k], I = q && BAGI[q.id], G = gunSave();
+    return '<div class="bc' + (q ? '' : ' empty') + (k === bag.sel && q ? ' on' : '') + (k < HOT_N && k === save.hotSel ? ' hk' : '') + (q && G.eq === q.id ? ' eq' : '') + '" data-s="' + k + '">'
+      + (k < HOT_N ? '<s>' + HOT_KEYS[k] + '</s>' : '') + (I ? '<b>' + I.ic + '</b>' + (q.n > 1 ? '<i>' + q.n + '</i>' : '') + (G.eq === q.id ? '<u>E</u>' : '') : '') + '</div>'; }
+  function bagCur() { const c = bag.el && bag.el.querySelector('.bcur'); if (c) { c.style.left = (bag.mx || 0) + 'px'; c.style.top = (bag.my || 0) + 'px'; } }
   function bagDraw() {
-    const B = bagS(), L = bagLayout(B) || [], G = gunSave(), cells = new Array(BAG_W * BAG_H).fill(null);
-    B.forEach((q, i) => { cells[L[i]] = i; });
-    let sel = B[bag.sel] ? bag.sel : -1; if (sel < 0 && B.length) { sel = 0; bag.sel = 0; }
-    let g = '';
-    for (let c = 0; c < BAG_W * BAG_H; c++) { const i = cells[c]; if (i === null) { if (B.some((q, j) => L[j] < c && L[j] + BAGI[q.id].w > c)) continue; g += '<div class="bc empty"></div>'; continue; }
-      const q = B[i], I = BAGI[q.id]; g += '<div class="bc' + (i === sel ? ' on' : '') + (G.eq === q.id ? ' eq' : '') + '" data-c="' + i + '" style="grid-column:span ' + I.w + '"><b>' + I.ic + '</b>' + (I.stack ? '<i>' + q.n + '</i>' : '') + (G.eq === q.id ? '<u>E</u>' : '') + '</div>'; }
-    const q = B[sel], I = q && BAGI[q.id];
-    let r = '<div class="bd"><h3>' + (I ? esc(I.name) : 'Empty') + '</h3><p>' + (I ? esc(I.desc) : 'Nothing in the bag. Dex Marlow at most airfields sells things for cold nights.') + '</p>';
-    if (I && I.gun) { const m = G.mag[q.id] || 0; r += '<p class="dim">Loaded: ' + m + ' / ' + I.gun.mag + ' · spare rounds: ' + bagCount(I.gun.ammo) + '</p><button data-a="eq">' + (G.eq === q.id ? 'PUT AWAY' : 'EQUIP') + '</button>'; }
-    if (I && !I.key && !I.gun) r += '<button data-a="drop">THROW AWAY ONE</button>';
+    if (!bag.el) return; const V = invS(), G = gunSave();
+    let back = '', bar = ''; for (let k = HOT_N; k < INV_N; k++) back += invCell(k); for (let k = 0; k < HOT_N; k++) bar += invCell(k);
+    const q = bag.hold || V[bag.sel], I = q && BAGI[q.id];
+    let r = '<div class="bd"><h3>' + (I ? esc(I.name) : 'Nothing here') + '</h3><p>' + (I ? esc(I.desc) : 'Point at a slot to read about it. Dex Marlow at most airfields sells things for cold nights.') + '</p>';
+    if (I && I.gun) { const m = G.mag[q.id] || 0; r += '<p class="dim">Loaded: ' + m + ' / ' + I.gun.mag + ' · spare rounds: ' + bagCount(I.gun.ammo) + '</p>' + (bag.hold ? '' : '<button data-a="eq">' + (G.eq === q.id ? 'PUT AWAY' : 'EQUIP') + '</button>'); }
+    if (I && !I.key && !I.gun && !bag.hold) r += '<button data-a="drop">THROW AWAY ONE</button>';
     r += '</div>';
-    const keep = (save.keep || []).map((k) => '<li>' + esc(k[1]) + '</li>').join('');
-    bag.el.innerHTML = '<div class="bw"><div class="bt">INVENTORY <span>' + bagUsed() + ' / ' + BAG_W * BAG_H + '</span></div><div class="bg">' + g + '</div>' + r + '<div class="bk"><h4>KEEPSAKES</h4><ul>' + (keep || '<li class="dim">None yet.</li>') + '</ul></div><div class="bh">Click an item · I or Esc: close · arrow keys: choose</div></div>';
-  }
-  function bagAct(a) { const B = bagS(), q = B[bag.sel]; if (!q) return; const G = gunSave();
+    const keep = (save.keep || []).map((k) => '<li>' + esc(k[1]) + '</li>').join(''), H = bag.hold && BAGI[bag.hold.id];
+    bag.el.innerHTML = '<div class="bw"><div class="bt">INVENTORY <span>' + bagUsed() + ' / ' + INV_N + '</span></div><div class="bl">BACKPACK</div><div class="bg">' + back + '</div><div class="bl">QUICK BAR</div><div class="bg bqk">' + bar + '</div>' + r
+      + '<div class="bk"><h4>KEEPSAKES</h4><ul>' + (keep || '<li class="dim">None yet.</li>') + '</ul></div><div class="bh">Left click: pick up / put down · right click: half / one · Shift + click: to the other row · 1–0, ß over a slot: swap with the quick bar · I or Esc: close</div></div>'
+      + (H ? '<div class="bcur"><b>' + H.ic + '</b>' + (bag.hold.n > 1 ? '<i>' + bag.hold.n + '</i>' : '') + '</div>' : '');
+    bagCur(); }
+  function bagAct(a) { const V = invS(), q = V[bag.sel]; if (!q) return; const G = gunSave();
     if (a === 'eq') { if (G.eq === q.id) { G.eq = null; gunDraw(false); } else { G.eq = q.id; if (G.mag[q.id] === undefined) G.mag[q.id] = 0; } persist(); Snd.gunClick(2); }
-    if (a === 'drop') { bagTake(q.id, Math.min(q.n || 1, BAGI[q.id].stack ? 6 : 1)); Snd.click(); }
+    if (a === 'drop') { const m = Math.min(q.n, BAGI[q.id].stack ? 6 : 1); q.n -= m; if (q.n <= 0) V[bag.sel] = null; persist(); Snd.click(); }
     bagDraw(); }
   addEventListener('keydown', (e) => { if (navTyping(e)) return; if (!started) return;
     if (e.code === 'KeyI' && !dlg.open && !ui.open && !(foot.menu && !bag.open)) { bagOpen(!bag.open); e.stopPropagation(); return; }
-    if (!bag.open) return; if (e.code === 'Escape') { bagOpen(false); e.stopPropagation(); return; }
-    const n = bagS().length; if (!n) return; if (e.code === 'ArrowRight' || e.code === 'KeyD') bag.sel = (bag.sel + 1) % n; if (e.code === 'ArrowLeft' || e.code === 'KeyA') bag.sel = (bag.sel - 1 + n) % n; if (e.code === 'KeyE' || e.code === 'Enter') bagAct('eq'); bagDraw(); }, true);
+    if (!bag.open) return; e.stopPropagation(); if (e.code === 'Escape') { bagOpen(false); return; }
+    const d = e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : /^Digit[1-9]$/.test(e.code) ? +e.code.slice(5) - 1 : -1;
+    if (d >= 0 && bag.hov >= 0 && bag.hov !== d && !bag.hold) { const V = invS(), t = V[d]; V[d] = V[bag.hov]; V[bag.hov] = t; Snd.click(); persist(); bagDraw(); return; }   // wie in Minecraft
+    const V = invS(), n = INV_N; if (e.code === 'ArrowRight' || e.code === 'KeyD') bag.sel = (bag.sel + 1) % n; if (e.code === 'ArrowLeft' || e.code === 'KeyA') bag.sel = (bag.sel - 1 + n) % n;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') bag.sel = (bag.sel - HOT_N + n) % n; if (e.code === 'ArrowDown' || e.code === 'KeyS') bag.sel = (bag.sel + HOT_N) % n;
+    if ((e.code === 'KeyE' || e.code === 'Enter') && V[bag.sel] && BAGI[V[bag.sel].id].gun) bagAct('eq'); bagDraw(); }, true);
   function gunModel(id) {
     const g = new THREE.Group(), M = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, emissive: new THREE.Color(c).multiplyScalar(0.25) }), st = M(0x2a2c30), wd = M(0x5a3a22), bx = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
     if (id === 'rifle') { bx(0.04, 0.045, 0.9, st, 0, 0.03, -0.45); bx(0.07, 0.08, 0.3, st, 0, 0, -0.05); bx(0.06, 0.1, 0.55, wd, 0, -0.02, -0.38); bx(0.07, 0.15, 0.35, wd, 0, -0.06, 0.22); bx(0.03, 0.03, 0.2, st, 0, 0.08, -0.12); const bo = bx(0.08, 0.015, 0.015, st, 0.05, 0.03, 0.02); g.userData.bolt = bo; }
@@ -5468,23 +5504,19 @@
     g.traverse((o) => { if (o.material) { o.material.depthTest = false; o.renderOrder = 999; } }); return g;
   }
   /* Schnellleiste: 11 Plätze (1–9, 0, ß), zu Fuß auch per Mausrad. Sie zeigt sich nur beim Wechseln und blendet dann aus. */
-  const HOT_N = 11, HOT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'ß'], hot = { el: null, t: 0, sig: '', lt: 0 };
-  function hotS() { if (!Array.isArray(save.hot) || save.hot.length !== HOT_N) save.hot = new Array(HOT_N).fill(null); if (typeof save.hotSel !== 'number') save.hotSel = 0; return save.hot; }
-  function hotSync() {   // Leiste und Tasche abgleichen: Weg ist weg, Neues kommt auf den ersten freien Platz
-    const H = hotS(), ids = [...new Set(bagS().map((q) => q.id))];
-    for (let i = 0; i < HOT_N; i++) if (H[i] && !ids.includes(H[i])) H[i] = null;
-    for (const id of ids) if (!H.includes(id)) { const k = H.indexOf(null); if (k >= 0) H[k] = id; }
-  }
+  const HOT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'ß'], hot = { el: null, t: 0, sig: '', lt: 0 };
+  function hotS() { if (typeof save.hotSel !== 'number') save.hotSel = 0; return invS().slice(0, HOT_N).map((q) => q && q.id); }
+  function hotSync() { }
   function hotDraw() {
     if (!hot.el) { const d = document.createElement('div'); d.id = 'hotbar'; document.body.appendChild(d); hot.el = d; }
-    const H = hotS(), G = gunSave(); let h = '';
-    for (let i = 0; i < HOT_N; i++) { const id = H[i], I = id && BAGI[id], n = id ? bagCount(id) : 0;
-      h += '<div class="hs' + (i === save.hotSel ? ' on' : '') + (id && G.eq === id && gun.drawn ? ' eq' : '') + '"><i>' + HOT_KEYS[i] + '</i>' + (I ? '<b>' + I.ic + '</b>' + (n > 1 ? '<u>' + n + '</u>' : '') : '') + '</div>'; }
-    const cur = H[save.hotSel] && BAGI[H[save.hotSel]];
+    const V = invS(), G = gunSave(); let h = '';
+    for (let i = 0; i < HOT_N; i++) { const q = V[i], I = q && BAGI[q.id];
+      h += '<div class="hs' + (i === save.hotSel ? ' on' : '') + (q && G.eq === q.id && gun.drawn ? ' eq' : '') + '"><i>' + HOT_KEYS[i] + '</i>' + (I ? '<b>' + I.ic + '</b>' + (q.n > 1 ? '<u>' + q.n + '</u>' : '') : '') + '</div>'; }
+    const cur = V[save.hotSel] && BAGI[V[save.hotSel].id];
     hot.el.innerHTML = '<div class="hn">' + (cur ? cur.name : 'Empty hands') + '</div><div class="hr">' + h + '</div>';
   }
   function hotPick(i) {
-    hotSync(); save.hotSel = (i + HOT_N) % HOT_N; const id = hotS()[save.hotSel], I = id && BAGI[id], G = gunSave();
+    hotS(); save.hotSel = (i + HOT_N) % HOT_N; const id = hotS()[save.hotSel], I = id && BAGI[id], G = gunSave();
     if (foot.on || walk.on) {   // eine Waffe in der Leiste wird gezogen, alles andere steckt sie weg
       if (I && I.gun) { if (G.eq !== id || !gun.drawn) { G.eq = id; if (G.mag[id] === undefined) G.mag[id] = 0; if (foot.on) gunDraw(true); } }
       else if (gun.drawn) { gun.drawn = false; Snd.gunClick(1); }
@@ -5499,7 +5531,7 @@
     if (i < 0) return false; hotPick(i); return true;
   }
   function hotTick(dt) {
-    hot.lt -= dt; if (hot.lt <= 0) { hot.lt = 0.5; hotSync(); const sig = JSON.stringify(save.hot) + bagS().map((q) => q.id + q.n).join(); if (sig !== hot.sig) { const first = !hot.sig; hot.sig = sig; if (!first && (foot.on || mode === 'flying')) hot.t = Math.max(hot.t, 2.6); hotDraw(); } }
+    hot.lt -= dt; if (hot.lt <= 0) { hot.lt = 0.5; hotSync(); const sig = invS().slice(0, HOT_N).map((q) => q ? q.id + q.n : '-').join(); if (sig !== hot.sig) { const first = !hot.sig; hot.sig = sig; if (!first && (foot.on || mode === 'flying')) hot.t = Math.max(hot.t, 2.6); hotDraw(); } }
     hot.t -= dt; if (!hot.el) hotDraw();
     const show = hot.t > 0 && started && !paused && (foot.on || mode === 'flying') && !ui.open && !bag.open && !dlg.open;
     hot.el.style.opacity = show ? Math.min(1, hot.t / 0.5) : 0;

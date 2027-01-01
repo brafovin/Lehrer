@@ -201,10 +201,19 @@ body.cmLock #gThr{background:#7dff9a!important}
 #npcBox button[disabled] { opacity: .4; cursor: default; }
 /* Inventar (Tasche) */
 #bag{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,8,12,.72);z-index:40;font-family:monospace;color:#e8e0cc}
-#bag .bw{width:min(760px,92vw);background:linear-gradient(#1b1d22,#121317);border:1px solid #5a5040;border-radius:6px;padding:16px 18px;display:grid;grid-template-columns:auto 1fr;gap:12px 18px;box-shadow:0 0 40px #000}
+#bag .bw{width:min(700px,96vw);background:linear-gradient(#1b1d22,#121317);border:1px solid #5a5040;border-radius:6px;padding:16px 18px;display:grid;grid-template-columns:auto 1fr;gap:12px 18px;box-shadow:0 0 40px #000}
 #bag .bt{grid-column:1/3;letter-spacing:.3em;font-size:13px;color:#d8c08a;display:flex;justify-content:space-between}
 #bag .bt span{opacity:.6;letter-spacing:.1em}
-#bag .bg{display:grid;grid-template-columns:repeat(4,74px);grid-auto-rows:74px;gap:4px}
+#bag .bg{grid-column:1/3;display:grid;grid-template-columns:repeat(11,56px);grid-auto-rows:56px;gap:4px;justify-content:center}
+#bag .bg.bqk{padding-top:2px}
+#bag .bl{grid-column:1/3;font-size:10.5px;letter-spacing:.3em;color:#a8a090;margin-bottom:-6px}
+#bag .bc{user-select:none}
+#bag .bc s{position:absolute;left:4px;top:2px;text-decoration:none;font-size:9.5px;opacity:.5}
+#bag .bc.hk{border-color:#8a7c5a}
+#bag .bc u{left:auto;right:4px;top:2px}
+#bag .bd{grid-column:1/3;min-height:70px}
+#bag .bcur{position:fixed;width:52px;height:52px;margin:-26px 0 0 -26px;pointer-events:none;background:#2c2f36;border:1px solid #e8c060;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:11px;letter-spacing:.1em;color:#fff;box-shadow:0 4px 14px #000;z-index:2}
+#bag .bcur i{position:absolute;right:4px;bottom:2px;font-style:normal;font-size:11px;color:#9fd8a0}
 #bag .bc{position:relative;background:#22252b;border:1px solid #3a3d44;border-radius:3px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;letter-spacing:.12em;color:#cfc8b4}
 #bag .bc.empty{background:#16181c;border-style:dashed;border-color:#2a2c30;cursor:default}
 #bag .bc.on{border-color:#e8c060;box-shadow:inset 0 0 12px rgba(232,192,96,.35);color:#fff}
