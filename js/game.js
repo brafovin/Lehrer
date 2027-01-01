@@ -190,14 +190,23 @@
   scene.background = new THREE.Color(FOG);
   scene.fog = new THREE.Fog(FOG, 150, 2500);
   const camera = new THREE.PerspectiveCamera(68, 1, 1, 9000);
-  const RES = 0.5;
+  /* Grafikstufen (gerätebezogen, nicht im Spielstand): Medium = bisherige Optik. Low rendert kleiner und mit weniger Teilchen,
+     High nutzt die Pixeldichte des Bildschirms, aber höchstens 1,5. FPS-Deckel 60 (Standard) oder 30. */
+  const GFX_PRE = { low: { res: 0.38, fx: 0.45 }, medium: { res: 0.5, fx: 1 }, high: { res: 0.5, fx: 1, dpr: true } };
+  const gfx = { q: 'medium', fps: 60, mon: false, lost: false };
+  try { const g = JSON.parse(localStorage.getItem('flewby_gfx') || '{}'); if (GFX_PRE[g.q]) gfx.q = g.q; if (g.fps === 30) gfx.fps = 30; gfx.mon = !!g.mon; } catch (e) { }
+  const gfxSave = () => { try { localStorage.setItem('flewby_gfx', JSON.stringify({ q: gfx.q, fps: gfx.fps, mon: gfx.mon })); } catch (e) { } };
+  const DPR = () => Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
   function resize() {
-    const w = innerWidth, h = innerHeight;
+    const w = innerWidth, h = innerHeight, G = GFX_PRE[gfx.q], k = G.res * (G.dpr ? DPR() : 1);
     renderer.setPixelRatio(1);
-    renderer.setSize(Math.max(2, Math.floor(w * RES)), Math.max(2, Math.floor(h * RES)), false);
+    renderer.setSize(Math.max(2, Math.floor(w * k)), Math.max(2, Math.floor(h * k)), false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
+  // WebGL-Kontextverlust (Treiber-Reset, GPU-Timeout): nicht mehr zeichnen, Hinweis zeigen; three.js baut beim Restore alles neu auf
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gfx.lost = true; let d = $('gfxLost'); if (!d) { d = document.createElement('div'); d.id = 'gfxLost'; d.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:99;background:rgba(8,10,16,.82);color:#e8e0d4;font:16px "Courier New",monospace;text-align:center;padding:20px'; d.innerHTML = 'The graphics driver was reset.<br><br>Recovering...<br><br><small>If this keeps happening, set Graphics to LOW and the frame limit to 30 in Settings.</small>'; document.body.appendChild(d); } d.style.display = 'flex'; }, false);
+  canvas.addEventListener('webglcontextrestored', () => { gfx.lost = false; if (window.__gpuReset) window.__gpuReset(); resize(); const d = $('gfxLost'); if (d) d.style.display = 'none'; }, false);
   const hemi = new THREE.HemisphereLight(0xe6d6c6, 0x6a5c56, 1.06); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffd0a0, 0.85); sun.position.set(-0.6, 0.38, 0.5); scene.add(sun);
   // Landescheinwerfer: warmer Lichtkegel vor dem Flugzeug (vor allem nachts)
@@ -244,6 +253,7 @@
   function snowMasked(m) { m.onBeforeCompile = (sh) => { sh.uniforms.uMC = snowMask.c; sh.uniforms.uMA = snowMask.a; sh.uniforms.uMH = snowMask.h;
     sh.vertexShader = 'uniform vec2 uMC; uniform vec2 uMA; uniform vec3 uMH;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 wq = modelMatrix * vec4(transformed, 1.0); vec2 d = wq.xz - uMC; float u = dot(d, uMA), v = dot(d, vec2(-uMA.y, uMA.x)); if (abs(u) < uMH.x && abs(v) < uMH.y && wq.y < uMH.z) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }'); }; m.needsUpdate = true; }
   snowMasked(flakes.material);
+  const gfxParticles = () => { const f = GFX_PRE[gfx.q].fx; flakeGeo.setDrawRange(0, Math.floor(FLK * f)); if (window.__nearGeo) { nearGeo.setDrawRange(0, Math.floor(NN * f)); nrGeo.setDrawRange(0, Math.floor(NR * f) * 2); } };
   function snowMaskSet(A, hg) {
     if (!A || !hg || !hg.inside) { snowMask.h.value.set(0, 0, -1e9); return; }
     const r = hg.inside, ap = A.ap, mx = (r[0] + r[1]) / 2, mz = (r[2] + r[3]) / 2, [cx, cz] = apW(ap, mx, mz), [ex, ez] = apW(ap, mx + 1, mz);
@@ -261,6 +271,7 @@
   const nrGeo = new THREE.BufferGeometry(); nrGeo.setAttribute('position', new THREE.BufferAttribute(nrSeg, 3));
   const nearRain = new THREE.LineSegments(nrGeo, new THREE.LineBasicMaterial({ color: 0xb8c8d4, transparent: true, opacity: 0, depthWrite: false, fog: false }));
   nearRain.frustumCulled = false; nearRain.visible = false; scene.add(nearRain); snowMasked(nearRain.material);
+  window.__nearGeo = true; gfxParticles();
   function nearWxTick(dt, cam, vel, inRoom) {
     const sk = inRoom ? 0 : Math.min(1, wx.storm * 1.0 + wx.snow * 0.35), rk = inRoom ? 0 : wx.rain;
     nearSnow.visible = sk > 0.03; nearRain.visible = rk > 0.03;
@@ -836,6 +847,7 @@
     if (e.code === 'KeyU' && mode === 'flying') ultCleanse();
     if (e.code === 'KeyK' && mode === 'flying' && eff(P.key).vtol) wyvToggle();
     if (e.code === 'KeyJ' && mode === 'flying' && spec().scan) { ultScan(!U.scan); say('Scan view ' + (U.scan ? 'on. The land as points, through any fog.' : 'off.'), 'SYSTEM', 2); }
+    if (e.code === 'F3') { e.preventDefault(); gfx.mon = !gfx.mon; gfxSave(); if (window.__gfxLab) window.__gfxLab(); return; }
     if ((e.code === 'KeyP' || e.code === 'Escape') && started && !(e.code === 'Escape' && document.pointerLockElement)) togglePause();
     if (e.code === 'KeyV') { look.y = 0; look.p = 0; laser.act = false; if (mode === 'flying') { fp = !fp; if (fp) cockpit = false; } }
     if (e.code === 'KeyH' && started) { const t = $('title'); t.classList.add('ingame'); t.classList.toggle('hidden'); $('btnStart').innerHTML = 'CONTINUE'; if (!t.classList.contains('hidden')) mmOpen('pControls'); }
@@ -7178,7 +7190,7 @@
   }
   // große, drehbare Vorschau
   function pvShow(key) {
-    pvInit(); if (!PV.big) { PV.big = new THREE.WebGLRenderer({ antialias: true }); PV.big.outputColorSpace = THREE.LinearSRGBColorSpace; PV.big.setClearColor(0x0c1b18); PV.big.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    pvInit(); if (!PV.big) { PV.big = new THREE.WebGLRenderer({ antialias: true }); PV.big.outputColorSpace = THREE.LinearSRGBColorSpace; PV.big.setClearColor(0x0c1b18); PV.big.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
       const cv = PV.big.domElement; cv.style.cssText = 'width:100%;height:100%;display:block;cursor:grab;border-radius:10px';
       cv.addEventListener('mousedown', (e) => { PV.drag = [e.clientX, e.clientY, PV.yaw, PV.pitch]; cv.style.cursor = 'grabbing'; });
       addEventListener('mousemove', (e) => { if (!PV.drag) return; PV.yaw = PV.drag[2] - (e.clientX - PV.drag[0]) * 0.01; PV.pitch = Math.max(0.05, Math.min(1.45, PV.drag[3] + (e.clientY - PV.drag[1]) * 0.008)); PV.t = 0; PV.yaw0 = PV.yaw; });
@@ -8557,9 +8569,45 @@
   }
 
   /* ================= Hauptschleife ================= */
+  /* GPU-Speicher aufräumen: Geometrien und Texturen, die nicht mehr in einer Szene hängen, werden freigegeben.
+     Vorher blieben sie nach Gebietswechseln, Effekten und NPC-Wechseln im Grafikspeicher (Tausende pro Runde).
+     Wird etwas davon später wieder gebraucht, lädt three.js es automatisch neu hoch. */
+  const gpuGeo = new Set(), gpuTex = new Set();
+  for (const [Pr, S] of [[THREE.BufferGeometry.prototype, gpuGeo], [THREE.Texture.prototype, gpuTex]]) {
+    const add = Pr.addEventListener, disp = Pr.dispose;
+    Pr.addEventListener = function (t, f) { if (t === 'dispose') S.add(this); return add.call(this, t, f); };
+    Pr.dispose = function () { S.delete(this); return disp.call(this); }; }
+  window.__gpuReset = () => { gpuGeo.clear(); gpuTex.clear(); };
+  function gpuSweep() {
+    const lg = new Set(), lt = new Set();
+    const tx = (m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) lt.add(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) lt.add(v); } };
+    const vis = (o) => { if (o.geometry) lg.add(o.geometry); const m = o.material; if (m) { if (Array.isArray(m)) m.forEach(tx); else tx(m); } };
+    for (const r of [scene, camera, hangar.scene, PV.sc, model && model.group]) if (r) r.traverse(vis);
+    for (const sc of [scene, hangar.scene]) if (sc.background && sc.background.isTexture) lt.add(sc.background);
+    let g = 0, t = 0;
+    for (const q of gpuGeo) if (!lg.has(q)) { q.dispose(); g++; }
+    for (const q of gpuTex) if (!lt.has(q)) { q.dispose(); t++; }
+    return [g, t]; }
+  // Leistungsanzeige (F3 oder Einstellungen): FPS, Frame-Zeit, Draw Calls, Dreiecke, Speicher
+  const pm = { el: null, n: 0, t: 0, ms: 0, worst: 0 };
+  function perfMon(now, ms) {
+    if (!gfx.mon) { if (pm.el) pm.el.style.display = 'none'; return; }
+    if (!pm.el) { pm.el = document.createElement('div'); pm.el.id = 'perfMon'; pm.el.style.cssText = 'position:fixed;left:6px;bottom:96px;z-index:60;pointer-events:none;background:rgba(0,0,0,.62);color:#cfe8c8;font:11px/1.35 "Courier New",monospace;padding:5px 7px;white-space:pre;border-radius:3px'; document.body.appendChild(pm.el); }
+    pm.el.style.display = ''; pm.n++; pm.ms += ms; pm.worst = Math.max(pm.worst, ms);
+    if (now - pm.t < 500) return; const I = renderer.info, M = performance.memory;
+    pm.el.textContent = 'FPS ' + (pm.n * 1000 / (now - pm.t)).toFixed(0) + ' / ' + gfx.fps + '   ' + gfx.q.toUpperCase() + '\nframe ' + (pm.ms / pm.n).toFixed(1) + ' ms  (max ' + pm.worst.toFixed(0) + ')\ndraw calls ' + I.render.calls + '\ntriangles ' + (I.render.triangles / 1000).toFixed(0) + 'k\ngeometries ' + I.memory.geometries + '  textures ' + I.memory.textures + '\nshaders ' + I.programs.length + (M ? '\nJS heap ' + (M.usedJSHeapSize / 1048576).toFixed(0) + ' MB' : '');
+    pm.n = 0; pm.ms = 0; pm.worst = 0; pm.t = now; }
+  // FPS-Deckel: Bildwiederholraten über 60 Hz (144/240 Hz) ließen die GPU bisher dauerhaft am Anschlag laufen
+  const lim = { prev: performance.now(), acc: 0, sweep: 0 };
+  function frameGate(now) { const d = now - lim.prev; lim.prev = now; if (gfx.lost || document.hidden) { lim.acc = 0; return false; }
+    const step = 1000 / gfx.fps; lim.acc += d; if (lim.acc < step - 0.5) return false; lim.acc = lim.acc > step * 3 ? 0 : lim.acc - step; return true; }
+  document.addEventListener('visibilitychange', () => { if (!paused) Snd.pause(document.hidden); last = performance.now(); });
   let last = performance.now(), dangerSm = 0;
   function frame(now) {
     requestAnimationFrame(frame);
+    if (!frameGate(now)) return;
+    const w0 = performance.now();
+    if (now - lim.sweep > 15000) { lim.sweep = now; try { gpuSweep(); } catch (e) { } }
     let dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (paused || !started) dt = 0;
     T += dt;
@@ -8662,6 +8710,7 @@
     }
     if (hangarActive()) { hangarFrame(dt); renderer.render(hangar.scene, hangar.cam); }
     else if (started && !(ui.open && ui.o && ui.o.full)) { cnPlaceScare(); planPlace(); if (window.__camHook) window.__camHook(camera, scene); renderer.render(scene, camera); }
+    perfMon(now, performance.now() - w0);
   }
 
   /* ================= Start ================= */
@@ -8726,6 +8775,11 @@
     musLab(); invLab();
     $('btnMus').onclick = () => { Snd.click(); Snd.toggleMusic(); musLab(); };
     $('btnInv').onclick = () => { Snd.click(); save.invY = !save.invY; invertY = !!save.invY; persist(); invLab(); };
+    const gfxLab = () => { $('btnGfx').textContent = gfx.q.toUpperCase(); $('btnFps').textContent = gfx.fps; $('btnMon').textContent = gfx.mon ? 'ON' : 'OFF'; }; gfxLab();
+    $('btnGfx').onclick = () => { Snd.click(); gfx.q = { low: 'medium', medium: 'high', high: 'low' }[gfx.q]; gfxSave(); resize(); gfxParticles(); gfxLab(); };
+    $('btnFps').onclick = () => { Snd.click(); gfx.fps = gfx.fps === 60 ? 30 : 60; gfxSave(); gfxLab(); };
+    $('btnMon').onclick = () => { Snd.click(); gfx.mon = !gfx.mon; gfxSave(); gfxLab(); };
+    window.__gfxLab = gfxLab;
     let cur = null; window.mmOpen = (id) => { for (const q of ['pSettings', 'pControls']) $(q).classList.toggle('hidden', q !== id); $('mmPanel').classList.toggle('hidden', !id); $('mmPanel').scrollTop = 0; cur = id; };
     $('btnSettings').onclick = () => { Snd.click(); mmOpen(cur === 'pSettings' ? null : 'pSettings'); };
     $('btnControls').onclick = () => { Snd.click(); mmOpen(cur === 'pControls' ? null : 'pControls'); };
@@ -8756,7 +8810,8 @@
   function titleLoop(now) {
     if (started) return;
     requestAnimationFrame(titleLoop);
-    T += 0.016;
+    if (gfx.lost || document.hidden || now - (titleLoop.t || 0) < 1000 / gfx.fps - 2) return; titleLoop.t = now;
+    T += 1 / gfx.fps;
     const ap = World.airportInCell(0, 0), a = T * 0.05;
     camera.position.set(ap.x + Math.cos(a) * 520, ap.h + 90 + Math.sin(T * 0.3) * 20, ap.z + Math.sin(a) * 520);
     camera.lookAt(ap.x, ap.h + 30, ap.z);
@@ -8765,6 +8820,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { gfx, gpuSweep, get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
