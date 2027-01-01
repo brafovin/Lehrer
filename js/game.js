@@ -888,6 +888,7 @@
     if (mode !== 'flying' || paused || performance.now() < lookBlock) return;
     if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
     if (foot.on && (plan.open || ui.open || dlg.open || bag.open)) return;   // im Gespräch steht man still
+    if (foot.on && tkAim()) { foot.yaw -= (e.movementX || 0) * 0.0009; foot.pitch = Math.max(-0.2, Math.min(0.24, foot.pitch - (e.movementY || 0) * 0.0009 * (invertM ? -1 : 1))); return; }
     if (foot.on) { foot.yaw -= (e.movementX || 0) * 0.0026; foot.pitch = Math.max(-1.35, Math.min(1.35, foot.pitch - (e.movementY || 0) * 0.0026 * (invertM ? -1 : 1))); return; }
     if (walk.on) {
       const mx = (e.movementX || 0) * 0.0026, my = (e.movementY || 0) * 0.0026 * (invertM ? -1 : 1), s = walk.sit;
@@ -5765,13 +5766,37 @@
     u.barrel.position.z += (-1.35 - u.barrel.position.z) * Math.min(1, dt * 4); if (u.flash.visible && tk.cd < 2.3) u.flash.visible = false;
     if (keys.Mouse0 && tk.cd <= 0 && !foot.menu && !dlg.open) { keys.Mouse0 = false; tk.cd = 2.6; tankFire(g); }
   }
+  function tankRay(g, out) {   // Flugbahn aus dem Rohr: gerade, bis Boden oder Wesen; liefert den Treffpunkt (oder null)
+    const u = g.userData; g.updateMatrixWorld(true); u.flash.getWorldPosition(_tkV); _tkD.set(0, 0, -1).applyQuaternion(u.barrel.getWorldQuaternion(_tkQ)).normalize();
+    const p = out.copy(_tkV);
+    for (let i = 0; i < 300; i++) { p.addScaledVector(_tkD, 3); if (p.y < World.meshHeight(p.x, p.z) + 0.3 || (wd.active && wd.g && wd.mode !== 'dead' && wd.g.position.distanceTo(p) < 3.5)) return p; }
+    return null;
+  }
   function tankFire(g) {
-    const u = g.userData; u.flash.visible = true; u.barrel.position.z = -1.0; g.updateMatrixWorld(true);
-    u.flash.getWorldPosition(_tkV); _tkD.set(0, 0, -1).applyQuaternion(u.barrel.getWorldQuaternion(new THREE.Quaternion())).normalize();
-    Snd.explosion(true, 30);
-    const p = _tkV.clone(); let hit = null;
-    for (let i = 0; i < 300; i++) { p.addScaledVector(_tkD, 3); if (p.y < World.meshHeight(p.x, p.z) + 0.3 || (wd.active && wd.g && wd.mode !== 'dead' && wd.g.position.distanceTo(p) < 3.5)) { hit = p; break; } }
+    const u = g.userData; Snd.explosion(true, 30); const hit = tankRay(g, new THREE.Vector3()); u.flash.visible = true; u.barrel.position.z = -1.0;
     if (!hit) return; setTimeout(() => explode(hit, 16, true, 200), Math.round(_tkV.distanceTo(hit) / 0.9));
+  }
+  // Panzer: aktiver Panzer, Zielvisier (rechte Maustaste) und Treffpunkt-Marke
+  function tankOn() { if (!foot.on) return null; if (rc.on && rc.k === 'tank' && rc.g) return rc.g; if (foot.drive && home.c && home.cat && homeSave().veh.cur === 'tank') return home.cat; return null; }
+  function tkAim() { const g = tankOn(); return g && keys.Mouse2 && !!document.pointerLockElement && !foot.menu && !dlg.open ? g : null; }
+  const _tkQ = new THREE.Quaternion(), _tkH = new THREE.Vector3(), _tkP = new THREE.Vector3();
+  function tankHud() {
+    if (!tk.mk) { tk.mk = document.createElement('div'); tk.mk.id = 'tkMark'; document.body.appendChild(tk.mk);
+      tk.sg = document.createElement('div'); tk.sg.id = 'tkSight';
+      let ticks = ''; for (let i = 1; i <= 6; i++) { const x = i * 46; ticks += '<line x1="' + (500 + x) + '" y1="500" x2="' + (500 + x) + '" y2="' + (i % 2 ? 488 : 480) + '"/><line x1="' + (500 - x) + '" y1="500" x2="' + (500 - x) + '" y2="' + (i % 2 ? 488 : 480) + '"/>'; }
+      let rng = ''; for (const [i, t] of [[1, '4'], [2, '8'], [3, '12'], [4, '16']]) rng += '<line x1="' + (500 - 14 + i * 2) + '" y1="' + (500 + i * 34) + '" x2="' + (500 + 14 - i * 2) + '" y2="' + (500 + i * 34) + '"/><text x="' + (522) + '" y="' + (505 + i * 34) + '">' + t + '</text>';
+      tk.sg.innerHTML = '<svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">'
+        + '<path fill="#050505" fill-opacity="0.94" fill-rule="evenodd" d="M-1000 -1000 H2000 V2000 H-1000 Z M170 500 A330 330 0 1 0 830 500 A330 330 0 1 0 170 500 Z"/><circle cx="500" cy="500" r="330" fill="none" stroke="#0a0a08" stroke-width="10"/>'
+        + '<g stroke="#f3c04a" stroke-width="2.4" fill="none"><path d="M470 530 L500 500 L530 530"/><line x1="260" y1="500" x2="460" y2="500"/><line x1="540" y1="500" x2="740" y2="500"/><line x1="500" y1="540" x2="500" y2="660"/>' + ticks + rng + '</g>'
+        + '<g fill="#f3c04a" font-family="monospace" font-size="15">' + '</g></svg><b id="tkRng"></b><i>SIGHT · ×6 · LEFT MOUSE: FIRE</i>';
+      document.body.appendChild(tk.sg); }
+    const g = tankOn(), aim = tkAim(); tk.sg.style.display = aim ? 'block' : 'none';
+    if (!g || foot.menu || dlg.open || (rc.on && rc.tp && false)) { tk.mk.style.display = 'none'; return; }
+    const hit = tankRay(g, _tkH), pt = hit || _tkP.copy(_tkV).addScaledVector(_tkD, 900);
+    const rg = hit ? Math.round(_tkV.distanceTo(hit)) : 0; tk.sg.querySelector('#tkRng').textContent = hit ? 'RANGE ' + rg + ' m' : 'RANGE ---';
+    if (aim) { tk.mk.style.display = 'none'; return; }
+    _tkP.copy(pt).project(camera); const vis = _tkP.z < 1 && Math.abs(_tkP.x) < 1.2 && Math.abs(_tkP.y) < 1.2;
+    tk.mk.style.display = vis ? 'block' : 'none'; tk.mk.style.left = ((_tkP.x + 1) / 2 * innerWidth) + 'px'; tk.mk.style.top = ((1 - _tkP.y) / 2 * innerHeight) + 'px'; tk.mk.classList.toggle('rdy', tk.cd <= 0);
   }
   function rcExit() {
     const rx = Math.cos(rc.yaw), rz = -Math.sin(rc.yaw), out = rc.k === 'tank' ? 2.9 : rc.k === 'lorry' ? 2.2 : 2.4; rc.on = false; rc.v = 0; Snd.diesel(false); vehLight.intensity = 0;
@@ -5782,7 +5807,7 @@
   function rcTick(dt) {
     const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
     const tgt = thr > 0 ? RC.v : thr < 0 ? -7 : 0, slope = -Math.sin(rc.pitch) * 9.81; rc.v += Math.max(-RC.brake * dt, Math.min(RC.acc * dt, tgt - rc.v)) + slope * dt * 0.35; if (!thr) rc.v *= 1 - dt * 0.4;
-    const dy = turn * RC.turn * Math.min(1, Math.abs(rc.v) / 4) * dt * (rc.v < -0.2 ? -1 : 1);
+    const dy = turn * RC.turn * (rc.k === 'tank' ? 1 : Math.min(1, Math.abs(rc.v) / 4)) * dt * (rc.v < -0.2 ? -1 : 1);
     rc.steer = (rc.steer || 0) + (turn - (rc.steer || 0)) * Math.min(1, dt * 5); rc.lat = dt ? dy / dt * rc.v : 0; rc.t = (rc.t || 0) + dt;
     const ny = rc.yaw + dy, fx = -Math.sin(ny), fz = -Math.cos(ny), nx = rc.x + fx * rc.v * dt, nz = rc.z + fz * rc.v * dt;
     const sg = rc.v < -0.1 ? -1 : 1;
@@ -8874,7 +8899,7 @@
     const V = vStat(); let vmax = V.v;
     if (V.k === 'car' && home.depth) { const dp = homeDepthAt(...apW(ap, c.x, c.z)); if (dp > 0.25) vmax *= Math.max(0.3, 1 - dp * (0.8 - V.grip * 0.18)); }
     const tgt = thr > 0 ? vmax : thr < 0 ? -Math.min(6, vmax * 0.3) : 0; c.v += Math.max(-V.brake * dt, Math.min(V.acc * dt, tgt - c.v));
-    const dy = turn * V.turn * (0.66 + Math.min(1, Math.abs(c.v) / 5) * 0.34) * dt * (c.v < -0.2 ? -1 : 1) * (Math.abs(c.v) < 0.4 && V.k !== 'cat' ? Math.abs(c.v) / 0.4 : 1);
+    const dy = turn * V.turn * (0.66 + Math.min(1, Math.abs(c.v) / 5) * 0.34) * dt * (c.v < -0.2 ? -1 : 1) * (Math.abs(c.v) < 0.4 && V.k !== 'cat' && V.k !== 'tank' ? Math.abs(c.v) / 0.4 : 1);
     const fx = -Math.sin(c.yaw + dy), fz = -Math.cos(c.yaw + dy), nx = c.x + fx * c.v * dt, nz = c.z + fz * c.v * dt;
     if (!catBlocked(nx, nz, c.yaw + dy) || catBlocked(c.x, c.z, c.yaw)) { c.x = nx; c.z = nz; c.yaw += dy; foot.yaw += dy; }
     else { if (Math.abs(c.v) > 2.5) Snd.knock(); c.v = 0; }
@@ -9234,13 +9259,14 @@
     if (wo.cine && woCam()) return;
     const sp = model;
     const hc = !!spec().heliCam, ac = !!spec().camgun, tgt = cockpit && (spec().laser || spec().gunship || hc || ac || spec().speer || spec().ucam) && mode === 'flying', side = !!spec().gunship;
-    const fov = gun.fov ? gun.fov : tgt && !walk.on && !foot.on ? (spec().zoom ? [34, 16, 8][U.zoom] : 34) : 68, near = walk.on || foot.on || (fp && !tgt) ? 0.15 : 1;
+    const tka = foot.on && tkAim(), fov = tka ? 12 : gun.fov ? gun.fov : tgt && !walk.on && !foot.on ? (spec().zoom ? [34, 16, 8][U.zoom] : 34) : 68, near = walk.on || foot.on || (fp && !tgt) ? 0.15 : 1;
     if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
     if (foot.on) {
       laser.on = false; laser.act = false; model.group.visible = true; if (model.inner) innerShow('');
       if (ed.on && ui.open && home.g) edCam();
       else if (plan.open && plan.cam) { camera.position.copy(plan.cam); camera.lookAt(plan.tg); }
       else if (ui.open && ui.cam) { camera.position.copy(ui.cam); camera.lookAt(ui.tg); icApply(dt, 0.5); }
+      else if (tka) { const u = tka.userData; tka.updateMatrixWorld(true); u.barrel.getWorldQuaternion(_tkQ); camera.quaternion.copy(_tkQ); _iv.set(0.42, 0.5, 0.2).applyQuaternion(_tkQ); u.barrel.getWorldPosition(camera.position).add(_iv); }
       else if (rc.on && rc.tp) { const dist = RC.tp, yw = foot.yaw, pt = Math.max(-0.6, Math.min(0.5, foot.pitch));
         camera.position.set(rc.x + Math.sin(yw) * dist * Math.cos(pt), rc.y + dist * 0.42 - Math.sin(pt) * dist, rc.z + Math.cos(yw) * dist * Math.cos(pt)); _iv.set(rc.x, rc.y + 1.4, rc.z); camera.lookAt(_iv); }
       else if (rc.on && !rc.tp) { rc.g.updateMatrixWorld(); const E = RC.eye, sp = Math.abs(rc.v), buzz = 0.0025 + sp * 0.00012;
@@ -9506,7 +9532,7 @@
       if (!P.onGround && !s) hint = 'AUTOPILOT ' + Math.round(auto.alt) + ' M · ' + hint;
     } else if (mode === 'flying' && canDismount() && P.onGround && !hint) hint = 'T: leave the controls and walk around';
     if (foot.on && (plan.open || ui.open)) hint = '';
-    else if (foot.on && rc.on) hint = 'W/S: drive · A/D: steer · V: camera · L: lights · I: ' + (TRUNK_NM[rc.k || 'car'] || 'boot').toLowerCase() + ' · E: get out' + (rc.k === 'tank' ? ' · mouse: fire' : '');
+    else if (foot.on && rc.on) hint = 'W/S: drive · A/D: steer · V: camera · L: lights · I: ' + (TRUNK_NM[rc.k || 'car'] || 'boot').toLowerCase() + ' · E: get out' + (rc.k === 'tank' ? ' · left mouse: fire · right mouse: sight' : '');
     else if (foot.on && foot.drive) hint = 'W/S: drive · A/D: steer · mouse: look · E: climb out';
     else if (foot.on) hint = (foot.near ? 'E: ' + foot.near.label + ' · ' : '') + 'WASD: walk · Shift: run · ' + (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < foot.pr + 6 ? 'O: climb aboard' : 'walk back to the aircraft to board');
     else if (canStepOut()) hint = (hint ? hint + ' · ' : '') + 'O: step outside';
@@ -9720,6 +9746,7 @@
       updateSmile(dt); updateLights(dt); updatePhantom(dt); updateDev(dt); updateWatchtower(dt);
       gunKick = Math.max(0, gunKick - dt * 2.5);
       updateCamera(dt, dangerSm * dangerSm * 3.5 + stormK * stormK * 6 + gunKick * 1.2 + (speer.on ? Math.pow(speer.t / SPEER.T, 2) * 2.5 : 0) + (mode === 'flying' && !P.onGround ? 0.06 : 0));
+      tankHud();
       gunPose();
       World.update(foot.on ? foot.x : P.pos.x, foot.on ? foot.z : P.pos.z, T, false);
       updateSnow(dt); updateRain(dt);

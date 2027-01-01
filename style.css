@@ -429,3 +429,10 @@ body.mgOn #hud, body.mgOn #msg, body.mgOn #tut, body.mgOn #hotbar, body.mgOn #st
 #bag .bg.btg .bc{border-color:rgba(241,197,106,.45)}
 #bag{overflow-y:auto}
 #bag .bw{margin:auto;max-height:none}
+#tkMark{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid rgba(243,192,74,.55);border-radius:50%;pointer-events:none;z-index:6;display:none;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+#tkMark::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:rgba(243,192,74,.55);border-radius:50%}
+#tkMark.rdy{border-color:#f3c04a}#tkMark.rdy::after{background:#f3c04a}
+#tkSight{position:fixed;inset:0;pointer-events:none;z-index:6;display:none}
+#tkSight svg{width:100%;height:100%}
+#tkSight b{position:absolute;left:50%;top:calc(50% + 190px);transform:translateX(-50%);color:#f3c04a;font:600 14px monospace;letter-spacing:2px}
+#tkSight i{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);color:rgba(243,192,74,.7);font:12px monospace;letter-spacing:2px;font-style:normal}
