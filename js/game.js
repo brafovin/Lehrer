@@ -3830,7 +3830,7 @@
 
   /* ================= Navigator: Suche auf der großen Karte nach bekannten Orten ================= */
   const nav = { el: null, q: null, list: null, res: [] };
-  function navTyping(e) { const a = document.activeElement; if (!a || a.id !== 'navQ') return false; if (e.code === 'Escape') { a.blur(); return true; } if (e.code === 'Enter' || e.code === 'NumpadEnter') { if (nav.res[0]) navGo(nav.res[0]); return true; } return true; }
+  function navTyping(e) { const a = document.activeElement; if (a && a.id === 'repQ') { if (e.code === 'Escape') { a.blur(); return true; } return e.code !== 'Tab'; } if (!a || a.id !== 'navQ') return false; if (e.code === 'Escape') { a.blur(); return true; } if (e.code === 'Enter' || e.code === 'NumpadEnter') { if (nav.res[0]) navGo(nav.res[0]); return true; } return true; }
   function navPlaces() {
     const out = [], mX = save.mapX || {}, mA = save.mapAp || {}, mS = save.mapS || {};
     for (const a of World.AIRPORTS) if ((a.own || mA[a.id]) && !a.gone) out.push({ n: a.name, k: a.own ? 'home' : 'airfield', x: a.x, z: a.z, go: () => a.own ? landAtHome(a) : navAirport(a) });
@@ -5155,7 +5155,11 @@
      Stufen: Fremd, Bekannt (15), Freund (40), enger Freund (75). Freunde lassen einen näher heran (Rebeccas Dachboden, Rabatt bei Dex, Suppe umsonst). */
   const REP_T = [[0, 'Stranger'], [15, 'Acquaintance'], [40, 'Friend'], [75, 'Close friend']];
   const repGet = (id) => (save.rep || {})[id] || 0, repTier = (v) => REP_T.reduce((t, q, i) => (v >= q[0] ? i : t), 0), repFriend = (id) => repGet(id) >= 40;
-  function repAdd(id, n, name) { save.rep = save.rep || {}; save.repN = save.repN || {}; if (name) save.repN[id] = name; const o = repGet(id), v = Math.min(100, o + n); save.rep[id] = v; persist();
+  // wo man jemanden getroffen hat: für die Suche nach Ortschaften im Notizbuch
+  const REP_PLACE = { marlow: 'Every airfield', james: 'Every airfield' };
+  function herePlace() { if (vil.S && vil.S.name) return vil.S.name; if (foot.A && foot.A.ap) return foot.A.ap.name; if (foot.S && foot.S.name) return foot.S.name; const ap = apNpc.ap; return ap ? ap.name : ''; }
+  function repPlace(id) { save.repP = save.repP || {}; if (!save.repP[id]) { const m = /^v_(.+)_[^_]+$/.exec(id), pl = REP_PLACE[id] || (m && m[1]) || herePlace(); if (pl) save.repP[id] = pl; } }
+  function repAdd(id, n, name) { save.rep = save.rep || {}; save.repN = save.repN || {}; if (name) save.repN[id] = name; repPlace(id); const o = repGet(id), v = Math.min(100, o + n); save.rep[id] = v; persist();
     const t0 = repTier(o), t1 = repTier(v); if (t1 > t0) setTimeout(() => { Snd.ping(); say('♥ ' + (save.repN[id] || id) + ' now counts you as ' + ['', 'an acquaintance', 'a friend', 'a close friend'][t1] + '.' + (id === 'reb' && t1 === 2 ? ' <span style="opacity:.7">She would not mind you seeing her room now.</span>' : ''), '', 5); }, 1200); }
   function repVisit(id, name) { save.repV = save.repV || {}; const now = Date.now(); if (now - (save.repV[id] || 0) > 20 * 60 * 1000) { save.repV[id] = now; repAdd(id, 2, name); } }
   const repName = (W) => W.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
@@ -5164,7 +5168,7 @@
   const hasMet = (id) => !!((save.met && save.met[id]) || (save.cv && save.cv[id] && Object.keys(save.cv[id]).length));
   const knowsAll = (txt, self) => PPL.every(([re, id]) => id === self || !re.test(txt) || hasMet(id));
   function convo(W, C) {
-    save.cv = save.cv || {}; const H = save.cv[C.id] = save.cv[C.id] || {}, T = C.topics; save.met = save.met || {}; if (!save.met[C.id]) { save.met[C.id] = 1; persist(); }
+    save.cv = save.cv || {}; const H = save.cv[C.id] = save.cv[C.id] || {}, T = C.topics; save.met = save.met || {}; if (!save.met[C.id]) { save.met[C.id] = 1; persist(); } repPlace(C.id); save.repN = save.repN || {}; if (!save.repN[C.id] && (C.rn || W)) save.repN[C.id] = C.rn || repName(W);
     for (const k in T) for (const n of T[k].then || []) if (T[n] && !T[n].root && !T[n].from) T[n].from = k;
     const qt = (k) => typeof T[k].q === 'function' ? T[k].q() : T[k].q;
     // schon gefragte Themen bleiben wählbar (zum Nochmal-Hören), aber ausgegraut
@@ -6374,21 +6378,41 @@
   function repHtml() { const R = save.rep || {}, N = save.repN || {}, ids = Object.keys(R).filter((k) => R[k] > 0 && N[k]).sort((a, b) => R[b] - R[a]); if (!ids.length) return '';
     return '<div class="nh">PEOPLE</div>' + ids.map((k) => { const v = R[k], t = repTier(v), nx = REP_T[t + 1], f = nx ? (v - REP_T[t][0]) / (nx[0] - REP_T[t][0]) : 1;
       return '<div class="ni rep"><b>' + esc(N[k]) + '</b> · ' + REP_T[t][1] + ' <span class="rb"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>'; }).join(''); }
+  function repPage() {
+    const R = save.rep || {}, N = save.repN || {}, M = save.met || {}, q = (notes.q || '').trim().toLowerCase(), sh = (World.AIRPORTS.find((a) => a.id === '0,0') || {}).name || 'Stillhaven';
+    const P = Object.assign({ reb: sh, arthur: sh, eliz: sh, thomas: sh, marlow: 'Every airfield', james: 'Every airfield' }, save.repP || {});
+    const ids = [...new Set([...Object.keys(R), ...Object.keys(M)])].filter((k) => N[k]);
+    const plOf = (k) => P[k] || ((/^v_(.+)_[^_]+$/.exec(k) || [])[1]) || 'Somewhere on the road';
+    const by = {}; for (const k of ids) { const pl = plOf(k); if (q && !pl.toLowerCase().includes(q) && !N[k].toLowerCase().includes(q)) continue; (by[pl] = by[pl] || []).push(k); }
+    const pls = Object.keys(by).sort((a, b) => (a === 'Every airfield' ? 1 : 0) - (b === 'Every airfield' ? 1 : 0) || a.localeCompare(b));
+    const chips = [...new Set(ids.map(plOf))].sort().map((pl) => '<span class="rc' + (q && pl.toLowerCase() === q ? ' on' : '') + '" data-pl="' + esc(pl) + '">' + esc(pl) + '</span>').join('');
+    const body = pls.length ? pls.map((pl) => '<div class="nh">' + esc(pl.toUpperCase()) + '</div>' + by[pl].sort((a, b) => (R[b] || 0) - (R[a] || 0)).map((k) => { const v = R[k] || 0, t = repTier(v), nx = REP_T[t + 1], f = nx ? (v - REP_T[t][0]) / (nx[0] - REP_T[t][0]) : 1;
+      return '<div class="ni rep"><b>' + esc(N[k]) + '</b> · ' + REP_T[t][1] + ' <span class="rb"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>'; }).join('')).join('')
+      : '<div class="ni dim">' + (ids.length ? 'Nobody you have met fits that.' : 'You have not really met anyone yet.') + '</div>';
+    return '<div class="nw"><div class="nt">REPUTATION <b class="nbtn" data-v="notes">◂ NOTES</b><span>type a place or a name · Tab / Esc: close</span></div>' +
+      '<div class="rs"><input id="repQ" placeholder="Search a place: Stillhaven, a village, a name..." value="' + esc(notes.q || '') + '" autocomplete="off"><div class="rcs">' + chips + '</div></div><div class="nb">' + body + '</div></div>';
+  }
   function notesDraw() {
+    if (notes.view === 'rep') { const a = document.activeElement, foc = a && a.id === 'repQ', cp = foc ? a.selectionStart : 0; notes.el.innerHTML = repPage(); if (foc) { const i = notes.el.querySelector('#repQ'); i.focus(); i.setSelectionRange(cp, cp); } return; }
     const L = notesList(), tk = trkGet(L), rows = notes.rows = [];
     const sec = (c, t, a) => '<div class="nh" style="color:' + TRK[c][1].replace('#e8e2d0', '#5a4a30').replace('#b8b4aa', '#6a6458').replace('#8fbfe8', '#3a6a96').replace('#e0b050', '#8a5a10') + '">' + t + '</div>' + (a.length ? a.map((q) => { const i = rows.length; rows.push([c, q[0]]); const on = tk && tk.c === c && tk.q[0] === q[0];
       return '<div class="ni' + (on ? ' trk' : '') + (notes.sel === i ? ' sel' : '') + '" data-i="' + i + '">' + (on ? '<b class="tkm">TRACKING</b> ' : '') + q[1] + '</div>'; }).join('') : '<div class="ni dim">Nothing for now.</div>');
     if (notes.sel == null) { notes.sel = 0; for (const c of ['main', 'side', 'con', 'free']) { for (const q of L[c]) { if (tk && tk.c === c && tk.q[0] === q[0]) { notes.sel = rows.length; } rows.push([c, q[0]]); } } rows.length = 0; }
-    notes.el.innerHTML = '<div class="nw"><div class="nt">NOTES <span>↑↓ choose · Enter / click: track or stop tracking · Tab / Esc: close</span></div><div class="nb">' + sec('main', 'THE STORY', L.main) + sec('side', 'SIDE STORIES', L.side) + sec('con', 'CONTRACT', L.con) + sec('free', 'ON YOUR OWN', L.free) +
+    notes.el.innerHTML = '<div class="nw"><div class="nt">NOTES <b class="nbtn" data-v="rep">♥ REPUTATION (R) ▸</b><span>↑↓ choose · Enter / click: track or stop tracking · Tab / Esc: close</span></div><div class="nb">' + sec('main', 'THE STORY', L.main) + sec('side', 'SIDE STORIES', L.side) + sec('con', 'CONTRACT', L.con) + sec('free', 'ON YOUR OWN', L.free) +
       repHtml() + (L.done.length ? '<div class="nh">DONE</div>' + L.done.map((t) => '<div class="ni done">' + t + '</div>').join('') : '') + '</div></div>';
   }
   function notesOpen(on) { notes.open = on; if (!notes.el) { notes.el = document.createElement('div'); notes.el.id = 'notes'; document.body.appendChild(notes.el);
-      notes.el.addEventListener('click', (e) => { const d = e.target.closest('.ni[data-i]'); if (!d) return; const r = notes.rows[+d.dataset.i]; if (r) { notes.sel = +d.dataset.i; trkSet(r[0], r[1]); } }); }
-    if (on) { tutHit('notes'); notes.sel = null; notesDraw(); Snd.click(); unlockPtr(); } notes.el.style.display = on ? 'flex' : 'none'; }
+      notes.el.addEventListener('input', (e) => { if (e.target.id === 'repQ') { notes.q = e.target.value; notesDraw(); } });
+      notes.el.addEventListener('click', (e) => { const v = e.target.closest('.nbtn'); if (v) { notes.view = v.dataset.v; Snd.click(); notesDraw(); if (notes.view === 'rep') { const i = notes.el.querySelector('#repQ'); if (i) i.focus(); } return; }
+        const c = e.target.closest('.rc[data-pl]'); if (c) { notes.q = (notes.q || '').toLowerCase() === c.dataset.pl.toLowerCase() ? '' : c.dataset.pl; Snd.click(); notesDraw(); return; }
+        const d = e.target.closest('.ni[data-i]'); if (!d) return; const r = notes.rows[+d.dataset.i]; if (r) { notes.sel = +d.dataset.i; trkSet(r[0], r[1]); } }); }
+    if (on) { tutHit('notes'); notes.sel = null; notes.view = 'notes'; notesDraw(); Snd.click(); unlockPtr(); } else { const a = document.activeElement; if (a && a.id === 'repQ') a.blur(); } notes.el.style.display = on ? 'flex' : 'none'; }
   addEventListener('keydown', (e) => { if (navTyping(e)) return; if (!started || ui.open || bag.open || dlg.open) return;
     if (e.code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); notesOpen(!notes.open); return; }
     if (notes.open && e.code === 'Escape') { notesOpen(false); e.stopImmediatePropagation(); } }, true);
   addEventListener('keydown', (e) => { if (navTyping(e)) return; if (!notes.open || !notes.el) return;
+    if (e.code === 'KeyR') { notes.view = notes.view === 'rep' ? 'notes' : 'rep'; Snd.click(); notesDraw(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (notes.view === 'rep') return;
     if (e.code === 'ArrowDown' || e.code === 'ArrowUp' || e.code === 'KeyS' || e.code === 'KeyW') { const n = (notes.rows || []).length; if (n) { notes.sel = (notes.sel + (e.code === 'ArrowDown' || e.code === 'KeyS' ? 1 : n - 1)) % n; notesDraw(); const el = notes.el.querySelector('.ni.sel'); if (el) el.scrollIntoView({ block: 'nearest' }); } e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyT') { const r = (notes.rows || [])[notes.sel]; if (r) trkSet(r[0], r[1]); e.preventDefault(); e.stopImmediatePropagation(); return; }
     const d = { PageDown: 500, PageUp: -500 }[e.code]; if (d) { notes.el.scrollTop += d; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
