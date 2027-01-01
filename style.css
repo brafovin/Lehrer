@@ -369,3 +369,6 @@ body.cmLock #gThr{background:#7dff9a!important}
 
 @media (max-height:760px){.tsTable{zoom:.74;width:calc(96vw / .74);height:calc(96vh / .74)}}
 @media (max-height:560px){.tsTable{zoom:.66;width:calc(96vw / .66);height:calc(96vh / .66)}}
+#notes .ni.rep{font-style:normal}
+#notes .ni.rep .rb{display:inline-block;vertical-align:middle;width:90px;height:7px;margin-left:10px;background:#cbbd9c;border-radius:4px;overflow:hidden}
+#notes .ni.rep .rb i{display:block;height:100%;background:#b8482a}

@@ -4980,12 +4980,13 @@
   const MARLOW_BYE = ['Drive safe. Or drive fast. One of those.', 'Bring her back with the same number of doors.', 'If anyone asks, you never met me. Unless they want a car.'];
   const RENT_DAY = 45, RENT_CLUB = 380;
   const rentOK = (ap) => !!(save.club || (save.rent && save.rent[ap.id] && Date.now() - save.rent[ap.id] < 36e5 * 2));
+  const rentP = () => Math.round(RENT_DAY * (repFriend('marlow') ? 0.6 : 1));
   function marlowTalk(ap) {
     save.marlowN = (save.marlowN || 0) + 1; const first = save.marlowN === 1, W = 'DEX MARLOW';
-    const cv = convo(W, { id: 'marlow', bye: () => { dlgClose(); say(bagPick('mbye', MARLOW_BYE), W, 3.5); }, hub: ['What else can Dex do for you?', 'Ask away. Questions are free. Almost nothing else is.'],
+    const cv = convo(W, { id: 'marlow', rn: 'Dex Marlow', bye: () => { dlgClose(); say(bagPick('mbye', MARLOW_BYE), W, 3.5); }, hub: ['What else can Dex do for you?', 'Ask away. Questions are free. Almost nothing else is.'],
       extra: (hub) => [...(rentOK(ap) ? [{ t: 'I would like the car.', f: () => { dlgClose(); rentSpawn(ap, true); } }] : [
-        { t: 'A car for the afternoon. (● ' + RENT_DAY + ')', off: save.coins < RENT_DAY, f: () => { save.coins -= RENT_DAY; updateCoins(); Snd.coin(); save.rent = save.rent || {}; save.rent[ap.id] = Date.now(); persist(); dlgShow(W, 'Two hours, give or take. I am generous with the take. She is parked by the hangar, the blue one. Well. It was blue.', [{ t: 'Thanks, Dex.', f: () => { dlgClose(); rentSpawn(ap, true); } }]); } },
-        { t: 'The Motor Club card. Every airfield, forever. (● ' + RENT_CLUB + ')', off: save.coins < RENT_CLUB, f: () => { save.coins -= RENT_CLUB; save.club = 1; updateCoins(); Snd.coin(); persist(); dlgShow(W, 'A woman of taste. A man of taste. A person of taste! Here is your card. It is laminated. I laminate them myself, at night.', [{ t: 'Where is the car?', f: () => { dlgClose(); rentSpawn(ap, true); } }]); } }]),
+        { t: 'A car for the afternoon. (● ' + rentP() + (repFriend('marlow') ? ', friend price' : '') + ')', off: save.coins < rentP(), f: () => { save.coins -= rentP(); repAdd('marlow', 4, 'Dex Marlow'); updateCoins(); Snd.coin(); save.rent = save.rent || {}; save.rent[ap.id] = Date.now(); persist(); dlgShow(W, 'Two hours, give or take. I am generous with the take. She is parked by the hangar, the blue one. Well. It was blue.', [{ t: 'Thanks, Dex.', f: () => { dlgClose(); rentSpawn(ap, true); } }]); } },
+        { t: 'The Motor Club card. Every airfield, forever. (● ' + RENT_CLUB + ')', off: save.coins < RENT_CLUB, f: () => { save.coins -= RENT_CLUB; repAdd('marlow', 15, 'Dex Marlow'); save.club = 1; updateCoins(); Snd.coin(); persist(); dlgShow(W, 'A woman of taste. A man of taste. A person of taste! Here is your card. It is laminated. I laminate them myself, at night.', [{ t: 'Where is the car?', f: () => { dlgClose(); rentSpawn(ap, true); } }]); } }]),
         { t: 'Anything for the cold nights?', f: () => marlowGuns(() => hub()) }],
       topics: {
         drive: { root: true, rep: true, q: 'Where would I even drive?', a: () => 'Everywhere is somewhere. There is ' + nearbyHint(ap) + '. People live there, believe it or not. They have soup. They have stories. Some of them even pay their debts.', then: ['people'] },
@@ -5048,7 +5049,7 @@
     const pl = [{ name: 'ARTHUR', lines: ARTHUR_TS }]; if (withEliz) pl.push({ name: 'ELISABETH', lines: ELIZ_TS });
     foot.menu = true;
     TableGames.stacks({ players: pl, stack: !!save.tsStack, score: tsScore, sfx: (k) => { if (k === 'win') Snd.coin(); else if (k === 'call') Snd.ping(); else Snd.click(); },
-      onEnd: (w) => { save.ts = save.ts || {}; if (w === 0) save.ts.w = (save.ts.w || 0) + 1; else save.ts.l = (save.ts.l || 0) + 1; persist(); },
+      onEnd: (w) => { repAdd('arthur', 4, 'Arthur McMurray'); if (withEliz) repAdd('eliz', 4, 'Elisabeth McMurray'); save.ts = save.ts || {}; if (w === 0) save.ts.w = (save.ts.w || 0) + 1; else save.ts.l = (save.ts.l || 0) + 1; persist(); },
       onQuit: () => { foot.menu = false; say(bagPick('tsbye', ['Arthur gathers the cards with the care of a man folding a flag. "Same time next snowfall."', 'The cards go back in their tin. The tin says BISCUITS. It has not held biscuits since before the war.', '"Good game," says Arthur, and means it.']), '', 5); } });
   }
   /* ================= Gesprächsstränge =================
@@ -5057,6 +5058,16 @@
      bleiben gespeichert (save.cv[id]); Fäden, die man angefangen und nicht zu Ende geführt hat, tauchen beim nächsten Mal wieder auf.
      Themen: { q: Frage, a: Antwort (Text, Seitenliste oder Funktion), then: [Folgethemen], root: von Anfang an offen,
                need: () => bool, rep: wiederholbar, act: () => {}, opts: (hub) => [zusätzliche Antworten] } */
+  /* ================= Ruf: wie gut einen die Leute kennen =================
+     Jede Figur hat einen Wert von 0 bis 100. Man gewinnt ihn durch Zuhören (jedes neue Thema), Besuche und vor allem durch Gefallen:
+     Arthur Rebeccas Kuchen bringen, mit Rebecca Feuer üben, Karten im Tower, Schach mit Thomas, Briefe in die Dörfer.
+     Stufen: Fremd, Bekannt (15), Freund (40), enger Freund (75). Freunde lassen einen näher heran (Rebeccas Dachboden, Rabatt bei Dex, Suppe umsonst). */
+  const REP_T = [[0, 'Stranger'], [15, 'Acquaintance'], [40, 'Friend'], [75, 'Close friend']];
+  const repGet = (id) => (save.rep || {})[id] || 0, repTier = (v) => REP_T.reduce((t, q, i) => (v >= q[0] ? i : t), 0), repFriend = (id) => repGet(id) >= 40;
+  function repAdd(id, n, name) { save.rep = save.rep || {}; save.repN = save.repN || {}; if (name) save.repN[id] = name; const o = repGet(id), v = Math.min(100, o + n); save.rep[id] = v; persist();
+    const t0 = repTier(o), t1 = repTier(v); if (t1 > t0) setTimeout(() => { Snd.ping(); say('♥ ' + (save.repN[id] || id) + ' now counts you as ' + ['', 'an acquaintance', 'a friend', 'a close friend'][t1] + '.' + (id === 'reb' && t1 === 2 ? ' <span style="opacity:.7">She would not mind you seeing her room now.</span>' : ''), '', 5); }, 1200); }
+  function repVisit(id, name) { save.repV = save.repV || {}; const now = Date.now(); if (now - (save.repV[id] || 0) > 20 * 60 * 1000) { save.repV[id] = now; repAdd(id, 2, name); } }
+  const repName = (W) => W.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
   function convo(W, C) {
     save.cv = save.cv || {}; const H = save.cv[C.id] = save.cv[C.id] || {}, T = C.topics;
     for (const k in T) for (const n of T[k].then || []) if (T[n] && !T[n].root && !T[n].from) T[n].from = k;
@@ -5067,8 +5078,9 @@
     const hubOpts = () => Object.keys(T).filter(open).sort((a, b) => (T[a].rep ? 1 : 0) - (T[b].rep ? 1 : 0)).slice(0, 7).map(opt).concat(C.extra ? C.extra(hub) : [], [bye]);
     const pages = (list, end) => { let i = 0; const nx = () => { if (i === list.length - 1) end(list[i]); else dlgShow(W, list[i], [{ t: ['Mm-hm.', 'Go on.', 'And then?', 'Really?'][i % 4], f: () => { i++; nx(); } }]); }; nx(); };
     function hub(line) { const L = line || (typeof C.hub === 'function' ? C.hub() : bagPick('cvhub' + C.id, C.hub)); if (Array.isArray(L)) pages(L, (last) => dlgShow(W, last, hubOpts())); else dlgShow(W, L, hubOpts()); }
+    if (!C.norep) repVisit(C.id, C.rn || repName(W));
     function go(k) {
-      const t = T[k], was = !!H[k]; H[k] = 1; persist(); if (t.act) t.act();
+      const t = T[k], was = !!H[k]; H[k] = 1; persist(); if (!was && !C.norep) repAdd(C.id, 1, C.rn || repName(W)); if (t.act) t.act();
       const a = typeof t.a === 'function' ? t.a(was) : t.a;
       const next = (t.then || []).filter(can).filter((n) => !T[n].rep || !H[n]).map(opt), more = t.opts ? t.opts(hub) : [];
       const other = Object.keys(T).some((q) => q !== k && open(q) && !(t.then || []).includes(q)) || (C.extra && C.extra(hub).length);
@@ -5096,12 +5108,12 @@
     save.arthurN = (save.arthurN || 0) + 1; const first = save.arthurN === 1, M = save.mcm = save.mcm || {}, el = !!apNpc.eliz, W = 'ARTHUR McMURRAY';
     const bye = () => { dlgClose(); say(el ? bagPick('hbyeE', ['Mind the stairs, pilot! Elisabeth, wave. She is waving.', 'Go on then. We will keep the kettle on, the two of us.', 'Come back soon. She likes you. I can tell, she gave you the good biscuit.']) : bagPick('hbye', ARTHUR_BYE), W, 4); };
     const deal = [{ t: 'Deal me in.', f: () => tsPlay(el) }, { t: save.tsStack ? 'Let us play without stacking +2 and +4.' : 'Can we stack +2 and +4, like at home?', f: () => { save.tsStack = !save.tsStack; persist(); dlgShow(W, save.tsStack ? 'Stacking! A rebel. Fine, fine, house rules: a +2 on a +2, a +4 on anything drawing.' : 'By the book, then. A +2 hits the next one straight away.', [{ t: 'Deal me in.', f: () => tsPlay(el) }, { t: 'Maybe later.', f: () => cv.hub() }]); } }];
-    const cv = convo(W, { id: 'arthur', bye, byeT: el ? 'Goodbye, you two.' : 'Thank you. I should go.',
+    const cv = convo(W, { id: 'arthur', rn: 'Arthur McMurray', bye, byeT: el ? 'Goodbye, you two.' : 'Thank you. I should go.',
       hub: el ? ['Go on, ask us anything. Between the two of us we know everything that ever happened in Stillhaven. She knows the true version.', 'What else? Elisabeth, stop shaking your head, I have not even started.']
         : ['What else? Ask me anything. I have all night. Well. I have until the plough comes at six.', 'Go on, then. I could talk till the kettle boils twice.', 'Ask away. The radio is quiet, and I am not.'],
       extra: () => [{ t: el ? 'Shall we all play Towerstacks?' : 'Fancy a game of cards?', f: () => dlgShow(W, el ? 'Three at the table! Now that is a proper game. Elisabeth, do not give me that look, you love it. Colour or number, wilds go on anything, and you shout TOWER when you are down to one. I will deal.' : 'Oh, you have made an old man happy. Towerstacks, with a deck older than the runway lights. Colour or number, wilds go on anything, and you shout TOWER when you are down to one. Sit, sit. I will deal.', deal) }],
       topics: {
-        cake: { root: true, need: () => M.cake === 1, q: 'Rebecca sent you a slice of cake.', act: () => { M.cake = 2; persist(); Snd.ping(); }, a: () => 'Rebecca\'s apple cake! And still warm, too. You are a good soul, climbing all those stairs with cake. ' + (el ? 'Elisabeth, do not look at me like that, there is enough for two. ... There is enough for one and a half.' : 'I will save half for Elisabeth. I will not, but I will mean to, and that counts.') + ' Did she say anything about me? She always says something about me.', then: ['rebSaid', 'reb'] },
+        cake: { root: true, need: () => M.cake === 1, q: 'Rebecca sent you a slice of cake.', act: () => { M.cake = 2; persist(); Snd.ping(); repAdd('reb', 15, 'Rebecca'); repAdd('arthur', 6, 'Arthur McMurray'); }, a: () => 'Rebecca\'s apple cake! And still warm, too. You are a good soul, climbing all those stairs with cake. ' + (el ? 'Elisabeth, do not look at me like that, there is enough for two. ... There is enough for one and a half.' : 'I will save half for Elisabeth. I will not, but I will mean to, and that counts.') + ' Did she say anything about me? She always says something about me.', then: ['rebSaid', 'reb'] },
         rebSaid: { q: 'She said you count the stairs.', a: 'Forty-four! Every night. It is not madness, it is bookkeeping. The night I count forty-three, I will know I have shrunk, and I will retire. ... Not before.', then: ['retire'] },
         retire: { q: 'Will you ever retire?', a: 'Elisabeth asks me that every spring. I tell her: when the pilots stop calling. They never stop calling. So. ... Maybe when my knees write me a letter. They are drafting it now, I can hear them.', then: ['whyStay'] },
         job: { root: true, q: 'What is it like, working up here?', a: 'Oh, I could talk about it all night, and I usually do. It is quiet, mostly. Lamps low so you can see out, the stove ticking, the radio hissing like a kettle. Then one little light comes out of the snow and asks to come home, and you tell it where the ground is. That is the whole job. Telling people where the ground is.', then: ['callIn', 'night', 'landing'] },
@@ -5138,7 +5150,7 @@
     save.elizN = (save.elizN || 0) + 1; const M = save.mcm = save.mcm || {}, first = save.elizN === 1, W = 'ELISABETH McMURRAY';
     const bye = () => { dlgClose(); say(bagPick('ebye', ['Mind the stairs, dear. And put a hat on.', 'Come by the house. I mean it.', 'Fly safe. Arthur worries, he just does not say.']), W, 4); };
     const invite = () => { if (!M.inv) { M.inv = 1; persist(); setTimeout(() => say('Notebook: Elisabeth has asked you to visit her son Thomas in Birchholm.', 'LOGBOOK', 5), 600); } };
-    const cv = convo(W, { id: 'eliz', bye, hub: ['What else, dear? Ask away, my hands are busy but my ears are not.', 'Go on. Arthur has had the floor for forty years, it is my turn.'],
+    const cv = convo(W, { id: 'eliz', rn: 'Elisabeth McMurray', bye, hub: ['What else, dear? Ask away, my hands are busy but my ears are not.', 'Go on. Arthur has had the floor for forty years, it is my turn.'],
       extra: () => [{ t: 'Will you play Towerstacks with us?', f: () => dlgShow(W, 'Oh, go on then. But I warn you, I have been beating that man for forty-three years.', [{ t: 'Deal us in.', f: () => tsPlay(true) }, { t: 'Maybe later.', f: () => cv.hub() }]) }],
       topics: {
         knit: { root: true, q: 'What are you knitting?', a: 'A scarf. For Arthur. He gets one every winter. He thinks I do not know he has forty of them. I know exactly how many he has. I made them.', then: ['forty', 'arthurNight'] },
@@ -5152,22 +5164,26 @@
         reb: { root: true, q: 'Do you know Rebecca from the cafe?', a: 'Oh, Rebecca! We swap recipes. Well. I give her mine, and she gives me hers, and hers always come out better. She says it is the oven. It is not the oven. ... She is a dear girl. She has had a hard road, and she is still kind. That is rarer than magic.', then: ['rarer'] },
         rarer: { q: 'Rarer than magic?', a: 'Half of her valley could light a stove with a look, she told me. Kindness they had to learn like the rest of us. She learned it well. Arthur would walk into a snowdrift for her. So would I, and I do not walk into snowdrifts for anybody.', then: [] },
       } });
+    const keep = save.keep || []; if (repFriend('eliz') && !keep.some((q) => q[0] === 'scarf')) { save.keep = keep.concat([['scarf', 'A red scarf Elisabeth knitted. "One of Arthur\'s," she says. "He will never notice. Forty-one."', 'Stillhaven']]); persist(); Snd.ping(); setTimeout(() => say('Keepsake: a red scarf from Elisabeth.', '', 5), 500);
+      cv.hub(obs('She holds up the scarf she has been knitting, bites off the thread and puts it around your neck.') + 'There. You are one of ours now, and ours do not go out with a bare neck. Do not argue, dear. I have won every argument since Arthur built the porch.'); return; }
     cv.hub(first ? 'Oh! A visitor. Arthur, you did not say we were having company. I am Elisabeth. Sit down, dear, you look frozen. Have a biscuit. He will not eat them, he says they are for the pilots, and then he eats them.' : bagPick('ehi', ['There you are. Sit, sit. Biscuit?', 'Hello, dear. Arthur has been talking about you all week.', 'Oh, good, company. Arthur only talks to the radio.']));
   }
   // Rebecca: das Gespräch folgt dem, was man an ihr bemerkt. Das Feuer in ihrer Hand führt zur Magie, die Magie zur Großmutter, die zur Heimat.
   function rebTalk() {
     save.rebN = (save.rebN || 0) + 1; const M = save.mcm = save.mcm || {}, first = save.rebN === 1, W = 'REBECCA';
     const bye = () => { dlgClose(); say(bagPick('rbye', ['Stay warm out there!', 'Come back soon. The cat likes you. The cat likes nobody.', 'Mind the ice on the step. I melted it this morning, but it grows back.']), W, 4); };
+    const teach = () => ({ t: (save.mag && save.mag.tries) ? 'Can we practise again? The fire.' : 'Would you teach me? Just a little.', f: () => rebMagic(() => cv.hub()) });
     save.cv = save.cv || {}; if (save.rb && !save.cv.reb) { const o = save.rb, h = save.cv.reb = {}; if (o.mage) h.fire = 1; if (o.home) h.home = 1; if (o.before) h.before = 1; if (o.lost) h.lost = 1; if (o.runway) h.runway = 1; }
-    const cv = convo(W, { id: 'reb', bye, hub: ['What else? I have a pot on, but it can wait a minute.', 'Mm? Go on, ask.', 'Ask me anything. Except the cinnamon. The cinnamon is a secret.'],
-      extra: () => [{ t: 'A slice of apple cake, please. (● 4)', off: save.coins < 4, f: () => { save.coins -= 4; updateCoins(); Snd.coin(); persist(); dlgShow(W, bagPick('cake', ['Here, still warm. Cinnamon, and a little something I will not tell you about.', 'The corner piece. The corner piece is the best piece, everybody knows that.', 'Eat it by the fire. Cake tastes better by a fire. That is not magic, that is just true.']), [{ t: 'Thank you.', f: () => { dlgClose(); say('The cake is warm all the way through. For a minute the cold outside is somebody else\'s problem.', '', 5); } }]); } }],
+    const cv = convo(W, { id: 'reb', rn: 'Rebecca', bye, hub: ['What else? I have a pot on, but it can wait a minute.', 'Mm? Go on, ask.', 'Ask me anything. Except the cinnamon. The cinnamon is a secret.'],
+      extra: () => [...(save.cv.reb && (save.cv.reb.learn || save.cv.reb.pilot) ? [teach()] : []), { t: 'A slice of apple cake, please. (● 4)', off: save.coins < 4, f: () => { save.coins -= 4; updateCoins(); Snd.coin(); persist(); repAdd('reb', 1, 'Rebecca'); dlgShow(W, bagPick('cake', ['Here, still warm. Cinnamon, and a little something I will not tell you about.', 'The corner piece. The corner piece is the best piece, everybody knows that.', 'Eat it by the fire. Cake tastes better by a fire. That is not magic, that is just true.']), [{ t: 'Thank you.', f: () => { dlgClose(); say('The cake is warm all the way through. For a minute the cold outside is somebody else\'s problem.', '', 5); } }]); } }],
       topics: {
+        help: { root: true, need: () => !save.arthurN && !M.cake, q: 'Can I help with anything?', act: () => { M.cake = 1; persist(); setTimeout(() => say('A slice of apple cake, wrapped in a napkin, for Arthur in the tower.', '', 4), 400); }, a: 'Oh, you are sweet. Actually, yes. Take this up to Arthur in the tower, would you? Apple, still warm. He works all night and forgets to eat, and my knees do not love those stairs. Forty-four of them. He will tell you. He counts.', then: ['arthur'] },
         arthurCake: { root: true, need: () => save.arthurN && !M.cake, q: 'Arthur says the apple one was the best yet.', act: () => { M.cake = 1; persist(); setTimeout(() => say('A slice of apple cake, wrapped in a napkin, for Arthur.', '', 4), 400); }, a: 'He always says that! Every single time. Here, take him a slice, would you? It saves my knees on those stairs. Forty-four of them. He counts them, did he tell you? Of course he told you.', then: ['arthur'] },
         fire: { root: true, q: 'That little light in your hand. Is that... fire?', a: obs('She looks down, surprised, as if she had forgotten it was there. The flame curls around her fingers like a sleepy cat.') + 'Oh! Sorry. Habit. My mother used to say I fidget with fire the way other people tap their feet. Yes. I am a fire mage. A small one. Enough to light the stove on a bad morning and keep the coffee warm. Please do not tell the health inspector.', then: ['feel', 'runway', 'learn'] },
         feel: { q: 'What does it feel like, holding it?', a: 'Warm. Like holding a cup of tea that is holding you back. And it listens, a little. My grandmother used to say fire is a dog that never quite forgets it was a wolf. You are kind to it, and it is kind to you. Mostly.', then: ['gran', 'learn'] },
         runway: { q: 'Do you use it for more than coffee?', a: 'Sometimes! When the plough breaks down, I go out and melt the runway clear. It takes an hour and a lot of soup afterwards. Arthur counts me down from the tower on the radio, like I am a flight. "Rebecca, cleared for the runway." I laugh every time.', then: ['arthur'] },
-        learn: { q: 'Could someone like me learn magic?', a: 'You? Maybe. Anyone can, a little. But it is like a language: if you did not learn it as a child, your hands never quite believe it. It takes years, and most people give up. ... I did teach a pilot once to freeze a glass of water. It took him the whole winter.', then: ['pilot', 'gran'] },
-        pilot: { q: 'What happened when it worked?', a: 'He cried! A grown man, in that chair by the window. Then he used it to chill his beer, which was not really the point, but I was proud of him anyway. ... If you really want to try, come back when the nights are long. They always are, here.', then: [] },
+        learn: { q: 'Could someone like me learn magic?', a: 'You? Maybe. Anyone can, a little. But it is like a language: if you did not learn it as a child, your hands never quite believe it. It takes years, and most people give up. ... I did teach a pilot once to freeze a glass of water. It took him the whole winter.', opts: () => [teach()], then: ['pilot', 'gran'] },
+        pilot: { q: 'What happened when it worked?', a: 'He cried! A grown man, in that chair by the window. Then he used it to chill his beer, which was not really the point, but I was proud of him anyway. ... If you really want to try, come back when the nights are long. They always are, here.', opts: () => [teach()], then: [] },
         gran: { q: 'How did you learn it, as a child?', a: 'From my grandmother. In our valley every child learned, the way you learn to swim. She would sit us by the oven and make little birds out of fire, and we had to catch them with our hands without getting burned. It takes a very gentle hand. Shall I show you?', then: ['bird', 'home'] },
         bird: { rep: true, q: 'Show me the fire bird?', a: obs('She smiles, cups her hands and blows into them softly. A little fire bird hops out, flaps twice across the counter, and becomes a wisp of warm air that smells of oranges.') + 'That is hers. Every child in our valley could do it. ... It is silly. It still makes me happy.', then: ['home'] },
         home: { root: true, q: () => cv.H.gran ? 'Your valley? Where was that?' : 'You have an accent. Where are you from?', a: 'Gradland. From the other side of the mountains. ... Yes. That Gradland. You can say it, I will not break. Most people here were kind about it. Arthur made sure of the rest.', then: ['before', 'mind'] },
@@ -5179,13 +5195,32 @@
         sorry: { q: 'I am sorry.', a: 'Thank you. ... You know what I think about most? Not who started it. Everyone has an answer to that, and they all point the other way. I think about how nobody I knew wanted it. Not the baker, not the farmers, not the pilots on your side who came to Stillhaven for cake. We all lost the same winter. It should never have happened at all. Not to us. Not to you.', then: ['sad', 'came'] },
         sad: { q: 'Are you angry, still?', a: 'No. I was, for a while. Now I am only sad, that it happened at all. So much for so little. ... But then the door opens, and someone stamps the snow off their boots and says something smells good, and I think: this. This is what it was supposed to be for. Warm rooms and cake. That is all anybody wanted.', then: ['came'] },
         came: { q: 'How did you end up in Stillhaven?', a: 'I walked. Then a fuel truck took me, then I walked again. I did not know anyone. Stillhaven was kind anyway. Arthur vouched for me, the old sweetheart, and the woman who ran the cafe took me in, and later gave me the keys. Now I have a job, the attic under the roof, and a cat who is not technically mine.', then: ['baking', 'attic', 'cat', 'arthur'] },
-        attic: { q: 'You live in the attic?', a: 'Up the ladder, behind the counter. A bed, my books, a stove pipe that keeps it warm, and a little window where I can see the runway lights. It creaks when the wind comes. I love it. ... Go up and look, if you like. Just do not judge the laundry.', then: [] },
+        attic: { q: 'You live in the attic?', a: () => 'Up the ladder, behind the counter. A bed, my books, a stove pipe that keeps it warm, and a little window where I can see the runway lights. It creaks when the wind comes. I love it. ... ' + (repFriend('reb') ? 'Go up and look, if you like. Just do not judge the laundry.' : 'It is my little corner, though. I do not take just anybody up there. Maybe one day.'), then: [] },
+        room: { root: true, need: () => repFriend('reb') && !M.attic, q: 'You said I could see your room some time?', a: obs('She wipes her hands on her apron and nods at the ladder behind the counter.') + 'Go on up. You are a friend now, and friends get to see the mess. Mind the hatch, and do not wake the cat if he has gone up there again.', then: [] },
         cat: { q: 'Not technically yours?', a: 'He came with the keys. Nobody knows his name. I call him Pepper, the pilots call him Captain, the mechanic calls him That Cat. He answers to none of them and sleeps by the fire all day. He is the only one here who never worries about the weather.', then: [] },
         arthur: { root: true, q: 'You and Arthur seem close.', a: 'He is the first person who was kind to me here. The first week, when nobody would sit near the counter, he came down all forty-four stairs every night for a coffee he did not need, and sat right there, and talked about the weather for an hour. So people would see. ... I will bake for that man until one of us is too old to climb stairs.', then: ['eliz'] },
         eliz: { q: 'Do you know Elisabeth as well?', a: 'Oh, yes. We swap recipes. Mine always come out better, and she pretends to be cross about it. She is the only person in Nordmark who is not afraid to tell me my bread is too sweet. I love her for it.', then: [] },
       } });
     cv.hub(first ? obs('A young woman with long copper hair leans on the counter. A small flame dances across her knuckles, over and under, like a coin. She does not seem to notice she is doing it.') + 'Hello! Come in, shut the door, the warm runs away if you let it. I am Rebecca. Coffee? Tea? There is apple cake, and there is also apple cake.'
+      : repFriend('reb') ? bagPick('rhiF', [obs('Her face lights up before the flame does.') + 'There you are! I saved you the corner piece. Do not tell the pilots.', 'Oh, good, it is you. Sit, sit. I have been wanting to tell someone about my day.', obs('She sets a mug in front of you before you ask.') + 'Your usual. I know, I know. I pay attention.'])
       : bagPick('rhi', [obs('She tosses the little flame up, catches it, and smiles.') + 'You again! Good. Sit by the fire, you look like an icicle.', 'Hello, pilot. The pot is on.', 'Oh, good, a face I know. The last one only wanted directions.', obs('She is humming something in a language you do not know.') + 'Oh! Hello. Sorry, a song from home. Sit, sit.']));
+  }
+  // Feuer üben mit Rebecca: drei oder vier kleine Momente, jedes Mal ist die sanfte Hand die richtige. Einmal in zwanzig Minuten, dann ist sie müde.
+  const MAG_STEP = [
+    ['She tips a spark from her fingertip into your cupped hands. It is barely there, and it flickers, nervous.', ['Breathe on it, very softly.', 'Close your hands around it to protect it.', 'Shake it a little to wake it up.'], ['It steadies, and for a second it glows the colour of a peach.', 'It goes out the moment your fingers close. "Fire needs air. Like people," she says.', 'It jumps away and dies on the counter. She laughs. "It is not a thermos."']],
+    ['The spark is bigger now. It starts to climb toward your sleeve, curious.', ['Think of something warm and let it settle.', 'Blow it out before it catches.', 'Hold your arm as far away as you can.'], ['It settles back into your palm like a cat turning round before sleep.', 'Gone. "You scared it," she says, not unkindly.', 'It follows your arm and then gives up, sulking, and fades.']],
+    ['"Now ask it to go to the candle," she says, and pushes a stub of candle across the counter.', ['Lean toward the candle and let it go, like a breath out.', 'Throw it at the wick.', 'Tell it firmly: go.'], ['The spark drifts over the counter and the wick takes it. A small, proud flame.', 'It spins off, hits the sugar bowl, and is gone. "Fire does not like being thrown. Neither would you."', 'It sits there and does not move. "It is not a dog. It is a guest."']],
+    ['The candle flame leans toward you. "It knows you now," she says. "Say goodbye nicely."', ['Cup your hand over it and thank it.', 'Pinch it out.', 'Blow hard.'], ['It shrinks to a blue bead and goes out warm, like a sigh.', 'It goes out, and you feel a tiny sting. "Rude," she says, grinning.', 'Wax everywhere. She hands you a cloth without a word.']]];
+  function rebMagic(back) {
+    const G = save.mag = save.mag || { n: 0, t: 0 }, W = 'REBECCA';
+    if (Date.now() - (G.t || 0) < 20 * 60 * 1000) { dlgShow(W, bagPick('magT', ['Not now, my hands are still tingling from last time. Give it a little while. Fire does not like to be rushed, and neither do I.', 'Later. If we do it again now, you will just be tired and the spark will know it.']), [{ t: 'All right.', f: back }]); return; }
+    G.t = Date.now(); persist(); let ok = 0, i = 0; const steps = MAG_STEP.slice(0, 3 + (G.n >= 2 ? 1 : 0));
+    const intro = G.n ? 'Back for more? Good. Sit. Hands flat on the counter. Breathe. ... Ready?' : obs('She looks at you for a long moment, then smiles and pushes up her sleeves.') + 'All right. But slowly. The first thing fire learns about you is whether you are in a hurry.';
+    const step = () => { const [txt, opt, res] = steps[i], ord = [0, 1, 2].sort(() => Math.random() - 0.5);
+      dlgShow(W, obs(txt), ord.map((k) => ({ t: opt[k], f: () => { if (k === 0) { ok++; Snd.ping(); } else Snd.click(); const r = res[k]; i++; dlgShow(W, obs(r), [{ t: i < steps.length ? 'Again.' : 'How did I do?', f: i < steps.length ? step : end }]); } }))); };
+    const end = () => { const all = ok === steps.length, g = all ? 10 : ok >= 2 ? 6 : 3; G.n = (G.n || 0) + (all ? 1 : 0); G.tries = (G.tries || 0) + 1; persist(); repAdd('reb', g, 'Rebecca');
+      dlgShow(W, all ? (G.n >= 3 ? 'That. That was a real flame, and it was yours. ... In my valley they would have given you a fire bird for that. I will give you cake. It is the Nordmark version.' : 'Look at that! Gentle the whole way. You have good hands for it. Come back and we will go a little further.') : ok >= 2 ? 'Nearly! You rushed it once. Everybody does. Fire forgives, it just wants you to try again.' : 'Well. The counter is still standing, so I call that a lesson. ... No, honestly. Everybody starts like that. I set fire to my own hair the first time.', [{ t: 'Thank you, Rebecca.', f: back }]); };
+    dlgShow(W, intro, [{ t: 'Ready.', f: step }, { t: 'Maybe another time.', f: () => { G.t = 0; persist(); back(); } }]);
   }
   // Café-Gäste: kurze Gespräche, aber auch mit Fäden
   const GUEST_CV = {
@@ -5206,7 +5241,9 @@
     foot.st = [foot.x, foot.z, foot.y]; foot.x = wx; foot.z = wz; foot.y = ap.h + (sy || 0) + 0.12; foot.yaw = Math.atan2(-(tx - wx), -(tz - wz)); foot.pitch = -0.15;
     foot.sitting = 'chair'; foot.sitY = -0.55; Snd.click(); }
   function cafeLadder(A, up) {   // Leiter hinter der Theke hinauf zu Rebeccas Dachboden
-    const C = Hangars.CAFE, ap = A.ap; if (!C || !C.up) return; Snd.click(); fade.style.opacity = 1;
+    const C = Hangars.CAFE, ap = A.ap; if (!C || !C.up) return;
+    if (up && !repFriend('reb')) { say(bagPick('atticNo', ['"Ah, ah! That is my room up there," Rebecca calls from the counter. "Maybe when we know each other a little better."', '"Not up there, pilot," Rebecca says, smiling. "That is private. Have a cake instead."']), 'REBECCA', 4); return; }
+    Snd.click(); fade.style.opacity = 1;
     setTimeout(() => { const p = up ? C.up : C.down, c = Math.cos(C.ry), sn = Math.sin(C.ry), [x, z] = apW(ap, C.x + p[0] * c + p[1] * sn, C.z - p[0] * sn + p[1] * c);
       foot.x = x; foot.z = z; foot.vy = 0; foot.air = false; foot.y = ap.h + (up ? 3.36 : 0.08); foot.yaw = ap.ang + C.ry + (up ? Math.PI / 2 : -Math.PI / 2); foot.pitch = -0.05;
       fade.style.opacity = 0; const M = save.mcm = save.mcm || {};
@@ -5696,6 +5733,8 @@
       ['cork', 'The cork board inside a hangar has longer flights with stops on the way, and better pay.', 'Long flights', 'The cork board in a hangar has longer flights.'],
       ['explore', 'The map fills in where you have been. Settlements, wrecks and old sites are out there in the snow.', 'Explore', 'Fly somewhere you have not been.'],
       ['home', 'Lantern Field is yours: the hangar, the shop, the office and the snowcat.', 'Lantern Field', 'Spend some coins at home.']];
+    { const G = save.mag, H = (save.cv || {}).reb || {}; if (G && G.tries) side.push(['rebmag', '<b>Fire lessons</b><br>Rebecca is teaching you to hold a spark. Gentle hands, no hurry. ' + (G.n ? 'You have lit ' + G.n + ' candle' + (G.n > 1 ? 's' : '') + ' so far.' : 'Nothing lit yet. She says everybody starts like that.') + ' She can give a lesson about every twenty minutes.', 'Fire lessons', 'Practise with Rebecca at the crew cafe.']);
+      else if ((H.learn || H.pilot) && !repFriend('reb')) side.push(['rebfr', '<b>The room under the roof</b><br>Rebecca lives in the attic above the cafe, but she only lets friends up the ladder. Help her out: take Arthur a slice of her cake, ask her to teach you a little fire.', 'Rebecca', 'Become friends with Rebecca.']); }
     return { main, con, side, done, free };
   }
   /* ================= Verfolgen: ein Eintrag aus dem Notizbuch steht klein im Bild ================= */
@@ -5727,13 +5766,16 @@
     if (nw) { persist(); say('✎ <i>Noted.</i> ' + nw.replace(/<[^>]+>/g, '').split('. ')[0] + '. <span style="opacity:.6">(Tab: notes)</span>', '', 4); }
     if (notes.open) notesDraw();
   }
+  function repHtml() { const R = save.rep || {}, N = save.repN || {}, ids = Object.keys(R).filter((k) => R[k] > 0 && N[k]).sort((a, b) => R[b] - R[a]); if (!ids.length) return '';
+    return '<div class="nh">PEOPLE</div>' + ids.map((k) => { const v = R[k], t = repTier(v), nx = REP_T[t + 1], f = nx ? (v - REP_T[t][0]) / (nx[0] - REP_T[t][0]) : 1;
+      return '<div class="ni rep"><b>' + esc(N[k]) + '</b> · ' + REP_T[t][1] + ' <span class="rb"><i style="width:' + Math.round(f * 100) + '%"></i></span></div>'; }).join(''); }
   function notesDraw() {
     const L = notesList(), tk = trkGet(L), rows = notes.rows = [];
     const sec = (c, t, a) => '<div class="nh" style="color:' + TRK[c][1].replace('#e8e2d0', '#5a4a30').replace('#b8b4aa', '#6a6458').replace('#8fbfe8', '#3a6a96').replace('#e0b050', '#8a5a10') + '">' + t + '</div>' + (a.length ? a.map((q) => { const i = rows.length; rows.push([c, q[0]]); const on = tk && tk.c === c && tk.q[0] === q[0];
       return '<div class="ni' + (on ? ' trk' : '') + (notes.sel === i ? ' sel' : '') + '" data-i="' + i + '">' + (on ? '<b class="tkm">TRACKING</b> ' : '') + q[1] + '</div>'; }).join('') : '<div class="ni dim">Nothing for now.</div>');
     if (notes.sel == null) { notes.sel = 0; for (const c of ['main', 'side', 'con', 'free']) { for (const q of L[c]) { if (tk && tk.c === c && tk.q[0] === q[0]) { notes.sel = rows.length; } rows.push([c, q[0]]); } } rows.length = 0; }
     notes.el.innerHTML = '<div class="nw"><div class="nt">NOTES <span>↑↓ choose · Enter / click: track or stop tracking · Tab / Esc: close</span></div><div class="nb">' + sec('main', 'THE STORY', L.main) + sec('side', 'SIDE STORIES', L.side) + sec('con', 'CONTRACT', L.con) + sec('free', 'ON YOUR OWN', L.free) +
-      (L.done.length ? '<div class="nh">DONE</div>' + L.done.map((t) => '<div class="ni done">' + t + '</div>').join('') : '') + '</div></div>';
+      repHtml() + (L.done.length ? '<div class="nh">DONE</div>' + L.done.map((t) => '<div class="ni done">' + t + '</div>').join('') : '') + '</div></div>';
   }
   function notesOpen(on) { notes.open = on; if (!notes.el) { notes.el = document.createElement('div'); notes.el.id = 'notes'; document.body.appendChild(notes.el);
       notes.el.addEventListener('click', (e) => { const d = e.target.closest('.ni[data-i]'); if (!d) return; const r = notes.rows[+d.dataset.i]; if (r) { notes.sel = +d.dataset.i; trkSet(r[0], r[1]); } }); }
@@ -6278,16 +6320,16 @@
       foot.menu = true; const C = M.chess = M.chess || {};
       TableGames.chess({ name: 'THOMAS McMURRAY', depth: 3, noise: 40, score: () => 'you ' + (C.w || 0) + ' · Thomas ' + (C.l || 0) + ' · draws ' + (C.d || 0), sfx: (k) => { if (k === 'win') Snd.coin(); else Snd.click(); },
         lines: { think: ['Hm.', 'Careful with that bishop.', 'You are not bad. For a pilot.', 'Dad plays like this. All attack, no plan.'], win: ['Well played. Really. Mum will want to know. Do not tell her, she will make a cake.', 'You beat me. Good. Nobody has in a long time.'], loss: ['Mate. You almost had me in the middle there. Again?', 'Do not look so sad. I have had seven years of practice against a very good opponent. Me.'], draw: ['A draw. Fair. Neither of us loses tonight.'] },
-        onEnd: (r) => { C[r === 'win' ? 'w' : r === 'loss' ? 'l' : 'd'] = (C[r === 'win' ? 'w' : r === 'loss' ? 'l' : 'd'] || 0) + 1; persist(); },
+        onEnd: (r) => { repAdd('thomas', r === 'win' ? 8 : 5, 'Thomas McMurray'); C[r === 'win' ? 'w' : r === 'loss' ? 'l' : 'd'] = (C[r === 'win' ? 'w' : r === 'loss' ? 'l' : 'd'] || 0) + 1; persist(); },
         onQuit: () => { foot.menu = false; say(bagPick('chbye', ['Thomas puts the pieces back, each on its square, without looking.', 'He turns the board around, so it is ready for whoever sits down next.', '"Good game," he says, and almost smiles.']), '', 5); } }); };
-    const cv = convo(W, { id: 'thomas', bye, hub: ['What is it?', 'Mm.', 'Go on.'],
+    const cv = convo(W, { id: 'thomas', rn: 'Thomas McMurray', bye, hub: ['What is it?', 'Mm.', 'Go on.'],
       extra: () => [{ t: 'A game of chess?', f: () => dlgShow(W, first ? 'Sit, the stool by the crate. You are white. I always give the guest white, Mum taught me that. It is the only manners I have left.' : 'Sit. You are white. The stove is on.', [{ t: 'Let us play.', f: play }, { t: 'Maybe later.', f: () => cv.hub() }]) }],
       topics: {
         work: { root: true, rep: true, q: 'What are you working on?', a: () => bagPick('twork', ['Mrs. Holm\'s radio. It hums on every station except the one she wants. A valve, probably. It is always a valve.', 'The stove from the hall. Somebody tried to burn wet birch in it for a whole winter. It is not angry, it is just tired.', 'The school generator. Again. I think the children kick it. I would, too.', 'Nothing important. A clock. It runs fast. I am not sure I want to fix that.']), then: ['shop'] },
         shop: { root: true, q: 'Is this your workshop?', a: 'Dad built the shed for his bicycle, the summer before the war. Now it is mine. Half of Birchholm brings me something broken every week: radios, stoves, the generator when it sulks. I like it. Broken things tell you exactly what is wrong with them.', then: ['people'] },
         people: { q: 'And people do not?', a: 'People say "I am fine" and mean twelve different things. A radio that hums is just a radio that hums. You find the valve, you change it, it stops. ... I know. Mum says I should try it the other way round some time.', then: ['family', 'chessWhy'] },
         chessWhy: { q: 'Is that why you play chess?', a: 'Everything stays on the board. You can see every piece. Nothing comes out of the dark that you did not see coming. ... And it is quiet. You can think in it.', then: ['family'] },
-        family: { root: true, need: () => M.inv, q: 'Your mother told me about your family.', a: 'Did she. ... Anna and Lily. We lived in the south, near the coast. I came up here to help Dad with the porch roof. Three days. When the Veil came down, the roads went, the radio went, and then the south went quiet. I was here, visiting. They were not.', then: ['tsorry'] },
+        family: { root: true, need: () => M.inv && repGet('thomas') >= 15, q: 'Your mother told me about your family.', a: 'Did she. ... Anna and Lily. We lived in the south, near the coast. I came up here to help Dad with the porch roof. Three days. When the Veil came down, the roads went, the radio went, and then the south went quiet. I was here, visiting. They were not.', then: ['tsorry'] },
         tsorry: { q: 'I am sorry.', a: 'Thank you. People usually do not ask. They think it will break something. It is already broken. It is alright to look at it. ... Lily would have liked you. She liked anybody who flew. She used to stand in the garden and wave at the mail plane.', then: ['lily'] },
         lily: { q: 'Tell me about Lily.', a: 'Six. Loud. Thought the moon followed our car because it liked us. ... She drew planes on everything. The wallpaper. My toolbox. I never painted over the toolbox. It is on the bench, there. The blue one.', then: ['dad'] },
         dad: { root: true, q: 'Your father talks about you.', a: 'He talks about everything. Forty years on the radio does that. ... He is a good man. He climbs those stairs every night for people he has never met. I used to think it was a silly job. Now I think it might be the most important one left.', then: ['stairs'] },
@@ -6337,16 +6379,16 @@
     if (n.id === 'thomas') { dlg.npc = n; thomasTalk(n); return; }
     if (n.id === 'jack') { dlg.npc = n; jackTalk(n); return; }
     if (n.id === 'icemage') { dlg.npc = n; iceTalk(n); return; }
-    const S = vil.S, V = vilSave(S), k = V[n.id] = (V[n.id] || 0) + 1, R = n.R; persist(); dlg.npc = n;
+    const S = vil.S, V = vilSave(S), k = V[n.id] = (V[n.id] || 0) + 1, R = n.R, rid = 'v_' + S.name + '_' + n.id, fr = repFriend(rid); persist(); dlg.npc = n;
     const topics = {}, add = (list, root, pre) => list.map((q, i) => { const id = pre + i; topics[id] = { root, q: q[0], a: q[1], then: q[2] ? add(q[2], false, id + '_') : [] }; return id; });
     add(R.ask, true, 'a');
     const back = () => cv.hub(); const opts = () => {
       const o = [];
-      if (R.shop) o.push({ t: 'A bowl of soup, please. (● 3)', off: save.coins < 3, f: () => { save.coins -= 3; updateCoins(); Snd.coin(); persist(); dlgShow(n.name, bagPick('soup', ['There. Hold it with both hands. That is the rule.', 'Eat slowly. It is the only warm thing for miles, make it last.', 'Extra pepper. You look like an extra pepper person.']), [{ t: 'Thank you.', f: () => { dlgClose(); say('The soup is too hot and exactly right. For a minute, nothing is cold.', '', 5); } }]); } });
+      if (R.shop) o.push({ t: fr ? 'A bowl of soup, please. (on the house for friends)' : 'A bowl of soup, please. (● 3)', off: !fr && save.coins < 3, f: () => { if (!fr) { save.coins -= 3; updateCoins(); Snd.coin(); } repAdd(rid, 1); persist(); dlgShow(n.name, bagPick('soup', ['There. Hold it with both hands. That is the rule.', 'Eat slowly. It is the only warm thing for miles, make it last.', 'Extra pepper. You look like an extra pepper person.']), [{ t: 'Thank you.', f: () => { dlgClose(); say('The soup is too hot and exactly right. For a minute, nothing is cold.', '', 5); } }]); } });
       const out = (save.letters || []).find((l) => l.to === S.name); if (out) o.unshift({ t: 'I have a letter for someone here.', f: () => letterGive(n, out) });
       if (!(save.letters || []).some((l) => l.from === S.name) && S.kind !== 'camp') o.push({ t: 'Anything you need carried somewhere?', f: () => letterOffer(n) });
       return o; };
-    const cv = convo(n.name, { id: 'v_' + S.name + '_' + n.id, hub: ['Something else?', 'Mm?', 'Go on, then.'], topics, extra: () => opts() });
+    const cv = convo(n.name, { id: rid, rn: repName(n.name) + ' (' + S.name + ')', hub: ['Something else?', 'Mm?', 'Go on, then.'], topics, extra: () => opts() });
     const g = R.gift, keep = save.keep || []; let line = k === 1 ? R.hi[0] : bagPick('hi_' + n.id, R.hi.slice(1).concat(R.hi[0]));
     if (g && k >= g[0] && !keep.some((q) => q[0] === g[1])) { save.keep = keep.concat([[g[1], g[2], S.name]]); persist(); Snd.ping(); line = g[3]; setTimeout(() => say('Keepsake: ' + g[2], '', 5), 400); }
     cv.hub(line);
@@ -6360,6 +6402,7 @@
       { t: 'Maybe another time.', f: () => vilTalk(n) }]);
   }
   function letterGive(n, L) {
+    repAdd('v_' + vil.S.name + '_' + n.id, 8, repName(n.name) + ' (' + vil.S.name + ')');
     save.letters = save.letters.filter((q) => q !== L); save.coins += L.pay; updateCoins(); Snd.coin(); save.lettersDone = (save.lettersDone || 0) + 1; persist();
     dlgShow(n.name, bagPick('letter', ['For ' + L.who + '? I will run it over. Oh, they will cry. The good kind.', 'From ' + L.from + '! We thought the road was the only way. Thank you. Here, it is not much.', L.who + ' has been waiting for this since autumn. I am not even exaggerating. Take this.']) + ' (+' + L.pay + ')', [{ t: 'Glad to help.', f: () => vilTalk(n) }]);
   }
