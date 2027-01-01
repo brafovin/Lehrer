@@ -4943,16 +4943,17 @@
     for (let y = 30; y < 44; y++) for (let X = c - 7; X <= c + 7; X++) if ((X + y) % 2 === 0 && Math.abs(X - c) < 6) P(sL + '60', X, y);   // Licht auf Nase und Wangen
     for (const sx of [-1, 1]) { const ex = c + sx * 7;
       // Brauen: dünn, leicht geschwungen
-      for (let i = 0; i < 7; i++) P(f.brow, ex - 3 + i, 25 - (i > 1 && i < 5 ? 1 : 0) + (-sx * (i - 3) > 1.5 ? 1 : 0));
+      for (let i = 0; i < 6; i++) P(f.brow, ex - 3 + i, 21 - (i > 1 && i < 4 ? 1 : 0) + (-sx * (i - 2.5) > 1.5 ? 1 : 0));
       // Auge: große Mandelform, Iris mit dunklem Rand oben, Lichtpunkt, kräftige Wimpernlinie mit Schwung nach außen
-      P('#f6f2ec', ex - 3, 29, 7, 6); P(sD, ex - 3, 34, 1, 1); P(sD, ex + 3, 34, 1, 1);
-      P(f.irisD, ex - 2, 29, 5, 6); P(f.iris, ex - 2, 31, 5, 4); P(f.irisL, ex - 1, 33, 3, 1); P('#14100c', ex - 1, 30, 3, 3); P('#ffffff', ex - (sx > 0 ? 1 : 0), 30, 1, 2); P('#ffffffa0', ex + 1, 33, 1, 1);
-      P('#1a120e', ex - 4, 28, 9, 1); P('#1a120e', ex - 3, 27, 7, 1); P('#1a120e', ex + sx * 5, 27, 1, 2); P('#1a120e', ex + sx * 6, 26, 1, 1);
-      P('#3a2420a0', ex - 2, 35, 5, 1); P(sD2, ex - 3, 36, 7, 1);
+      P('#f8f4ee', ex - 3, 27, 7, 9); P(f.skin, ex - 3, 35, 1, 1); P(f.skin, ex + 3, 35, 1, 1);
+      P(f.irisD, ex - 2, 27, 5, 9); P(f.iris, ex - 2, 30, 5, 4); P(f.irisL, ex - 2, 33, 5, 2); P(f.irisL, ex - 1, 35, 3, 1); P('#0e0a08', ex - 1, 29, 2, 4);
+      P('#ffffff', ex - 2, 28, 2, 2); P('#ffffff', ex + 1, 33, 1, 1); P('#ffffffb0', ex + 1, 29, 1, 1);
+      P('#120c0a', ex - 4, 26, 9, 2); P('#120c0a', ex - 3, 25, 7, 1); P('#120c0a', ex + sx * 5, 25, 1, 2); P('#120c0a', ex + sx * 6, 24, 1, 2); P('#120c0a', ex + sx * 7, 23, 1, 1);
+      P('#120c0a', ex - sx * 4, 28, 1, 2); P('#2a1812c0', ex - 2, 36, 5, 1); P('#2a1812c0', ex + sx * 3, 35, 1, 1);
       // Wangenröte, gedithert
-      for (let y = 37; y < 40; y++) for (let X = ex - 3 + sx; X < ex + 3 + sx; X++) if ((X + y) % 2 === 0) P(bl, X, y); }
-    P(sD, c, 37, 1, 2); P(sD2, c - 1, 39, 2, 1); P(sL, c + 1, 37, 1, 1);   // kleine Nase
-    P(hx(sk.clone().lerp(new THREE.Color(0xb04a4a), 0.45)), c - 2, 42, 5, 1); P(hx(sk.clone().lerp(new THREE.Color(0xd06a6a), 0.35)), c - 1, 43, 3, 1); P(sD2, c - 3, 41, 1, 1); P(sD2, c + 3, 41, 1, 1);   // Lippen, leichtes Lächeln
+      for (let y = 37; y < 40; y++) for (let X = ex - 3 + sx; X < ex + 4 + sx; X++) if ((X + y) % 2 === 0 || (y === 38 && Math.abs(X - ex - sx) < 2)) P(bl + 'c0', X, y); P('#ffffff60', ex + sx * 2, 37, 1, 1); }
+    P(sD2, c, 39, 1, 1); P(sL, c + 1, 38, 1, 1);   // winzige Nase
+    P(hx(sk.clone().lerp(new THREE.Color(0xa04048), 0.5)), c - 1, 42, 3, 1); P(hx(sk.clone().lerp(new THREE.Color(0xa04048), 0.4)), c - 2, 41, 1, 1); P(hx(sk.clone().lerp(new THREE.Color(0xa04048), 0.4)), c + 2, 41, 1, 1); P(hx(sk.clone().lerp(new THREE.Color(0xe07a80), 0.3)), c, 43, 1, 1);   // kleiner Mund, Lächeln
     for (let X = c - 7; X <= c + 7; X++) if ((X) % 2 === 0) P(sD2, X, 47);   // Kinnschatten
     if (f.freck) for (const [a, b] of [[-5, 37], [-4, 39], [-7, 38], [-3, 38], [4, 37], [5, 39], [3, 38], [7, 38], [-1, 36], [1, 36]]) P(hx(sk.clone().lerp(new THREE.Color(0x9a5a3a), 0.5)), c + a, b);
     P(f.hair, 0, 0, 128, 15); for (let X = 0; X < 128; X++) if (X % 3) P(f.hair, X, 15);   // Haaransatz
@@ -5005,9 +5006,9 @@
     // Hals und Kopf: schmales Kinn, gemaltes Gesicht
     put(g, lathe([[0.001, 1.5], [0.034, 1.5], [0.029, 1.57], [0.03, 1.62], [0.001, 1.63]], 7), skin);
     const head = new THREE.Group(); head.position.set(0, 1.675, 0.02); g.add(head);
-    const hs = new THREE.Group(); hs.rotation.x = 0.04; hs.scale.setScalar(1.1); head.add(hs);
+    const hs = new THREE.Group(); hs.rotation.x = 0.04; hs.scale.setScalar(1.16); head.add(hs);
     const hg = new THREE.SphereGeometry(0.1, 12, 9), pa = hg.attributes.position;
-    for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); let sxz = 1; if (y < 0) sxz = 1 - Math.pow(-y / 0.1, 1.6) * 0.42; if (y < -0.03 && pa.getZ(i) > 0) pa.setZ(i, pa.getZ(i) * 1.04); pa.setX(i, pa.getX(i) * sxz * 0.92); pa.setZ(i, pa.getZ(i) * sxz); pa.setY(i, y * 1.0); }
+    for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); let sxz = 1; if (y < 0) sxz = 1 - Math.pow(-y / 0.1, 2.4) * 0.55; if (y < -0.03 && pa.getZ(i) > 0) pa.setZ(i, pa.getZ(i) * 1.04); pa.setX(i, pa.getX(i) * sxz * 0.92); pa.setZ(i, pa.getZ(i) * sxz); pa.setY(i, y * 1.0); }
     hg.computeVertexNormals();
     const fc = { skin: '#' + skinC.getHexString(), brow: '#' + new THREE.Color(o.hair).multiplyScalar(0.62).getHexString(), hair: hairH, freck: !!o.freck,
       iris: '#' + new THREE.Color(o.eyeC || 0x5a3a24).getHexString(), irisD: '#' + new THREE.Color(o.eyeC || 0x5a3a24).multiplyScalar(0.5).getHexString(), irisL: '#' + new THREE.Color(o.eyeC || 0x5a3a24).lerp(new THREE.Color(0xffffff), 0.35).getHexString() };
@@ -5018,7 +5019,11 @@
     put(hs, new THREE.SphereGeometry(0.1, 9, 6), hairM, 0, 0.03, -0.045).scale.set(1.1, 1.0, 1.08);
     const bob = put(hs, new THREE.CylinderGeometry(0.106, 0.12, 0.17, 16, 2, true, 0.78, Math.PI * 2 - 1.56), hairM, 0, -0.055, -0.012); bob.scale.set(0.98, 1, 0.98);
     { const bp = bob.geometry.attributes.position; for (let i = 0; i < bp.count; i++) { const y = bp.getY(i), ang = Math.atan2(bp.getX(i), bp.getZ(i)); if (y < 0) bp.setY(i, y - Math.cos(ang) * 0.025 + Math.sin(ang * 5) * 0.008); } bob.geometry.computeVertexNormals(); }
-    for (const [x, y, z, rz, w, h] of [[-0.045, 0.078, 0.086, 0.55, 0.07, 0.026], [0.005, 0.08, 0.09, 0.42, 0.075, 0.024], [0.05, 0.068, 0.084, 0.35, 0.06, 0.028], [0.08, 0.04, 0.066, 0.15, 0.024, 0.06]]) put(hs, new THREE.BoxGeometry(w, h, 0.014), hairM, x, y, z, -0.35, 0, rz);   // seitlicher Pony
+    const strand = (x, y, z, len, wd, rz, rx, ry) => { const q = put(hs, new THREE.ConeGeometry(wd, len, 4), hairM, x, y, z, Math.PI + (rx || 0), ry || 0, rz); q.scale.z = 0.35; return q; };
+    for (const [x, len, rz] of [[-0.078, 0.07, -0.3], [-0.055, 0.085, -0.22], [-0.03, 0.08, -0.12], [-0.006, 0.09, -0.05], [0.02, 0.078, 0.05], [0.045, 0.085, 0.16], [0.068, 0.07, 0.3]])   // spitzer, gesträhnter Pony
+      strand(x * 1.05, 0.068 - len * 0.3, 0.088 + 0.012 * Math.cos(x * 20), len, 0.022, rz, -0.42, 0);
+    for (const sx of [-1, 1]) { strand(sx * 0.086, -0.045, 0.055, 0.16, 0.024, sx * 0.08, 0.05, sx * 0.4); strand(sx * 0.094, -0.08, 0.02, 0.12, 0.02, sx * 0.12, 0, sx * 0.6); }   // lange Strähnen, die das Gesicht rahmen
+    for (let k = 0; k < 9; k++) { const a = 1.0 + k * (Math.PI * 2 - 2.0) / 8, r = 0.11; strand(Math.sin(a) * r, -0.148 - (k % 2) * 0.01, Math.cos(a) * r * 0.98 - 0.012, 0.045, 0.02, 0, 0, a); }   // gezackte Spitzen am Bob
     put(hs, new THREE.BoxGeometry(0.018, 0.09, 0.02), hairM, -0.092, -0.03, 0.03, 0, 0, 0.15);   // Strähne hinterm Ohr
     if (o.clip !== false) put(hs, new THREE.BoxGeometry(0.03, 0.008, 0.008), M({ color: 0xe8b84a, emissive: 0x4a3010 }), -0.078, 0.055, 0.07, 0, 0, 0.5);   // Haarspange
     if (o.pretty) for (const sx of [-1, 1]) put(hs, new THREE.SphereGeometry(0.006, 5, 4), M({ color: 0xe8c060, emissive: 0x4a3010 }), sx * 0.09, -0.03, 0);
