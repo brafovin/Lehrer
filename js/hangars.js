@@ -952,41 +952,77 @@ const Hangars = (function () {
       b.box(1.66, 0.55, 3.9, C, 0, 0.75, 0, 0, 0, 0, { em: 0.18, tex: 'metal' }); b.box(1.7, 0.1, 4.0, D, 0, 0.5, 0);
       { const cb = Builder(); cb.box(1.56, 0.62, 2.0, C, 0, 1.33, 0.4, 0, 0, 0, { em: 0.18, tex: 'metal' }); cb.done(); cab = cb.group; b.dyn.add(cab); }   // Kabine außen: in Ich-Sicht ausgeblendet
       b.box(1.5, 0.08, 1.95, 0x2a2a2a, 0, 1.68, 0.4);
-      { const ib = Builder(), F = 0x3a4436, K = 0x1c1e1f;   // Kabine innen: Dach, Säulen, Türbrüstung, Armaturenbrett
-        ib.box(1.56, 0.05, 2.0, 0x4a4a46, 0, 1.62, 0.4, 0, 0, 0, { tex: 'fab' });
-        for (const sx of [-1, 1]) { ib.box(0.07, 0.6, 0.08, F, sx * 0.74, 1.34, -0.58, -0.25, 0, 0); ib.box(0.07, 0.6, 0.1, F, sx * 0.76, 1.34, 0.55); ib.box(0.07, 0.6, 0.12, F, sx * 0.76, 1.34, 1.36); ib.box(0.05, 0.16, 2.0, F, sx * 0.77, 1.1, 0.4, 0, 0, 0, { tex: 'metal' }); }
-        ib.box(1.56, 0.62, 0.05, F, 0, 1.33, 1.42, 0, 0, 0, { tex: 'metal' }); ib.box(1.0, 0.3, 0.04, G, 0, 1.38, 1.39, 0, 0, 0, { b: true, op: 0.35 });
-        ib.box(1.5, 0.2, 0.32, K, 0, 1.12, -0.42, 0, 0, 0, { tex: 'metal' }); ib.box(1.5, 0.05, 0.36, 0x2a2c2d, 0, 1.23, -0.44);
-        for (let k = 0; k < 3; k++) ib.cyl(0.035, 0.035, 0.02, 10, 0xd8d0b0, -0.47 + k * 0.1, 1.2, -0.3, PI / 2, 0, 0, { b: true });
-        ib.box(0.3, 0.18, 0.4, K, 0, 0.95, 0.2); ib.box(0.5, 0.12, 0.45, 0x5a3a2a, 0.35, 1.0, 0.55, 0, 0, 0, { tex: 'fab', em: 0.12 }); ib.box(0.5, 0.5, 0.1, 0x5a3a2a, 0.35, 1.3, 0.8, 0, 0, 0, { tex: 'fab', em: 0.12 });
-        // Holzleiste, Tachos mit warmem Licht, Radio, Heizungsdüsen
-        ib.box(1.46, 0.05, 0.03, 0x7a4a26, 0, 1.17, -0.26, 0, 0, 0, { em: 0.2, tex: 'fab' });
-        for (const [x, r] of [[-0.45, 0.05], [-0.25, 0.05], [-0.35, 0.03]]) { ib.cyl(r, r, 0.02, 14, 0xc89050, x, x === -0.35 ? 1.14 : 1.22, -0.25, PI / 2, 0, 0, { b: true }); ib.cyl(r + 0.012, r + 0.012, 0.015, 14, 0x2a2a2a, x, x === -0.35 ? 1.14 : 1.22, -0.262, PI / 2, 0, 0); ib.box(0.006, r * 0.9, 0.004, 0xd02a1a, x, (x === -0.35 ? 1.14 : 1.22) + r * 0.2, -0.238, 0, 0, 0.7, { b: true }); }
-        ib.box(0.22, 0.34, 0.03, 0x1c1e1f, 0.02, 1.02, -0.27); ib.box(0.14, 0.035, 0.01, 0xffa850, 0.02, 1.12, -0.253, 0, 0, 0, { b: true }); for (let k = 0; k < 4; k++) ib.cyl(0.012, 0.012, 0.02, 8, 0xd8d0b0, -0.04 + k * 0.04, 1.06, -0.25, PI / 2, 0, 0, { em: 0.3 });
-        for (const x of [-0.62, 0.62, 0.12]) { ib.box(0.12, 0.045, 0.02, 0x2a2624, x, 1.18, -0.255, 0, 0, 0, { em: 0.1 }); for (const dy of [-0.012, 0.012]) ib.box(0.11, 0.008, 0.005, 0x7a4a2a, x, 1.18 + dy, -0.243, 0, 0, 0, { em: 0.35 }); }
-        // Kram: Thermoskanne und Decke auf dem Beifahrersitz, Karte auf dem Armaturenbrett, Becher in der Mittelkonsole
-        ib.cyl(0.045, 0.045, 0.28, 10, 0x2a5a3a, 0.28, 1.1, 0.5, 0, 0, PI / 2 - 0.2, { em: 0.15 }); ib.cyl(0.046, 0.046, 0.06, 10, 0x9a9a9a, 0.42, 1.13, 0.5, 0, 0, PI / 2 - 0.2, { em: 0.2 });
-        ib.box(0.46, 0.36, 0.06, 0x8a2a20, 0.35, 1.36, 0.74, 0.08, 0, 0, { tex: 'fab', em: 0.15 }); for (const y of [1.26, 1.4]) ib.box(0.47, 0.03, 0.065, 0x2a3a5a, 0.35, y, 0.74, 0.08, 0, 0, { em: 0.15 }); for (const x of [0.22, 0.48]) ib.box(0.03, 0.37, 0.065, 0xd8b23a, x, 1.36, 0.74, 0.08, 0, 0, { em: 0.2 });
-        ib.box(0.34, 0.01, 0.22, 0xd8ccae, 0.36, 1.26, -0.5, 0, 0.35, 0.02, { em: 0.2 }); ib.box(0.02, 0.012, 0.22, 0x3a6a9a, 0.3, 1.268, -0.5, 0, 0.35, 0);
-        ib.cyl(0.04, 0.034, 0.1, 10, 0xe8e0d0, 0.02, 1.08, 0.12, 0, 0, 0, { em: 0.25 }); ib.cyl(0.036, 0.036, 0.01, 10, 0x4a2a14, 0.02, 1.13, 0.12);
-        // Türverkleidung innen, Griff, Kurbel; Innenleuchte am Dach
-        for (const sx of [-1, 1]) { ib.box(0.04, 0.42, 1.9, 0x3a3026, sx * 0.76, 0.86, 0.4, 0, 0, 0, { tex: 'fab', em: 0.1 }); ib.box(0.05, 0.05, 0.5, 0x5a3a22, sx * 0.74, 1.02, 0.35, 0, 0, 0, { em: 0.15 }); ib.cyl(0.03, 0.03, 0.03, 8, 0x8a8e90, sx * 0.73, 0.9, 0.62, 0, 0, PI / 2, { em: 0.2 }); }
+      { const ib = Builder(), F = 0x5a544a, K = 0x2a2624, PAD = 0x3a322a, WD = 0x7a4a26, CR = 0xb8bcc0, DC = 0x4a3a2c, HL = 0x8a8274;   // Kabine innen: nur in der Ich-Sicht
+        // Dachhimmel, Säulen, Sonnenblenden, Haltegriff
+        ib.box(1.56, 0.05, 2.0, HL, 0, 1.62, 0.4, 0, 0, 0, { tex: 'fab', em: 0.32 });
+        for (const sx of [-1, 1]) { ib.box(0.07, 0.6, 0.08, F, sx * 0.74, 1.34, -0.58, -0.25, 0, 0, { tex: 'fab' }); ib.box(0.07, 0.6, 0.1, F, sx * 0.76, 1.34, 0.55, 0, 0, 0, { tex: 'fab' }); ib.box(0.07, 0.6, 0.12, F, sx * 0.76, 1.34, 1.36, 0, 0, 0, { tex: 'fab' });
+          ib.box(0.36, 0.018, 0.17, HL, sx * 0.36, 1.585, -0.48, 0.12, 0, 0, { tex: 'fab', em: 0.1 }); ib.box(0.02, 0.02, 0.02, K, sx * 0.55, 1.59, -0.55); }
+        ib.box(0.16, 0.004, 0.08, 0x9aaab8, 0.36, 1.574, -0.48, 0.12, 0, 0, { em: 0.35 }); ib.box(0.2, 0.025, 0.03, K, 0.72, 1.52, 0.6, 0, 0, 0, { em: 0.1 });
+        ib.box(1.56, 0.62, 0.05, F, 0, 1.33, 1.42, 0, 0, 0, { tex: 'fab' }); ib.box(1.0, 0.3, 0.04, G, 0, 1.38, 1.39, 0, 0, 0, { b: true, op: 0.35 });
+        // Teppich, Fußmatten, Pedale
+        ib.box(1.5, 0.02, 1.9, 0x2e2a26, 0, 1.036, 0.35, 0, 0, 0, { tex: 'fab' });
+        for (const x of [-0.35, 0.35]) { ib.box(0.44, 0.012, 0.5, 0x1a1a1a, x, 1.05, -0.02); for (let k = 0; k < 5; k++) ib.box(0.4, 0.006, 0.02, 0x2a2a2a, x, 1.058, -0.2 + k * 0.09); }
+        for (const [x, w] of [[-0.5, 0.06], [-0.38, 0.07], [-0.22, 0.05]]) { ib.box(w, 0.09, 0.015, 0x1a1a1a, x, 1.11, -0.2, -0.5); ib.box(0.012, 0.12, 0.012, 0x3a3a3a, x, 1.19, -0.24, 0.3); }
+        // Mittelkonsole mit Schaltknüppel, Faltenbalg, Handbremse
+        ib.box(0.24, 0.05, 1.0, K, 0, 1.06, 0.15, 0, 0, 0, { tex: 'fab', em: 0.12 }); ib.box(0.26, 0.012, 1.0, 0x3a342e, 0, 1.088, 0.15, 0, 0, 0, { em: 0.12 });
+        ib.geo(new THREE.ConeGeometry(0.045, 0.05, 8), 0x1a1a1a, { em: 0.1 }, 0, 1.115, -0.06); ib.cyl(0.006, 0.008, 0.13, 6, CR, 0, 1.17, -0.07, -0.2, 0, 0, { em: 0.35 }); ib.sph(0.022, 0x1a1a1a, 0, 1.235, -0.085, 1, 1, 1);
+        ib.box(0.004, 0.02, 0.02, 0xd8d0b0, 0, 1.252, -0.085, 0, 0, 0, { em: 0.3 });
+        ib.box(0.025, 0.025, 0.18, 0x3a3a3a, 0.0, 1.11, 0.4, 0.2, 0, 0); ib.box(0.032, 0.032, 0.07, 0x5a3a22, 0.0, 1.13, 0.32, 0.2, 0, 0);
+        for (const z of [0.1, 0.18]) ib.cyl(0.032, 0.032, 0.012, 10, 0x141210, 0.0, 1.092, z);   // Becherhalter
+        // Armaturenbrett: Unterteil, gepolsterte Oberseite mit runder Kante, Hutze über den Instrumenten
+        ib.box(1.5, 0.26, 0.34, K, 0, 1.1, -0.43, 0, 0, 0, { tex: 'fab', em: 0.14 }); ib.box(1.5, 0.07, 0.42, PAD, 0, 1.25, -0.46, 0, 0, 0, { tex: 'fab', em: 0.16 }); ib.cyl(0.022, 0.022, 1.5, 10, PAD, 0, 1.262, -0.262, 0, 0, PI / 2, { em: 0.16 });
+        for (let k = 0; k < 7; k++) ib.box(0.1, 0.006, 0.02, 0x141210, -0.45 + k * 0.15, 1.288, -0.6);   // Defrosterschlitze an der Scheibe
+        ib.box(0.54, 0.05, 0.17, PAD, -0.35, 1.335, -0.31, 0.1, 0, 0, { tex: 'fab' }); for (const x of [-0.615, -0.085]) ib.box(0.03, 0.11, 0.17, PAD, x, 1.3, -0.31);
+        ib.box(0.5, 0.14, 0.02, 0x141210, -0.35, 1.24, -0.262);
+        // Rundinstrumente: Tacho, Drehzahl, Tank und Temperatur, mit Skalenstrichen, Zeigern und Chromringen
+        for (const [x, y, r] of [[-0.46, 1.24, 0.056], [-0.24, 1.24, 0.056], [-0.35, 1.275, 0.024], [-0.35, 1.205, 0.024]]) {
+          ib.cyl(r, r, 0.01, 18, 0xf0dcb0, x, y, -0.252, PI / 2, 0, 0, { b: true }); ib.geo(new THREE.TorusGeometry(r + 0.004, 0.005, 5, 18), CR, { em: 0.35 }, x, y, -0.247);
+          const n = r > 0.04 ? 11 : 5; for (let k = 0; k < n; k++) { const a = -2.3 + k * 4.6 / (n - 1); ib.box(0.003, r * 0.2, 0.003, 0x2a2018, x + Math.sin(a) * r * 0.8, y + Math.cos(a) * r * 0.8, -0.246, 0, 0, -a, { b: true }); }
+          ib.box(0.004, r * 0.85, 0.003, 0xd02a1a, x + Math.sin(-0.9) * r * 0.38, y + Math.cos(-0.9) * r * 0.38, -0.244, 0, 0, 0.9, { b: true }); ib.cyl(0.007, 0.007, 0.006, 8, 0x1a1a1a, x, y, -0.243, PI / 2, 0, 0); }
+        for (const [x, c] of [[-0.55, 0x3ac04a], [-0.15, 0xd07a20], [-0.13, 0x3a7ad0]]) ib.box(0.012, 0.008, 0.004, c, x, 1.19, -0.251, 0, 0, 0, { b: true });
+        // Holzleiste, runde Düsen, Radio, Heizungsregler, Handschuhfach
+        ib.box(0.9, 0.045, 0.02, WD, 0.3, 1.17, -0.254, 0, 0, 0, { em: 0.2, tex: 'fab' }); ib.box(0.14, 0.045, 0.02, WD, -0.68, 1.17, -0.254, 0, 0, 0, { em: 0.2, tex: 'fab' });
+        for (const x of [-0.69, -0.08, 0.08, 0.69]) { ib.geo(new THREE.TorusGeometry(0.03, 0.007, 6, 14), CR, { em: 0.3 }, x, 1.205, -0.245); ib.cyl(0.028, 0.028, 0.012, 12, 0x141210, x, 1.205, -0.252, PI / 2, 0, 0); for (const dy of [-0.012, 0, 0.012]) ib.box(0.05, 0.004, 0.006, 0x3a3a3a, x, 1.205 + dy, -0.244); }
+        ib.box(0.24, 0.075, 0.02, 0x141414, 0, 1.11, -0.253); ib.box(0.13, 0.03, 0.006, 0xffa850, 0, 1.118, -0.242, 0, 0, 0, { b: true }); ib.box(0.002, 0.026, 0.004, 0xd02a1a, 0.02, 1.118, -0.238, 0, 0, 0, { b: true });
+        for (const x of [-0.095, 0.095]) ib.cyl(0.013, 0.013, 0.022, 10, CR, x, 1.11, -0.24, PI / 2, 0, 0, { em: 0.3 }); for (let k = 0; k < 5; k++) ib.box(0.018, 0.01, 0.01, 0xd8d0b0, -0.045 + k * 0.022, 1.086, -0.242, 0, 0, 0, { em: 0.2 });
+        ib.box(0.22, 0.05, 0.015, 0x1c1a18, 0, 1.03, -0.258); for (let k = 0; k < 3; k++) { ib.box(0.05, 0.004, 0.004, 0x5a5048, -0.06 + k * 0.06, 1.03, -0.249); ib.box(0.012, 0.018, 0.012, k === 1 ? 0xd03a2a : 0xd8d0b0, -0.07 + k * 0.065, 1.03, -0.247, 0, 0, 0, { em: 0.3 }); }
+        ib.box(0.42, 0.14, 0.012, 0x342e2a, 0.38, 1.07, -0.26, 0, 0, 0, { tex: 'fab' }); ib.box(0.08, 0.016, 0.012, CR, 0.38, 1.12, -0.252, 0, 0, 0, { em: 0.35 }); ib.box(0.08, 0.02, 0.004, 0xd8ccae, 0.52, 1.03, -0.253, 0, 0, 0.1, { em: 0.2 });
+        // Türverkleidungen: Brüstung, Armlehne, Griff, Fensterkurbel, Lautsprecher, Kartenfach, Verriegelungsknopf
+        for (const sx of [-1, 1]) { ib.box(0.035, 0.15, 1.65, DC, sx * 0.755, 1.1, 0.42, 0, 0, 0, { tex: 'fab', em: 0.2 }); ib.box(0.05, 0.03, 1.65, K, sx * 0.765, 1.18, 0.42);
+          ib.box(0.07, 0.045, 0.44, 0x5a3a22, sx * 0.72, 1.15, 0.5, 0, 0, 0, { tex: 'fab', em: 0.15 }); ib.box(0.02, 0.025, 0.12, CR, sx * 0.735, 1.125, 0.18, 0, 0, 0, { em: 0.35 });
+          ib.cyl(0.02, 0.02, 0.012, 10, CR, sx * 0.734, 1.09, 0.78, 0, 0, PI / 2, { em: 0.3 }); ib.box(0.01, 0.07, 0.012, CR, sx * 0.728, 1.065, 0.8, 0.5, 0, 0, { em: 0.3 }); ib.cyl(0.009, 0.009, 0.035, 8, 0x1a1a1a, sx * 0.712, 1.04, 0.82, 0, 0, PI / 2);
+          ib.cyl(0.05, 0.05, 0.012, 14, 0x1a1816, sx * 0.735, 1.075, -0.05, 0, 0, PI / 2); for (let k = 0; k < 9; k++) ib.box(0.004, 0.004, 0.004, 0x5a5048, sx * 0.728, 1.075 + Math.sin(k) * 0.03, -0.05 + Math.cos(k) * 0.03);
+          ib.box(0.03, 0.06, 0.5, 0x3a2e22, sx * 0.725, 1.06, 0.4, 0, 0, 0, { tex: 'fab' }); ib.cyl(0.006, 0.006, 0.03, 6, 0xd8d0b0, sx * 0.755, 1.2, 0.7, 0, 0, 0, { em: 0.3 }); }
+        ib.box(0.2, 0.015, 0.14, 0xd8ccae, -0.72, 1.095, 0.42, 0, 0, 1.3, { em: 0.15 });   // gefaltete Karte im Türfach
+        // Kram: Thermoskanne auf dem Beifahrersitz, Karte auf dem Armaturenbrett, Becher in der Konsole, Decke auf der Rückbank
+        ib.cyl(0.045, 0.045, 0.28, 10, 0x2a5a3a, 0.3, 1.16, 0.55, 0, 0.3, PI / 2, { em: 0.15 }); ib.cyl(0.046, 0.046, 0.06, 10, 0x9a9a9a, 0.44, 1.16, 0.51, 0, 0.3, PI / 2, { em: 0.2 });
+        ib.box(0.5, 0.1, 0.3, 0x8a2a20, 0.28, 1.2, 1.28, 0, 0.1, 0, { tex: 'fab', em: 0.15 }); for (const x of [0.12, 0.44]) ib.box(0.03, 0.105, 0.31, 0xd8b23a, x, 1.2, 1.28 + (x - 0.28) * 0.1, 0, 0.1, 0, { em: 0.2 }); ib.box(0.51, 0.02, 0.31, 0x2a3a5a, 0.28, 1.22, 1.28, 0, 0.1, 0, { em: 0.15 });
+        ib.box(0.34, 0.01, 0.22, 0xd8ccae, 0.36, 1.292, -0.5, 0, 0.35, 0.02, { em: 0.2 }); ib.box(0.02, 0.012, 0.22, 0x3a6a9a, 0.3, 1.3, -0.5, 0, 0.35, 0);
+        ib.cyl(0.028, 0.024, 0.075, 10, 0xe8e0d0, 0, 1.125, 0.1, 0, 0, 0, { em: 0.25 }); ib.cyl(0.025, 0.025, 0.008, 10, 0x4a2a14, 0, 1.158, 0.1); ib.geo(new THREE.TorusGeometry(0.018, 0.005, 5, 10), 0xe8e0d0, { em: 0.25 }, 0.03, 1.125, 0.1, 0, PI / 2, 0);
+        // Innenleuchte, Innenspiegel
         ib.box(0.2, 0.03, 0.12, 0xffe0a8, 0, 1.595, 0.55, 0, 0, 0, { b: true }); ib.box(0.24, 0.02, 0.16, 0x2a2a2a, 0, 1.61, 0.55);
-        // Innenspiegel
         ib.box(0.24, 0.07, 0.03, 0x2a2a2a, 0, 1.54, -0.5); ib.box(0.22, 0.055, 0.005, 0x8a9aaa, 0, 1.54, -0.483, 0, 0, 0, { em: 0.3 }); ib.box(0.02, 0.06, 0.02, 0x2a2a2a, 0, 1.59, -0.52);
         ib.done(); inner = ib.group; inner.visible = false; b.dyn.add(inner);
         // Duftbaum am Spiegel: pendelt in den Kurven
         { const fb = Builder(); fb.box(0.004, 0.09, 0.004, 0xe8e0d0, 0, -0.045, 0); fb.geo(new THREE.ConeGeometry(0.035, 0.09, 4), 0x2a7a3a, { em: 0.3 }, 0, -0.13, 0); fb.box(0.012, 0.02, 0.01, 0x5a3a22, 0, -0.185, 0); fb.done(); fresh = new THREE.Group(); fresh.position.set(0, 1.5, -0.5); fresh.add(fb.group); inner.add(fresh); } }
       // Lenkrad: dreht sich mit
-      { const sb = Builder(); sb.geo(new THREE.TorusGeometry(0.17, 0.02, 6, 18), 0x1a1a1a, {}, 0, 0, 0); for (const a of [0, 2.1, -2.1]) sb.box(0.025, 0.16, 0.015, 0x2a2a2a, Math.sin(a) * 0.08, -Math.cos(a) * 0.08, 0, 0, 0, a); sb.cyl(0.04, 0.04, 0.03, 10, 0x3a3a3a, 0, 0, 0, PI / 2, 0, 0); sb.done();
-        const col = new THREE.Group(); col.position.set(-0.35, 1.04, -0.02); col.rotation.x = -0.55; col.scale.setScalar(0.85); steer = sb.group; col.add(steer); b.dyn.add(col); }
+      { const sb = Builder(); sb.geo(new THREE.TorusGeometry(0.19, 0.019, 8, 28), 0x2a2220, { em: 0.08 }, 0, 0, 0); for (let k = 0; k < 14; k++) { const a = k / 14 * PI * 2; sb.box(0.012, 0.012, 0.042, 0x3a2e28, Math.cos(a) * 0.19, Math.sin(a) * 0.19, 0, 0, 0, a); }
+        for (const a of [PI / 2 + 0.45, -PI / 2 - 0.45, PI]) sb.box(0.03, 0.15, 0.014, 0x3a3a3a, Math.sin(a) * 0.1, -Math.cos(a) * 0.1, 0.01, 0, 0, a, { em: 0.15 });
+        sb.cyl(0.062, 0.066, 0.035, 14, 0x2a2624, 0, 0, 0.012, PI / 2, 0, 0); sb.cyl(0.02, 0.02, 0.006, 10, 0xb8bcc0, 0, 0.0, -0.008, PI / 2, 0, 0, { em: 0.35 }); sb.done();
+        const col = new THREE.Group(); col.position.set(-0.35, 1.08, -0.04); col.rotation.x = -0.5; col.scale.setScalar(0.85); steer = sb.group; col.add(steer); b.dyn.add(col);
+        const cb2 = Builder(); cb2.cyl(0.04, 0.05, 0.3, 10, 0x2a2624, 0, 0, 0.17, PI / 2, 0, 0); cb2.box(0.1, 0.07, 0.12, 0x2a2624, 0, -0.01, 0.1); cb2.box(0.16, 0.014, 0.014, 0x1a1a1a, -0.11, 0.01, 0.08, 0, 0.2, 0); cb2.box(0.14, 0.014, 0.014, 0x1a1a1a, 0.1, 0.01, 0.08, 0, -0.2, 0); cb2.done(); col.add(cb2.group); }
       // Scheibenwischer
       for (const x of [-0.62, 0.08]) { const wb = Builder(); wb.box(0.55, 0.018, 0.018, 0x1a1a1a, 0.27, 0, 0); wb.box(0.5, 0.03, 0.01, 0x2a2a2a, 0.3, 0, -0.01); wb.done(); const pv = new THREE.Group(); pv.position.set(x, 1.13, -0.71); pv.rotation.x = -0.25; const sp = new THREE.Group(); sp.add(wb.group); pv.add(sp); b.dyn.add(pv); wipers.push(sp); }
       b.box(1.42, 0.5, 0.04, G, 0, 1.35, -0.62, -0.25, 0, 0, { b: true, op: 0.4 }); for (const s of [-1, 1]) { b.box(0.04, 0.44, 1.7, G, s * 0.79, 1.36, 0.45, 0, 0, 0, { b: true, op: 0.4 }); b.box(0.06, 0.06, 0.2, D, s * 0.88, 1.15, -0.4); }
       b.box(1.6, 0.25, 0.1, 0x8a8e90, 0, 0.6, -2.0, 0, 0, 0, { em: 0.3 }); for (const s of [-0.55, 0.55]) b.cyl(0.13, 0.13, 0.05, 10, 0xfff0d0, s, 0.85, -1.97, PI / 2, 0, 0, { b: true });
       for (const s of [-0.65, 0.65]) b.box(0.2, 0.1, 0.04, 0xff2a1a, s, 0.85, 1.97, 0, 0, 0, { b: true }); b.cyl(0.36, 0.36, 0.2, 10, D, 0, 1.0, 2.05, PI / 2, 0, 0);
       for (let k = 0; k < 4; k++) b.box(0.08, 0.04, 1.6, D, -0.5 + k * 0.33, 1.74, 0.4);   // Dachträger
-      b.box(0.5, 0.12, 0.45, 0x5a3a2a, -0.35, 1.0, 0.55, 0, 0, 0, { tex: 'fab', em: 0.12 }); b.box(0.5, 0.5, 0.1, 0x5a3a2a, -0.35, 1.3, 0.8, 0, 0, 0, { tex: 'fab', em: 0.12 });
+      { const SF = 0x6a4a32, SR = 0x8a6644;   // Cordsitze vorne, Rückbank hinten
+        for (const x of [-0.35, 0.35]) { b.box(0.5, 0.08, 0.5, SF, x, 1.07, 0.6, 0, 0, 0, { tex: 'fab', em: 0.2 }); b.cyl(0.045, 0.045, 0.5, 10, SF, x, 1.08, 0.35, 0, 0, PI / 2, { em: 0.12 }); for (const s3 of [-1, 1]) b.box(0.07, 0.12, 0.5, SF, x + s3 * 0.22, 1.09, 0.6, 0, 0, s3 * 0.15, { tex: 'fab', em: 0.18 });
+          for (let k = 0; k < 6; k++) b.box(0.012, 0.006, 0.46, SR, x - 0.14 + k * 0.056, 1.113, 0.6, 0, 0, 0, { em: 0.15 });
+          b.box(0.48, 0.36, 0.11, SF, x, 1.3, 0.9, -0.12, 0, 0, { tex: 'fab', em: 0.2 }); for (const s3 of [-1, 1]) b.box(0.07, 0.34, 0.15, SF, x + s3 * 0.22, 1.3, 0.88, -0.12, 0, 0, { tex: 'fab', em: 0.18 });
+          for (let k = 0; k < 6; k++) b.box(0.012, 0.3, 0.006, SR, x - 0.14 + k * 0.056, 1.3, 0.84, -0.12, 0, 0, { em: 0.2 }); b.box(0.26, 0.14, 0.1, SF, x, 1.55, 0.96, -0.12, 0, 0, { tex: 'fab', em: 0.2 }); for (const s3 of [-1, 1]) b.cyl(0.008, 0.008, 0.08, 6, 0xb8bcc0, x + s3 * 0.08, 1.46, 0.94, -0.12, 0, 0, { em: 0.3 }); }
+        b.box(1.4, 0.12, 0.45, SF, 0, 1.08, 1.28, 0, 0, 0, { tex: 'fab', em: 0.12 }); b.box(1.4, 0.44, 0.12, SF, 0, 1.36, 1.48, -0.1, 0, 0, { tex: 'fab', em: 0.12 }); for (let k = 0; k < 14; k++) b.box(0.012, 0.38, 0.006, SR, -0.62 + k * 0.096, 1.36, 1.415, -0.1, 0, 0, { em: 0.15 }); }
     } else { const C = 0xc8a020, D = 0x1e2022, G = 0x9ab0c0;   // Räum-LKW, drei Achsen
       for (const z of [-1.9, 1.3, 2.7]) for (const s of [-1, 1]) wheel(b, s * 1.1, 0.55, z, 0.55, 0.45);
       b.box(1.9, 0.35, 6.6, D, 0, 0.85, 0.4, 0, 0, 0, { tex: 'metal' });
