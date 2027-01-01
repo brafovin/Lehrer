@@ -4868,7 +4868,7 @@
     x.restore(); npx(x, f.hair, 0, 0, 64, 6); for (let i = 0; i < 64; i++) npx(x, f.hair, i, 6, 1, R() * 3 | 0); npx(x, f.hair, c + 12, 6, 24, 18);
   }); }
   function npcMesh(o) {   // o: coat, pants, skin, hair, hat, scarf, tie, plaid, belly, h, mous, prop
-    if (o.fine) return npcFine(o);
+    if (o.fine !== false) return npcFine(o);   // alle Figuren im feinen Stil; fine:false baut die alte Klotzfigur
     const g = new THREE.Group(), k = o.h || 1, child = k < 0.8, bulk = o.fat ? 1.34 : o.belly ? 1.16 : o.fem ? 0.9 : 1, key = JSON.stringify(o);
     const L = (m) => new THREE.MeshLambertMaterial(Object.assign({ emissive: 0x241c14 }, m));
     const put = (par, geo, m, x, y, z, rx, ry, rz) => { const q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); par.add(q); return q; };
@@ -4965,7 +4965,8 @@
     else if (f.male) { P(lipD, c - 2, 43, 5, 1); P(lipM, c - 3, 42, 1, 1); P(lipM, c + 3, 42, 1, 1); }
     else { P(lipD, c - 1, 42, 3, 1); P(lipM, c - 2, 41, 1, 1); P(lipM, c + 2, 41, 1, 1); P(hx(sk.clone().lerp(new THREE.Color(0xe07a80), 0.3)), c, 43, 1, 1); }
     if (f.old) { for (const sx of [-1, 1]) { P(sD2, c + sx * 4, 39, 1, 1); P(sD2, c + sx * 5, 40, 1, 2); } P(sD2 + '80', c - 4, 19, 9, 1); }   // Lachfalten, Stirnfalte
-    if (f.male && !f.old && !f.jolly) for (let y = 43; y < 50; y++) for (let X = c - 9; X <= c + 9; X++) if ((X * 7 + y * 3) % 5 === 0) P(sD2 + '50', X, y);   // Bartschatten
+    if (f.tired) for (const sx of [-1, 1]) { P(sD2, c + sx * 7 - 3, 34, 7, 1); P(sD2 + '90', c + sx * 7 - 2, 35, 5, 1); }
+    if (f.male && (f.stub || (!f.old && !f.jolly))) for (let y = 43; y < 50; y++) for (let X = c - 9; X <= c + 9; X++) if ((X * 7 + y * 3) % (f.stub ? 3 : 5) === 0) P(sD2 + (f.stub ? '90' : '50'), X, y);   // Bartschatten
     for (let X = c - 7; X <= c + 7; X++) if ((X) % 2 === 0) P(sD2, X, 47);   // Kinnschatten
     if (f.freck) for (const [a, b] of [[-5, 37], [-4, 39], [-7, 38], [-3, 38], [4, 37], [5, 39], [3, 38], [7, 38], [-1, 36], [1, 36]]) P(hx(sk.clone().lerp(new THREE.Color(0x9a5a3a), 0.5)), c + a, b);
     if (f.bald) { P(f.hair, 0, 0, 14, 17); P(f.hair, 50, 0, 78, 17); } else { P(f.hair, 0, 0, 128, 15); for (let X = 0; X < 128; X++) if (X % 3) P(f.hair, X, 15); }   // Haaransatz
@@ -4974,7 +4975,7 @@
     npx(x, h, 0, 0, 32, 32); for (let X = 0; X < 32; X++) { const w = R() * 3 | 0; if (R() < 0.35) npx(x, d, X, 0, 1, 32); if (R() < 0.15) npx(x, d2, X, R() * 16 | 0, 1, 16); }
     for (let i = 0; i < 6; i++) { const X = R() * 30 | 0; npx(x, l, X, 2 + (R() * 6 | 0), 2, 8 + (R() * 6 | 0)); } for (let X = 0; X < 32; X += 2) npx(x, d2, X, 31); }, [2, 1]); }
   function npcFine(o) {
-    const g = new THREE.Group(), k = o.h || 1, fem = !!o.fem, fat = !!o.fat, bel = !!o.belly && !fat;
+    const g = new THREE.Group(), k = o.h || 1, kid = k < 0.8, fem = !!o.fem || kid, fat = !!o.fat, bel = !!o.belly && !fat, R = npcRnd(JSON.stringify(o));
     const M = (m) => new THREE.MeshLambertMaterial(Object.assign({ emissive: 0x1e1812, flatShading: true }, m));
     const put = (par, geo, m, x, y, z, rx, ry, rz) => { const q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); par.add(q); return q; };
     const lathe = (pts, n, dy) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1] - (dy || 0))), n || 8);
@@ -5002,7 +5003,7 @@
       : fat ? [[0.001, 0.8], [0.25, 0.8], [0.29, 0.92], [0.3, 1.08], [0.27, 1.24], [0.24, 1.36], [0.24, 1.42], [0.14, 1.49], [0.05, 1.52], [0.001, 1.53]]
       : [[0.001, 0.8], [0.17 * B, 0.8], [0.175 * B, 0.92], [0.17 * B, 1.06], [0.178 * B, 1.2], [0.19, 1.32], [0.2, 1.4], [0.15, 1.47], [0.055, 1.52], [0.001, 1.53]];
     const T = put(body, lathe(prof, 9, 1.24), top); T.scale.z = fat ? 0.82 : 0.64;
-    if (fem) for (const sx of [-1, 1]) { const br = put(body, new THREE.SphereGeometry(0.062, 7, 5), top, sx * 0.058, 0.025, 0.058); br.scale.set(1, 0.9, 0.78); }
+    if (fem && !kid) for (const sx of [-1, 1]) { const br = put(body, new THREE.SphereGeometry(0.062, 7, 5), top, sx * 0.058, 0.025, 0.058); br.scale.set(1, 0.9, 0.78); }
     if (fat) { const be = put(body, new THREE.SphereGeometry(0.27, 10, 7), top, 0, -0.2, 0.08); be.scale.set(1.02, 0.95, 0.92); }
     if (bel) { const be = put(body, new THREE.SphereGeometry(0.17, 9, 6), top, 0, -0.22, 0.045); be.scale.set(1.05, 0.9, 0.8); }
     const zF = (y) => { let r = 0; for (let i = 1; i < prof.length; i++) if (prof[i][1] - 1.24 >= y) { const a = prof[i - 1], b = prof[i], t = (y - (a[1] - 1.24)) / Math.max(1e-4, b[1] - a[1]); r = a[0] + (b[0] - a[0]) * t; break; } return r * (fat ? 0.82 : 0.64); };   // Vorderseite des Rumpfs auf Höhe y
@@ -5013,7 +5014,7 @@
     else {   // Jacke: Kragen, Hemd mit Knöpfen, Saum, Gürtel
       const shirt = M({ color: 0xd8d0c0 }), zs = front(0.12) + 0.004;
       put(body, new THREE.BoxGeometry(0.07, 0.2, 0.01), shirt, 0, 0.16, front(0.16) - 0.002, -0.08);
-      for (const sx of [-1, 1]) put(body, new THREE.BoxGeometry(0.07, 0.22, 0.016), top, sx * 0.055, 0.14, front(0.14) + 0.006, -0.1, sx * 0.25, sx * 0.32);   // Revers
+      for (const sx of [-1, 1]) put(body, new THREE.BoxGeometry(0.06, 0.22, 0.016), top, sx * 0.05, 0.14, front(0.14) + 0.006, -0.1, sx * 0.25, -sx * 0.3);   // Revers, V nach unten
       if (!o.tie) for (const y of [0.04, -0.08, -0.2, -0.32]) put(body, new THREE.SphereGeometry(0.012, 5, 4), M({ color: 0x2a1e14 }), 0.012, y, front(y) + 0.004);
       put(body, new THREE.BoxGeometry(0.008, 0.42, 0.008), topD, 0, -0.16, front(-0.16) + 0.003);
       if (!fat) put(body, new THREE.CylinderGeometry(0.175 * B + 0.004, 0.175 * B + 0.004, 0.045, 9), M({ color: 0x2a1e14 }), 0, -0.34, 0).scale.z = 0.66;
@@ -5054,13 +5055,13 @@
     const nw = fat ? 1.9 : fem ? 1 : 1.35;
     put(g, lathe([[0.001, 1.5], [0.034 * nw, 1.5], [0.029 * nw, 1.57], [0.03 * nw, 1.62], [0.001, 1.63]], 7), skin);
     const head = new THREE.Group(); head.position.set(0, 1.675, 0.02); g.add(head);
-    const hs = new THREE.Group(); hs.rotation.x = 0.04; hs.scale.setScalar(fem ? 1.16 : fat ? 1.2 : 1.12); head.add(hs);
+    const hs = new THREE.Group(); hs.rotation.x = 0.04; hs.scale.setScalar(kid ? 1.42 : fem ? 1.16 : fat ? 1.2 : 1.12); head.add(hs);
     const hg = new THREE.SphereGeometry(0.1, 12, 9), pa = hg.attributes.position, jaw = fem ? 0.55 : fat ? 0.12 : 0.32, jp = fem ? 2.4 : 2.0;
     for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); let sxz = 1; if (y < 0) sxz = 1 - Math.pow(-y / 0.1, jp) * jaw; if (y < -0.03 && pa.getZ(i) > 0) pa.setZ(i, pa.getZ(i) * 1.04); pa.setX(i, pa.getX(i) * sxz * (fat ? 1.02 : 0.92)); pa.setZ(i, pa.getZ(i) * sxz); pa.setY(i, y * (fem ? 1.0 : 1.08)); }
     hg.computeVertexNormals();
     const ec = o.eyeC || (fem ? 0x5a3a24 : 0x4a3a2a);
     const fc = { skin: '#' + skinC.getHexString(), brow: '#' + hairC.clone().multiplyScalar(old ? 0.82 : 0.62).getHexString(), hair: hairH, freck: !!o.freck, male: !fem, old, jolly: !!o.jolly, fat,
-      iris: '#' + new THREE.Color(ec).getHexString(), irisD: '#' + new THREE.Color(ec).multiplyScalar(0.5).getHexString(), irisL: '#' + new THREE.Color(ec).lerp(new THREE.Color(0xffffff), 0.35).getHexString(), bald: !fem && old };
+      iris: '#' + new THREE.Color(ec).getHexString(), irisD: '#' + new THREE.Color(ec).multiplyScalar(0.5).getHexString(), irisL: '#' + new THREE.Color(ec).lerp(new THREE.Color(0xffffff), 0.35).getHexString(), bald: !fem && old && !o.hat, stub: !!o.stub, tired: !!o.tired, kid };
     put(hs, hg, new THREE.MeshLambertMaterial({ map: npcFaceFine(fc), emissive: 0x2a1a14 }));
     if (!fem) put(hs, new THREE.BoxGeometry(fat ? 0.022 : 0.016, fat ? 0.024 : 0.024, 0.016), skin, 0, -0.012, 0.098, 0.35, 0, 0);   // Männernase plastisch
     if (fat) for (const sx of [-1, 1]) put(hs, new THREE.SphereGeometry(0.026, 6, 5), skin, sx * 0.05, -0.03, 0.068).scale.set(1, 0.85, 0.7);   // runde Backen
@@ -5074,7 +5075,9 @@
     // Haar
     const cap = (s, y, rx) => { const q = put(hs, new THREE.SphereGeometry(0.112, 11, 7, 0, Math.PI * 2, 0, Math.PI * s), hairM, 0, y, -0.008); q.scale.set(fem ? 0.98 : 1.0, 1.08, 1.06); q.rotation.x = rx; return q; };
     const strand = (x, y, z, len, wd, rz, rx, ry) => { const q = put(hs, new THREE.ConeGeometry(wd, len, 4), hairM, x, y, z, Math.PI + (rx || 0), ry || 0, rz); q.scale.z = 0.35; return q; };
-    if (o.hlen === 'long') {   // Bob mit Pony (Rebecca)
+    if (o.hat) { const rg = put(hs, new THREE.CylinderGeometry(0.106, 0.1, 0.07, 14, 1, true, 1.2, Math.PI * 2 - 2.4), hairM, 0, -0.01, -0.008); rg.scale.z = 1.04;
+      for (const x of [-0.05, -0.02, 0.02, 0.05]) strand(x, 0.05, 0.09, 0.04, 0.016, x * 4, -0.5, 0); }
+    else if (o.hlen === 'long') {   // Bob mit Pony (Rebecca)
       cap(0.55, 0.012, -0.32); put(hs, new THREE.SphereGeometry(0.1, 9, 6), hairM, 0, 0.03, -0.045).scale.set(1.1, 1.0, 1.08);
       const bob = put(hs, new THREE.CylinderGeometry(0.106, 0.12, 0.17, 16, 2, true, 0.78, Math.PI * 2 - 1.56), hairM, 0, -0.055, -0.012); bob.scale.set(0.98, 1, 0.98);
       { const bp = bob.geometry.attributes.position; for (let i = 0; i < bp.count; i++) { const y = bp.getY(i), ang = Math.atan2(bp.getX(i), bp.getZ(i)); if (y < 0) bp.setY(i, y - Math.cos(ang) * 0.025 + Math.sin(ang * 5) * 0.008); } bob.geometry.computeVertexNormals(); }
@@ -5096,7 +5099,13 @@
       cap(0.5, 0.016, -0.36); put(hs, new THREE.SphereGeometry(0.104, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM, 0, 0.012, -0.03).scale.set(1.06, 1.06, 1.06);
       for (const [x, y, rz] of [[-0.05, 0.085, -1.2], [-0.02, 0.09, -1.35], [0.015, 0.088, -1.45], [0.05, 0.078, -1.6]]) strand(x, y, 0.078, 0.08, 0.018, rz, -0.5, 0);
       for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.008, 0.04, 0.022), hairM, sx * 0.089, -0.012, 0.042, 0, sx * 0.35, 0); }
-    if (o.hat) { const hm = M({ map: npcWool(npcHex(o.hat)) }); put(hs, new THREE.SphereGeometry(0.124, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hm, 0, 0.04, -0.005).scale.set(0.98, 1.1, 1.04); put(hs, new THREE.CylinderGeometry(0.126, 0.128, 0.04, 10), hm, 0, 0.06, 0); }
+    if (o.hat) { const hm = M({ map: npcWool(npcHex(o.hat)) });
+      put(hs, new THREE.SphereGeometry(0.122, 11, 7, 0, Math.PI * 2, 0, Math.PI * 0.5), hm, 0, 0.045, -0.006).scale.set(0.98, 1.1, 1.04);
+      if (R() > 0.5) { const fm = M({ map: npcFur('#5a4c3e') });   // Fellmütze mit Ohrenklappen
+        put(hs, new THREE.CylinderGeometry(0.128, 0.13, 0.05, 12, 1, true), fm, 0, 0.065, -0.004).scale.z = 1.05;
+        for (const sx of [-1, 1]) { const fl = put(hs, new THREE.BoxGeometry(0.03, 0.09, 0.08), fm, sx * 0.108, -0.01, -0.008, 0, 0, sx * 0.14); put(hs, new THREE.CylinderGeometry(0.003, 0.003, 0.06, 3), M({ color: 0x3a3028 }), sx * 0.11, -0.08, -0.008); } }
+      else { put(hs, new THREE.TorusGeometry(0.118, 0.018, 5, 14), hm, 0, 0.05, -0.006, Math.PI / 2).scale.set(1, 1.06, 1);   // Strickmütze mit Bommel
+        const pm = put(hs, new THREE.SphereGeometry(0.035, 7, 5), M({ map: npcWool(npcHex(o.scarf || 0xd8d0c0)) }), 0, 0.17, -0.01); pm.scale.y = 0.9; } }
     if (o.pretty) for (const sx of [-1, 1]) put(hs, new THREE.SphereGeometry(0.006, 5, 4), M({ color: 0xe8c060, emissive: 0x4a3010 }), sx * 0.09, -0.03, 0);
     g.scale.setScalar(k); g.userData = Object.assign(g.userData, { arms, legs, head, body, trait: o.trait }); return g;
   }
@@ -5189,7 +5198,7 @@
         { t: 'Do you sell them? To keep?', f: () => marlowSell(ap, () => hub()) },
         ...(save.carNav ? [] : [{ t: 'Can you find a car I have lost? (tracker, ● ' + CAR_NAV + ')', off: save.coins < CAR_NAV, f: () => { save.coins -= CAR_NAV; save.carNav = 1; updateCoins(); Snd.coin(); repAdd('marlow', 6, 'Dex Marlow'); persist();
           dlgShow('DEX MARLOW', obs('He screws a little grey box under the dashboard of the nearest car and winks.') + 'Radio tag. One in every car you drive from now on, yours or mine. Look at your map: a little yellow car, wherever you left her. Works on the one at your field too. Nobody loses a car on Dex Marlow.', [{ t: 'Thanks, Dex.', f: () => hub() }]); } }]),
-        ...ownVeh().filter((k) => k !== 'tank').map((k) => ({ t: 'Bring my ' + VEH[k].name.toLowerCase() + ' round.', f: () => { dlgClose(); rentSpawn(ap, true, k); say(bagPick('mbring', ['Dex whistles. Somebody in a cap drives it round from the back and hands you the keys.', 'Dex snaps his fingers at a boy by the door. Two minutes later, there is an engine running outside.']), 'DEX MARLOW', 4); } }))],
+        ...ownVeh().map((k) => ({ t: 'Bring my ' + VEH[k].name.toLowerCase() + ' round.', f: () => { dlgClose(); rentSpawn(ap, true, k); say(bagPick('mbring', ['Dex whistles. Somebody in a cap drives it round from the back and hands you the keys.', 'Dex snaps his fingers at a boy by the door. Two minutes later, there is an engine running outside.']), 'DEX MARLOW', 4); } }))],
       topics: {
         drive: { root: true, rep: true, q: 'Where would I even drive?', a: () => 'Everywhere is somewhere. There is ' + nearbyHint(ap) + '. People live there, believe it or not. They have soup. They have stories. Some of them even pay their debts.', then: ['people'] },
         people: { q: 'What kind of people live out there?', a: 'The kind who stayed. Stubborn, warm, and very suspicious of anyone who arrives with a smile. So, not me. Bring them something, a letter, a bit of news. Out here that is worth more than coin.', then: [] },
@@ -9003,7 +9012,7 @@
     { const ft = featherTick(lx, lz); if (ft && ft.d < bd + 0.6) { bd = ft.d; best = ft.q; } }
     if (best && best.id === 'pet') { const k = best.v || 'none'; best.label = k === 'none' ? 'look at the empty basket' : { fish: 'feed the fish', parrot: 'give the parrot a seed', rabbit: 'give the rabbit a carrot', tortoise: 'give the tortoise a leaf', owl: 'look up at the owl', dog: 'pat the dog', husky: 'play with the pup', fox: 'stroke the fox', cat: 'stroke the cat' }[k]; }
     if (best && best.id === 'juke') { const k = best.v || 'none'; best.label = k === 'none' ? 'look at the empty corner' : (Snd.jukeOn ? 'stop the music' : k === 'juke' ? 'put a coin in the jukebox' : k === 'gram' ? 'wind the gramophone' : 'switch on the valve radio'); }
-    const c = home.c; if (c) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < 4.2 && d < bd + 1.5) best = { id: 'cat', x: c.x, z: c.z, label: 'climb into the ' + VEH[homeSave().veh.cur || 'cat'].name.toLowerCase() }; }
+    const c = home.c; if (c) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < 4.2 && d < bd + 1.5) best = { id: 'hveh', x: c.x, z: c.z, label: 'climb into the ' + VEH[homeSave().veh.cur || 'cat'].name.toLowerCase() }; }
     foot.near = best;
   }
   // Lantern Field: was die Dinge zu Hause sagen (und wer sich um einen kümmert, ohne dass man ihn sieht)
@@ -9051,7 +9060,7 @@
     else { Snd.juke(true); say(k === 'juke' ? 'The jukebox lights up and a record drops. Swing, from a summer long gone.' : k === 'gram' ? 'You wind the gramophone and set the needle down. Crackle, then a clarinet.' : 'Dance music from the forties comes up out of the hiss.', 'HOME', 3); } }
   function homeAct(q) {
     if (q.id === 'feather') { featherTake(); return true; }
-    if (q.id === 'cat') { enterCat(); return true; }
+    if (q.id === 'hveh') { enterCat(); return true; }
     if (q.id === 'planner') { openEditor(); return true; }
     if (q.id === 'layout') { openSite(); return true; }
     if (q.id === 'garage') { openGarage(); return true; }
@@ -9829,6 +9838,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { magGameX: magGame, npcMeshX: (o) => npcMesh(o), REBX: REBECCA, LOOKX: () => ({ REBECCA, ELIZ, ARTHUR, MARLOW }), homeSave, marlowSell, jamesTank, tk, VEH, gfx, gfxW, gStat, gmodS, gunModelX: (id) => gunModel(id), openBench, itemBX: (id) => itemB(id), jamesTalk, jamesShop, wdHurt, gpuSweep, cvT: { rebTalk, towerTalk, elizTalk, marlowTalk }, get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { magGameX: magGame, npcMeshX: (o) => npcMesh(o), REBX: REBECCA, LOOKX: () => ({ REBECCA, ELIZ, ARTHUR, MARLOW, JAMES, THOMAS, PILOT: CAFE_GUESTS.pilot.look, MECH: CAFE_GUESTS.mech.look, TEA: CAFE_GUESTS.tea.look, SEER: SEER.look, ICE: ICE_MAGE.look, JACK: JACK.look }), homeSave, marlowSell, jamesTank, tk, VEH, gfx, gfxW, gStat, gmodS, gunModelX: (id) => gunModel(id), openBench, itemBX: (id) => itemB(id), jamesTalk, jamesShop, wdHurt, gpuSweep, cvT: { rebTalk, towerTalk, elizTalk, marlowTalk }, get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
