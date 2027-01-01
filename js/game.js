@@ -4594,7 +4594,12 @@
   }
   function apSolid(A, x, z, yr) { const [lx, lz] = apL(A.ap, x, z); yr = yr === undefined ? 0.12 : yr;
     for (const r of A.sol) if (lx > r[0] - 0.25 && lx < r[1] + 0.25 && lz > r[2] - 0.25 && lz < r[3] + 0.25 && !solSkip(A, r, yr)) return true;
-    return yr < 2.4 && doorBlock(A, lx, lz); }
+    return yr < 2.4 && (doorBlock(A, lx, lz) || cafeBlock(A, lx, lz)); }
+  function cafeBlock(A, lx, lz) { const C = Hangars.CAFE; return A.ap.id === '0,0' && C && C.door && C.door.k < 0.55 && lx > C.x - 1.1 && lx < C.x + 1.1 && lz > C.z - 6.25 && lz < C.z - 5.75; }
+  function cafeDoor() { const C = Hangars.CAFE, d = C && C.door; if (!d) return; d.open = !d.open; Snd.click(); const t0 = performance.now(), k0 = d.k, k1 = d.open ? 1 : 0;
+    const st = () => { const t = Math.min(1, (performance.now() - t0) / 450), e = t * t * (3 - 2 * t); d.k = k0 + (k1 - k0) * e; d.inn.rotation.y = d.k * 1.55; if (t < 1) requestAnimationFrame(st); }; st();
+    for (const h of foot.A ? foot.A.halls : []) for (const q of h.spots) if (q.id === 'cafeDoor') q.label = d.open ? 'close the door' : 'open the door';
+    if (d.open) setTimeout(() => say(bagPick('cdoor', ['Warm air rolls out, apples and woodsmoke. A little bell rings over the door.', 'The bell over the door jingles. Somebody inside says hello without looking up.', 'The door sticks, then gives. Inside it smells like cinnamon.']), '', 3), 150); }
   // begehbare Böden (Laufstege, Treppen, Empore): der höchste, auf den man von yr aus treten kann
   function floorAt(A, lx, lz, yr) {
     let best = -1e9; const F = A.g.userData.floors; if (!F) return best;
@@ -4796,60 +4801,80 @@
     for (let i = 0; i < 40; i++) npx(x, '#' + k.clone().multiplyScalar(i % 2 ? 0.62 : 1.25).getHexString(), R() * 16 | 0, R() * 16 | 0, 1, 2); }, [3, 2]); }
   // Gesicht 64x32; die Vorderseite der Kugel liegt bei x = 16
   function npcFace(f) { return npcTex('face' + JSON.stringify(f), 64, 32, (x) => {
-    const R = npcRnd(JSON.stringify(f)), c = 16; npx(x, f.skin, 0, 0, 64, 32); npcNoise(x, R, 64, 32, 70, [f.skinD, '#ffffff10']);
+    const R = npcRnd(JSON.stringify(f)), c = 16; npx(x, f.skin, 0, 0, 64, 32); npcNoise(x, R, 64, 32, f.pretty ? 18 : 70, [f.pretty ? f.skinD + '40' : f.skinD, '#ffffff10']);
     x.save(); x.translate(0, 3);
     npx(x, '#00000026', c - 6, 15, 2, 4); npx(x, '#00000026', c + 4, 15, 2, 4);                             // Wangenknochen
     npx(x, '#a8584860', c - 6, 16, 3, 2); npx(x, '#a8584860', c + 3, 16, 3, 2);                             // warme Wangen
     npx(x, f.nose, c - 1, 14, 2, 3); npx(x, '#00000030', c - 1, 17, 2, 1);
     npx(x, '#00000036', c - 5, 10, 4, 4); npx(x, '#00000036', c + 1, 10, 4, 4);                             // Augenhöhlen
-    npx(x, '#b0aca0', c - 4, 12, 2, 1); npx(x, '#b0aca0', c + 2, 12, 2, 1); npx(x, f.eye, c - 3, 12, 1, 1); npx(x, f.eye, c + 2, 12, 1, 1);
+    if (f.pretty) {   // große, helle Augen mit Wimpern und Glanzpunkt; feine Brauen, weiche Wangen, Sommersprossen
+      npx(x, f.skin, c - 6, 9, 12, 6); const ec = f.eyeC || '#3a6a4a';
+      for (const ex of [c - 5, c + 2]) { npx(x, '#f4efe8', ex, 11, 3, 2); npx(x, ec, ex + 1, 11, 2, 2); npx(x, '#101010', ex + 1, 12, 1, 1); npx(x, '#ffffff', ex + 2, 11, 1, 1); npx(x, '#2a1410', ex, 10, 3, 1); }
+      npx(x, f.brow + 'b0', c - 5, 8, 3, 1); npx(x, f.brow + 'b0', c + 2, 8, 3, 1); npx(x, f.brow + '70', c - 6, 9, 1, 1); npx(x, f.brow + '70', c + 5, 9, 1, 1);
+      npx(x, '#e8808838', c - 6, 15, 3, 2); npx(x, '#e8808838', c + 3, 15, 3, 2);
+      npx(x, '#c84a52', c - 2, 19, 4, 1); npx(x, '#e07a80', c - 1, 20, 2, 1); npx(x, '#a8383e', c - 3, 18, 1, 1); npx(x, '#a8383e', c + 2, 18, 1, 1);
+    } else if (f.jolly) {   // lachende Halbmond-Augen, dicke rote Backen, breites Grinsen, Knollennase
+      for (const ex of [c - 5, c + 1]) { npx(x, '#1a1410', ex, 12, 4, 1); npx(x, '#1a1410', ex, 11, 1, 1); npx(x, '#1a1410', ex + 3, 11, 1, 1); npx(x, '#00000028', ex, 13, 4, 1); }
+      npx(x, f.brow, c - 6, 9, 5, 1); npx(x, f.brow, c + 1, 9, 5, 1); npx(x, '#00000030', c - 7, 11, 1, 2); npx(x, '#00000030', c + 6, 11, 1, 2);
+      npx(x, '#d05a5090', c - 7, 14, 4, 3); npx(x, '#d05a5090', c + 3, 14, 4, 3); npx(x, '#e0706880', c - 2, 13, 4, 4); npx(x, '#ffffff30', c - 1, 13, 1, 1);
+    } else {
+    npx(x, '#b0aca0', c - 4, 12, 2, 1); npx(x, '#b0aca0', c + 2, 12, 2, 1); npx(x, f.eyeC || f.eye, c - 3, 12, 1, 1); npx(x, f.eyeC || f.eye, c + 2, 12, 1, 1);
     npx(x, '#00000030', c - 6, 12, 1, 1); npx(x, '#00000030', c + 5, 12, 1, 1);                             // Lachfältchen
     npx(x, f.brow, c - 5, 10, 4, 1); npx(x, f.brow, c + 1, 10, 4, 1);
-    if (f.fem) { npx(x, '#1a1010', c - 5, 11, 3, 1); npx(x, '#1a1010', c + 2, 11, 3, 1); npx(x, '#b84a4ac0', c - 2, 20, 4, 1); npx(x, '#d87a7a60', c - 1, 21, 2, 1); npx(x, '#d8787850', c - 6, 16, 3, 2); npx(x, '#d8787850', c + 3, 16, 3, 2); }
+    if (f.tired) { npx(x, '#5a3a4050', c - 5, 13, 4, 1); npx(x, '#5a3a4050', c + 1, 13, 4, 1); npx(x, f.brow, c - 2, 9, 1, 1); npx(x, f.brow, c + 1, 9, 1, 1); } }
+    if (f.freck) for (let i = 0; i < 7; i++) npx(x, '#b0705840', c - 5 + R() * 10 | 0, 14 + R() * 3 | 0);
+    if (f.fem && !f.pretty) { npx(x, '#1a1010', c - 5, 11, 3, 1); npx(x, '#1a1010', c + 2, 11, 3, 1); npx(x, '#b84a4ac0', c - 2, 20, 4, 1); npx(x, '#d87a7a60', c - 1, 21, 2, 1); npx(x, '#d8787850', c - 6, 16, 3, 2); npx(x, '#d8787850', c + 3, 16, 3, 2); }
     if (f.old) { npx(x, '#00000024', c - 6, 13, 1, 2); npx(x, '#00000024', c + 5, 13, 1, 2); npx(x, '#00000020', c - 3, 8, 6, 1); npx(x, '#0000001c', c - 4, 18, 1, 2); npx(x, '#0000001c', c + 3, 18, 1, 2); }
     if (f.scar) { npx(x, '#e8c8c088', c + 3, 9); npx(x, '#e8c8c088', c + 4, 10, 1, 2); npx(x, '#e8c8c088', c + 5, 12, 1, 3); }
     if (f.beard) { for (let y = 18; y < 28; y++) { const wd = y < 20 ? 6 : Math.max(2, 8 - (y - 20) * 0.6); for (let i = -wd; i < wd; i++) if (R() > 0.08) npx(x, R() > 0.3 ? f.beard : f.beardD, (c + i) | 0, y); }
       for (let i = 0; i < 5; i++) npx(x, '#b8c0c8', c - 6 + R() * 12 | 0, 19 + R() * 8 | 0); }
     else if (f.stub) for (let i = 0; i < 20; i++) { const yy = 19 + R() * 6 | 0, xx = c - 6 + R() * 12 | 0; if (Math.abs(xx - c) > 2 || yy > 21) npx(x, '#00000020', xx, yy); }
-    npx(x, f.lip, c - 2, 19, 4, 1); npx(x, f.lip, c - 3, 18); npx(x, f.lip, c + 2, 18);                      // kleines Lächeln
+    if (f.jolly) { npx(x, '#5a2a24', c - 4, 19, 8, 1); npx(x, '#5a2a24', c - 5, 18); npx(x, '#5a2a24', c + 4, 18); npx(x, '#f0e8e0', c - 3, 19, 6, 1); npx(x, '#5a2a24', c - 3, 20, 6, 1); }
+    else if (!f.pretty) { npx(x, f.lip, c - 2, 19, 4, 1); npx(x, f.lip, c - 3, 18); npx(x, f.lip, c + 2, 18); }                      // kleines Lächeln
     x.restore(); npx(x, f.hair, 0, 0, 64, 6); for (let i = 0; i < 64; i++) npx(x, f.hair, i, 6, 1, R() * 3 | 0); npx(x, f.hair, c + 12, 6, 24, 18);
   }); }
   function npcMesh(o) {   // o: coat, pants, skin, hair, hat, scarf, tie, plaid, belly, h, mous, prop
     const g = new THREE.Group(), k = o.h || 1, child = k < 0.8, bulk = o.fat ? 1.34 : o.belly ? 1.16 : o.fem ? 0.9 : 1, key = JSON.stringify(o);
-    const L = (m) => new THREE.MeshLambertMaterial(Object.assign({ emissive: 0x15120e }, m));
+    const L = (m) => new THREE.MeshLambertMaterial(Object.assign({ emissive: 0x241c14 }, m));
     const put = (par, geo, m, x, y, z, rx, ry, rz) => { const q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); par.add(q); return q; };
     const cc = npcHex(o.coat || 0x5a4a3a), coat = L({ map: o.plaid ? npcPlaid(cc) : npcWool(cc) }), pants = L({ map: npcWool(npcHex(o.pants || 0x2c2e34)) }), boot = L({ map: npcWool('#1c1814') });
     const hairC = new THREE.Color(o.hair || 0x3a2a1c), grey = hairC.r * 0.3 + hairC.g * 0.59 + hairC.b * 0.11 > 0.45, skinC = new THREE.Color(o.skin || 0xd8a888).lerp(new THREE.Color(0xa89488), 0.3);
     const R = npcRnd(key), hairH = '#' + hairC.getHexString(), skinH = '#' + skinC.getHexString();
     const face = { skin: skinH, skinD: '#' + skinC.clone().multiplyScalar(0.76).getHexString(), nose: '#' + skinC.clone().lerp(new THREE.Color(0x9a5a54), 0.35).getHexString(), eye: R() > 0.6 ? '#3a4a5a' : '#1a1a1a',
       brow: '#' + hairC.clone().multiplyScalar(0.8).getHexString(), hair: hairH, lip: '#' + skinC.clone().lerp(new THREE.Color(0x6a4040), 0.6).getHexString(), old: grey,
-      beard: o.mous ? hairH : null, beardD: '#' + hairC.clone().multiplyScalar(0.55).getHexString(), stub: !o.mous && !o.fem && !child && R() > 0.5, scar: !child && !o.fem && R() > 0.85, fem: !!o.fem };
-    const skin = L({ color: skinC }), glove = L({ map: npcWool('#3a3028') });
-    const legs = []; for (const sx of [-1, 1]) { const lg = new THREE.Group(); lg.position.set(sx * 0.11, 0.92, 0); g.add(lg); legs.push(lg);
-      put(lg, new THREE.CylinderGeometry(0.085 * bulk, 0.075, 0.46, 6), pants, 0, -0.22, 0); const kn = new THREE.Group(); kn.position.y = -0.44; lg.add(kn); lg.userData.knee = kn;   // Knie: damit man richtig sitzen kann
+      beard: o.mous ? hairH : null, beardD: '#' + hairC.clone().multiplyScalar(0.55).getHexString(), stub: o.stub || (!o.mous && !o.fem && !child && !o.jolly && R() > 0.5), scar: !child && !o.fem && !o.jolly && R() > 0.85, fem: !!o.fem, pretty: !!o.pretty, jolly: !!o.jolly, tired: !!o.tired, freck: !!o.freck, eyeC: o.eyeC ? npcHex(o.eyeC) : null };
+    const skin = L({ color: skinC }), glove = o.bare ? skin : L({ map: npcWool('#3a3028') });
+    const legs = []; for (const sx of [-1, 1]) { const lg = new THREE.Group(); lg.position.set(sx * (o.fat ? 0.15 : o.fem ? 0.095 : 0.11), 0.92, 0); g.add(lg); legs.push(lg);
+      put(lg, new THREE.CylinderGeometry(o.fat ? 0.12 : o.fem ? 0.07 : 0.085 * bulk, o.fat ? 0.09 : o.fem ? 0.06 : 0.075, 0.46, 6), pants, 0, -0.22, 0); const kn = new THREE.Group(); kn.position.y = -0.44; lg.add(kn); lg.userData.knee = kn;   // Knie: damit man richtig sitzen kann
       put(kn, new THREE.CylinderGeometry(0.075, 0.068, 0.4, 6), pants, 0, -0.19, 0); put(kn, new THREE.CylinderGeometry(0.075, 0.085, 0.24, 6), boot, 0, -0.36, 0.01); put(kn, new THREE.BoxGeometry(0.13, 0.08, 0.26), boot, 0, -0.46, 0.05); }
     // Rumpf als Gruppe auf Brusthöhe, damit Atmen und Hüpfen um die Mitte wirken
     const body = new THREE.Group(); body.position.y = 1.24; g.add(body);
-    const T = put(body, new THREE.LatheGeometry([[0, 0.76], [0.21 * bulk, 0.76], [0.2 * bulk, 0.98], [0.19 * bulk, 1.16], [0.22 * bulk, 1.37], [0.21, 1.45], [0.09, 1.51], [0, 1.52]].map((p) => new THREE.Vector2(p[0], p[1] - 1.24)), 8), coat); T.scale.z = 0.66;
-    put(body, new THREE.CylinderGeometry(0.205 * bulk, 0.205 * bulk, 0.05, 8), L({ color: 0x2a1e14 }), 0, 0.98 - 1.24, 0).scale.z = 0.68;
+    const T = put(body, new THREE.LatheGeometry((o.fem ? [[0, 0.76], [0.21, 0.76], [0.2, 0.86], [0.145, 1.0], [0.17, 1.18], [0.185, 1.37], [0.16, 1.45], [0.07, 1.51], [0, 1.52]] : o.fat ? [[0, 0.76], [0.3, 0.76], [0.33, 0.9], [0.31, 1.1], [0.27, 1.3], [0.24, 1.42], [0.1, 1.51], [0, 1.52]] : [[0, 0.76], [0.21 * bulk, 0.76], [0.2 * bulk, 0.98], [0.19 * bulk, 1.16], [0.22 * bulk, 1.37], [0.21, 1.45], [0.09, 1.51], [0, 1.52]]).map((p) => new THREE.Vector2(p[0], p[1] - 1.24)), 8), coat); T.scale.z = 0.66;
+    if (o.fat) { const bel = put(body, new THREE.SphereGeometry(0.3, 12, 9), coat, 0, -0.27, 0.13); bel.scale.set(1.08, 1.0, 1.0); put(body, new THREE.CylinderGeometry(0.31, 0.32, 0.05, 10), L({ color: 0x2a1e14 }), 0, -0.44, 0.015).scale.z = 0.92;
+      for (const [y, z] of [[0.08, 0.2], [-0.1, 0.33], [-0.26, 0.38], [-0.4, 0.36]]) put(body, new THREE.SphereGeometry(0.016, 5, 4), L({ color: 0x1e1610 }), 0, y, z); }
+    else { put(body, new THREE.CylinderGeometry((o.fem ? 0.15 : 0.205 * bulk), (o.fem ? 0.15 : 0.205 * bulk), 0.05, 8), L({ color: o.fem ? 0x3a1e18 : 0x2a1e14 }), 0, (o.fem ? 1.0 : 0.98) - 1.24, 0).scale.z = 0.68;
+      if (!o.apron) for (const y of [0.12, 0, -0.12]) put(body, new THREE.SphereGeometry(0.014, 5, 4), L({ color: 0x1e1610 }), 0, y, (o.fem ? 0.115 : 0.135 * bulk)); }
     if (o.tie) put(body, new THREE.BoxGeometry(0.06, 0.28, 0.02), L({ color: new THREE.Color(npcHex(o.tie)) }), 0, 0.12, 0.15 * bulk);
     if (o.scarf) { const sm = L({ map: npcWool(npcHex(o.scarf)) }); put(body, new THREE.TorusGeometry(0.1, 0.05, 5, 8), sm, 0, 0.29, 0.01, Math.PI / 2).scale.y = 0.85; put(body, new THREE.BoxGeometry(0.08, 0.3, 0.03), sm, 0.06, 0.12, 0.15, 0.1, 0, 0.08); }
     else put(body, new THREE.TorusGeometry(0.11, 0.045, 5, 8), L({ map: npcFur('#6a5c4c') }), 0, 0.27, 0, Math.PI / 2).scale.y = 0.85;   // Kragen
-    const arms = []; for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * 0.25 * bulk, 1.43, 0.02); g.add(a); arms.push(a);
-      const sp = new THREE.Group(); sp.rotation.z = sx * 0.1; a.add(sp); put(sp, new THREE.CylinderGeometry(0.07, 0.062, 0.34, 6), coat, 0, -0.17, 0);
-      const f = new THREE.Group(); f.position.y = -0.34; f.rotation.x = -0.25; sp.add(f); put(f, new THREE.CylinderGeometry(0.06, 0.05, 0.3, 6), coat, 0, -0.15, 0); put(f, new THREE.BoxGeometry(0.08, 0.11, 0.06), glove, 0, -0.34, 0.01); a.userData.f = f; }
+    const arms = []; for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * (o.fat ? 0.29 : o.fem ? 0.22 : 0.25 * bulk), 1.43, 0.02); g.add(a); arms.push(a);
+      const sp = new THREE.Group(); sp.rotation.z = sx * (o.fat ? 0.16 : 0.1); a.add(sp); const aw = o.fat ? 1.3 : o.fem ? 0.82 : 1; put(sp, new THREE.CylinderGeometry(0.07 * aw, 0.062 * aw, 0.34, 6), coat, 0, -0.17, 0);
+      const f = new THREE.Group(); f.position.y = -0.34; f.rotation.x = -0.25; sp.add(f); put(f, new THREE.CylinderGeometry(0.06 * aw, 0.05 * aw, 0.3, 6), coat, 0, -0.15, 0); put(f, new THREE.BoxGeometry(0.08 * (o.fem ? 0.8 : aw > 1 ? 1.15 : 1), 0.11, 0.06), glove, 0, -0.34, 0.01); a.userData.f = f; }
     if (o.skirt) { const sk = put(g, new THREE.CylinderGeometry(0.18 * bulk, 0.27, 0.52, 8), L({ map: npcWool(npcHex(o.skirt)) }), 0, 0.74, 0); sk.scale.z = 0.78; g.userData.skirt = sk; }
-    if (o.apron) put(body, new THREE.BoxGeometry(0.3, 0.62, 0.02), L({ color: new THREE.Color(npcHex(o.apron)) }), 0, -0.18, 0.145 * bulk);
+    if (o.apron) { const am = L({ color: new THREE.Color(npcHex(o.apron)) }); put(g, new THREE.BoxGeometry(0.34, 0.5, 0.02), am, 0, 0.74, (o.fem ? 0.2 : 0.22), -0.08, 0, 0); put(body, new THREE.BoxGeometry(0.16, 0.18, 0.02), am, 0, -0.14, (o.fem ? 0.108 : 0.14)); put(body, new THREE.BoxGeometry(0.34, 0.03, 0.03), am, 0, -0.24, (o.fem ? 0.1 : 0.14)); }
     if (o.prop === 'knit') { const f = arms[0].userData.f; put(f, new THREE.SphereGeometry(0.06, 6, 5), L({ map: npcWool(npcHex(0xc8a040)) }), 0.04, -0.38, 0.1); for (const a of [-0.3, 0.3]) put(f, new THREE.CylinderGeometry(0.006, 0.006, 0.26, 4), L({ color: 0xd8d0c0 }), 0.02, -0.36, 0.08, 0.9, 0, a); }
-    if (o.prop === 'flame') { const fl = Models.glowSprite(0xff8a3a, 0.5); fl.position.set(0.02, -0.42, 0.06); arms[0].userData.f.add(fl); const f2 = Models.glowSprite(0xffd080, 0.18); f2.position.copy(fl.position); arms[0].userData.f.add(f2); }
+    if (o.prop === 'flame') { const fl = new THREE.Group(); fl.position.set(0.02, -0.44, 0.06); arms[0].userData.f.add(fl); const a1 = Models.glowSprite(0xff7a2a, 0.42), a2 = Models.glowSprite(0xffd890, 0.16); a2.position.y = 0.02; fl.add(a1, a2); fl.userData.base = fl.position.clone(); g.userData.flame = fl; }
     if (o.prop === 'mug') { const mg = L({ color: 0xe8e0d0 }); put(arms[0].userData.f, new THREE.CylinderGeometry(0.045, 0.04, 0.1, 8), mg, 0.02, -0.38, 0.07); }
     if (o.prop === 'clip') put(arms[0].userData.f, new THREE.BoxGeometry(0.18, 0.24, 0.02), L({ color: 0x7a6448 }), 0.02, -0.36, 0.08, -0.4, 0, 0);
-    put(g, new THREE.CylinderGeometry(0.055, 0.06, 0.1, 6), skin, 0, 1.57, 0.02);
+    put(g, new THREE.CylinderGeometry(o.fem ? 0.042 : o.fat ? 0.075 : 0.055, o.fem ? 0.048 : o.fat ? 0.085 : 0.06, 0.1, 6), skin, 0, 1.57, 0.02);
     const head = new THREE.Group(); head.position.set(0, 1.7, 0.05); g.add(head);
-    const hs = new THREE.Group(); hs.rotation.x = 0.06; if (child) hs.scale.setScalar(1.25); head.add(hs);
-    put(hs, new THREE.SphereGeometry(0.115, 8, 6), L({ map: npcFace(face) })).scale.set(0.92, 1.12, 1);
-    put(hs, new THREE.BoxGeometry(0.03, 0.045, 0.03), skin, 0, -0.005, 0.11, 0.3, 0, 0);
-    for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.02, 0.04, 0.03), skin, sx * 0.105, 0, 0);
+    const hs = new THREE.Group(); hs.rotation.x = 0.06; if (child) hs.scale.setScalar(1.25); else if (o.fat) hs.scale.setScalar(1.12); else if (o.pretty) hs.scale.setScalar(1.06); head.add(hs);
+    put(hs, new THREE.SphereGeometry(0.115, 10, 8), L({ map: npcFace(face) })).scale.set(o.pretty ? 0.86 : o.fat ? 1.02 : 0.92, o.pretty ? 1.08 : 1.12, o.pretty ? 0.96 : 1);
+    if (o.fat) { put(hs, new THREE.SphereGeometry(0.09, 8, 6), skin, 0, -0.085, 0.02).scale.set(1.15, 0.72, 1.05); put(hs, new THREE.SphereGeometry(0.034, 7, 5), L({ color: skinC.clone().lerp(new THREE.Color(0xc0605a), 0.35) }), 0, -0.01, 0.112); }
+    else put(hs, new THREE.BoxGeometry(o.pretty ? 0.02 : 0.03, o.pretty ? 0.035 : 0.045, o.pretty ? 0.022 : 0.03), skin, 0, -0.005, 0.105, 0.3, 0, 0);
+    for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.02, o.fat ? 0.05 : 0.04, o.fat ? 0.04 : 0.03), skin, sx * (o.fat ? 0.112 : o.pretty ? 0.097 : 0.105), 0, 0);
+    if (o.pretty) for (const sx of [-1, 1]) put(hs, new THREE.SphereGeometry(0.009, 5, 4), L({ color: 0xe8c060, emissive: 0x4a3010 }), sx * 0.1, -0.035, 0);
+    if (o.glasses) { const gm = L({ color: 0x3a3028 }); for (const sx of [-1, 1]) put(hs, new THREE.TorusGeometry(0.028, 0.004, 4, 10), gm, sx * 0.045, 0.012, 0.118); put(hs, new THREE.BoxGeometry(0.03, 0.005, 0.005), gm, 0, 0.016, 0.12); }
     if (o.mous) { const bm = L({ map: npcWool(hairH) }); put(hs, new THREE.BoxGeometry(0.12, 0.07, 0.05), bm, 0, -0.105, 0.075, 0.25, 0, 0); put(hs, new THREE.BoxGeometry(0.07, 0.04, 0.04), bm, 0, -0.145, 0.07, 0.35, 0, 0); }
     if (o.hat) { const hc = npcHex(o.hat), hm = L({ map: npcWool(hc) });
       if (o.hat === o.coat || R() > 0.5) { const fm = L({ map: npcFur('#5a4c3e') });   // Fellmütze mit Ohrenklappen
@@ -4859,9 +4884,14 @@
       else { put(hs, new THREE.SphereGeometry(0.126, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), hm, 0, 0.04, -0.005).scale.set(0.96, 1.1, 1.02);   // Strickmütze
         put(hs, new THREE.CylinderGeometry(0.128, 0.13, 0.04, 8), hm, 0, 0.06, 0); } }
     else { const hm = L({ map: npcWool(hairH, 3) }); const hr = put(hs, new THREE.SphereGeometry(0.122, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.42), hm, 0, 0.012, -0.012); hr.scale.set(0.96, 1.12, 1.02); hr.rotation.x = -0.35;
-      if (o.hlen === 'long') { put(hs, new THREE.BoxGeometry(0.25, 0.34, 0.07), hm, 0, -0.1, -0.085, 0.12, 0, 0); for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.045, 0.26, 0.1), hm, sx * 0.108, -0.07, -0.01, 0, 0, -sx * 0.08); put(hs, new THREE.BoxGeometry(0.2, 0.05, 0.04), hm, 0.02, 0.085, 0.095, -0.5, 0, 0.15); }
+      if (o.hlen === 'long') {   // volles, langes Haar: Volumen am Oberkopf, weich fallend über die Schultern, seitlicher Pony
+        put(hs, new THREE.SphereGeometry(0.11, 9, 7), hm, 0, 0.05, -0.05).scale.set(1.08, 0.95, 1.05);
+        const bk = put(hs, new THREE.CylinderGeometry(0.125, 0.15, 0.46, 10, 1, true, Math.PI * 0.55, Math.PI * 0.9), hm, 0, -0.19, -0.015); bk.scale.z = 0.8;
+        put(hs, new THREE.SphereGeometry(0.1, 8, 6), hm, 0, -0.38, -0.05).scale.set(1.35, 0.5, 0.75);
+        for (const sx of [-1, 1]) { put(hs, new THREE.BoxGeometry(0.045, 0.34, 0.07), hm, sx * 0.112, -0.14, 0.02, 0.08, 0, -sx * 0.05); put(hs, new THREE.SphereGeometry(0.04, 6, 5), hm, sx * 0.11, -0.31, 0.05).scale.set(0.9, 1.4, 1); }
+        put(hs, new THREE.SphereGeometry(0.018, 6, 5), L({ color: 0xffb040, emissive: 0x5a2a00 }), -0.095, 0.06, 0.05); }
       if (o.hlen === 'bun') { put(hs, new THREE.SphereGeometry(0.065, 7, 5), hm, 0, 0.05, -0.125); for (const sx of [-1, 1]) put(hs, new THREE.BoxGeometry(0.03, 0.1, 0.08), hm, sx * 0.112, -0.02, -0.01); } }
-    g.scale.setScalar(k); g.userData = { arms, legs, head, body }; return g;
+    g.scale.setScalar(k); g.userData = Object.assign(g.userData, { arms, legs, head, body, trait: o.trait }); return g;
   }
   function npcSit(g, y) {   // Oberschenkel waagrecht, Unterschenkel senkrecht, Hände auf den Lehnen; y = Sitzhöhe
     const u = g.userData; for (const lg of u.legs) { lg.rotation.x = -1.5; if (lg.userData.knee) lg.userData.knee.rotation.x = 1.5; }
@@ -4874,6 +4904,13 @@
     u.arms[0].rotation.x = talk ? -0.25 + Math.sin(t * 3.1 + 1) * 0.2 : -0.1;
     if (u.sitDy !== undefined) { u.arms[0].rotation.x = -0.6; if (!talk) u.arms[1].rotation.x = -0.55 + Math.sin(t * 0.9) * 0.04; }
     u.head.rotation.y = talk ? Math.sin(t * 1.3) * 0.15 : Math.sin(t * 0.37) * 0.5; u.head.rotation.x = talk ? Math.sin(t * 5) * 0.04 : 0;
+    const A0 = u.arms[0], F0 = A0.userData.f, A1 = u.arms[1], F1 = A1.userData.f; F0.rotation.x = -0.25; F1.rotation.x = -0.25;
+    if (u.trait === 'sip') { const c = t % 8; if (c < 1.8 && !talk) { const e = Math.sin(Math.min(1, c / 1.8) * Math.PI); A0.rotation.x = -0.6 - e * 0.5; F0.rotation.x = -0.25 - e * 1.75; u.head.rotation.x = -e * 0.18; } else if (u.sitDy === undefined) { A0.rotation.x = -0.45; F0.rotation.x = -1.0; } u.body.scale.y = 1 + Math.sin(t * 1.4) * 0.02; }
+    if (u.trait === 'knit' && !talk) { for (const [A, F, ph] of [[A0, F0, 0], [A1, F1, 1.6]]) { A.rotation.x = -0.75; A.rotation.z = 0; F.rotation.x = -0.9 + Math.sin(t * 7 + ph) * 0.14; } u.head.rotation.x = 0.28; u.head.rotation.y = Math.sin(t * 0.3) * 0.12; }
+    if (u.trait === 'chin' && !talk) { A1.rotation.x = -1.05; A1.rotation.z = 0.05; F1.rotation.x = -1.75; u.head.rotation.x = 0.3; u.head.rotation.y = Math.sin(t * 0.2) * 0.1; }
+    if (u.flame) { const fl = u.flame, b = fl.userData.base, c = t % 6, toss = c > 4.6 ? Math.sin((c - 4.6) / 1.4 * Math.PI) : 0;   // kleines Feuerspiel: hüpft in der Hand, wird hochgeworfen, gefangen
+      A0.rotation.x = talk ? -0.55 : -0.5; F0.rotation.x = -1.25; fl.position.set(b.x + Math.sin(t * 2.3) * 0.02, b.y + 0.04 + toss * 0.32 + Math.sin(t * 6) * 0.01, b.z);
+      const sc = 1 + Math.sin(t * 13) * 0.12 + Math.sin(t * 7.3) * 0.08; fl.scale.setScalar(sc * (1 + toss * 0.3)); if (!talk) u.head.rotation.x = 0.22 + toss * -0.3; }
   }
   // Gesprächsfenster: Zeile + Antworten (Maus oder Zahlen 1-4)
   const dlg = { open: false, el: null, opts: [] };
@@ -4939,19 +4976,20 @@
     const T2 = Hangars.TOWER; if (T2) { add(ARTHUR, T2.x + T2.npc[0], T2.z + T2.npc[1], T2.npc[2], { id: 'tower', y: T2.y, sit: true, name: 'ARTHUR McMURRAY', label: 'talk to Arthur' });
       apNpc.eliz = window.__elizForce !== undefined ? window.__elizForce : Math.random() < 0.3;
       if (apNpc.eliz) add(ELIZ, T2.x - 3.55, T2.z + 3.32, Math.PI * 0.8, { id: 'eliz', y: T2.y, sit: true, name: 'ELISABETH McMURRAY', label: 'talk to Elisabeth' }); }
-    const C = Hangars.CAFE; if (C && C.reb) { add(REBECCA, C.x - C.reb[0], C.z - C.reb[1], Math.PI / 2, { id: 'rebecca', name: 'REBECCA', label: 'talk to Rebecca' });
+    const C = Hangars.CAFE; if (C && C.reb) { const rl = new THREE.PointLight(0xffc890, 0.9, 5); const [rx, rz] = apW(ap, C.x - C.reb[0] + 1.2, C.z - C.reb[1]); rl.position.set(rx, ap.h + 2.2, rz); scene.add(rl); apNpc.list.push({ id: 'light', g: rl, lx: 1e6, lz: 1e6, ph: 0, fake: true });
+      add(REBECCA, C.x - C.reb[0], C.z - C.reb[1], Math.PI / 2, { id: 'rebecca', name: 'REBECCA', label: 'talk to Rebecca' });
       for (const q of C.guests) { const G = CAFE_GUESTS[q[3]]; add(G.look, C.x - q[0], C.z - q[1], q[2] + Math.PI, { id: 'guest', sit: true, name: G.name, label: 'talk to ' + G.title, G }); } }
   }
   /* ---------- Arthur McMurray, Tower Stillhaven: alt, rund, freundlich; vierzig Jahre dort oben, schon vor dem Krieg ---------- */
-  const ARTHUR = { coat: 0x6a5a40, pants: 0x3a3a40, hair: 0xcac6be, scarf: 0x7a2a22, mous: true, belly: true, fat: true, prop: 'mug', skin: 0xe4bc9c };
-  const ELIZ = { fem: true, hlen: 'bun', coat: 0x6a4a5a, scarf: 0xc8a040, skirt: 0x4a3a40, pants: 0x3a3438, hair: 0xd8d4cc, skin: 0xe4bca4, prop: 'knit' };
-  const REBECCA = { fem: true, hlen: 'long', coat: 0x6a2a2e, apron: 0xe8e0d0, skirt: 0x3a2a2a, pants: 0x2a2226, hair: 0x9a3a1e, skin: 0xf0d0b8, prop: 'flame' };
+  const ARTHUR = { coat: 0x7a6248, pants: 0x3a3a40, hair: 0xd8d4cc, scarf: 0x8a2a22, mous: true, fat: true, jolly: true, glasses: true, bare: true, prop: 'mug', trait: 'sip', skin: 0xecc0a0 };
+  const ELIZ = { fem: true, hlen: 'bun', coat: 0x7a4a5e, scarf: 0xc8a040, skirt: 0x4a3a40, pants: 0x3a3438, hair: 0xe0dcd4, skin: 0xecc4ac, prop: 'knit', trait: 'knit', glasses: true, bare: true, eyeC: 0x4a6a8a };
+  const REBECCA = { fem: true, pretty: true, freck: true, hlen: 'long', coat: 0x7a2a34, apron: 0xefe6d6, skirt: 0x3a2a2e, pants: 0x2a2226, hair: 0xb0441e, skin: 0xf4d8c4, eyeC: 0x3a8a5a, bare: true, prop: 'flame' };
   const CAFE_GUESTS = {
-    pilot: { name: 'A PILOT', title: 'the pilot with the coffee', look: { coat: 0x5a3a24, scarf: 0xc8c0b0, hair: 0x2a1a10, pants: 0x2a2e34, skin: 0xd8a888, prop: 'mug' },
+    pilot: { name: 'A PILOT', title: 'the pilot with the coffee', look: { coat: 0x5a3a24, scarf: 0xc8c0b0, hair: 0x2a1a10, pants: 0x2a2e34, skin: 0xd8a888, prop: 'mug', trait: 'sip', bare: true },
       lines: ['Fourth coffee. Do not tell Rebecca, she cuts me off after four. Says my hands shake on the radio. They do not. Much.', 'Flew the coast road this morning. Nothing but white and the odd lighthouse. Then you come in here and it smells of apples. Makes a person sentimental.'] },
     mech: { name: 'AN OLD MECHANIC', title: 'the old mechanic', look: { coat: 0x3a4a5a, hat: 0x3a4a5a, hair: 0x9a9a9a, pants: 0x2a2a30, belly: true, mous: true, prop: 'clip', skin: 0xd8b098 },
       lines: ['The paper is from last month. The news is still new to me, so it counts.', 'Thirty years turning spanners on this field. Arthur up there, me down here. Between us we have kept more old crates flying than the factories ever built.'] },
-    tea: { name: 'A WOMAN WITH TEA', title: 'the woman with the tea', look: { fem: true, hlen: 'bun', coat: 0x7a5a6a, skirt: 0x4a3a44, hair: 0x6a4a2a, pants: 0x3a3438, skin: 0xe0b89c, prop: 'mug' },
+    tea: { name: 'A WOMAN WITH TEA', title: 'the woman with the tea', look: { fem: true, hlen: 'bun', coat: 0x7a5a6a, skirt: 0x4a3a44, hair: 0x6a4a2a, pants: 0x3a3438, skin: 0xe0b89c, prop: 'mug', trait: 'sip', bare: true },
       lines: ['I come for the fire and stay for the cake. And the quiet. Mostly the quiet.', 'My husband flies the mail to Saltmere. I sit here until I hear his engine. Rebecca always knows before I do. She says she can feel the warm of it.'] } };
   const ARTHUR_HI = ['Come in, come in, mind the hatch. Arthur McMurray. Forty years in this glass box, and I would not trade one night of it. Stay a while, if you like. Sit anywhere, the chairs do not bite. Well. The green one squeaks.',
     'Ah, the pilot. Sit, sit, stay as long as you like. The kettle is always on.', 'You again. Good. Nobody climbs forty-four stairs just to be polite. Stay a bit. Tea? It is always tea.',
@@ -5036,20 +5074,29 @@
       { t: 'Goodbye.', f: bye }]);
     top(first ? 'Oh! A visitor. Arthur, you did not say we were having company. I am Elisabeth. Sit down, dear, you look frozen. Have a biscuit. He will not eat them, he says they are for the pilots, and then he eats them.' : bagPick('ehi', ['There you are. Sit, sit. Biscuit?', 'Hello, dear. Arthur has been talking about you all week.', 'Oh, good, company. Arthur only talks to the radio.']));
   }
+  // Rebecca: das Gespräch öffnet sich Stück für Stück. Was man beobachtet oder erfährt, schaltet neue Fragen frei (save.rb).
   function rebTalk() {
-    save.rebN = (save.rebN || 0) + 1; const M = save.mcm = save.mcm || {}, first = save.rebN === 1, back = { t: 'Can I ask you something else?', f: () => top() }, W = 'REBECCA';
-    const bye = () => { dlgClose(); say(bagPick('rbye', ['Stay warm out there!', 'Come back soon. The cat likes you. The cat likes nobody.', 'Mind the ice on the step, I melted it this morning but it grows back.']), W, 4); };
+    save.rebN = (save.rebN || 0) + 1; const M = save.mcm = save.mcm || {}, K = save.rb = save.rb || {}, first = save.rebN === 1, W = 'REBECCA';
+    const back = { t: 'Can I ask you something else?', f: () => top() }, learn = (k) => { if (!K[k]) { K[k] = 1; persist(); } };
+    const bye = () => { dlgClose(); say(bagPick('rbye', ['Stay warm out there!', 'Come back soon. The cat likes you. The cat likes nobody.', 'Mind the ice on the step. I melted it this morning, but it grows back.']), W, 4); };
     const s2 = (txt, more) => dlgShow(W, txt, (more || []).concat([back, { t: 'Goodbye.', f: bye }]));
-    const magic = { t: 'Could I learn magic?', f: () => s2('You? Maybe. Anyone can, a little. But it is like a language: if you did not learn it as a child, your hands never quite believe it. It takes years, and most people give up. ... I did teach a pilot once to freeze a glass of water. It took him the whole winter. He cried when it worked. Then he used it to chill his beer, which was not really the point, but I was proud of him anyway.', [{ t: 'Maybe one day you could teach me.', f: () => s2('Come back when the nights are long. They always are, here.') }]) };
-    const top = (hi) => dlgShow(W, hi || 'What else? I have a pot on, but it can wait a minute.', [
-      ...(save.arthurN && !M.cake ? [{ t: 'Arthur says the apple one was the best yet.', f: () => { M.cake = 1; persist(); s2('He always says that! Every single time. Here, take him a slice, would you? It saves my knees on those stairs. Forty-four of them. He counts them, did he tell you? Of course he told you.'); setTimeout(() => say('A slice of apple cake, wrapped in a napkin, for Arthur.', '', 4), 400); } }] : []),
-      { t: 'Where are you from?', f: () => s2('Gradland. From the other side of the mountains. Yes. That Gradland. ... Before the war it was beautiful. Orchards all along the river, lanterns in the trees every autumn, my grandmother teaching the little ones to warm their hands without a match. Magic was just something you did, like singing. Then the wrong people decided it was a weapon.') },
-      { t: 'Do you think about the war?', f: () => s2('Every day. I was seventeen when the Veil came down. I did not build it. I did not cast it. But my people made it, and it fell on yours. I cannot give anyone back the sun. So I make coffee, and I bake, and I try to be the reason somebody\'s night is a little warmer. It is not enough. It is what I have. I am so sorry, for all of it.') },
-      { t: 'How did you end up in Stillhaven?', f: () => s2('I walked. Then a fuel truck took me, then I walked again. Nobody on this side had any reason to be kind to someone with my accent, and Stillhaven was kind anyway. Arthur vouched for me, the old sweetheart. I have a room above the kitchen, a stove, a job, a cat who is not technically mine. I will never stop being grateful for it. Not one day.') },
-      { t: 'Is that fire in your hand?', f: () => s2('Oh! Sorry, habit. Yes, I am a fire mage. A small one. Enough to light the stove on a bad morning and keep the coffee warm. And when the plough breaks down, I go out and melt the runway clear. Arthur counts me down from the tower like I am a flight: Rebecca, cleared for the runway. It takes an hour, and a lot of soup afterwards.', [magic]) },
-      { t: 'A slice of apple cake, please. (● 4)', off: save.coins < 4, f: () => { save.coins -= 4; updateCoins(); Snd.coin(); persist(); dlgShow(W, bagPick('cake', ['Here, still warm. Cinnamon, and a little something from home I will not tell you about.', 'The corner piece. The corner piece is the best piece, everybody knows that.', 'Eat it by the fire. Cake tastes better by a fire, that is not magic, that is just true.']), [{ t: 'Thank you.', f: () => { dlgClose(); say('The cake is warm all the way through. For a minute the cold outside is somebody else\'s problem.', '', 5); } }]); } },
-      { t: 'Goodbye.', f: bye }]);
-    top(first ? 'Hello! Come in, shut the door, the warm runs away if you let it. I am Rebecca. Coffee? Tea? There is apple cake, and there is also apple cake.' : bagPick('rhi', ['You again! Good. Sit by the fire, you look like an icicle.', 'Hello, pilot. The pot is on.', 'Oh, good, a face I know. The last one only wanted directions.']));
+    const obs = (t) => '<i style="opacity:.7">' + t + '</i><br><br>';
+    const top = (hi) => { const o = [];
+      if (save.arthurN && !M.cake) o.push({ t: 'Arthur says the apple one was the best yet.', f: () => { M.cake = 1; persist(); s2('He always says that! Every single time. Here, take him a slice, would you? It saves my knees on those stairs. Forty-four of them. He counts them, did he tell you? Of course he told you.'); setTimeout(() => say('A slice of apple cake, wrapped in a napkin, for Arthur.', '', 4), 400); } });
+      if (!K.mage) o.push({ t: 'That little light in your hand. Is that... fire?', f: () => { learn('mage'); s2(obs('She looks down, surprised, as if she had forgotten it was there. The flame curls around her fingers like a sleepy cat.') + 'Oh! Sorry. Habit. My mother used to say I fidget with fire the way other people tap their feet. Yes. I am a fire mage. A small one. Enough to light the stove on a bad morning and keep the coffee warm. Please do not tell the health inspector.'); } });
+      else { if (!K.runway) o.push({ t: 'Do you use it for more than coffee?', f: () => { learn('runway'); s2('Sometimes! When the plough breaks down, I go out and melt the runway clear. It takes an hour and a lot of soup afterwards. Arthur counts me down from the tower on the radio, like I am a flight. "Rebecca, cleared for the runway." I laugh every time. The pilots think the runway lights are on fire.'); } });
+        o.push({ t: 'Could I learn magic?', f: () => { learn('ask'); s2('You? Maybe. Anyone can, a little. But it is like a language: if you did not learn it as a child, your hands never quite believe it. It takes years, and most people give up. ... I did teach a pilot once to freeze a glass of water. It took him the whole winter. He cried when it worked. Then he used it to chill his beer, which was not really the point, but I was proud of him anyway.', [{ t: 'Maybe one day you could teach me.', f: () => s2('Come back when the nights are long. They always are, here.') }]); } });
+        o.push({ t: 'Can I see it again? The flame.', f: () => s2(obs('She smiles, cups her hands and blows into them softly. A little fire bird hops out, flaps twice across the counter, and becomes a wisp of warm air that smells of oranges.') + 'My grandmother taught me that one. Every child in our valley could do it. ... It is silly. It still makes me happy.') }); }
+      if (!K.home) o.push({ t: 'You have an accent. Where are you from?', f: () => { learn('home'); s2('Gradland. From the other side of the mountains. ... Yes. That Gradland. You can say it, I will not break. Most people here were kind about it. Arthur made sure of the rest.'); } });
+      else { o.push({ t: 'What was it like, before the war?', f: () => { learn('before'); s2('Beautiful. Orchards all along the river, lanterns hung in the apple trees every autumn, the whole valley glowing. Magic was just something you did, like singing. My grandmother warmed the little ones\' hands without a match. We had a bakery. My cake recipe is hers. ... That is why I bake, I think. So something of it is still somewhere.'); } });
+        if (K.before) o.push({ t: 'What happened to your home?', f: () => { learn('lost'); s2('It is gone. The bombers came in the second winter, and after that the fighting went back and forth over the valley until there was nothing left to fight over. Then the cold came, the same cold as here. It does not stop at borders. The orchards are under ice now. My grandmother did not make it through that winter.', [{ t: 'I am sorry.', f: () => s2('Thank you. ... You know what I think about most? Not who started it. Everyone has an answer to that, and they all point the other way. I think about how nobody I knew wanted it. Not the baker, not the farmers, not the pilots on your side who came to Stillhaven for cake. We all lost the same winter. It should never have happened at all. Not to us. Not to you.') }]); } });
+        if (K.lost) o.push({ t: 'Do you think about the war a lot?', f: () => s2('Every day, a little. Less than I used to. I am not angry any more. Only sad, that it happened at all. So much for so little. ... But then the door opens, and someone stamps the snow off their boots and says something smells good, and I think: this. This is what it was supposed to be for. Warm rooms and cake. That is all anybody wanted.') });
+        o.push({ t: 'How did you end up in Stillhaven?', f: () => s2('I walked. Then a fuel truck took me, then I walked again. I did not know anyone. Stillhaven was kind anyway. Arthur vouched for me, the old sweetheart, and the woman who ran the cafe before me gave me the keys when her knees gave up. I have a room above the kitchen, a stove, a job, and a cat who is not technically mine. I am so grateful for it. Every single day.') }); }
+      o.push({ t: 'A slice of apple cake, please. (● 4)', off: save.coins < 4, f: () => { save.coins -= 4; updateCoins(); Snd.coin(); persist(); dlgShow(W, bagPick('cake', ['Here, still warm. Cinnamon, and a little something from home I will not tell you about.', 'The corner piece. The corner piece is the best piece, everybody knows that.', 'Eat it by the fire. Cake tastes better by a fire. That is not magic, that is just true.']), [{ t: 'Thank you.', f: () => { dlgClose(); say('The cake is warm all the way through. For a minute the cold outside is somebody else\'s problem.', '', 5); } }]); } });
+      o.push({ t: 'Goodbye.', f: bye });
+      dlgShow(W, hi || 'What else? I have a pot on, but it can wait a minute.', o); };
+    top(first ? obs('A young woman with long copper hair leans on the counter. A small flame dances across her knuckles, over and under, like a coin. She does not seem to notice she is doing it.') + 'Hello! Come in, shut the door, the warm runs away if you let it. I am Rebecca. Coffee? Tea? There is apple cake, and there is also apple cake.'
+      : bagPick('rhi', [obs('She tosses the little flame up, catches it, and smiles.') + 'You again! Good. Sit by the fire, you look like an icicle.', 'Hello, pilot. The pot is on.', 'Oh, good, a face I know. The last one only wanted directions.', obs('She is humming something in a language you do not know.') + 'Oh! Hello. Sorry, a song from home. Sit, sit.']));
   }
   function guestTalk(n) { const G = n.G; n.k = (n.k || 0) + 1; dlgShow(G.name, G.lines[(n.k - 1) % G.lines.length], [{ t: 'Goodbye.', f: () => dlgClose() }]); }
   // Hinsetzen auf einen Stuhl am Flughafen (Tower, Café): Blick zum Tisch; Figuren bleiben ansprechbar
@@ -5064,7 +5111,7 @@
       fade.style.opacity = 0; say(up ? 'Forty-four steps up. Warm air, old coffee, the tick of a stove. The whole airfield under the glass.' : 'Forty-four steps down, into the cold.', '', 3.5); }, 600);
   }
   function apNpcTick(dt, lx, lz) {
-    for (const n of apNpc.list) { const talk = dlg.open && dlg.npc === n, lvl = Math.abs((foot.y - apNpc.ap.h) - (n.y || 0)) < 2.5, d = lvl ? Math.hypot(n.lx - lx, n.lz - lz) : 99;
+    for (const n of apNpc.list) { if (n.fake) continue; const talk = dlg.open && dlg.npc === n, lvl = Math.abs((foot.y - apNpc.ap.h) - (n.y || 0)) < 2.5, d = lvl ? Math.hypot(n.lx - lx, n.lz - lz) : 99;
       if (d < 9 && !talk && !n.sit) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz), want = Math.atan2(foot.x - wx, foot.z - wz); let dy = want - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.rotation.y += dy * Math.min(1, dt * 3); }
       npcAnim(n, dt, talk);
       if (n.sit && d < 9) { const [wx, wz] = apW(apNpc.ap, n.lx, n.lz); let dy = Math.atan2(foot.x - wx, foot.z - wz) - n.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.g.userData.head.rotation.y = Math.max(-1, Math.min(1, dy)); } if (d < (n.sit ? 2.9 : 2.6) && (!foot.near || d < 1.6 || (foot.near.id === 'seat' && Math.hypot(foot.near.x - lx, foot.near.z - lz) > 0.8))) foot.near = { id: 'npc', npc: n, x: n.lx, z: n.lz, label: 'talk to ' + (n.label ? n.label.replace(/^talk to /, '') : n.id === 'marlow' ? 'the man in the loud jacket' : n.name.toLowerCase()) };
@@ -5999,7 +6046,7 @@
     if (S.kind !== 'camp') { const dm = dogMesh(); const [x, z] = vilSpot(S, 'door', 2); dm.position.set(x, World.meshHeight(x, z), z); g.add(dm); vil.dog = { g: dm, x, z, follow: false, t: 0 }; } else vil.dog = null;
   }
   /* ---------- Das Haus der McMurrays in Birchholm: blaue Fensterläden, schiefe Veranda, Thomas am Schachbrett ---------- */
-  const THOMAS = { coat: 0x4a5a4a, pants: 0x2a2e34, hair: 0x4a3a2c, skin: 0xdcb090, scarf: 0x6a5a40 };
+  const THOMAS = { coat: 0x4a5a4a, pants: 0x2a2e34, hair: 0x4a3a2c, skin: 0xdcb090, scarf: 0x6a5a40, stub: true, tired: true, bare: true, trait: 'chin' };
   const THOMAS_R = { look: THOMAS, spot: 'none', anim: 'still', title: 'Thomas', v: [0.9, 0.95], hi: [], ask: [] };
   function mcmHouse(S, g) {
     const L = S.lay; let best = null;
@@ -6159,6 +6206,8 @@
     const A = foot.A, ap = A.ap; tutHit(q.id);
     if (q.id === 'board' || q.id === 'desk' || q.id === 'office') { Snd.click(); foot.menu = true; menuTab = q.id === 'desk' && ap.own && !flOn() ? 'office' : 'jobs'; menuHJ = q.id === 'board'; mode = 'docked'; unlockPtr(); lastDock = ap; openMenu(ap, q.id === 'board' ? '' : '<i style="opacity:.75">The dispatch desk. Repairs, the shop and the hangar list are all here.</i>'); return; }
     if (q.id === 'npc') { dlg.npc = q.npc; const id = q.npc.id; if (id === 'marlow') marlowTalk(A.ap); else if (id === 'tower') towerTalk(); else if (id === 'eliz') elizTalk(); else if (id === 'rebecca') rebTalk(); else if (id === 'guest') guestTalk(q.npc); return; }
+    if (q.id === 'cafeDoor') { cafeDoor(); return; }
+    if (q.id === 'cat') { Snd.click(); say(bagPick('cat', ['The cat opens one eye, decides you are acceptable, and starts to purr like a small engine.', 'You scratch behind its ears. It leans into your hand so hard it almost falls off the rug.', 'The cat rolls over and shows you its belly. It is a trap. You know it is a trap. You pet it anyway. It allows it, this time.', 'Purring. Warm fur, warm fire. For a minute nothing else matters.', 'The cat kneads the rug with its paws and blinks at you very slowly. Rebecca says that means it loves you.']), '', 4.5); return; }
     if (q.id === 'seat') { if (q.seat && apNpc.eliz && q.label === 'sit in the armchair') { say('That is Elisabeth\'s chair tonight. She smiles and points you to the table.', '', 3.5); return; } seatAt(A.ap, q.seat, q.look, q.sy); say(bagPick('sit', ['You sit. The chair creaks, settles, and so do you.', 'You sit for a while and let the warm find your hands.', 'A good chair. You could stay here.']), '', 3); return; }
     if (q.id === 'towerUp' || q.id === 'towerDown') { towerStairs(A, q.id === 'towerUp'); return; }
     if (q.id === 'rent') { rcEnter(); return; }

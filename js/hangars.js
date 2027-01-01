@@ -1359,7 +1359,6 @@ const Hangars = (function () {
       // Veranda (das Dach hängt ein wenig schief), Laterne, Schild, Bank, Brennholz, Tafel
       b.at(0, 0, D, 0, () => { b.box(5, 0.12, 2.4, WD2, 0, 0.03, 1.2, 0, 0, 0, { tex: 'fab' }); for (const x of [-2.3, 2.3]) b.box(0.22, 2.7, 0.22, LOG, x, 1.55, 2.2, 0, 0, x > 0 ? 0.03 : 0);
         b.box(5.6, 0.16, 2.9, 0x3a2a22, 0, 2.98, 1.3, 0.18, 0, 0.02, { tex: 'fab' }); b.box(5.4, 0.1, 2.7, 0xeef2f6, 0, 3.1, 1.26, 0.18, 0, 0.02);
-        b.box(1.6, 2.35, 0.08, 0x4a2a16, -1.2, 1.5, 0.05, 0, 0.9, 0, { tex: 'fab' });   // Tür steht offen, nach innen geschwungen
         b.box(0.3, 0.42, 0.3, 0x2a2a2a, 1.2, 2.45, 0.35); b.box(0.2, 0.28, 0.2, 0xffd08a, 1.2, 2.42, 0.35, 0, 0, 0, { b: true }); b.glow(0xffc070, 4, 1.2, 2.4, 0.6);
         sign(b, 'CREW CAFE', 0, 2.62, 0.18, 0, 3.2, 'wood');
         b.box(1.8, 0.08, 0.42, WD, 3.4, 0.62, 1.2, 0, PI / 2, 0); b.box(1.8, 0.45, 0.06, WD, 3.62, 0.9, 1.2, 0, PI / 2, 0);
@@ -1374,6 +1373,7 @@ const Hangars = (function () {
         for (let k = 0; k < 5; k++) P.mug(b, 0.1 - (k % 2) * 0.18, 1.41, 1.5 + k * 0.16, [0xe8e0d0, 0xc8382a, 0x3a6a4a, 0xc8a040, 0x2a4a6a][k]);
         b.box(0.35, 0.25, 0.3, 0x3a3a3a, 0.05, 1.54, 2.3); b.box(0.3, 0.02, 0.2, 0xe8e0c8, 0.05, 1.68, 2.3, 0, 0, 0, { em: 0.2 });
         P.radio(b, 0.1, 1.4, 2.55, -PI / 2); });
+      b.box(0.02, 0.5, 0.02, 0x2a2a2a, 5.6, H - 0.25, -2.2); b.cyl(0.08, 0.28, 0.2, 10, 0x6a2a1e, 5.6, H - 0.55, -2.2, 0, 0, 0, { em: 0.15 }); b.sph(0.08, 0xffd890, 5.6, H - 0.65, -2.2, 1, 0.8, 1, { b: true }); b.glow(0xffb060, 1.8, 5.6, H - 0.75, -2.2); b.lamp(5.9, H - 0.8, -2.2);
       b.at(W - 0.35, 0, -2.2, -PI / 2, () => { for (const y of [1.3, 1.9, 2.5]) { b.box(4.6, 0.06, 0.4, WD, 0, y, 0, 0, 0, 0, { em: 0.18 }); for (let k = 0; k < 11; k++) { const c = [0xc8a040, 0x8a3a2a, 0x5a7a3a, 0xe8e0c8, 0x3a5a7a][(k + y * 3 | 0) % 5]; b.cyl(0.08, 0.08, 0.22 + (k % 3) * 0.05, 8, c, -2.1 + k * 0.42, y + 0.15, 0, 0, 0, 0, { em: 0.25 }); } } });
       // Tafel mit Tageskarte
       b.box(1.5, 1.0, 0.05, 0x1e2a1e, W - 0.2, 2.1, 1.6, 0, -PI / 2, 0, { em: 0.15 }); for (let k = 0; k < 4; k++) b.box(0.005, 0.03, 0.6 + (k % 2) * 0.4, 0xf0f0e0, W - 0.24, 2.35 - k * 0.18, 1.6, 0, 0, 0, { b: true });
@@ -1392,6 +1392,13 @@ const Hangars = (function () {
       for (const [x, z] of [[-7.3, 5.3], [3.0, -5.3]]) { b.cyl(0.2, 0.16, 0.38, 8, 0x8a4a2a, x, 0.5, z, 0, 0, 0, { em: 0.15 }); for (let k = 0; k < 7; k++) b.box(0.06, 0.6, 0.16, 0x3a6a3a, x + Math.sin(k * 1.3) * 0.1, 0.95, z + Math.cos(k * 1.3) * 0.1, Math.sin(k * 2) * 0.4, k, 0, { em: 0.2 }); }
       b.at(2.2, 0.3, D - 0.5, 0, () => { b.cyl(0.03, 0.03, 1.8, 6, 0x3a2a1e, 0, 0.9, 0); b.box(0.45, 0.8, 0.16, 0x7a3a2a, 0.12, 1.25, 0.05, 0.1, 0.4, 0, { tex: 'fab' }); b.box(0.4, 0.7, 0.14, 0x3a4a5a, -0.12, 1.3, -0.05, -0.1, -0.5, 0, { tex: 'fab' }); });
       b.glow(0xffb060, 10, 0, 2.2, 0);
+      // Eingangstür: Angel links, schwingt nach innen; zu Beginn geschlossen
+      { const out = new THREE.Group(), inn = new THREE.Group(), db = Builder(); out.position.set(-1, 0, D);
+        db.box(1.98, 2.3, 0.09, 0x4a2a16, 0.99, 1.24, 0, 0, 0, 0, { tex: 'fab' }); for (const y of [0.6, 1.9]) db.box(1.9, 0.12, 0.11, 0x3a2010, 0.99, y, 0); db.box(0.08, 1.4, 0.11, 0x3a2010, 0.99, 1.25, 0, 0, 0, 0.62);
+        db.box(0.6, 0.5, 0.02, 0xffc27a, 0.99, 1.75, 0.06, 0, 0, 0, { b: true }); db.box(0.6, 0.5, 0.02, 0xffc27a, 0.99, 1.75, -0.06, 0, 0, 0, { b: true }); db.box(0.66, 0.05, 0.13, 0x3a2010, 0.99, 1.75, 0);
+        db.sph(0.045, 0xc8a040, 1.8, 1.1, 0.08); db.sph(0.045, 0xc8a040, 1.8, 1.1, -0.08); db.done(); inn.add(db.group); out.add(inn); b.add(out);
+        C.door = { inn, k: 0, open: false }; b.spot({ id: 'cafeDoor', x: 0, z: D + 0.9, label: 'open the door' }); b.spot({ id: 'cafeDoor', x: 0, z: D - 0.9, label: 'open the door' }); }
+      b.spot({ id: 'cat', x: -3.6, z: -4.2, label: 'pet the cat' });
     });
     for (const q of C.seats) b.spot({ id: 'seat', x: C.x - q[0], z: C.z - q[1], seat: [C.x - q[0], C.z - q[1]], look: [C.x - q[3], C.z - q[4]], sy: 0.08, label: 'sit down' });
   }
