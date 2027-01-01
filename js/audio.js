@@ -813,6 +813,16 @@ const Snd = (function () {
     cannon() { burst(0.06, 0.12, 4000, 900, 'bandpass'); },
     revolver() { if (!ctx) return; const t = ctx.currentTime; thump(t, 0.35); burst(0.09, 0.32, 3200, 700, 'bandpass'); burst(0.7, 0.12, 900, 80, 'lowpass', t + 0.04); },
     rifle() { if (!ctx) return; const t = ctx.currentTime; thump(t, 0.5); burst(0.07, 0.4, 4200, 1200, 'bandpass'); burst(1.4, 0.16, 1100, 60, 'lowpass', t + 0.03); },
+    // neue Waffen von James Repo; v: 0.35 mit Schalldämpfer
+    wpn(kind, v) { if (!ctx) return; const t = ctx.currentTime; v = v || 1;
+      if (kind === 'ar') { thump(t, 0.28 * v); burst(0.05, 0.3 * v, v < 1 ? 1600 : 3800, 900, 'bandpass'); if (v === 1) burst(0.45, 0.09, 900, 70, 'lowpass', t + 0.03); }
+      else if (kind === 'mg') { thump(t, 0.42 * v); burst(0.07, 0.36 * v, v < 1 ? 1300 : 3000, 600, 'bandpass'); if (v === 1) burst(0.7, 0.1, 800, 60, 'lowpass', t + 0.03); }
+      else if (kind === 'mini') { burst(0.035, 0.22 * v, v < 1 ? 1500 : 3600, 1200, 'bandpass'); if (Math.random() < 0.3) thump(t, 0.2 * v); }
+      else if (kind === 'spin') tone(180 + 260 * v, t, 0.12, 0.05, 'sawtooth');
+      else if (kind === 'flame') nb(t, 0.16, 0.16, 'lowpass', 700 + Math.random() * 300, 300, 0.6);
+      else if (kind === 'rocket') { burst(0.6, 0.35, 2400, 300, 'bandpass'); thump(t, 0.3); }
+      else if (kind === 'throw') { tone(420, t, 0.12, 0.05, 'triangle'); burst(0.15, 0.08, 1800, 600, 'bandpass'); }
+      else if (kind === 'pin') tone(2600, t, 0.05, 0.05, 'square'); },
     gunClick(n) { if (!ctx) return; const t = ctx.currentTime; for (let i = 0; i < (n || 1); i++) tone(1800 + i * 300, t + i * 0.09, 0.03, 0.06, 'square'); },
     knock(n, gap) {   // dumpfes Klopfen unter dem Eis: n Schläge
       if (!ctx) return; gap = gap || 0.42;

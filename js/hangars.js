@@ -688,7 +688,7 @@ const Hangars = (function () {
     ['fir', 'potted fir', 12, 'living'], ['heater', 'drum stove', 20, 'living'], ['tv', 'television on a stand', 40, 'living'], ['arcade', 'arcade machine', 60, 'living'], ['trophy', 'trophy cabinet', 30, 'living'],
     ['piano', 'upright piano', 45, 'living'], ['palm', 'palm under a grow lamp', 16, 'living'], ['wskull', 'wendigo skull on a plinth', 0, 'living', 'wendigo'],
     ['engine', 'radial engine on a stand', 15, 'hangar'], ['jet', 'jet engine on a cradle', 30, 'hangar'], ['prop', 'propeller display', 12, 'hangar'], ['rack', 'spare-parts rack', 10, 'hangar'], ['crates', 'crate stack', 6, 'hangar'],
-    ['bench', 'workbench and tool chest', 14, 'hangar'], ['chest', 'tool chest', 12, 'hangar'], ['wing', 'wing section on trestles', 24, 'hangar'], ['nose', 'nose cone and cowlings', 18, 'hangar'], ['drums', 'oil drums', 4, 'hangar'],
+    ['bench', 'workbench and tool chest', 14, 'hangar'], ['gunbench', 'weapon workbench', 600, 'hangar'], ['chest', 'tool chest', 12, 'hangar'], ['wing', 'wing section on trestles', 24, 'hangar'], ['nose', 'nose cone and cowlings', 18, 'hangar'], ['drums', 'oil drums', 4, 'hangar'],
     ['pallets', 'pallets and sacks', 5, 'hangar'], ['tyres', 'stack of tyres', 4, 'hangar'], ['tug', 'tow tug', 20, 'hangar'], ['car', 'old car under a tarp', 40, 'hangar'], ['bike', 'old motorbike', 35, 'hangar'], ['boat', 'little boat on a trailer', 42, 'hangar']
   ];
   const DECOR_S = { w: 20, d: 20, hW: 8 };
@@ -706,6 +706,18 @@ const Hangars = (function () {
     else if (id === 'rugr') P.rug(b, 0, 0, 3.4, 2.4, 0x8a2a22);
     else if (id === 'rugb') { for (let k = 0; k < 5; k++) b.cyl(1.4 - k * 0.26, 1.4 - k * 0.26, 0.02 + k * 0.002, 20, [0x2a4a6a, 0x5a7a9a, 0x2a3a5a, 0x8aa0b0, 0x3a5a7a][k], 0, 0.14 + k * 0.002, 0, 0, 0, 0, { em: 0.14, tex: 'fab' }); }
     else if (id === 'fir') { b.cyl(0.32, 0.26, 0.45, 10, 0x8a4a2a, 0, 0.22, 0, 0, 0, 0, { em: 0.15 }); for (let k = 0; k < 4; k++) b.cyl(0.0, 0.85 - k * 0.18, 0.75, 8, 0x2a4a30, 0, 0.9 + k * 0.42, 0, 0, 0, 0, { em: 0.1 }); b.solid(-0.45, 0.45, -0.45, 0.45); }
+    else if (id === 'gunbench') {   // Waffenwerkbank: Schraubstock, Lochwand mit Werkzeug, Teileschubladen, Lampe
+      const W = 0x6a4a2a, D = 0x3a2a1a, M = 0x3a3e44, O = 0x4a5436; b.box(2.2, 0.08, 0.9, W, 0, 0.92, 0, 0, 0, 0, { em: 0.18, tex: 'fab' });
+      for (const [x, z] of [[-1.02, -0.38], [1.02, -0.38], [-1.02, 0.38], [1.02, 0.38]]) b.box(0.08, 0.9, 0.08, D, x, 0.45, z);
+      b.box(2.1, 0.05, 0.8, D, 0, 0.25, 0); b.box(0.7, 0.62, 0.82, M, 0.7, 0.58, 0, 0, 0, 0, { em: 0.15 }); for (let k = 0; k < 4; k++) { b.box(0.62, 0.11, 0.02, 0x4a4e56, 0.7, 0.36 + k * 0.15, -0.42, 0, 0, 0, { em: 0.2 }); b.box(0.12, 0.02, 0.02, 0xb8b0a0, 0.7, 0.36 + k * 0.15, -0.44); }
+      b.box(2.2, 1.2, 0.05, 0x8a6a4a, 0, 1.75, 0.43, 0, 0, 0, { em: 0.2, tex: 'fab' }); for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) b.box(0.02, 0.02, 0.02, 0x2a2018, -0.9 + i * 0.225, 1.3 + j * 0.28, 0.4);
+      for (const [x, y, w2, h2, c] of [[-0.8, 1.7, 0.05, 0.3, M], [-0.6, 1.75, 0.04, 0.4, 0xa02a20], [-0.4, 1.7, 0.18, 0.05, M], [-0.1, 1.8, 0.04, 0.3, 0xd9b02a], [0.15, 1.72, 0.05, 0.35, M], [0.4, 1.9, 0.3, 0.04, M], [0.7, 1.65, 0.06, 0.25, 0x2a6ab0]]) b.box(w2, h2, 0.03, c, x, y, 0.38, 0, 0, 0, { em: 0.25 });
+      b.box(0.9, 0.05, 0.1, 0x1e2022, -0.2, 2.05, 0.38); b.box(0.5, 0.08, 0.1, 0x1e2022, -0.55, 1.98, 0.38);   // Gewehr an der Wand
+      b.box(0.2, 0.14, 0.26, M, -0.75, 1.03, -0.1, 0, 0, 0, { em: 0.2 }); b.box(0.06, 0.06, 0.3, 0x8a8e96, -0.75, 1.12, -0.1); b.box(0.3, 0.02, 0.02, 0x8a8e96, -0.75, 1.1, -0.28);   // Schraubstock
+      b.box(0.7, 0.05, 0.14, 0x1e2022, -0.1, 0.99, -0.05, 0, 0.2, 0); b.box(0.2, 0.08, 0.06, 0x1e2022, 0.15, 0.99, -0.02, 0, 0.2, 0); b.box(0.12, 0.08, 0.1, O, 0.35, 0.99, 0.15);
+      for (let k = 0; k < 6; k++) b.box(0.025, 0.05, 0.025, 0xb08d4a, 0.1 + k * 0.04, 0.99, 0.25);
+      b.cyl(0.02, 0.02, 0.5, 6, M, 0.95, 1.2, 0.2, 0.5, 0, 0); b.cyl(0.08, 0.12, 0.12, 8, 0x2a6a3a, 0.95, 1.42, 0.05, 0.9, 0, 0, { em: 0.2 }); b.glow(0xffe0b0, 2.6, 0.9, 1.3, -0.1);
+      b.solid(-1.1, 1.1, -0.45, 0.45); b.spot({ id: 'gunbench', x: 0, z: -1.2, label: 'use the weapon workbench' }); }
     else if (id === 'heater') { P.heater(b, 0, 0); b.spot({ id: 'fstove', x: 0, z: -1.2, label: 'warm your hands' }); }
     else if (id === 'tv') { b.box(1.4, 0.55, 0.45, 0x3a2418, 0, 0.28, 0.05, 0, 0, 0, { em: 0.15, tex: 'fab' }); b.box(1.0, 0.7, 0.45, 0x2a2a2a, 0, 0.9, 0.08, 0, 0, 0, { em: 0.1 }); b.box(0.8, 0.55, 0.02, 0x8ab8d0, 0, 0.92, -0.16, 0, 0, 0, { b: true }); b.glow(0x9ad0ff, 2.6, 0, 0.92, -0.4);
       b.cyl(0.005, 0.005, 0.5, 3, 0x8a8a8a, 0.3, 1.45, 0.1, 0, 0, 0.4); b.cyl(0.005, 0.005, 0.5, 3, 0x8a8a8a, -0.3, 1.45, 0.1, 0, 0, -0.4); b.solid(-0.72, 0.72, -0.2, 0.32); b.spot({ id: 'tv', x: 0, z: -1.4, label: 'switch on the television' }); }
