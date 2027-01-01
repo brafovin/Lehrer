@@ -391,3 +391,9 @@ body.cmLock #gThr{background:#7dff9a!important}
 #hotbar .hs i { position: absolute; left: 3px; top: 1px; font-style: normal; font-size: 10px; color: rgba(232, 224, 204, .55); }
 #hotbar .hs b { font-size: 10px; color: #e8e0cc; letter-spacing: .02em; }
 #hotbar .hs u { position: absolute; right: 3px; bottom: 1px; text-decoration: none; font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; }
+/* Feuer üben mit Rebecca */
+#magGame { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(6, 6, 8, .6); z-index: 45; font-family: 'Courier New', monospace; color: #efe6cf; user-select: none; }
+#magGame .mw { background: #120e0b; border: 1px solid #5a4630; border-radius: 6px; padding: 12px; box-shadow: 0 0 40px #000; text-align: center; }
+#magGame canvas { display: block; width: 560px; height: 300px; image-rendering: pixelated; border-radius: 3px; }
+#magGame .mt { margin-top: 10px; min-height: 18px; font-size: 14px; letter-spacing: .03em; }
+#magGame .mh { margin-top: 6px; font-size: 11.5px; opacity: .55; }

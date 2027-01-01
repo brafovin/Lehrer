@@ -5203,7 +5203,7 @@
         fire: { root: true, q: 'That little light in your hand. Is that... fire?', a: obs('She looks down, surprised, as if she had forgotten it was there. The flame curls around her fingers like a sleepy cat.') + 'Oh! Sorry. Habit. My mother used to say I fidget with fire the way other people tap their feet. Yes. I am a fire mage. A small one. Enough to light the stove on a bad morning and keep the coffee warm. Please do not tell the health inspector.', then: ['feel', 'runway', 'learn'] },
         feel: { q: 'What does it feel like, holding it?', a: 'Warm. Like holding a cup of tea that is holding you back. And it listens, a little. My grandmother used to say fire is a dog that never quite forgets it was a wolf. You are kind to it, and it is kind to you. Mostly.', then: ['gran', 'learn'] },
         runway: { q: 'Do you use it for more than coffee?', a: 'Sometimes! When the plough breaks down, I go out and melt the runway clear. It takes an hour and a lot of soup afterwards. Arthur counts me down from the tower on the radio, like I am a flight. "Rebecca, cleared for the runway." I laugh every time.', then: ['arthur'] },
-        learn: { q: 'Could someone like me learn magic?', a: 'You? Maybe. Every mage has one element of their own, and some people carry a little of one without ever knowing. I think you might have a spark in you. Fire, or close to it. But if you did not grow up with it, it is like a foreign language: your hands never quite believe it. It takes years, and most people give up. ... I once taught a pilot to keep a match alight in a gale. It took him the whole winter.', opts: () => [teach()], then: ['pilot', 'gran'] },
+        learn: { q: 'Could someone like me learn magic?', a: () => (save.mag && save.mag.light ? 'You already have, a little. Your own element is light, remember? Fire you are learning the slow way. ' : 'You? Maybe. Every mage has one element of their own, and some people carry a little of one without ever knowing. I think you might have a spark in you. I cannot tell yet what kind. ')+' But if you did not grow up with it, it is like a foreign language: your hands never quite believe it. It takes years, and most people give up. ... I once taught a pilot to keep a match alight in a gale. It took him the whole winter.', opts: () => [teach()], then: ['pilot', 'gran'] },
         pilot: { q: 'What happened when it worked?', a: 'He cried! A grown man, in that chair by the window. Then he used it to chill his beer, which was not really the point, but I was proud of him anyway. ... If you really want to try, come back when the nights are long. They always are, here.', opts: () => [teach()], then: [] },
         gran: { q: 'How did you learn it, as a child?', a: 'From my grandmother. In our valley every child learned, the way you learn to swim. She would sit us by the oven and make little birds out of fire, and we had to catch them with our hands without getting burned. It takes a very gentle hand. Shall I show you?', then: ['bird', 'home'] },
         bird: { rep: true, q: 'Show me the fire bird?', a: obs('She smiles, cups her hands and blows into them softly. A little fire bird hops out, flaps twice across the counter, and becomes a wisp of warm air that smells of oranges.') + 'That is hers. Every child in our valley could do it. ... It is silly. It still makes me happy.', then: ['home'] },
@@ -5226,22 +5226,93 @@
       : repFriend('reb') ? bagPick('rhiF', [obs('Her face lights up before the flame does.') + 'There you are! I saved you the corner piece. Do not tell the pilots.', 'Oh, good, it is you. Sit, sit. I have been wanting to tell someone about my day.', obs('She sets a mug in front of you before you ask.') + 'Your usual. I know, I know. I pay attention.'])
       : bagPick('rhi', [obs('She tosses the little flame up, catches it, and smiles.') + 'You again! Good. Sit by the fire, you look like an icicle.', 'Hello, pilot. The pot is on.', 'Oh, good, a face I know. The last one only wanted directions.', obs('She is humming something in a language you do not know.') + 'Oh! Hello. Sorry, a song from home. Sit, sit.']));
   }
-  // Feuer üben mit Rebecca: drei oder vier kleine Momente, jedes Mal ist die sanfte Hand die richtige. Einmal in zwanzig Minuten, dann ist sie müde.
-  const MAG_STEP = [
-    ['She tips a spark from her fingertip into your cupped hands. It is barely there, and it flickers, nervous.', ['Breathe on it, very softly.', 'Close your hands around it to protect it.', 'Shake it a little to wake it up.'], ['It steadies, and for a second it glows the colour of a peach.', 'It goes out the moment your fingers close. "Fire needs air. Like people," she says.', 'It jumps away and dies on the counter. She laughs. "It is not a thermos."']],
-    ['The spark is bigger now. It starts to climb toward your sleeve, curious.', ['Think of something you really want, and let it feel that.', 'Blow it out before it catches.', 'Hold your arm as far away as you can.'], ['It stops climbing, brightens, and settles in your palm as if it has decided to stay. "Fire likes people who want something," she says.', 'Gone. "You scared it," she says, not unkindly.', 'It follows your arm and then gives up, sulking, and fades.']],
-    ['"Now ask it to go to the candle," she says, and pushes a stub of candle across the counter.', ['Lean toward the candle and let it go, like a breath out.', 'Throw it at the wick.', 'Tell it firmly: go.'], ['The spark drifts over the counter and the wick takes it. A small, proud flame.', 'It spins off, hits the sugar bowl, and is gone. "Fire does not like being thrown. Neither would you."', 'It sits there and does not move. "It is not a dog. It is a guest."']],
-    ['The candle flame leans toward you. "It knows you now," she says. "Say goodbye nicely."', ['Cup your hand over it and thank it.', 'Pinch it out.', 'Blow hard.'], ['It shrinks to a blue bead and goes out warm, like a sigh.', 'It goes out, and you feel a tiny sting. "Rude," she says, grinning.', 'Wax everywhere. She hands you a cloth without a word.']]];
+  /* Feuer üben mit Rebecca als kleines Spiel. Der Pilot ist von Natur aus ein Lichtmagier: Feuer ist für ihn eine Fremdsprache.
+     Halten (Leertaste / Maus) gibt dem Funken Willen, Loslassen lässt ihn ruhen. Bleibt er im warmen Band, wird er stetig und wandert zur Kerze.
+     Sein eigenes Licht drängt immer wieder hinein und macht die Flamme weiß; Zugluft von der Tür drückt sie klein; Halten kostet Kraft. */
+  const mg = { el: null, on: false };
+  function magGame(level, done) {
+    if (!mg.el) { const d = document.createElement('div'); d.id = 'magGame'; d.innerHTML = '<div class="mw"><canvas width="560" height="300"></canvas><div class="mt"></div><div class="mh">Hold <b>Space</b> or the mouse button: give the spark what you want · let go: let it rest</div></div>'; document.body.appendChild(d); mg.el = d;
+      d.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); mg.hold = true; }); d.addEventListener('mouseup', (e) => { e.stopPropagation(); mg.hold = false; }); d.addEventListener('contextmenu', (e) => e.preventDefault());
+      addEventListener('keydown', (e) => { if (!mg.on) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.code === 'Space') mg.hold = true; if (e.code === 'Escape') mg.quit = true; }, true);
+      addEventListener('keyup', (e) => { if (!mg.on) return; e.stopImmediatePropagation(); if (e.code === 'Space') mg.hold = false; }, true); }
+    const cv = mg.el.querySelector('canvas'), c = cv.getContext('2d'), tx = mg.el.querySelector('.mt'), W = cv.width, H = cv.height;
+    if (dlg.el) dlg.el.style.display = 'none'; dlg.open = false; foot.menu = true; unlockPtr(); mg.el.style.display = 'flex';
+    const S = { h: 0.32, p: 0, stage: 1, t: 0, body: 1, sparks: 3, white: 0, over: 0, drift: 0, nDrift: 2.5 + Math.random() * 2, gust: 0, nGust: 4 + Math.random() * 3, msg: '', msgT: 0, mx: 0, lit: 0, end: null, whiteSeen: 0 };
+    const bw = 0.24 - Math.min(level, 3) * 0.025, say2 = (m) => { S.msg = m; S.msgT = 2.6; };
+    say2(level ? 'Another spark. Your hands remember a little.' : '"Cupped hands. Not too tight," she says.');
+    mg.on = true; mg.hold = false; mg.quit = false; let last = performance.now();
+    const lose = (why) => { S.sparks--; Snd.click(); if (why === 'white') S.whiteSeen++;
+      if (S.sparks <= 0 || why === 'tired') { S.end = S.stage === 2 ? 'half' : why; return; }
+      say2(why === 'white' ? 'It flares white and is gone. "Too much. That was not fire any more."' : why === 'gust' ? 'The door opens, the draught takes it. She tips you another spark.' : 'It goes out. "Too gentle. Fire needs a reason." Another spark.');
+      S.h = 0.32; S.white = 0; S.over = 0; S.mx = S.stage === 2 ? S.mx : 0; };
+    const frame = (now) => {
+      if (!mg.on) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; S.t += dt;
+      if (mg.quit) S.end = S.end || (S.stage === 2 ? 'half' : 'quit');
+      if (!S.end) {
+        const band = 0.55 + Math.sin(S.t * 0.62) * 0.12 + Math.sin(S.t * 1.7) * 0.04, lo = band - bw / 2, hi = band + bw / 2;
+        if (mg.hold) { S.h += 0.62 * dt; S.body -= 0.055 * dt; } else S.h -= 0.38 * dt * (0.6 + S.h);
+        S.body = Math.min(1, S.body + (mg.hold ? 0 : 0.02 * dt));
+        // sein eigenes Licht drängt hinein
+        S.nDrift -= dt; if (S.nDrift <= 0) { S.drift = 0.7; S.nDrift = 3.2 + Math.random() * 3 - Math.min(level, 3) * 0.2; say2(bagPick('mgL', ['Something in you stirs. The spark goes pale.', 'A cool brightness runs into your palms.', 'The flame whitens at the edges, as if it wants to be something else.'])); }
+        if (S.drift > 0) { S.drift -= dt; S.h += 0.42 * dt; S.white = Math.min(1, S.white + dt * 1.2); } else S.white = Math.max(0, S.white - dt * 0.6);
+        S.nGust -= dt; if (S.nGust <= 0) { S.gust = 0.5; S.h -= 0.2; S.nGust = 4.5 + Math.random() * 3.5; say2('The door bangs. A draught across the counter.'); }
+        if (S.gust > 0) S.gust -= dt;
+        S.h = Math.max(0, S.h); const inB = S.h >= lo && S.h <= hi;
+        if (S.h > hi) S.white = Math.min(1, S.white + (S.h - hi) * dt * 2.2);
+        if (S.h > 0.98) S.over += dt; else S.over = Math.max(0, S.over - dt * 0.5);
+        if (S.over > 0.9) lose('white'); else if (S.h <= 0.015) lose(S.gust > 0 ? 'gust' : 'out'); else if (S.body <= 0) lose('tired');
+        if (inB) { S.p += dt / (S.stage === 1 ? 6.5 : 5.5); if (Math.random() < dt * 3) Snd.click(); }
+        if (S.stage === 2) S.mx = Math.min(1, S.p);
+        if (S.p >= 1) { if (S.stage === 1) { S.stage = 2; S.p = 0; Snd.ping(); say2('"Good. Now lean toward the candle. Let it go with you."'); } else { S.lit = 1; S.end = 'lit'; Snd.ping(); } }
+        S.band = [lo, hi]; S.inB = inB; }
+      if (S.msgT > 0) S.msgT -= dt;
+      // zeichnen
+      c.fillStyle = '#17120e'; c.fillRect(0, 0, W, H);
+      const g0 = c.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, '#2a2119'); g0.addColorStop(1, '#120e0b'); c.fillStyle = g0; c.fillRect(0, 0, W, H);
+      c.fillStyle = '#5a3d26'; c.fillRect(0, 210, W, 90); c.fillStyle = '#6e4b2f'; c.fillRect(0, 206, W, 6);
+      c.fillStyle = '#243040'; c.fillRect(380, 30, 140, 110); c.strokeStyle = '#4a3624'; c.lineWidth = 6; c.strokeRect(380, 30, 140, 110); c.beginPath(); c.moveTo(450, 30); c.lineTo(450, 140); c.moveTo(380, 85); c.lineTo(520, 85); c.stroke();
+      for (let k = 0; k < 14; k++) { c.fillStyle = 'rgba(230,235,245,.6)'; c.fillRect(384 + ((k * 37 + S.t * 18 * (k % 3 + 1)) % 132), 34 + ((k * 53 + S.t * 30) % 102), 2, 2); }
+      // Kerze
+      c.fillStyle = '#e8dcc0'; c.fillRect(455, 168, 18, 40); c.fillStyle = '#2a2018'; c.fillRect(463, 160, 2, 9);
+      if (S.lit) { const f = 1 + Math.sin(S.t * 9) * 0.08; c.fillStyle = 'rgba(255,170,70,.25)'; c.beginPath(); c.arc(464, 150, 40, 0, 7); c.fill(); c.fillStyle = '#ffb24a'; c.beginPath(); c.ellipse(464, 150, 6 * f, 12 * f, 0, 0, 7); c.fill(); c.fillStyle = '#fff2c0'; c.beginPath(); c.ellipse(464, 153, 3, 6, 0, 0, 7); c.fill(); }
+      // Hände und Funke
+      const fx = 200 + S.mx * 250, fy = 180 - S.mx * 18 - (S.stage === 2 ? Math.sin(S.mx * Math.PI) * 22 : 0);
+      c.fillStyle = '#c99b78'; c.beginPath(); c.ellipse(170, 214, 46, 16, -0.15, 0, 7); c.fill(); c.beginPath(); c.ellipse(232, 214, 46, 16, 0.15, 0, 7); c.fill();
+      if (!S.end || S.end === 'lit') if (!S.lit) { const hh = Math.max(0.06, S.h), wsh = S.white, fl = 1 + Math.sin(S.t * 13) * 0.1 + Math.sin(S.t * 7.3) * 0.08,
+        col = (a, r, g, b) => 'rgba(' + Math.round(r + (255 - r) * wsh) + ',' + Math.round(g + (250 - g) * wsh) + ',' + Math.round(b + (240 - b) * wsh) + ',' + a + ')', R = 8 + hh * 26;
+        c.fillStyle = col(0.18, 255, 140, 50); c.beginPath(); c.arc(fx, fy - R * 0.5, R * 2.4, 0, 7); c.fill();
+        c.fillStyle = col(0.95, 255, 120, 30); c.beginPath(); c.ellipse(fx, fy - R * 0.55, R * 0.55 * fl, R * 1.1 * fl, Math.sin(S.t * 3) * 0.12 - (S.gust > 0 ? 0.5 : 0), 0, 7); c.fill();
+        c.fillStyle = col(1, 255, 215, 120); c.beginPath(); c.ellipse(fx, fy - R * 0.35, R * 0.28, R * 0.6, 0, 0, 7); c.fill(); }
+      if (S.gust > 0) { c.strokeStyle = 'rgba(210,220,235,' + S.gust + ')'; c.lineWidth = 1.5; for (let k = 0; k < 5; k++) { const yy = 120 + k * 16, xx = (1 - S.gust * 2) * 300; c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx + 90, yy + 4); c.stroke(); } }
+      // Anzeigen: Wärme mit Band, Kraft, Fortschritt, Funken
+      const mx0 = 24, my0 = 30, mh = 170; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(mx0, my0, 16, mh);
+      if (S.band) { c.fillStyle = S.inB ? 'rgba(255,170,70,.55)' : 'rgba(255,170,70,.3)'; c.fillRect(mx0, my0 + mh * (1 - S.band[1]), 16, mh * (S.band[1] - S.band[0])); }
+      c.fillStyle = 'rgba(255,255,245,.18)'; c.fillRect(mx0, my0, 16, mh * 0.02 + 2);
+      c.fillStyle = S.white > 0.4 ? '#f4f4ee' : '#ffd080'; c.fillRect(mx0 - 4, my0 + mh * (1 - Math.min(1, S.h)) - 2, 24, 4);
+      c.font = '10px monospace'; c.fillStyle = 'rgba(232,224,204,.6)'; c.fillText('WARMTH', mx0 - 8, my0 + mh + 14);
+      c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(70, 270, 150, 8); c.fillStyle = S.body < 0.25 ? '#d06050' : '#9fd8a0'; c.fillRect(70, 270, 150 * Math.max(0, S.body), 8); c.fillStyle = 'rgba(232,224,204,.6)'; c.fillText('STRENGTH', 70, 265);
+      c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(250, 270, 150, 8); c.fillStyle = '#ffb24a'; c.fillRect(250, 270, 150 * Math.min(1, S.p), 8); c.fillStyle = 'rgba(232,224,204,.6)'; c.fillText(S.stage === 1 ? 'STEADY IT' : 'TO THE CANDLE', 250, 265);
+      c.fillText('SPARKS', 430, 265); for (let k = 0; k < 3; k++) { c.fillStyle = k < S.sparks ? '#ffb24a' : 'rgba(255,255,255,.15)'; c.beginPath(); c.arc(436 + k * 16, 274, 5, 0, 7); c.fill(); }
+      tx.textContent = S.msgT > 0 ? S.msg : S.stage === 1 ? 'Keep the spark warm, inside the glow.' : 'Lean toward the candle. Keep it warm.';
+      if (S.end) { if (!S.endT) S.endT = S.t; if (S.t - S.endT > (S.end === 'lit' ? 1.6 : 0.8)) { mg.on = false; mg.hold = false; mg.el.style.display = 'none'; done(S.end, S.whiteSeen); return; } }
+      requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
+  }
   function rebMagic(back) {
     const G = save.mag = save.mag || { n: 0, t: 0 }, W = 'REBECCA';
     if (Date.now() - (G.t || 0) < 20 * 60 * 1000) { dlgShow(W, bagPick('magT', ['Not now, my hands are still tingling from last time. Give it a little while. Magic takes from the body, even the small kind, if you keep at it.', 'Later. If we do it again now, you will just be tired, and the spark will know it.']), [{ t: 'All right.', f: back }]); return; }
-    G.t = Date.now(); persist(); let ok = 0, i = 0; const steps = MAG_STEP.slice(0, 3 + (G.n >= 2 ? 1 : 0));
-    const intro = G.n ? 'Back for more? Good. Sit. Hands flat on the counter. Breathe. ... Ready?' : obs('She looks at you for a long moment, then smiles and pushes up her sleeves.') + 'All right. But small. Little fire is safe; big fire takes it out of your body, and you have none to spare yet. The first thing fire wants to know about you is what you want.';
-    const step = () => { const [txt, opt, res] = steps[i], ord = [0, 1, 2].sort(() => Math.random() - 0.5);
-      dlgShow(W, obs(txt), ord.map((k) => ({ t: opt[k], f: () => { if (k === 0) { ok++; Snd.ping(); } else Snd.click(); const r = res[k]; i++; dlgShow(W, obs(r), [{ t: i < steps.length ? 'Again.' : 'How did I do?', f: i < steps.length ? step : end }]); } }))); };
-    const end = () => { const all = ok === steps.length, g = all ? 10 : ok >= 2 ? 6 : 3; G.n = (G.n || 0) + (all ? 1 : 0); G.tries = (G.tries || 0) + 1; persist(); repAdd('reb', g, 'Rebecca');
-      dlgShow(W, all ? (G.n >= 3 ? 'That. That was a real flame, and it was yours. ... In my valley they would have given you a fire bird for that. I will give you cake. It is the Nordmark version.' : 'Look at that! Gentle the whole way. You have good hands for it. Come back and we will go a little further.') : ok >= 2 ? 'Nearly! You rushed it once. Everybody does. Fire forgives, it just wants you to try again.' : 'Well. The counter is still standing, so I call that a lesson. ... No, honestly. Everybody starts like that. I set fire to my own hair the first time.', [{ t: 'Thank you, Rebecca.', f: back }]); };
-    dlgShow(W, intro, [{ t: 'Ready.', f: step }, { t: 'Maybe another time.', f: () => { G.t = 0; persist(); back(); } }]);
+    const intro = G.n || G.tries ? 'Back for more? Good. Sit. Hands flat on the counter. Breathe. ... Ready?' + (G.light ? ' And remember: fire is not your first language. Speak slowly.' : '') : obs('She looks at you for a long moment, then smiles and pushes up her sleeves.') + 'All right. But small. Little fire is safe; big fire takes it out of your body, and you have none to spare yet. The first thing fire wants to know about you is what you want. Give it that, but gently. Too little and it goes out. Too much and it is not fire any more.';
+    const play = () => { G.t = Date.now(); persist(); magGame(G.n || 0, end); };
+    const end = (r, wh) => { const all = r === 'lit', g = all ? 10 : r === 'half' ? 6 : 3; G.n = (G.n || 0) + (all ? 1 : 0); G.tries = (G.tries || 0) + 1; repAdd('reb', g, 'Rebecca');
+      const reveal = !G.light && (wh || G.tries >= 2); if (reveal) G.light = 1; persist();
+      let a = all ? (G.n >= 3 ? 'That. That was a real flame, and it was yours. ... In my valley they would have given you a fire bird for that. I will give you cake. It is the Nordmark version.' : obs('The wick takes it. A small, proud flame.') + 'Look at that! You walked it all the way. You have good hands for it. Come back and we will go a little further.')
+        : r === 'half' ? 'Nearly! You had it steady, and then it got away on the last bit of the counter. Everybody does that. Fire forgives, it just wants you to try again.'
+        : r === 'tired' ? obs('Your hands are shaking, and you did not notice when it started.') + 'Stop, stop. That is enough. Feel that? That is what it costs. You were holding on too hard. Fire wants a reason, not a fist.'
+        : r === 'quit' ? 'All right. Another time. The candle is not going anywhere.'
+        : 'Well. The counter is still standing, so I call that a lesson. ... No, honestly. Everybody starts like that. I set fire to my own hair the first time.';
+      if (reveal) a += ' ... ' + obs('She takes your hand and turns it over, frowning, as if she were reading it.') + 'Pilot. Your spark keeps going white. That is not you doing fire badly. That is you doing something else. Light. I think light is yours. ... Fire is a cousin of it, so you can learn it, but it will always be a second language for you. Slow, and a little clumsy. That is all right. I will speak slowly.';
+      dlgShow(W, a, [{ t: 'Thank you, Rebecca.', f: back }]); };
+    dlgShow(W, intro, [{ t: 'Ready.', f: play }, { t: 'Maybe another time.', f: back }]);
   }
   // Café-Gäste: kurze Gespräche, aber auch mit Fäden
   const GUEST_CV = {
@@ -5828,7 +5899,7 @@
       ['cork', 'The cork board inside a hangar has longer flights with stops on the way, and better pay.', 'Long flights', 'The cork board in a hangar has longer flights.'],
       ['explore', 'The map fills in where you have been. Settlements, wrecks and old sites are out there in the snow.', 'Explore', 'Fly somewhere you have not been.'],
       ['home', 'Lantern Field is yours: the hangar, the shop, the office and the snowcat.', 'Lantern Field', 'Spend some coins at home.']];
-    { const G = save.mag, H = (save.cv || {}).reb || {}; if (G && G.tries) side.push(['rebmag', '<b>Fire lessons</b><br>Rebecca is teaching you to hold a spark. Small fire only: big magic costs the body. Fire answers to what you want. ' + (G.n ? 'You have lit ' + G.n + ' candle' + (G.n > 1 ? 's' : '') + ' so far.' : 'Nothing lit yet. She says everybody starts like that.') + ' She can give a lesson about every twenty minutes.', 'Fire lessons', 'Practise with Rebecca at the crew cafe.']);
+    { const G = save.mag, H = (save.cv || {}).reb || {}; if (G && G.tries) side.push(['rebmag', '<b>Fire lessons</b><br>Rebecca is teaching you to hold a spark and walk it to a candle. Small fire only: big magic costs the body. Fire answers to what you want. ' + (G.light ? 'Your own element is light, so fire is a second language for you: slow and a little clumsy, but it can be learned. ' : '') + (G.n ? 'You have lit ' + G.n + ' candle' + (G.n > 1 ? 's' : '') + ' so far.' : 'Nothing lit yet. She says everybody starts like that.') + ' She can give a lesson about every twenty minutes.', 'Fire lessons', 'Practise with Rebecca at the crew cafe.']);
       else if ((H.learn || H.pilot) && !repFriend('reb')) side.push(['rebfr', '<b>The room under the roof</b><br>Rebecca lives in the attic above the cafe, but she only lets friends up the ladder. Help her out: take Arthur a slice of her cake, ask her to teach you a little fire.', 'Rebecca', 'Become friends with Rebecca.']); }
     return { main, con, side, done, free };
   }
