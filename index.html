@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>FLEW BY</title>
-<link rel="stylesheet" href="style.css?v=20270277">
+<link rel="stylesheet" href="style.css?v=20270278">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -48,12 +48,28 @@
 <div id="bigmapWrap" class="hidden"><canvas id="bigmap" width="720" height="720"></canvas><div class="mapHint">M – close map</div><div class="aimHint">CRUISE MISSILE · click a target on the map, close the map (M), point the nose at it · after 5 s the HUD turns green · SPACE fires</div></div>
 
 <div id="title" class="overlay">
+ <div id="mmSide">
   <h1>FLEW BY</h1>
   <p class="sub">Something has always been out there in the fog.</p>
-  <button id="btnStart" class="big">BEGIN FLIGHT</button>
-  <button id="btnPeace" style="display:block;margin:10px auto 0;font-size:12px;padding:6px 14px;opacity:.8">PEACEFUL MODE: OFF</button>
+  <div id="mmList">
+   <button id="btnStart" class="big">PLAY</button>
+   <button id="btnSettings" class="mmi">SETTINGS</button>
+   <button id="btnControls" class="mmi">CONTROLS</button>
+   <button id="btnFresh" class="mmi mmWarn">START OVER</button>
+  </div>
+  <div id="mmFoot"></div>
+ </div>
+ <div id="mmPanel" class="hidden">
+  <div id="pSettings" class="mmP hidden">
+   <h2>SETTINGS</h2>
+   <div class="mmRow"><span>Peaceful mode<small>No hostile things appear. The Angel still may: it means no harm.</small></span><button id="btnPeace">OFF</button></div>
+   <div class="mmRow"><span>Invert W / S<small>Nose up on S instead of W.</small></span><button id="btnInv">OFF</button></div>
+   <div class="mmRow"><span>Music<small>Also N in game.</small></span><button id="btnMus">ON</button></div>
+   <div class="mmRow"><span>Save<small id="mmSaveInfo"></small></span></div>
+  </div>
+  <div id="pControls" class="mmP hidden">
+  <h2>CONTROLS</h2>
   <div class="controls">
-    <b>CONTROLS</b><br>
     <span>Mouse</span> look around the aircraft &nbsp; <span>V</span> first / third person &nbsp; <span>L</span> onboard lights on / off &nbsp; <span>Wheel</span> up = throttle, down = less throttle / brake<br>
     <span>W / S</span> nose up / down &nbsp; <span>A / D</span> bank (turn) &nbsp; <span>Q / E</span> rudder &nbsp; invert W/S: Esc menu<br>
     <span>Space</span> cannon / MG / tank gun &nbsp; <span>R</span> missile / barrage / homing missile once the lock box closes &nbsp; <span>B</span> bomb &nbsp; <span>X</span> cloak (Shade, Nighthawk, Blackbird, Shroud, Wyvern) &nbsp; <span>K</span> Wyvern: VTOL when slow, dogfight mode when fast (wings forward, more speed, hard turns; overdo it and the airframe takes damage) &nbsp; <span>M</span> + click: cruise missile target (Titan, Shroud, Leviathan), nose on target, <span>Space</span> when the HUD turns green &nbsp; <span>F</span> flare &nbsp; <span>1 / 2 / 3</span> radar / horizon / ground warning on-off &nbsp; <span>C</span> camera (Shroud S-2: laser-guided bombs · Warden GS-13: side guns, Space / R / B · Tiger KH-9 / Shade SH-60: nose camera aims cannon and laser-guided missiles, Q / E turn · Wraith / Nighthawk: guided bombs · Leviathan: gondola cannon, Space · Wren with SPEER: mark a point, Space. Then nothing matters any more) &nbsp; <span>M</span> local map &nbsp; <span>G</span> world map &nbsp; <span>Enter</span> test menu: spawn creatures and events<br>
@@ -67,19 +83,22 @@
     <b>Packages</b> (tuning shop at Lantern Field, one per aircraft): buy the mods one by one, each can be taken off and fitted again for free. The full look comes with the ★ mod or with enough mods together. <span>Y</span>/<span>Z</span> ability (boost, clone, escorts, vertical launch, noclip, zoom) &nbsp; <span>X</span> mode (ghost, star, angel, shadow) &nbsp; <span>U</span> Cleanse &nbsp; <span>J</span> scan view &nbsp; <span>B</span> tank cannon / railgun / bomb call &nbsp; <span>K</span> hold: Kraken rocket engines &nbsp; <span>M</span> + click: shadow teleport / meteor shower &nbsp; <span>C</span> + <span>Space</span>: SPEER, orbital laser, rod of God (these spare you). The Wren's package: Dogfighter; Sparrow: Ground Attack; Raider: Nightmare (be above ground when ghost mode ends); Huey: becomes an attack helicopter (no cabin to walk in); Courier: Sky King; B-17: New Age; Wraith: Hellfire; Tiger: Laser; Shade: Starfire; Nighthawk: Next Gen (new airframe); Leviathan: KRAKEN; Warden: Terror; Blackbird: Phantom; Titan: Mobile Operation Center; Shroud: Seraphim's Judgement.<br>
     <span>Esc</span> / <span>P</span> pause (also in the hangar) &nbsp; <span>H</span> help &nbsp; <span>Tab</span> notes &nbsp; <span>G</span> map (wheel: zoom) &nbsp; <span>N</span> music on/off &nbsp; land &amp; throttle to 0 = airfield menu
   </div>
+  </div>
+  <button id="btnBack" class="mmi">◂ BACK</button>
+ </div>
 </div>
 
 <div id="menu" class="overlay hidden"></div>
 <div id="dead" class="overlay hidden"></div>
 <div id="pause" class="overlay hidden"><h1>PAUSED</h1><p class="sub">Esc or click to resume</p></div>
 
-<script src="js/three.min.js?v=20270277"></script>
-<script src="js/audio.js?v=20270277"></script>
-<script src="js/ending.js?v=20270277"></script>
-<script src="js/models.js?v=20270277"></script>
-<script src="js/world.js?v=20270277"></script>
-<script src="js/interiors.js?v=20270277"></script>
-<script src="js/hangars.js?v=20270277"></script>
-<script src="js/game.js?v=20270277"></script>
+<script src="js/three.min.js?v=20270278"></script>
+<script src="js/audio.js?v=20270278"></script>
+<script src="js/ending.js?v=20270278"></script>
+<script src="js/models.js?v=20270278"></script>
+<script src="js/world.js?v=20270278"></script>
+<script src="js/interiors.js?v=20270278"></script>
+<script src="js/hangars.js?v=20270278"></script>
+<script src="js/game.js?v=20270278"></script>
 </body>
 </html>

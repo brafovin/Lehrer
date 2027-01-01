@@ -817,7 +817,7 @@
     if (e.code === 'KeyO' && started) footKey();
     if (foot.on && e.code === 'KeyF' && !foot.drive && home.g && foot.A && foot.A.ap === homeAp() && !ui.open && !ed.on) { openFleetBig(); return; }
     if (foot.on && e.code === 'KeyQ' && !foot.menu && !rc.on && !foot.drive) { gunDraw(!gun.drawn); return; }
-    if (foot.on) { if (e.code === 'KeyE') footAct(); if (e.code === 'Space') footJump(); if (e.code === 'KeyV' && foot.drive) { foot.tp = !foot.tp; foot.pitch = foot.tp ? -0.25 : -0.12; } if (e.code === 'KeyV' && rc.on) { rc.tp = !rc.tp; foot.pitch = rc.tp ? -0.25 : -0.12; } if (['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV', 'KeyT', 'KeyE', 'KeyH'].includes(e.code)) return; }
+    if (foot.on) { if (e.code === 'KeyE') footAct(); if (e.code === 'Space') footJump(); if (e.code === 'KeyV' && foot.drive) { foot.tp = !foot.tp; foot.pitch = foot.tp ? -0.25 : -0.12; } if (e.code === 'KeyV' && rc.on) { rc.tp = !rc.tp; foot.pitch = rc.tp ? -0.25 : -0.12; } if (['KeyC', 'KeyX', 'KeyF', 'KeyR', 'KeyB', 'Space', 'KeyV', 'KeyT', 'KeyE'].includes(e.code)) return; }
     if (e.code === 'KeyT' && mode === 'flying') { if (walk.on) exitWalk(); else if (canDismount()) enterWalk(); else if (hasInner(P.key)) say('Slow down to leave the controls.', 'SYSTEM', 2); }
     if (e.code === 'KeyE' && walk.on) interact();
     if (e.code === 'KeyC') cockpit = !cockpit;
@@ -838,7 +838,7 @@
     if (e.code === 'KeyJ' && mode === 'flying' && spec().scan) { ultScan(!U.scan); say('Scan view ' + (U.scan ? 'on. The land as points, through any fog.' : 'off.'), 'SYSTEM', 2); }
     if ((e.code === 'KeyP' || e.code === 'Escape') && started && !(e.code === 'Escape' && document.pointerLockElement)) togglePause();
     if (e.code === 'KeyV') { look.y = 0; look.p = 0; laser.act = false; if (mode === 'flying') { fp = !fp; if (fp) cockpit = false; } }
-    if (e.code === 'KeyH' && started) { $('title').classList.toggle('hidden'); $('btnStart').textContent = 'CONTINUE'; }
+    if (e.code === 'KeyH' && started) { const t = $('title'); t.classList.add('ingame'); t.classList.toggle('hidden'); $('btnStart').innerHTML = 'CONTINUE'; if (!t.classList.contains('hidden')) mmOpen('pControls'); }
     if (e.code === 'KeyF' && mode === 'flying') fireFlare();
     const gk = { Digit1: 'radar', Digit2: 'horizon', Digit3: 'gpws' }[e.code];
     if (gk && started && save.gear[gk]) { save.gearOff[gk] = !save.gearOff[gk]; persist(); say(GEAR[gk].name + (save.gearOff[gk] ? ' off' : ' on'), 'SYSTEM', 1.8); }
@@ -8369,7 +8369,7 @@
 
   /* ================= Start ================= */
   // Friedensmodus: nichts Feindliches erscheint (Shrieker, Mimics, Flak, Kampfaufträge). Der Engel kommt trotzdem; er ist nicht böse.
-  const peaceLabel = () => { $('btnPeace').textContent = 'PEACEFUL MODE: ' + (save.peaceful ? 'ON' : 'OFF'); $('btnPeace').title = 'No hostile things appear. The Angel still may: it means no harm.'; };
+  const peaceLabel = () => { $('btnPeace').textContent = save.peaceful ? 'ON' : 'OFF'; };
   peaceLabel();
   $('btnPeace').onclick = () => { save.peaceful = !save.peaceful; persist(); peaceLabel(); if (save.peaceful) { cnEnd('reset'); clearFlak(); } };
   const PROLOGUE = [
@@ -8417,9 +8417,32 @@
     setTimeout(() => say('Tower ' + ap.name + ': hold your course. And do not look back for too long.', 'RADIO', 6), 800);
   };
   { let go = null; const want = (m) => { Snd.click(); if (m === GMODE) { go(); return; } try { localStorage.setItem('flewby.mode', m); sessionStorage.setItem('flewby.go', '1'); } catch (e) { } location.reload(); };
-    const bd = document.createElement('button'); bd.id = 'btnDev'; bd.className = 'big'; bd.textContent = 'DEV MODE'; bd.title = 'Test menu (Enter), map teleport, no cutscenes. Its own save.';
-    $('btnStart').textContent = 'BEGIN FLIGHT'; $('btnStart').title = 'Play it for real. Its own save.'; $('btnStart').insertAdjacentElement('afterend', bd);
-    const st = document.createElement('div'); st.className = 'modeNote'; st.textContent = DEVM ? 'last played: dev mode' : 'last played: regular'; bd.insertAdjacentElement('afterend', st);
+    // Hauptmenü: PLAY (weiter / neues Spiel), DEV MODE, Einstellungen, Steuerung, neu anfangen
+    const rd = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, regS = rd('flewby.save.reg'), devS = rd('flewby.save');
+    const hasReg = !!(regS && (regS.woke || regS.prologue)), nOwn = (q) => q && q.owned ? Object.keys(q.owned).filter((k) => q.owned[k]).length : 0;
+    const bd = document.createElement('button'); bd.id = 'btnDev'; bd.className = 'mmi'; bd.innerHTML = 'DEV MODE<small>test menu · map teleport · no cutscenes · own save</small>';
+    $('btnStart').innerHTML = (hasReg ? 'CONTINUE' : 'NEW GAME') + '<small>' + (hasReg ? (regS.coins | 0) + ' coins · ' + nOwn(regS) + ' aircraft' : 'the story starts with a prologue') + '</small>'; $('btnStart').insertAdjacentElement('afterend', bd);
+    if (!hasReg) $('btnFresh').style.display = 'none';
+    $('mmFoot').innerHTML = 'last played: ' + (DEVM ? 'dev mode' : 'regular') + '<br>build ' + ((document.querySelector('script[src*="game.js"]') || {}).src || '').split('v=')[1];
+    $('mmSaveInfo').textContent = 'Regular: ' + (hasReg ? (regS.coins | 0) + ' coins, ' + nOwn(regS) + ' aircraft' : 'no save yet') + ' · Dev: ' + (devS ? (devS.coins | 0) + ' coins' : 'no save yet') + '. Settings here belong to the ' + (DEVM ? 'dev' : 'regular') + ' save.';
+    const musLab = () => { let on = true; try { on = localStorage.getItem('flewby_music') !== '0'; } catch (e) { } $('btnMus').textContent = on ? 'ON' : 'OFF'; }, invLab = () => { $('btnInv').textContent = save.invY ? 'ON' : 'OFF'; };
+    musLab(); invLab();
+    $('btnMus').onclick = () => { Snd.click(); Snd.toggleMusic(); musLab(); };
+    $('btnInv').onclick = () => { Snd.click(); save.invY = !save.invY; invertY = !!save.invY; persist(); invLab(); };
+    let cur = null; window.mmOpen = (id) => { for (const q of ['pSettings', 'pControls']) $(q).classList.toggle('hidden', q !== id); $('mmPanel').classList.toggle('hidden', !id); $('mmPanel').scrollTop = 0; cur = id; };
+    $('btnSettings').onclick = () => { Snd.click(); mmOpen(cur === 'pSettings' ? null : 'pSettings'); };
+    $('btnControls').onclick = () => { Snd.click(); mmOpen(cur === 'pControls' ? null : 'pControls'); };
+    $('btnBack').onclick = () => { Snd.click(); mmOpen(null); };
+    { let arm = 0, tm = null; const fr = $('btnFresh'), lab = () => { fr.innerHTML = arm ? 'CLICK AGAIN: DELETE THE REGULAR SAVE' : 'START OVER<small>deletes the regular save · dev save stays</small>'; fr.classList.toggle('arm', !!arm); }; lab();
+      fr.onclick = () => { Snd.click(); if (!arm) { arm = 1; lab(); clearTimeout(tm); tm = setTimeout(() => { arm = 0; lab(); }, 3500); return; }
+        try { if (!DEVM) wiped = true; localStorage.removeItem('flewby.save.reg'); localStorage.setItem('flewby.mode', 'reg'); } catch (e) { } location.reload(); }; }
+    document.querySelectorAll('#mmList button').forEach((q) => q.addEventListener('mouseenter', () => document.querySelectorAll('#mmList .sel').forEach((o) => o.classList.remove('sel'))));
+    // Tastatur: ↑ ↓ wählen, Enter bestätigen, Esc schließt das Panel
+    window.addEventListener('keydown', (e) => { const t = $('title'); if (t.classList.contains('hidden') || prol) return;
+      const items = [...document.querySelectorAll('#mmList button')].filter((q) => q.offsetParent), i = items.findIndex((q) => q.classList.contains('sel'));
+      if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); items.forEach((q) => q.classList.remove('sel')); const n = (i + (e.code === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items[i < 0 ? 0 : n].classList.add('sel'); try { Snd.click(); } catch (er) { } }
+      else if (e.code === 'Enter' && i >= 0) { e.preventDefault(); e.stopPropagation(); items[i].click(); }
+      else if (e.code === 'Escape' && cur) { e.preventDefault(); e.stopPropagation(); mmOpen(null); } }, true);
     go = $('btnStart').onclick; $('btnStart').onclick = () => (started || prol) ? go() : want('reg'); bd.onclick = () => (started || prol) ? go() : want('dev');
     let auto = false; try { auto = sessionStorage.getItem('flewby.go') === '1'; sessionStorage.removeItem('flewby.go'); } catch (e) { }
     if (auto) { const wake = () => { Snd.init(); window.removeEventListener('pointerdown', wake, true); window.removeEventListener('keydown', wake, true); }; window.addEventListener('pointerdown', wake, true); window.addEventListener('keydown', wake, true); setTimeout(() => go(), 300); }
