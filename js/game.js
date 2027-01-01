@@ -5811,6 +5811,44 @@
       ext([[0.0, 0.066], [0.014, 0.066], [0.03, 0.05], [0.042, 0.0], [0.038, -0.03], [0.034, -0.03], [0.036, 0.0], [0.026, 0.046], [0.012, 0.06], [0.0, 0.06]], 0.012, st2);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0025, 6, 16), st); ring.position.set(0.02, 0.058, 0); ring.rotation.y = Math.PI / 2; g.add(ring); mz = 0; sy = 0.05; g.rotation.y = 0.5;
     }
+    // Hände: Lederhandschuhe mit runden Fingern und Parka-Ärmel. mode 'grip' = senkrechten Griff umfassen, 'under' = Hand unter einem Rohr
+    { const glv = ph(0x5a4230, 18, 0.24, 0x3a2a1c), glv2 = ph(0x46331f, 12, 0.22, 0x24180e), slv = new THREE.MeshLambertMaterial({ color: 0x5c5444, emissive: 0x1c1a14 }), slv2 = new THREE.MeshLambertMaterial({ color: 0x4a4436, emissive: 0x141210 });
+      const Y = new THREE.Vector3(0, 1, 0);
+      const cap = (r, len, m, par, x, y, z, ax) => { const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, 8), m); o.position.set(x, y, z); if (ax === 'x') o.rotation.z = Math.PI / 2; else if (ax === 'z') o.rotation.x = Math.PI / 2; par.add(o); return o; };
+      const arm = (A, Bp) => { const d = new THREE.Vector3().subVectors(Bp, A), L = d.length(), q = new THREE.Quaternion().setFromUnitVectors(Y, d.clone().normalize());
+        const seg = (t0, t1, r0, r1, m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, L * (t1 - t0), 10), m); c.position.copy(A).addScaledVector(d, (t0 + t1) / 2); c.quaternion.copy(q); g.add(c); };
+        seg(0, 0.06, 0.03, 0.031, glv2);   // Handschuh-Stulpe
+        seg(0.06, 0.12, 0.036, 0.038, slv2);   // Ärmelbund
+        seg(0.12, 1, 0.039, 0.055, slv);
+        for (const t of [0.3, 0.52, 0.74]) { const f = new THREE.Mesh(new THREE.TorusGeometry(0.04 + t * 0.0155, 0.0028, 4, 12), slv2); f.position.copy(A).addScaledVector(d, t); f.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2 + (t - 0.5) * 0.4)); g.add(f); } };
+      const hand = (mode, u, v, x, tilt, side, to, gw) => { const H = new THREE.Group(); H.position.set(x, v, -u); g.add(H); gw = gw || 0.03; const W = new THREE.Vector3();
+        if (mode === 'grip') { H.rotation.x = -(tilt || 0);   // Griff läuft in H entlang y, oben = 0, unten negativ; vorne = -z
+          const pm = cap(0.02, 0.045, glv, H, side * 0.014, -0.028, gw * 0.5 + 0.012); pm.scale.set(1.35, 1, 1);   // Handballen hinten-außen
+          cap(0.018, 0.03, glv, H, side * 0.024, -0.024, -0.002).scale.set(0.7, 1.1, 1.3);   // Handrücken an der Außenseite
+          for (let k = 0; k < 4; k++) { const y = -0.004 - k * 0.0185, r = k === 3 ? 0.0082 : 0.0095, l = k === 3 ? 0.026 : 0.032;
+            cap(r, l, glv, H, side * 0.004, y, -gw * 0.5 - 0.008, 'x');   // Finger quer über die Vorderseite
+            cap(r * 0.92, gw * 0.55, glv2, H, -side * (0.024 + (k === 3 ? -0.004 : 0)), y, -gw * 0.15, 'z'); }   // Fingerkuppen auf der Innenseite
+          const th = cap(0.0095, 0.034, glv, H, -side * 0.022, 0.006, -0.004, 'z'); th.rotation.x = Math.PI / 2 - 0.55; th.rotation.y = side * 0.2;   // Daumen
+          cap(0.026, 0.02, glv2, H, side * 0.008, -0.068, gw * 0.5 + 0.006).scale.set(1.15, 1, 1);   // Handgelenk
+          H.updateMatrix(); W.set(side * 0.008, -0.08, gw * 0.5 + 0.006).applyMatrix4(H.matrix);
+        } else {   // unter einem Rohr: Handfläche unten, Finger an der Innenseite hoch, Daumen außen
+          cap(0.02, 0.05, glv, H, 0, -gw - 0.012, 0.004, 'z').scale.set(1.35, 1, 1);
+          for (let k = 0; k < 4; k++) { const z = -0.03 + k * 0.0185, r = k === 3 ? 0.0082 : 0.0095; const f = cap(r, gw * 1.2, glv, H, side * (gw + 0.006), -gw * 0.2, z); f.rotation.z = side * 0.25; cap(r * 0.9, 0.012, glv2, H, side * gw * 0.55, gw * 0.62, z, 'x'); }
+          const th = cap(0.0095, 0.04, glv, H, -side * (gw + 0.004), -gw * 0.15, -0.004, 'z'); th.rotation.y = -side * 0.35;
+          cap(0.026, 0.02, glv2, H, 0, -gw - 0.02, 0.052, 'z');
+          H.updateMatrix(); W.set(0, -gw - 0.022, 0.07).applyMatrix4(H.matrix); }
+        arm(W, new THREE.Vector3(W.x + to[0], W.y - to[1], W.z + to[2])); return H; };
+      const R = [0.09, 0.3, 0.46], Lf = [-0.22, 0.3, 0.5];
+      const HP = {
+        revolver: () => { hand('grip', -0.034, 0.006, 0, 0.42, 1, [0.06, 0.32, 0.4], 0.034); const L = hand('under', -0.05, -0.02, -0.006, 0, -1, [-0.14, 0.3, 0.42], 0.03); L.rotation.x = 0.3; L.scale.setScalar(0.95); },
+        rifle: () => { hand('grip', -0.074, -0.04, 0, 0.6, 1, R, 0.04); hand('under', 0.3, -0.01, 0, 0, -1, Lf, 0.024); },
+        ar: () => { hand('grip', -0.04, -0.016, 0, 0.36, 1, R, 0.028); if (has('grip')) hand('grip', 0.255, -0.016, 0, 0.06, -1, Lf, 0.026); else hand('under', 0.27, 0.036, 0, 0, -1, Lf, 0.027); },
+        mg: () => { hand('grip', -0.04, -0.016, 0, 0.36, 1, R, 0.028); if (has('grip')) hand('grip', 0.255, -0.016, 0, 0.06, -1, Lf, 0.028); else hand('under', 0.28, 0.036, 0, 0, -1, Lf, 0.028); },
+        mini: () => { hand('grip', -0.218, 0.02, 0.06, 0.18, 1, [0.08, 0.3, 0.4], 0.024); hand('grip', -0.218, 0.02, -0.06, 0.18, -1, [-0.1, 0.3, 0.4], 0.024); },
+        flame: () => { hand('grip', -0.04, -0.018, 0, 0.36, 1, R, 0.03); hand('grip', 0.214, -0.018, 0, 0.1, -1, Lf, 0.03); },
+        rpg: () => { hand('grip', 0.0, -0.058, 0, 0.36, 1, [0.1, 0.26, 0.42], 0.03); hand('grip', 0.115, -0.058, 0, 0.1, -1, [-0.2, 0.28, 0.45], 0.03); },
+        nade: () => { const H = hand('under', 0.004, -0.004, 0.0, 0, 1, [0.06, 0.32, 0.4], 0.036); } };
+      if (HP[id]) HP[id](); }
     const fl = Models.glowSprite(id === 'flame' ? 0xff8030 : 0xffc070, id === 'mini' || id === 'mg' ? 0.55 : id === 'rpg' ? 0.9 : 0.45); fl.position.set(0, my, -mz); fl.visible = false; g.add(fl);
     g.userData.flash = fl; g.userData.mz = -mz; g.userData.my = my; g.userData.sy = sy;
     return g;
@@ -5859,7 +5897,7 @@
     if (on && (!G.eq || !bagCount(G.eq))) { const f = GUN_ORDER.find((k) => bagCount(k)); if (!f) { say('You have nothing to draw. The bag (I) is where things go.', 'SYSTEM', 3); return; } G.eq = f; if (G.mag[f] === undefined) G.mag[f] = 0; }
     gun.drawn = on; Snd.gunClick(on ? 2 : 1); if (!on) persist(); const S = on && BAGI[G.eq].gun;
     if (on && S.kind !== 'throw' && (G.mag[G.eq] || 0) === 0) say('It is empty. R to load it.', 'SYSTEM', 2.5); }
-  const VMP = { revolver: [0.2, -0.19, -0.42], rifle: [0.2, -0.25, -0.62], ar: [0.19, -0.23, -0.5], mg: [0.22, -0.27, -0.58], mini: [0.27, -0.33, -0.52], flame: [0.22, -0.27, -0.5], rpg: [0.2, -0.13, -0.42], nade: [0.2, -0.2, -0.36] };
+  const VMP = { revolver: [0.16, -0.14, -0.44], rifle: [0.16, -0.17, -0.62], ar: [0.15, -0.155, -0.54], mg: [0.17, -0.18, -0.62], mini: [0.2, -0.2, -0.62], flame: [0.17, -0.18, -0.56], rpg: [0.17, -0.09, -0.46], nade: [0.17, -0.13, -0.42] };
   const gunSig = (id) => id + JSON.stringify(gmodS(id));
   const gunMuzzle = (v) => gun.vm ? gun.vm.localToWorld(v.set(0, gun.vm.userData.my || 0, gun.vm.userData.mz || 0)) : v.copy(camera.position);
   const gunGround = (x, z) => Math.max(World.meshHeight(x, z), foot.A ? foot.A.ap.h : -1e9);
