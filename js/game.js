@@ -5283,24 +5283,35 @@
      Sein eigenes Licht drängt immer wieder hinein und macht die Flamme weiß; Zugluft von der Tür drückt sie klein; Halten kostet Kraft. */
   const mg = { el: null, on: false };
   function magGame(level, done) {
-    if (!mg.el) { const d = document.createElement('div'); d.id = 'magGame'; d.innerHTML = '<div class="mw"><canvas width="560" height="300"></canvas><div class="mt"></div><div class="mh">Hold <b>Space</b> or the mouse button: give the spark what you want · let go: let it rest</div></div>'; document.body.appendChild(d); mg.el = d;
+    if (!mg.el) { const d = document.createElement('div'); d.id = 'magGame'; d.innerHTML = '<canvas></canvas><div class="mt"></div><div class="mh">Hold <b>Space</b> or the mouse button: more warmth · let go: it cools · <b>Esc</b>: stop</div>'
+        + '<div class="mi"><h2>FIRE · A LESSON WITH REBECCA</h2><p class="q">"Cupped hands. Not too tight. Fire wants a reason, not a fist."</p>'
+        + '<div class="rg"><div><b>The goal</b>Keep the spark alive on your hands. Its warmth is the marker on the <b>WARMTH</b> bar at the left. Keep the marker inside the <span class="gl">golden glow</span>. While it is inside, the progress bar fills.</div>'
+        + '<div><b>Your hands</b>Hold <b>Space</b> or the mouse button and the spark grows warmer. Let go and it cools. Short, gentle touches work better than holding on.</div>'
+        + '<div><b>Too cold</b>The marker drops to the bottom: the spark goes out.</div><div><b>Too hot</b>The marker sits at the very top: the flame goes <b>white</b> and is gone.</div>'
+        + '<div><b>Your own light</b>Now and then something in you stirs. The flame pales and heats up by itself. Let go early when you see it whiten.</div>'
+        + '<div><b>The door</b>A draught across the counter knocks the warmth down. Give a little more right after.</div>'
+        + '<div><b>Strength</b>Holding costs strength. Let go to rest. If it runs out, the lesson is over.</div>'
+        + '<div><b>Two steps</b>First <b>steady</b> the spark until the bar is full. Then carry it <b>to the candle</b>. You have <b>three sparks</b>.</div></div>'
+        + '<p class="go">Press <b>Space</b> or click to begin</p></div>'; document.body.appendChild(d); mg.el = d;
       d.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); mg.hold = true; }); d.addEventListener('mouseup', (e) => { e.stopPropagation(); mg.hold = false; }); d.addEventListener('contextmenu', (e) => e.preventDefault());
       addEventListener('keydown', (e) => { if (!mg.on) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.code === 'Space') mg.hold = true; if (e.code === 'Escape') mg.quit = true; }, true);
       addEventListener('keyup', (e) => { if (!mg.on) return; e.stopImmediatePropagation(); if (e.code === 'Space') mg.hold = false; }, true); }
-    const cv = mg.el.querySelector('canvas'), c = cv.getContext('2d'), tx = mg.el.querySelector('.mt'), W = cv.width, H = cv.height;
-    if (dlg.el) dlg.el.style.display = 'none'; dlg.open = false; foot.menu = true; unlockPtr(); mg.el.style.display = 'flex';
+    const cv = mg.el.querySelector('canvas'), c = cv.getContext('2d'), tx = mg.el.querySelector('.mt'), W = 560, H = 300, mi = mg.el.querySelector('.mi');
+    if (dlg.el) dlg.el.style.display = 'none'; dlg.open = false; foot.menu = true; unlockPtr(); mg.el.style.display = 'flex'; document.body.classList.add('mgOn');
     const S = { h: 0.32, p: 0, stage: 1, t: 0, body: 1, sparks: 3, white: 0, over: 0, drift: 0, nDrift: 2.5 + Math.random() * 2, gust: 0, nGust: 4 + Math.random() * 3, msg: '', msgT: 0, mx: 0, lit: 0, end: null, whiteSeen: 0 };
     const bw = 0.24 - Math.min(level, 3) * 0.025, say2 = (m) => { S.msg = m; S.msgT = 2.6; };
     say2(level ? 'Another spark. Your hands remember a little.' : '"Cupped hands. Not too tight," she says.');
-    mg.on = true; mg.hold = false; mg.quit = false; let last = performance.now();
+    mg.on = true; mg.hold = false; mg.quit = false; let last = performance.now(); S.intro = true; mi.style.display = 'block'; tx.style.visibility = 'hidden';
     const lose = (why) => { S.sparks--; Snd.click(); if (why === 'white') S.whiteSeen++;
       if (S.sparks <= 0 || why === 'tired') { S.end = S.stage === 2 ? 'half' : why; return; }
       say2(why === 'white' ? 'It flares white and is gone. "Too much. That was not fire any more."' : why === 'gust' ? 'The door opens, the draught takes it. She tips you another spark.' : 'It goes out. "Too gentle. Fire needs a reason." Another spark.');
       S.h = 0.32; S.white = 0; S.over = 0; S.mx = S.stage === 2 ? S.mx : 0; };
     const frame = (now) => {
-      if (!mg.on) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; S.t += dt;
+      if (!mg.on) return; const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (S.intro) { if (mg.hold) { S.intro = false; mg.hold = false; mi.style.display = 'none'; tx.style.visibility = ''; Snd.click(); } else if (mg.quit) { S.intro = false; mi.style.display = 'none'; tx.style.visibility = ''; } }
+      if (!S.intro) S.t += dt;
       if (mg.quit) S.end = S.end || (S.stage === 2 ? 'half' : 'quit');
-      if (!S.end) {
+      if (!S.end && !S.intro) {
         const band = 0.55 + Math.sin(S.t * 0.62) * 0.12 + Math.sin(S.t * 1.7) * 0.04, lo = band - bw / 2, hi = band + bw / 2;
         if (mg.hold) { S.h += 0.62 * dt; S.body -= 0.055 * dt; } else S.h -= 0.38 * dt * (0.6 + S.h);
         S.body = Math.min(1, S.body + (mg.hold ? 0 : 0.02 * dt));
@@ -5318,10 +5329,13 @@
         if (S.p >= 1) { if (S.stage === 1) { S.stage = 2; S.p = 0; Snd.ping(); say2('"Good. Now lean toward the candle. Let it go with you."'); } else { S.lit = 1; S.end = 'lit'; Snd.ping(); } }
         S.band = [lo, hi]; S.inB = inB; }
       if (S.msgT > 0) S.msgT -= dt;
-      // zeichnen
-      c.fillStyle = '#17120e'; c.fillRect(0, 0, W, H);
-      const g0 = c.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, '#2a2119'); g0.addColorStop(1, '#120e0b'); c.fillStyle = g0; c.fillRect(0, 0, W, H);
-      c.fillStyle = '#5a3d26'; c.fillRect(0, 210, W, 90); c.fillStyle = '#6e4b2f'; c.fillRect(0, 206, W, 6);
+      // zeichnen: die Leinwand füllt den Bildschirm, der gemalte Tresen ist halb durchsichtig, dahinter bewegt sich die Welt
+      const dpr = Math.min(2, devicePixelRatio || 1), VW = innerWidth, VH = innerHeight; if (cv.width !== Math.round(VW * dpr) || cv.height !== Math.round(VH * dpr)) { cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr); }
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+      { const vg = c.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.2, cv.width / 2, cv.height / 2, cv.height * 0.95); vg.addColorStop(0, 'rgba(10,7,5,.35)'); vg.addColorStop(1, 'rgba(6,4,3,.82)'); c.fillStyle = vg; c.fillRect(0, 0, cv.width, cv.height); }
+      const sc = Math.min(cv.width / W, (cv.height * 0.86) / H); c.setTransform(sc, 0, 0, sc, (cv.width - W * sc) / 2, (cv.height * 0.9 - H * sc) / 2);
+      c.globalAlpha = 0.62; const g0 = c.createLinearGradient(0, 0, 0, H); g0.addColorStop(0, 'rgba(42,33,25,0)'); g0.addColorStop(0.5, '#2a2119'); g0.addColorStop(1, '#120e0b'); c.fillStyle = g0; c.fillRect(-W, 0, W * 3, H); c.globalAlpha = 1;
+      c.fillStyle = '#5a3d26'; c.fillRect(-W, 210, W * 3, 90); c.fillStyle = '#6e4b2f'; c.fillRect(-W, 206, W * 3, 6);
       c.fillStyle = '#243040'; c.fillRect(380, 30, 140, 110); c.strokeStyle = '#4a3624'; c.lineWidth = 6; c.strokeRect(380, 30, 140, 110); c.beginPath(); c.moveTo(450, 30); c.lineTo(450, 140); c.moveTo(380, 85); c.lineTo(520, 85); c.stroke();
       for (let k = 0; k < 14; k++) { c.fillStyle = 'rgba(230,235,245,.6)'; c.fillRect(384 + ((k * 37 + S.t * 18 * (k % 3 + 1)) % 132), 34 + ((k * 53 + S.t * 30) % 102), 2, 2); }
       // Kerze
@@ -5346,7 +5360,7 @@
       c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(250, 270, 150, 8); c.fillStyle = '#ffb24a'; c.fillRect(250, 270, 150 * Math.min(1, S.p), 8); c.fillStyle = 'rgba(232,224,204,.6)'; c.fillText(S.stage === 1 ? 'STEADY IT' : 'TO THE CANDLE', 250, 265);
       c.fillText('SPARKS', 430, 265); for (let k = 0; k < 3; k++) { c.fillStyle = k < S.sparks ? '#ffb24a' : 'rgba(255,255,255,.15)'; c.beginPath(); c.arc(436 + k * 16, 274, 5, 0, 7); c.fill(); }
       tx.textContent = S.msgT > 0 ? S.msg : S.stage === 1 ? 'Keep the spark warm, inside the glow.' : 'Lean toward the candle. Keep it warm.';
-      if (S.end) { if (!S.endT) S.endT = S.t; if (S.t - S.endT > (S.end === 'lit' ? 1.6 : 0.8)) { mg.on = false; mg.hold = false; mg.el.style.display = 'none'; done(S.end, S.whiteSeen); return; } }
+      if (S.end) { if (!S.endT) S.endT = S.t; if (S.t - S.endT > (S.end === 'lit' ? 1.6 : 0.8)) { mg.on = false; mg.hold = false; mg.el.style.display = 'none'; document.body.classList.remove('mgOn'); done(S.end, S.whiteSeen); return; } }
       requestAnimationFrame(frame); };
     requestAnimationFrame(frame);
   }
@@ -8870,6 +8884,15 @@
     }
     if (!laser.dot) { laser.dot = Models.glowSprite(0xff3020, 26); scene.add(laser.dot); }
   }
+  // Bei jeder Interaktion (Gespräch, Menü, Inventar, Minispiel) steht die Welt nicht still: die Kamera atmet langsam, schiebt sich ein Stück heran und schwebt leicht hin und her
+  const ic = { k: 0, t: 0 };
+  function icApply(dt, amt) {
+    const on = foot.on && (foot.menu || dlg.open || ui.open || bag.open || notes.open || mg.on) && !foot.drive && !rc.on && !(ed.on && ui.open);
+    ic.k = Math.max(0, Math.min(1, ic.k + (on ? dt * 0.9 : -dt * 2.2))); if (ic.k <= 0) return; ic.t += dt;
+    const e = ic.k * ic.k * (3 - 2 * ic.k) * amt, t = ic.t;
+    camera.translateX((Math.sin(t * 0.23) * 0.09 + Math.sin(t * 0.61) * 0.02) * e); camera.translateY((Math.sin(t * 0.31 + 1) * 0.035 - 0.03) * e); camera.translateZ(-(0.22 + Math.sin(t * 0.11) * 0.06) * e * (mg.on ? 1.6 : 1));
+    camera.rotateY((Math.sin(t * 0.17) * 0.045 + Math.sin(t * 0.43) * 0.01) * e); camera.rotateX((Math.sin(t * 0.13 + 2) * 0.02 - 0.015) * e); camera.rotateZ(Math.sin(t * 0.19) * 0.012 * e);
+  }
   function updateCamera(dt, shake) {
     if (sq.cine && sqCam()) return;
     if (wo.cine && woCam()) return;
@@ -8881,7 +8904,7 @@
       laser.on = false; laser.act = false; model.group.visible = true; if (model.inner) innerShow('');
       if (ed.on && ui.open && home.g) edCam();
       else if (plan.open && plan.cam) { camera.position.copy(plan.cam); camera.lookAt(plan.tg); }
-      else if (ui.open && ui.cam) { camera.position.copy(ui.cam); camera.lookAt(ui.tg); }
+      else if (ui.open && ui.cam) { camera.position.copy(ui.cam); camera.lookAt(ui.tg); icApply(dt, 0.5); }
       else if (rc.on && rc.tp) { const dist = RC.tp, yw = foot.yaw, pt = Math.max(-0.6, Math.min(0.5, foot.pitch));
         camera.position.set(rc.x + Math.sin(yw) * dist * Math.cos(pt), rc.y + dist * 0.42 - Math.sin(pt) * dist, rc.z + Math.cos(yw) * dist * Math.cos(pt)); _iv.set(rc.x, rc.y + 1.4, rc.z); camera.lookAt(_iv); }
       else if (rc.on && !rc.tp) { rc.g.updateMatrixWorld(); const E = RC.eye, sp = Math.abs(rc.v), buzz = 0.0025 + sp * 0.00012;
@@ -8891,7 +8914,7 @@
       else if (foot.drive && foot.tp && home.c) { const c = home.c, ap = home.ap, [wx, wz] = apW(ap, c.x, c.z), V = VEH[homeSave().veh.cur] || VEH.cat, dist = V.tp, yw = foot.yaw, pt = Math.max(-0.6, Math.min(0.5, foot.pitch));
         camera.position.set(wx + Math.sin(yw) * dist * Math.cos(pt), ap.h + c.y + V.tp * 0.42 - Math.sin(pt) * dist, wz + Math.cos(yw) * dist * Math.cos(pt)); _iv.set(wx, ap.h + c.y + V.tp * 0.18, wz); camera.lookAt(_iv); }
       else { camera.position.set(foot.x, foot.y + 1.66 + Math.sin(foot.bob) * 0.04 + (foot.sitY || 0), foot.z);
-        camera.quaternion.setFromEuler(_ieu.set(foot.pitch, foot.yaw, 0, 'YXZ')); }
+        camera.quaternion.setFromEuler(_ieu.set(foot.pitch, foot.yaw, 0, 'YXZ')); icApply(dt, 1); }
     } else if (walk.on && model.inner) {
       laser.on = false; laser.act = false; model.group.visible = true;
       const s = walk.sit; let yaw = walk.yaw, pit = walk.pitch;
@@ -9532,6 +9555,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { gfx, gfxW, gStat, gmodS, gunModelX: (id) => gunModel(id), openBench, itemBX: (id) => itemB(id), jamesTalk, jamesShop, wdHurt, gpuSweep, cvT: { rebTalk, towerTalk, elizTalk, marlowTalk }, get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { magGameX: magGame, gfx, gfxW, gStat, gmodS, gunModelX: (id) => gunModel(id), openBench, itemBX: (id) => itemB(id), jamesTalk, jamesShop, wdHurt, gpuSweep, cvT: { rebTalk, towerTalk, elizTalk, marlowTalk }, get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();

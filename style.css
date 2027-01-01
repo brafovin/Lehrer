@@ -392,11 +392,19 @@ body.cmLock #gThr{background:#7dff9a!important}
 #hotbar .hs b { font-size: 10px; color: #e8e0cc; letter-spacing: .02em; }
 #hotbar .hs u { position: absolute; right: 3px; bottom: 1px; text-decoration: none; font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; }
 /* Feuer üben mit Rebecca */
-#magGame { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(6, 6, 8, .6); z-index: 45; font-family: 'Courier New', monospace; color: #efe6cf; user-select: none; }
-#magGame .mw { background: #120e0b; border: 1px solid #5a4630; border-radius: 6px; padding: 12px; box-shadow: 0 0 40px #000; text-align: center; }
-#magGame canvas { display: block; width: 560px; height: 300px; image-rendering: pixelated; border-radius: 3px; }
-#magGame .mt { margin-top: 10px; min-height: 18px; font-size: 14px; letter-spacing: .03em; }
-#magGame .mh { margin-top: 6px; font-size: 11.5px; opacity: .55; }
+body.mgOn #hud, body.mgOn #msg, body.mgOn #tut, body.mgOn #hotbar, body.mgOn #story, body.mgOn #minimap { visibility: hidden !important; }
+#magGame { position: fixed; inset: 0; display: none; z-index: 45; font-family: 'Courier New', monospace; color: #efe6cf; user-select: none; }
+#magGame canvas { position: absolute; inset: 0; width: 100vw; height: 100vh; display: block; }
+#magGame .mt { position: absolute; left: 0; right: 0; bottom: 7vh; text-align: center; font-size: clamp(15px, 1.6vw, 22px); letter-spacing: .03em; text-shadow: 0 0 8px #000, 0 0 2px #000; padding: 0 8vw; }
+#magGame .mh { position: absolute; left: 0; right: 0; bottom: 3vh; text-align: center; font-size: clamp(11px, 1vw, 14px); opacity: .6; text-shadow: 0 0 6px #000; }
+#magGame .mi { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(880px, 88vw); max-height: 88vh; overflow-y: auto; background: rgba(18, 13, 10, .9); border: 1px solid #6a5034; border-radius: 8px; padding: 26px 32px; box-shadow: 0 0 60px #000; }
+#magGame .mi h2 { margin: 0 0 6px; font-size: clamp(16px, 1.7vw, 22px); letter-spacing: .22em; color: #ffcf8a; }
+#magGame .mi .q { margin: 0 0 18px; font-style: italic; opacity: .75; }
+#magGame .mi .rg { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 26px; font-size: clamp(12px, 1.05vw, 15px); line-height: 1.45; }
+#magGame .mi .rg b:first-child { display: block; color: #ffb24a; letter-spacing: .12em; text-transform: uppercase; font-size: .85em; margin-bottom: 3px; }
+#magGame .mi .gl { color: #ffc070; text-shadow: 0 0 8px #ff9a30; }
+#magGame .mi .go { margin: 22px 0 0; text-align: center; font-size: clamp(14px, 1.3vw, 18px); color: #ffe0b0; animation: mgPulse 1.6s ease-in-out infinite; }
+@keyframes mgPulse { 50% { opacity: .45; } }
 /* Zielfernrohr */
 #scopeOv { position: fixed; inset: 0; display: none; pointer-events: none; z-index: 5; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0, rgba(0,0,0,0) 36vh, rgba(0,0,0,.6) 36.6vh, #000 38vh); }
 #scopeOv::before, #scopeOv::after { content: ''; position: absolute; left: 50%; top: 50%; background: rgba(10,10,10,.85); }
