@@ -169,6 +169,7 @@ const Hangars = (function () {
 
   /* ---------- Fahrzeuge fürs Vorfeld ---------- */
   function truck(b, x, z, ry, kind) {
+    if (Math.abs(x - CAFE.x) < 11 && Math.abs(z - CAFE.z) < 9) x = CAFE.x + (x > CAFE.x ? 15 : -15);   // nicht mitten ins Café parken
     b.at(x, 0, z, ry, () => {
       const cab = kind === 'fuel' ? 0xc8382a : kind === 'plow' ? 0xd9822a : kind === 'deice' ? 0x2a6a9a : 0x5a6a4a;
       b.box(2.3, 1.6, 2.0, cab, 0, 1.55, -2.8, 0, 0, 0, { tex: 'metal' }); b.box(2.25, 0.7, 0.05, 0x9ab0c0, 0, 1.95, -3.81, -0.08, 0, 0, { em: 0.15 });
@@ -1221,9 +1222,24 @@ const Hangars = (function () {
       b.box(12, 0.2, 12, WD, 0, -0.1, 0, 0, 0, 0, { tex: 'fab', em: 0.16 }); b.floor(-5.9, 5.9, -5.9, 5.9, 0);
       P.rug(b, 0.6, 0.8, 4.2, 3.0, 0x7a2a22);
       // Brüstung: außen Beton, innen Holz; darüber Glas mit Sprossen, oben nach außen geneigt
-      for (const [x, z, w, d] of [[0, -H, 12, 0.2], [0, H, 12, 0.2], [-H, 0, 0.2, 12], [H, 0, 0.2, 12]]) { b.box(w, 1.0, d, CON, x, 0.5, z, 0, 0, 0, { tex: 'metal' }); b.box(w > 1 ? 11.6 : 0.05, 0.9, w > 1 ? 0.05 : 11.6, WD2, x * 0.975, 0.5, z * 0.975, 0, 0, 0, { tex: 'fab', em: 0.15 }); }
-      for (const [x, z, ry] of [[0, -H - 0.15, 0], [0, H + 0.15, PI], [-H - 0.15, 0, -PI / 2], [H + 0.15, 0, PI / 2]]) b.at(x, 0, z, ry, () => { b.box(12.6, 2.7, 0.05, GL, 0, 2.35, 0, -0.14, 0, 0, { b: true, op: 0.22 }); for (let k = -6; k <= 6; k += 2) b.box(0.1, 2.75, 0.1, DK, k, 2.35, 0, -0.14, 0, 0); b.box(12.6, 0.12, 0.12, DK, 0, 1.0, 0.05); });
-      for (const [x, z, w, d] of [[0, -H, 12, 0.3], [0, H, 12, 0.3], [-H, 0, 0.3, 12], [H, 0, 0.3, 12]]) b.solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
+      // Ostseite (+x) hat eine Tür auf den Umgang: Lücke von z 1.6 bis 2.8
+      const DZ0 = 1.6, DZ1 = 2.8, DZm = (DZ0 + DZ1) / 2;
+      for (const [x, z, w, d] of [[0, -H, 12, 0.2], [0, H, 12, 0.2], [-H, 0, 0.2, 12], [H, (DZ0 - 6) / 2, 0.2, DZ0 + 6], [H, (DZ1 + 6) / 2, 0.2, 6 - DZ1]]) { b.box(w, 1.0, d, CON, x, 0.5, z, 0, 0, 0, { tex: 'metal' }); const side = x === H; b.box(w > 1 ? 11.6 : 0.05, 0.9, w > 1 ? 0.05 : side ? d - 0.2 : 11.6, WD2, x * 0.975, 0.5, side ? z + (z < 0 ? 0.1 : -0.1) : z * 0.975, 0, 0, 0, { tex: 'fab', em: 0.15 }); }
+      for (const [x, z, ry] of [[0, -H - 0.15, 0], [0, H + 0.15, PI], [-H - 0.15, 0, -PI / 2]]) b.at(x, 0, z, ry, () => { b.box(12.6, 2.7, 0.05, GL, 0, 2.35, 0, -0.14, 0, 0, { b: true, op: 0.22 }); for (let k = -6; k <= 6; k += 2) b.box(0.1, 2.75, 0.1, DK, k, 2.35, 0, -0.14, 0, 0); b.box(12.6, 0.12, 0.12, DK, 0, 1.0, 0.05); });
+      b.at(H + 0.15, 0, 0, PI / 2, () => { for (const [a, c] of [[-6.3, -DZ1], [-DZ0, 6.3]]) { b.box(c - a, 2.7, 0.05, GL, (a + c) / 2, 2.35, 0, -0.14, 0, 0, { b: true, op: 0.22 }); b.box(c - a, 0.12, 0.12, DK, (a + c) / 2, 1.0, 0.05); }
+        for (let k = -6; k <= 6; k += 2) if (k > -DZ1 - 0.1 && k < -DZ0 + 0.1) continue; else b.box(0.1, 2.75, 0.1, DK, k, 2.35, 0, -0.14, 0, 0);
+        b.box(DZ1 - DZ0 + 0.1, 1.45, 0.05, GL, -DZm, 3.0, 0.2, -0.14, 0, 0, { b: true, op: 0.22 }); });
+      for (const z of [DZ0 - 0.06, DZ1 + 0.06]) b.box(0.22, 2.35, 0.12, DK, H + 0.02, 1.17, z); b.box(0.22, 0.14, DZ1 - DZ0 + 0.24, DK, H + 0.02, 2.36, DZm); b.box(0.5, 0.04, DZ1 - DZ0, 0x5a5a58, H + 0.05, 0.02, DZm, 0, 0, 0, { tex: 'metal' });
+      for (const [x, z, w, d] of [[0, -H, 12, 0.3], [0, H, 12, 0.3], [-H, 0, 0.3, 12], [H, (DZ0 - 6) / 2, 0.3, DZ0 + 6], [H, (DZ1 + 6) / 2, 0.3, 6 - DZ1]]) b.solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
+      // Umgang begehbar: Boden rundum, Geländer als Wand; Schwelle in der Tür
+      const WY = -0.175; b.floor(-7.15, 7.15, -7.15, -6.0, WY); b.floor(-7.15, 7.15, 6.0, 7.15, WY); b.floor(-7.15, -6.0, -6.0, 6.0, WY); b.floor(6.0, 7.15, -6.0, 6.0, WY); b.floor(5.8, 6.3, DZ0, DZ1, 0);
+      for (const [x0, x1, z0, z1] of [[-7.4, 7.4, -7.4, -7.15], [-7.4, 7.4, 7.15, 7.4], [-7.4, -7.15, -7.4, 7.4], [7.15, 7.4, -7.4, 7.4]]) b.solid(x0, x1, z0, z1);
+      // Tür zum Umgang: Holz mit Fenster, Angel bei z 1.6, schwingt nach außen; zu Beginn geschlossen
+      { const out = new THREE.Group(), inn = new THREE.Group(), db = Builder(), dw = DZ1 - DZ0; out.position.set(H + 0.02, 0, DZ0);
+        db.box(0.07, 2.2, dw - 0.04, 0x5a3a22, 0, 1.12, dw / 2, 0, 0, 0, { tex: 'fab' }); for (const y of [0.35, 1.1]) db.box(0.09, 0.08, dw - 0.1, 0x3a2414, 0, y, dw / 2);
+        db.box(0.02, 0.75, dw - 0.4, 0xa8bccc, 0.03, 1.65, dw / 2, 0, 0, 0, { b: true, op: 0.35 }); db.box(0.02, 0.75, dw - 0.4, 0xa8bccc, -0.03, 1.65, dw / 2, 0, 0, 0, { b: true, op: 0.35 }); db.box(0.09, 0.06, dw - 0.3, 0x3a2414, 0, 1.65, dw / 2);
+        db.box(0.08, 0.04, 0.14, 0xc8a040, 0.07, 1.05, dw - 0.18); db.box(0.08, 0.04, 0.14, 0xc8a040, -0.07, 1.05, dw - 0.18); db.done(); inn.add(db.group); out.add(inn); b.add(out);
+        TOWER.wdoor = { inn, k: 0, open: false }; b.solid(H - 0.2, H + 0.2, DZ0, DZ1); b.solids[b.solids.length - 1].dr = TOWER.wdoor; b.spot({ id: 'towerDoor', x: H - 0.8, z: DZm, label: 'open the door' }); b.spot({ id: 'towerDoor', x: H + 0.75, z: DZm, label: 'open the door' }); }
       // Decke und Dach
       b.box(12.4, 0.12, 12.4, 0x4a3424, 0, 3.72, 0, 0, 0, 0, { tex: 'fab', em: 0.12 }); b.box(14.2, 0.45, 14.2, 0xe8edf2, 0, 4.0, 0); b.box(14.4, 0.5, 14.4, DK, 0, 3.72, 0);
       b.box(3, 1.4, 3, CON, 2, 4.9, 2); b.box(0.12, 6, 0.12, 0xc84a2a, -4, 7, 4); b.box(0.08, 4, 0.08, 0xd8d8d0, 4.5, 6, -4.5); b.box(1.6, 0.06, 0.06, 0xd8d8d0, 4.5, 7.6, -4.5);
@@ -1236,6 +1252,14 @@ const Hangars = (function () {
       b.box(1.6, 0.04, 0.6, 0x2a2420, -3.8, 0.98, -H + 0.9, 0.2, 0, 0); for (let k = 0; k < 7; k++) b.box(0.2, 0.02, 0.5, [0xd8c860, 0x8ac0e0, 0xe8e0d0, 0xe0907a][k % 4], -4.5 + k * 0.23, 1.0, -H + 0.9, 0.2, 0, 0, { em: 0.25 });
       b.box(0.02, 0.4, 0.02, 0x2a2a2a, -0.6, 1.15, -H + 0.9); b.sph(0.05, 0x1a1a1a, -0.6, 1.36, -H + 0.85, 1.4, 1, 1);
       b.box(0.24, 0.1, 0.14, 0x1a1a1a, 3.6, 1.01, -H + 1.0, 0, 0.3, 0); b.cyl(0.05, 0.05, 0.26, 10, 0x2a5a3a, 4.2, 1.09, -H + 1.1, 0, 0, 0, { em: 0.15 }); P.mug(b, 4.45, 0.96, -H + 1.2, 0xe8e0d0); P.mug(b, -2.8, 0.96, -H + 1.25, 0xc8382a);
+      // Arthurs Teller mit einem Stück Apfelkuchen (von Rebecca), Gabel daneben, ein Bissen fehlt
+      { const cx = -1.2, cz = -H + 1.32; b.cyl(0.15, 0.13, 0.018, 16, 0xf2ece2, cx, 0.97, cz, 0, 0, 0, { em: 0.25 }); b.cyl(0.11, 0.11, 0.004, 16, 0xd8d0c4, cx, 0.981, cz, 0, 0, 0, { em: 0.2 });
+        b.at(cx, 0.985, cz, 0.5, () => { const W0 = 0x8a5a2a;
+          b.box(0.15, 0.055, 0.09, 0xe0b060, 0, 0.03, 0, 0, 0, 0, { em: 0.3 }); b.box(0.15, 0.012, 0.09, W0, 0, 0.004, 0, 0, 0, 0, { em: 0.25 }); b.box(0.016, 0.06, 0.09, W0, 0.075, 0.03, 0, 0, 0, 0, { em: 0.25 });
+          b.box(0.15, 0.014, 0.092, 0xb8702e, 0, 0.062, 0, 0, 0, 0, { em: 0.3 }); for (let k = 0; k < 3; k++) b.box(0.03, 0.006, 0.08, 0xd89040, -0.05 + k * 0.045, 0.071, 0, 0, 0, 0.2, { em: 0.3 });
+          b.box(0.045, 0.02, 0.05, 0xf8f4ec, -0.02, 0.078, 0.005, 0, 0, 0, { em: 0.35 });
+          b.box(0.012, 0.004, 0.16, 0xc8c8c8, 0.02, 0.0, 0.1, 0, 0.3, 0); for (let k = -1; k <= 1; k++) b.box(0.003, 0.004, 0.03, 0xc8c8c8, 0.047 + k * 0.004, 0.0, 0.18, 0, 0.3, 0); });
+        for (let k = 0; k < 4; k++) b.box(0.012, 0.006, 0.012, 0xc89050, cx + 0.05 - k * 0.03, 0.984, cz + 0.07 + (k % 2) * 0.02, 0, k, 0); }
       b.box(0.4, 0.03, 0.3, 0x5a2a1a, 2.9, 0.98, -H + 1.2, 0, 0.2, 0); b.box(0.38, 0.01, 0.28, 0xe8e0c8, 2.9, 1.0, -H + 1.2, 0, 0.2, 0, { em: 0.2 });
       // Seitenpult links mit Windmesser und Wetterkarte
       b.box(1.0, 0.9, 5, 0x3a3630, -H + 0.75, 0.45, -1.5, 0, 0, 0, { tex: 'metal', em: 0.1 }); b.box(1.15, 0.06, 5.2, WD, -H + 0.75, 0.93, -1.5, 0, 0, 0, { em: 0.2, tex: 'fab' }); b.solid(-H + 0.2, -H + 1.3, -4.1, 1.1);
@@ -1302,10 +1326,10 @@ const Hangars = (function () {
       b.at(2.5, 0, H - 0.45, 0, () => { b.cyl(0.02, 0.02, 1.8, 6, 0x3a2a1e, 0, 0.9, 0); for (const a of [0, 2.1, 4.2]) b.box(0.03, 0.03, 0.25, 0x3a2a1e, Math.sin(a) * 0.1, 1.7, Math.cos(a) * 0.1, 0.6, a, 0); b.box(0.45, 0.8, 0.16, 0x5a3a2a, 0, 1.25, 0.12, 0.1, 0, 0, { tex: 'fab' }); b.cyl(0.13, 0.11, 0.12, 10, 0x2a3a4a, 0.05, 1.82, 0, 0, 0, 0, { tex: 'fab' }); b.solid(-0.2, 0.2, -0.2, 0.25); });
       b.at(-4.6, 0, 1.8, 0, () => { b.cyl(0.15, 0.18, 0.05, 10, 0x2a2a2a, 0, 0.03, 0); b.cyl(0.02, 0.02, 1.5, 6, 0x3a3a3a, 0, 0.78, 0); b.cyl(0.14, 0.24, 0.3, 10, 0xe8d8b0, 0, 1.6, 0, 0, 0, 0, { em: 0.5 }); b.glow(0xffc070, 1.8, 0, 1.55, 0); });
       for (const [x, z] of [[5.35, -4.15], [-0.9, H - 0.4]]) { b.cyl(0.18, 0.14, 0.32, 8, 0x8a4a2a, x, 0.16, z, 0, 0, 0, { em: 0.15 }); for (let k = 0; k < 7; k++) b.box(0.05, 0.5, 0.14, 0x3a6a3a, x + Math.sin(k * 1.3) * 0.09, 0.55, z + Math.cos(k * 1.3) * 0.09, Math.sin(k * 2) * 0.35, k, 0, { em: 0.2 }); }
-      P.crate(b, 5.3, 2.6, 0.55, 0xa0804a); b.solid(5.0, 5.6, 2.3, 2.9);
+      P.crate(b, 5.3, 5.1, 0.55, 0xa0804a); b.solid(5.0, 5.6, 4.8, 5.4);
       b.at(5.35, 0, -2.6, -PI / 2, () => { b.box(0.6, 1.2, 0.6, 0x6a7068, 0, 0.6, 0, 0, 0, 0, { tex: 'metal' }); for (const y of [0.3, 0.6, 0.9]) b.box(0.14, 0.03, 0.02, 0xc8c8c0, 0, y + 0.1, -0.31); b.box(0.3, 0.12, 0.22, 0x2a4a7a, 0, 1.26, 0, 0, 0.2, 0, { em: 0.15 }); b.solid(-0.3, 0.3, -0.3, 0.3); });
       // Kartons und Aktenschrank mit halb offener Schublade
-      P.crate(b, 5.3, 1.7, 0.6, 0xa0804a); P.crate(b, 5.3, 1.75, 0.5, 0x9a7a44, 0.48); b.solid(5.0, 5.6, 1.4, 2.05);
+      P.crate(b, 5.3, 4.2, 0.6, 0xa0804a); P.crate(b, 5.3, 4.25, 0.5, 0x9a7a44, 0.48); b.solid(5.0, 5.6, 3.9, 4.55);
       b.at(5.35, 0, -3.3, -PI / 2, () => { b.box(0.6, 1.2, 0.6, 0x6a7068, 0, 0.6, 0, 0, 0, 0, { tex: 'metal' }); for (const y of [0.3, 0.6, 0.9]) b.box(0.14, 0.03, 0.02, 0xc8c8c0, 0, y + 0.1, -0.31); stack(0, 1.21, 0, 6); b.solid(-0.3, 0.3, -0.3, 0.3); });
 
       b.box(1.8, 0.02, 1.8, 0x0a0a0a, 4.3, 0.01, 4.3); for (let k = 0; k < 5; k++) b.box(1.6, 0.06, 0.3, 0x4a4e52, 4.3, -0.3 - k * 0.3, 3.6 + k * 0.32);
@@ -1329,6 +1353,7 @@ const Hangars = (function () {
     for (const t of f) for (const i of t) pos.push(...v[i]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; }
   function cafe(b) {
     const C = CAFE, LOG = 0x6a4428, LOG2 = 0x5a3820, ST = 0x7a7670, WD = 0x8a5a34, WD2 = 0x6a4228; C.guests = []; C.seats = [];
+    const s0 = b.solids.length;
     b.at(C.x, 0, C.z, C.ry, () => { const W = 8, D = 6, H = 3.0;
       // Fundament und Dielenboden
       b.box(2 * W + 0.6, 0.35, 2 * D + 0.6, ST, 0, -0.12, 0, 0, 0, 0, { tex: 'metal' }); b.box(2 * W - 0.4, 0.04, 2 * D - 0.4, 0x7a4e2c, 0, 0.06, 0, 0, 0, 0, { tex: 'fab', em: 0.2 }); b.floor(-W + 0.2, W - 0.2, -D + 0.2, D + 2.2, 0.08);
@@ -1342,7 +1367,9 @@ const Hangars = (function () {
       // Giebeldach mit Schnee, Innendecke, Balken
       b.geo(triGeo(2 * W + 0.8, 2 * D + 0.8, 2.6), LOG, { tex: 'fab' }, 0, H + 0.35, 0);
       for (const s2 of [-1, 1]) { b.box(2 * W + 1.8, 0.22, D + 1.6, 0x3a2a22, 0, H + 1.7, s2 * (D + 0.9) / 2, s2 * 0.42, 0, 0, { tex: 'fab' }); b.box(2 * W + 1.6, 0.14, D + 1.3, 0xeef2f6, 0, H + 1.86, s2 * (D + 0.9) / 2 - s2 * 0.06, s2 * 0.42, 0, 0); }
-      b.box(2 * W - 0.4, 0.08, 2 * D - 0.4, 0x5a3a22, 0, H + 0.3, 0, 0, 0, 0, { tex: 'fab', em: 0.18 }); for (let k = -W + 2; k < W; k += 3) b.box(0.22, 0.26, 2 * D - 0.4, 0x4a2e18, k, H + 0.14, 0, 0, 0, 0, { tex: 'fab' });
+      const HX0 = 6.7, HX1 = 7.7, HZ0 = 0.6, HZ1 = 1.6;   // Luke zum Dachboden
+      for (const [x0, x1, z0, z1] of [[-W + 0.2, HX0, -D + 0.2, D - 0.2], [HX0, W - 0.2, -D + 0.2, HZ0], [HX0, W - 0.2, HZ1, D - 0.2], [HX1, W - 0.2, HZ0, HZ1]]) b.box(x1 - x0, 0.08, z1 - z0, 0x5a3a22, (x0 + x1) / 2, H + 0.3, (z0 + z1) / 2, 0, 0, 0, { tex: 'fab', em: 0.18 });
+      for (const [x, z, w, d] of [[HX0, (HZ0 + HZ1) / 2, 0.1, HZ1 - HZ0 + 0.1], [(HX0 + HX1) / 2, HZ0, HX1 - HX0, 0.1], [(HX0 + HX1) / 2, HZ1, HX1 - HX0, 0.1]]) b.box(w, 0.16, d, 0x3a2414, x, H + 0.3, z); for (let k = -W + 2; k < W; k += 3) b.box(0.22, 0.26, 2 * D - 0.4, 0x4a2e18, k, H + 0.14, 0, 0, 0, 0, { tex: 'fab' });
       // Kamin aus Feldstein, außen hoch bis übers Dach
       b.box(1.6, 7.4, 1.2, ST, -4.5, 3.7, -D - 0.5, 0, 0, 0, { tex: 'metal' }); b.box(1.8, 0.2, 1.4, 0x5a5650, -4.5, 7.5, -D - 0.5);
       b.at(-4.5, 0, -D + 0.6, 0, () => { b.box(2.8, 2.2, 0.9, ST, 0, 1.4, -0.1, 0, 0, 0, { tex: 'metal' }); b.box(1.5, 1.0, 0.5, 0x141010, 0, 0.95, 0.2); b.box(3.2, 0.14, 1.1, WD2, 0, 2.5, 0.1, 0, 0, 0, { tex: 'fab' });
@@ -1376,7 +1403,7 @@ const Hangars = (function () {
       b.box(0.02, 0.5, 0.02, 0x2a2a2a, 5.6, H - 0.25, -2.2); b.cyl(0.08, 0.28, 0.2, 10, 0x6a2a1e, 5.6, H - 0.55, -2.2, 0, 0, 0, { em: 0.15 }); b.sph(0.08, 0xffd890, 5.6, H - 0.65, -2.2, 1, 0.8, 1, { b: true }); b.glow(0xffb060, 1.8, 5.6, H - 0.75, -2.2); b.lamp(5.9, H - 0.8, -2.2);
       b.at(W - 0.35, 0, -2.2, -PI / 2, () => { for (const y of [1.3, 1.9, 2.5]) { b.box(4.6, 0.06, 0.4, WD, 0, y, 0, 0, 0, 0, { em: 0.18 }); for (let k = 0; k < 11; k++) { const c = [0xc8a040, 0x8a3a2a, 0x5a7a3a, 0xe8e0c8, 0x3a5a7a][(k + y * 3 | 0) % 5]; b.cyl(0.08, 0.08, 0.22 + (k % 3) * 0.05, 8, c, -2.1 + k * 0.42, y + 0.15, 0, 0, 0, 0, { em: 0.25 }); } } });
       // Tafel mit Tageskarte
-      b.box(1.5, 1.0, 0.05, 0x1e2a1e, W - 0.2, 2.1, 1.6, 0, -PI / 2, 0, { em: 0.15 }); for (let k = 0; k < 4; k++) b.box(0.005, 0.03, 0.6 + (k % 2) * 0.4, 0xf0f0e0, W - 0.24, 2.35 - k * 0.18, 1.6, 0, 0, 0, { b: true });
+      b.box(1.5, 1.0, 0.05, 0x1e2a1e, W - 0.2, 2.1, 4.9, 0, -PI / 2, 0, { em: 0.15 }); for (let k = 0; k < 4; k++) b.box(0.005, 0.03, 0.6 + (k % 2) * 0.4, 0xf0f0e0, W - 0.24, 2.35 - k * 0.18, 4.9, 0, 0, 0, { b: true });
       // Tische mit Stühlen (Gäste und freie Plätze)
       const table = (x, z, chairs) => { b.cyl(0.55, 0.55, 0.05, 12, WD, x, 0.98, z, 0, 0, 0, { tex: 'fab', em: 0.2 }); b.cyl(0.06, 0.06, 0.66, 6, WD2, x, 0.64, z); b.cyl(0.32, 0.32, 0.04, 8, WD2, x, 0.32, z); b.solid(x - 0.45, x + 0.45, z - 0.45, z + 0.45);
         b.cyl(0.04, 0.05, 0.12, 6, 0xf0e8d0, x, 1.06, z); b.glow(0xffd080, 0.9, x, 1.2, z); b.box(0.25, 0.01, 0.18, 0xe8e0d0, x + 0.2, 1.01, z - 0.1, 0, 0.4, 0, { em: 0.2 });
@@ -1399,7 +1426,50 @@ const Hangars = (function () {
         db.sph(0.045, 0xc8a040, 1.8, 1.1, 0.08); db.sph(0.045, 0xc8a040, 1.8, 1.1, -0.08); db.done(); inn.add(db.group); out.add(inn); b.add(out);
         C.door = { inn, k: 0, open: false }; b.spot({ id: 'cafeDoor', x: 0, z: D + 0.9, label: 'open the door' }); b.spot({ id: 'cafeDoor', x: 0, z: D - 0.9, label: 'open the door' }); }
       b.spot({ id: 'cat', x: -3.6, z: -4.2, label: 'pet the cat' });
+      // Leiter zum Dachboden, hinter der Theke an der Wand
+      P.ladder(b, 7.15, (HZ0 + HZ1) / 2, -PI / 2, 3.45); b.solid(6.85, 7.8, HZ0 + 0.1, HZ1 - 0.1); b.spot({ id: 'cafeUp', x: 6.35, z: (HZ0 + HZ1) / 2, label: 'climb up to the attic', yr: 1.6 });
+      C.up = [6.1, 0.0]; C.down = [6.2, 2.1];
+      // Dachboden: Rebeccas Zimmer unter dem Giebel
+      b.at(0, H + 0.34, 0, 0, () => { const K = 2.35, PL = 0x7a5232, PL2 = 0x6a4428;
+        b.box(2 * W - 0.5, 0.04, 2 * K + 0.3, PL, 0, 0.0, 0, 0, 0, 0, { tex: 'fab', em: 0.2 }); for (let k = -W + 1; k < W; k += 0.9) b.box(0.02, 0.045, 2 * K + 0.2, 0x4a2e18, k, 0.005, 0);
+        for (const [x0, x1, z0, z1] of [[-W + 0.3, HX0, -K, K], [HX0, W - 0.3, -K, HZ0], [HX0, W - 0.3, HZ1, K]]) b.floor(x0, x1, z0, z1, 0.02);
+        // Kniestock, Sparren, First
+        for (const s2 of [-1, 1]) { b.box(2 * W - 0.5, 1.55, 0.08, PL2, 0, 0.78, s2 * (K + 0.1), 0, 0, 0, { tex: 'fab', em: 0.16 }); b.solid(-W, W, s2 > 0 ? K - 0.05 : -K - 0.35, s2 > 0 ? K + 0.35 : -K + 0.05, -0.2, 2.6); }
+        for (const x of [-W + 0.35, W - 0.35]) b.solid(x - 0.3, x + 0.3, -K, K, -0.2, 2.6);
+        for (let k = -6; k <= 6; k += 2) for (const s2 of [-1, 1]) b.beam([k, 2.5, 0], [k, 1.62, s2 * (K + 0.1)], 0.07, 0x4a2e18);
+        b.box(2 * W - 0.4, 0.14, 0.14, 0x4a2e18, 0, 2.5, 0); for (const s2 of [-1, 1]) b.box(2 * W - 0.5, 0.05, 2.5, 0x6a4a2c, 0, 2.07, s2 * 1.2, s2 * 0.386, 0, 0, { tex: 'fab', em: 0.14 });
+        // Geländer um die Luke
+        for (const [x, z, w, d] of [[HX0 - 0.05, (HZ0 + HZ1) / 2, 0.06, HZ1 - HZ0 + 0.1], [(HX0 + HX1) / 2, HZ1 + 0.05, HX1 - HX0, 0.06]]) { b.box(w, 0.05, d, 0x5a3a22, x, 0.9, z); b.box(w, 0.05, d, 0x5a3a22, x, 0.45, z); }
+        for (const [x, z] of [[HX0 - 0.05, HZ0], [HX0 - 0.05, HZ1 + 0.05], [HX1, HZ1 + 0.05]]) b.box(0.06, 0.95, 0.06, 0x5a3a22, x, 0.47, z);
+        b.solid(HX0 - 0.12, HX0 + 0.02, HZ0, HZ1 + 0.1, -0.2, 1.2); b.solid(HX0, HX1, HZ1, HZ1 + 0.12, -0.2, 1.2);
+        b.spot({ id: 'cafeDown', x: (HX0 + HX1) / 2, z: HZ0 - 0.45, label: 'climb down the ladder', yr: 1.6 });
+        // Bett an der Giebelwand, Flickendecke, Kissen, Truhe am Fußende
+        b.at(-6.2, 0, -0.9, 0, () => { b.box(2.1, 0.32, 1.3, 0x5a3820, 0, 0.18, 0, 0, 0, 0, { tex: 'fab' }); b.box(2.0, 0.16, 1.2, 0xe8e0d0, 0, 0.4, 0, 0, 0, 0, { em: 0.2 });
+          for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) b.box(0.36, 0.05, 0.4, [0xb8482a, 0xd88a3a, 0x7a2a22, 0xc8a050, 0x8a5a3a][(i + j * 2) % 5], 0.18 + i * 0.36 - 0.3, 0.5, -0.4 + j * 0.4, 0, 0, 0, { tex: 'fab', em: 0.2 });
+          b.box(0.5, 0.14, 0.8, 0xf2ece0, -0.75, 0.55, 0, 0, 0, 0.1, { em: 0.25 }); b.box(0.25, 0.5, 1.3, 0x4a2e18, -1.05, 0.5, 0); b.solid(-1.1, 1.1, -0.7, 0.7);
+          b.box(0.55, 0.42, 0.9, 0x6a3a20, 1.45, 0.21, 0, 0, 0, 0, { tex: 'fab' }); b.box(0.58, 0.06, 0.92, 0x8a5a2a, 1.45, 0.44, 0); b.box(0.08, 0.1, 0.04, 0xc8a040, 1.74, 0.32, 0); b.solid(1.15, 1.75, -0.45, 0.45);
+          b.box(0.5, 0.06, 0.4, 0xb8482a, 1.4, 0.5, 0.15, 0, 0.3, 0.05, { tex: 'fab', em: 0.2 }); });
+        // kleines Giebelfenster mit Blick auf die Laternen der Bahn
+        b.at(-W + 0.42, 1.55, 1.2, PI / 2, () => { b.box(0.9, 0.8, 0.04, 0x9ab8d8, 0, 0, 0, 0, 0, 0, { b: true, op: 0.55 }); b.box(1.0, 0.07, 0.1, PL2, 0, 0.42, 0); b.box(1.0, 0.07, 0.1, PL2, 0, -0.42, 0); b.box(0.07, 0.9, 0.1, PL2, -0.47, 0, 0); b.box(0.07, 0.9, 0.1, PL2, 0.47, 0, 0); b.box(0.05, 0.8, 0.08, PL2, 0, 0, 0); b.box(1.1, 0.06, 0.25, PL2, 0, -0.47, 0.1); });
+        // Schreibtisch am Fenster: Kerze, Briefe, Blumen im Glas, ein Bild vom Tal
+        b.at(-6.55, 0, 1.55, 0, () => { b.box(1.2, 0.05, 0.6, 0x8a5a34, 0, 0.75, 0, 0, 0, 0, { tex: 'fab', em: 0.18 }); for (const [x, z] of [[-0.55, -0.25], [0.55, -0.25], [-0.55, 0.25], [0.55, 0.25]]) b.box(0.05, 0.74, 0.05, 0x5a3820, x, 0.37, z); b.solid(-0.65, 0.65, -0.35, 0.35);
+          b.cyl(0.03, 0.035, 0.12, 8, 0xf0e8d0, 0.4, 0.84, -0.1); b.sph(0.02, 0xffd890, 0.4, 0.92, -0.1, 1, 1.5, 1, { b: true }); b.glow(0xffc070, 1.6, 0.4, 0.95, -0.1);
+          for (let k = 0; k < 3; k++) b.box(0.2, 0.004, 0.28, [0xf0ead8, 0xe8e0c8, 0xf4f0e4][k], -0.2 + k * 0.05, 0.78 + k * 0.004, 0.05, 0, 0.2 * k - 0.2, 0, { em: 0.3 });
+          b.cyl(0.05, 0.05, 0.14, 8, 0xc8dde8, -0.45, 0.85, -0.15, 0, 0, 0, { b: true, op: 0.4 }); for (let k = 0; k < 5; k++) { b.box(0.01, 0.22, 0.01, 0x5a6a3a, -0.45 + Math.sin(k) * 0.03, 1.0, -0.15 + Math.cos(k) * 0.03, Math.sin(k * 2) * 0.2, 0, Math.cos(k) * 0.2); b.sph(0.025, [0xd8a040, 0xb8482a, 0xe8d8a0][k % 3], -0.45 + Math.sin(k) * 0.06, 1.12, -0.15 + Math.cos(k) * 0.06); }
+          b.box(0.26, 0.2, 0.02, 0x3a2414, 0.05, 0.9, -0.26, -0.15, 0, 0); b.box(0.22, 0.16, 0.01, 0xd8a050, 0.05, 0.9, -0.25, -0.15, 0, 0, { em: 0.3 }); b.box(0.22, 0.05, 0.012, 0x6a8a4a, 0.05, 0.84, -0.245, -0.15, 0, 0, { em: 0.3 });
+          P.chair(b, 0, 0.55, PI, 0x5a3a24); });
+        // Bücherregal, Kleiderstange, Wäscheleine, Laterne, Teppich
+        b.at(-2.2, 0, -K + 0.3, 0, () => { b.box(1.8, 1.0, 0.36, 0x5a3820, 0, 0.5, 0, 0, 0, 0, { tex: 'fab', em: 0.14 }); for (const y of [0.3, 0.7]) for (let k = 0; k < 10; k++) b.box(0.1 + (k % 3) * 0.03, 0.26 - (k % 2) * 0.05, 0.24, [0x7a2a22, 0x2a4a6a, 0xc8a040, 0x3a6a4a, 0x8a5a3a, 0xb8482a][k % 6], -0.75 + k * 0.16, y + 0.1, 0, 0, 0, k % 4 === 3 ? 0.2 : 0, { em: 0.18 });
+          b.sph(0.1, 0xc8904a, 0.55, 1.08, 0, 1, 0.7, 1, { em: 0.2 }); b.solid(-0.95, 0.95, -0.25, 0.25); });
+        b.box(1.6, 0.04, 0.04, 0x3a2a1e, 1.8, 1.55, -K + 0.45); for (let k = 0; k < 4; k++) b.box(0.42, 0.75, 0.06, [0x7a3a2a, 0x3a4a5a, 0xc8a050, 0x5a6a3a][k], 1.2 + k * 0.4, 1.15, -K + 0.5, 0, 0.15, 0, { tex: 'fab' });
+        b.box(5.0, 0.01, 0.01, 0xd8d0c0, 1.0, 1.8, 0.9); for (const [x, c, w, h2] of [[-0.6, 0xe8e0d0, 0.35, 0.5], [0.1, 0xb8482a, 0.4, 0.35], [0.8, 0x8ab0d0, 0.18, 0.55], [1.2, 0x8ab0d0, 0.18, 0.55], [2.2, 0xe8d8a0, 0.5, 0.4]]) b.box(w, h2, 0.02, c, x, 1.8 - h2 / 2, 0.9, 0, 0.1, 0, { tex: 'fab', em: 0.2 });
+        P.rug(b, -2.8, 0.3, 3.0, 2.2, 0xb8482a);
+        b.box(0.18, 0.28, 0.18, 0x2a2a2a, 3.6, 0.16, 1.6); b.box(0.12, 0.18, 0.12, 0xffc27a, 3.6, 0.18, 1.6, 0, 0, 0, { b: true }); b.glow(0xffb060, 2.6, 3.6, 0.5, 1.6);
+        // Ofenrohr aus der Küche hält den Dachboden warm
+        b.cyl(0.13, 0.13, 2.6, 10, 0x2a2624, 4.6, 1.3, -1.6, 0, 0, 0, { tex: 'metal' }); b.glow(0xff8a40, 1.4, 4.6, 0.6, -1.4); b.solid(4.4, 4.8, -1.8, -1.4);
+        b.glow(0xffb060, 11, -3, 1.7, 0); b.glow(0xffa050, 7, 3, 1.5, 0); b.box(2 * W - 0.6, 0.02, 0.6, 0xffc890, 0, 2.43, 0, 0, 0, 0, { em: 0.5 }); });
     });
+    for (const r of b.solids.slice(s0)) if (r.yb === undefined) { r.yb = -0.3; r.yt = 3.2; }   // Café unten: oben auf dem Dachboden läuft man frei
     for (const q of C.seats) b.spot({ id: 'seat', x: C.x - q[0], z: C.z - q[1], seat: [C.x - q[0], C.z - q[1]], look: [C.x - q[3], C.z - q[4]], sy: 0.08, label: 'sit down' });
   }
 
