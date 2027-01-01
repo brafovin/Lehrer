@@ -254,6 +254,19 @@
     sh.vertexShader = 'uniform vec2 uMC; uniform vec2 uMA; uniform vec3 uMH;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 wq = modelMatrix * vec4(transformed, 1.0); vec2 d = wq.xz - uMC; float u = dot(d, uMA), v = dot(d, vec2(-uMA.y, uMA.x)); if (abs(u) < uMH.x && abs(v) < uMH.y && wq.y < uMH.z) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }'); }; m.needsUpdate = true; }
   snowMasked(flakes.material);
   const gfxParticles = () => { const f = GFX_PRE[gfx.q].fx; flakeGeo.setDrawRange(0, Math.floor(FLK * f)); if (window.__nearGeo) { nearGeo.setDrawRange(0, Math.floor(NN * f)); nrGeo.setDrawRange(0, Math.floor(NR * f) * 2); } };
+  // Innenräume außerhalb der Hallen (Café, Tower, McMurray-Haus, Werkstatt): Schnee und Regen in diesem Kasten nicht zeichnen
+  function roofMask(W2, mx, mz, hu, hv, top) { const [cx, cz] = W2(mx, mz), [ex, ez] = W2(mx + 1, mz); snowMask.c.value.set(cx, cz); snowMask.a.value.set(ex - cx, ez - cz).normalize(); snowMask.h.value.set(hu, hv, top); }
+  function roofTick() {
+    if (!foot.on) return false;
+    if (foot.A && foot.A.ap.id === '0,0') { const ap = foot.A.ap, [lx, lz] = apL(ap, foot.x, foot.z), C = Hangars.CAFE, T = Hangars.TOWER, W2 = (x, z) => apW(ap, x, z), fy = foot.y - ap.h;
+      if (C && Math.abs(lx - C.x) < 8 && Math.abs(lz - C.z) < 6 && fy < 4) { roofMask(W2, C.x, C.z, 8.3, 6.3, ap.h + 5); return true; }
+      if (T && fy > T.y - 1.5 && Math.abs(lx - T.x) < 6.2 && Math.abs(lz - T.z) < 6.2) { roofMask(W2, T.x, T.z, 6.4, 6.4, ap.h + T.y + 4.5); return true; }
+      if (T && fy < T.y - 1.5 && Math.abs(lx - T.x) < 5.1 && lz > T.z - 10.8 && lz < T.z + 3.6) { roofMask(W2, T.x, T.z - 3.6, 5.3, 7.4, ap.h + T.y - 0.3); return true; }
+      return false; }
+    if (!foot.A && vil.house) { const h = vil.house, [lx, lz] = h.L2(foot.x, foot.z);
+      if (Math.abs(lx) < 6.2 && lz > -4.7 && lz < 4.6) { roofMask(h.W2, 0, -0.05, 6.4, 4.8, h.Hf + 6.5); return true; }
+      if (lx > 8.1 && lx < 13.9 && lz > -2.4 && lz < 2.4) { roofMask(h.W2, 11, 0, 3.0, 2.4, h.Hf + 3.6); return true; } }
+    return false; }
   function snowMaskSet(A, hg) {
     if (!A || !hg || !hg.inside) { snowMask.h.value.set(0, 0, -1e9); return; }
     const r = hg.inside, ap = A.ap, mx = (r[0] + r[1]) / 2, mz = (r[2] + r[3]) / 2, [cx, cz] = apW(ap, mx, mz), [ex, ez] = apW(ap, mx + 1, mz);
@@ -298,7 +311,7 @@
   function wxPick(no) { const w = [['clear', 40], ['snow', 30], ['fog', 18], ['blizzard', 9], ['rain', 3]].filter((q) => q[0] !== no && q[0] !== wx.k); let r = Math.random() * w.reduce((a, q) => a + q[1], 0); for (const q of w) { r -= q[1]; if (r <= 0) return q[0]; } return 'clear'; }
   function wxSet(k, dur) { if (wx.k === 'blizzard' && k !== 'blizzard' && save.fl === 1) setTimeout(() => say('The blizzard has blown itself out. The contracts on your desk will not fly themselves.', '', 5.5), 9000); wx.k = k; const d = WX[k].d; wx.left = dur || d[0] + Math.random() * (d[1] - d[0]); save.wx = { k, left: Math.round(wx.left) }; persist(); }
   function wxTick(dt) {
-    if (!(foot.on && foot.room && foot.A)) snowMaskSet(null);
+    if (!(foot.on && foot.room && foot.A) && !roofTick()) snowMaskSet(null);
     if (!started) return;
     wx.left -= dt; if (wx.left <= 0) wxSet(wxPick());
     if (save.wx && Math.abs(save.wx.left - wx.left) > 20) { save.wx.left = Math.round(wx.left); persist(); }
