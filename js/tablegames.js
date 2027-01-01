@@ -175,14 +175,23 @@ window.TableGames = (function () {
   function legal(s) { return pseudo(s).filter((m) => { const n = doMove(s, m); return !attacked(n.b, kingSq(n.b, s.t), n.t); }); }
   const inCheck = (s) => attacked(s.b, kingSq(s.b, s.t), s.t === 'w' ? 'b' : 'w');
   function evalB(b) { let v = 0; for (let i = 0; i < 64; i++) { const p = b[i]; if (!p) continue; const l = p.toLowerCase(), w = isW(p); v += (w ? 1 : -1) * (VAL[l] + PST[l][w ? i : (7 - (i >> 3)) * 8 + (i & 7)]); } return v; }
-  function search(s, d, a, bt, nodes) {
-    nodes.n++; const ms = legal(s); if (!ms.length) return inCheck(s) ? -100000 - d : 0; if (d === 0) return quiet(s, a, bt, 3, nodes);
-    ms.sort((x, y) => (s.b[y.t] ? VAL[s.b[y.t].toLowerCase()] : 0) - (s.b[x.t] ? VAL[s.b[x.t].toLowerCase()] : 0));
-    for (const m of ms) { const v = -search(doMove(s, m), d - 1, -bt, -a, nodes); if (v >= bt) return bt; if (v > a) a = v; if (nodes.n > 60000) break; } return a; }
-  function quiet(s, a, bt, d, nodes) { nodes.n++; const st = (s.t === 'w' ? 1 : -1) * evalB(s.b); if (st >= bt) return bt; if (st > a) a = st; if (!d) return a;
-    for (const m of pseudo(s)) { if (!s.b[m.t]) continue; const n = doMove(s, m); if (attacked(n.b, kingSq(n.b, s.t), n.t)) continue; const v = -quiet(n, -bt, -a, d - 1, nodes); if (v >= bt) return bt; if (v > a) a = v; } return a; }
-  function bestMove(s, depth, noise) { const ms = legal(s), nodes = { n: 0 }; let best = null, bv = -Infinity;
-    shuffle(ms); for (const m of ms) { const v = -search(doMove(s, m), depth - 1, -Infinity, Infinity, nodes) + (Math.random() - 0.5) * (noise || 0); if (v > bv) { bv = v; best = m; } } return best; }
+  // Suche mit festem Zeitbudget: nach ~0,5 s ist Schluss, egal wie wild die Stellung ist (kein Einfrieren, kein Speicherlauf)
+  const PV = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  function order(s, ms) { for (const m of ms) { const c = s.b[m.t]; m.o = c ? PV[c.toLowerCase()] * 10 - PV[s.b[m.f].toLowerCase()] : 0; } ms.sort((x, y) => y.o - x.o); return ms; }
+  function tick(T) { if ((++T.n & 127) === 0 && performance.now() > T.end) T.stop = true; return T.stop; }
+  function search(s, d, a, bt, T) {
+    if (tick(T)) return 0; if (d === 0) return quiet(s, a, bt, 4, T);
+    const ms = legal(s); if (!ms.length) return inCheck(s) ? -100000 - d : 0; order(s, ms);
+    for (const m of ms) { const v = -search(doMove(s, m), d - 1, -bt, -a, T); if (T.stop) return 0; if (v >= bt) return bt; if (v > a) a = v; } return a; }
+  function quiet(s, a, bt, d, T) { if (tick(T)) return 0; const st = (s.t === 'w' ? 1 : -1) * evalB(s.b); if (st >= bt) return bt; if (st > a) a = st; if (!d) return a;
+    const caps = pseudo(s).filter((m) => s.b[m.t]); order(s, caps);
+    for (const m of caps) { const n = doMove(s, m); if (attacked(n.b, kingSq(n.b, s.t), n.t)) continue; const v = -quiet(n, -bt, -a, d - 1, T); if (T.stop) return 0; if (v >= bt) return bt; if (v > a) a = v; } return a; }
+  function bestMove(s, depth, noise, ms0) { const ms = legal(s); if (!ms.length) return null; shuffle(ms); order(s, ms);
+    const T = { n: 0, stop: false, end: performance.now() + (ms0 || 500) }; let best = ms[0];
+    for (let d = 1; d <= depth; d++) { let bv = -Infinity, cur = null;
+      for (const m of ms) { const v = -search(doMove(s, m), d - 1, -Infinity, -(bv - (noise || 0)), T) + (Math.random() - 0.5) * (noise || 0); if (T.stop) break; if (v > bv) { bv = v; cur = m; } }
+      if (T.stop) { if (d === 1 && cur) best = cur; break; } best = cur || best; const i = ms.indexOf(best); if (i > 0) { ms.splice(i, 1); ms.unshift(best); } }
+    return best; }
   const GL = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙', k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
   const sqName = (i) => 'abcdefgh'[i & 7] + (8 - (i >> 3));
   function chess(o) {

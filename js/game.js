@@ -6046,11 +6046,11 @@
     if (S.kind !== 'camp') { const dm = dogMesh(); const [x, z] = vilSpot(S, 'door', 2); dm.position.set(x, World.meshHeight(x, z), z); g.add(dm); vil.dog = { g: dm, x, z, follow: false, t: 0 }; } else vil.dog = null;
   }
   /* ---------- Das Haus der McMurrays in Birchholm: blaue Fensterläden, schiefe Veranda, Thomas am Schachbrett ---------- */
-  const THOMAS = { coat: 0x4a5a4a, pants: 0x2a2e34, hair: 0x4a3a2c, skin: 0xdcb090, scarf: 0x6a5a40, stub: true, tired: true, bare: true, trait: 'chin' };
-  const THOMAS_R = { look: THOMAS, spot: 'none', anim: 'still', title: 'Thomas', v: [0.9, 0.95], hi: [], ask: [] };
+  const THOMAS = { coat: 0x4a5a4a, pants: 0x2a2e34, hair: 0x4a3a2c, skin: 0xdcb090, apron: 0x5a4030, stub: true, tired: true, bare: true, glasses: true };
+  const THOMAS_R = { look: THOMAS, spot: 'none', anim: 'work', title: 'Thomas', v: [0.9, 0.95], hi: [], ask: [] };
   function mcmHouse(S, g) {
     const L = S.lay; let best = null;
-    for (const v of [64, -64, 76, -76]) for (const u of [L.len * 0.3, -L.len * 0.3, 0]) { const [x, z] = L.W2(u, v); let hi = -1e9, lo = 1e9; for (const [a, c] of [[-7, -6], [7, -6], [-7, 6], [7, 6], [0, 0]]) { const h = World.meshHeight(x + a, z + c); hi = Math.max(hi, h); lo = Math.min(lo, h); }
+    for (const v of [64, -64, 76, -76]) for (const u of [L.len * 0.3, -L.len * 0.3, 0]) { const [x, z] = L.W2(u, v); let hi = -1e9, lo = 1e9; for (const [a, c] of [[-7, -6], [7, -6], [-7, 6], [7, 6], [0, 0], [14, -3], [14, 3], [10, 0]]) { const h = World.meshHeight(x + a, z + c); hi = Math.max(hi, h); lo = Math.min(lo, h); }
       if (World.settleSolid(S, x, z, 12)) continue; const sc = hi - lo; if (!best || sc < best.sc) best = { x, z, v, sc, hi }; }
     const x = best.x, z = best.z, Hf = best.hi + 0.25, ry = L.ang + (best.v > 0 ? Math.PI : 0), b = Hangars.Builder(), PI = Math.PI, P2 = Hangars.P || null;
     const RED = 0x7a2e22, TRIM = 0xe8e0d0, BLUE = 0x2a5a8a, WD = 0x8a5a34, WD2 = 0x5a3a22, W = 6, D = 4.5, H = 2.8;
@@ -6103,16 +6103,54 @@
     for (const [fx, fy, w, h, c] of [[1.4, 1.8, 0.4, 0.5, 0x6a8aa8], [2.0, 1.9, 0.5, 0.36, 0xb89a6a], [2.6, 1.75, 0.3, 0.4, 0x8aa88a]]) { b.box(w + 0.06, h + 0.06, 0.03, 0x3a2414, fx, fy, -D + 0.15); b.box(w, h, 0.035, c, fx, fy, -D + 0.14, 0, 0, 0, { em: 0.28 }); }
     b.box(3.2, 0.02, 2.2, 0x8a2a22, 0.6, 0.06, 1.8, 0, 0, 0, { tex: 'fab', em: 0.12 }); b.cyl(0.22, 0.18, 0.25, 8, 0x8a6a3a, W - 1.5, 0.13, 3.6, 0, 0, 0, { em: 0.15 }); b.sph(0.1, 0xc8a040, W - 1.5, 0.3, 3.6);
     b.glow(0xffb060, 3, 0.3, 1.6, -0.5); b.lamp(0.3, 2, -0.5);
+    // Thomas' Werkstatt neben dem Haus: Wellblech und Bretter, offenes Tor, Werkbank, Lochwand mit Werkzeug, reparierte Radios, kleiner Ofen, Schachbrett auf einer Kiste
+    { const X = 11, WW = 2.8, DD = 2.2, HH = 2.6, MT = 0x5a5a56, BD = 0x6a4a30;
+      b.box(2 * WW + 0.4, 1.6, 2 * DD + 0.4, 0x6a6660, X, -0.8, 0, 0, 0, 0, { tex: 'metal' }); b.box(2 * WW - 0.2, 0.04, 2 * DD - 0.2, 0x5a5448, X, 0.02, 0, 0, 0, 0, { tex: 'metal', em: 0.15 });
+      const wl = (x0, x1, z0, z1, c) => { b.box(x1 - x0, HH, z1 - z0, c, (x0 + x1) / 2, HH / 2, (z0 + z1) / 2, 0, 0, 0, { tex: c === MT ? 'metal' : 'fab' }); b.solid(x0, x1, z0, z1); };
+      wl(X - WW, X + WW, -DD - 0.08, -DD + 0.08, MT); wl(X - WW - 0.08, X - WW + 0.08, -DD, DD, BD); wl(X + WW - 0.08, X + WW + 0.08, -DD, DD, MT);
+      wl(X - WW, X - 1.3, DD - 0.08, DD + 0.08, BD); wl(X + 1.3, X + WW, DD - 0.08, DD + 0.08, BD); b.box(2.6, 0.5, 0.16, BD, X, HH - 0.25, DD, 0, 0, 0, { tex: 'fab' });
+      for (const sx of [-1, 1]) b.box(0.02, HH - 0.1, 2 * DD - 0.2, 0x8a7a60, X + sx * (WW - 0.1), HH / 2, 0, 0, 0, 0, { tex: 'fab', em: 0.12 });
+      b.box(2 * WW - 0.2, HH - 0.1, 0.02, 0x8a7a60, X, HH / 2, -DD + 0.1, 0, 0, 0, { tex: 'fab', em: 0.12 });
+      b.box(2 * WW + 0.9, 0.14, 2 * DD + 1.2, 0x3a3834, X, HH + 0.2, 0.15, -0.12, 0, 0, { tex: 'metal' }); b.box(2 * WW + 0.7, 0.12, 2 * DD + 1.0, 0xeef2f6, X, HH + 0.3, 0.13, -0.12, 0, 0);
+      b.box(2 * WW - 0.2, 0.05, 2 * DD - 0.2, 0x4a4038, X, HH - 0.02, 0, 0, 0, 0, { tex: 'fab', em: 0.1 });
+      Hangars.sign(b, 'REPAIRS', X, HH + 0.05 - 0.25, DD + 0.1, 0, 1.3, 'wood');
+      // Werkbank mit Schraubstock, Lochwand, Werkzeug
+      b.box(4.0, 0.08, 0.75, 0x8a6a48, X, 0.92, -DD + 0.5, 0, 0, 0, { tex: 'fab', em: 0.18 }); for (const lx of [-1.9, 1.9]) b.box(0.08, 0.9, 0.7, 0x4a3420, X + lx, 0.45, -DD + 0.5); b.box(3.9, 0.05, 0.6, 0x4a3420, X, 0.3, -DD + 0.5); b.solid(X - 2.05, X + 2.05, -DD, -DD + 0.9);
+      b.box(0.16, 0.14, 0.2, 0x3a4a5a, X + 1.5, 1.03, -DD + 0.62, 0, 0, 0, { tex: 'metal' }); b.box(0.2, 0.05, 0.03, 0x8a8a8a, X + 1.5, 1.05, -DD + 0.78);
+      b.box(3.2, 1.1, 0.03, 0xb89a70, X - 0.2, 1.75, -DD + 0.12, 0, 0, 0, { em: 0.2 }); for (let i = 0; i < 40; i++) b.box(0.015, 0.015, 0.01, 0x5a4a38, X - 1.7 + (i % 10) * 0.33, 1.3 + (i / 10 | 0) * 0.3, -DD + 0.14);
+      for (const [tx, ty, w, h, c, r] of [[-1.5, 1.8, 0.06, 0.34, 0x6a4a2a, 0], [-1.5, 1.98, 0.16, 0.06, 0x7a7a7a, 0], [-1.0, 1.75, 0.05, 0.4, 0x8a8a8a, 0.2], [-0.5, 1.8, 0.05, 0.36, 0x8a8a8a, -0.15], [0.0, 1.9, 0.5, 0.2, 0x9a9a9a, 0], [0.6, 1.75, 0.04, 0.32, 0xb83a2a, 0], [1.0, 1.8, 0.04, 0.32, 0xd8b030, 0], [1.3, 1.65, 0.3, 0.3, 0x3a3a3a, 0]]) b.box(w, h, 0.03, c, X + tx, ty, -DD + 0.16, 0, 0, r);
+      // Radios in Arbeit, aufgeschraubt; Lötkolben; Teile
+      for (const [rx, c] of [[-1.3, 0x5a4a3a], [-0.5, 0x3a3028]]) { b.box(0.5, 0.32, 0.3, c, X + rx, 1.12, -DD + 0.55, 0, 0.2, 0, { tex: 'metal' }); b.box(0.36, 0.2, 0.02, 0x2a2a2a, X + rx, 1.14, -DD + 0.71, 0, 0.2, 0); for (let k = 0; k < 4; k++) b.box(0.04, 0.03, 0.04, [0xd8b040, 0x3a8a4a, 0xb83a2a, 0x8a8a8a][k], X + rx - 0.15 + k * 0.1, 0.98, -DD + 0.8); }
+      b.cyl(0.015, 0.015, 0.3, 5, 0x8a8a8a, X + 0.3, 0.98, -DD + 0.7, 0, 0.6, PI / 2); b.box(0.02, 0.02, 0.02, 0xff8a3a, X + 0.43, 0.98, -DD + 0.78, 0, 0, 0, { b: true });
+      b.box(0.5, 0.4, 0.3, 0x6a6a60, X + 0.6, 1.16, -DD + 0.5, 0, -0.3, 0, { tex: 'metal' }); b.cyl(0.1, 0.1, 0.02, 10, 0x2a2a2a, X + 0.6, 1.2, -DD + 0.66, PI / 2, -0.3, 0);
+      for (const y of [2.35]) { b.box(4.6, 0.05, 0.3, 0x6a4a30, X, y, -DD + 0.22); for (let k = 0; k < 9; k++) b.box(0.28, 0.2 + (k % 3) * 0.05, 0.22, [0x5a4a3a, 0x3a5a6a, 0x7a6a40, 0x4a4a4a][k % 4], X - 2.0 + k * 0.5, y + 0.14, -DD + 0.22, 0, (k % 2) * 0.2, 0, { tex: 'metal' }); }
+      // ein Herd zur Reparatur (Tür ab), ein Generator, Fahrrad an der Wand, Kanister
+      b.box(0.8, 0.8, 0.6, 0x1e1e1e, X + 2.1, 0.4, 0.8, 0, -0.4, 0, { tex: 'metal' }); b.box(0.5, 0.4, 0.04, 0x2a2a2a, X + 1.5, 0.05, 1.5, -PI / 2 + 0.05, 0.6, 0); b.solid(X + 1.6, X + 2.6, 0.3, 1.3);
+      b.box(0.9, 0.6, 0.55, 0xa83a22, X + 2.15, 0.35, -0.6, 0, 0.1, 0, { tex: 'metal' }); b.cyl(0.18, 0.18, 0.5, 10, 0x2a2a2a, X + 2.15, 0.35, -0.6, PI / 2, 0.1, 0); b.solid(X + 1.7, X + 2.6, -0.95, -0.25);
+      for (const wz of [-0.7, 0.35]) b.cyl(0.33, 0.33, 0.04, 12, 0x2a2a2a, X - WW + 0.18, 0.55, wz, 0, 0, PI / 2); b.box(0.04, 0.05, 1.05, 0x6a2a22, X - WW + 0.2, 0.75, -0.18, 0.3, 0, 0); b.box(0.04, 0.4, 0.04, 0x6a2a22, X - WW + 0.2, 0.75, -0.5);
+      for (const [kx, kz] of [[X - 2.3, 1.7], [X - 2.0, 1.75]]) b.box(0.26, 0.38, 0.16, 0x3a5a3a, kx, 0.2, kz, 0, 0.3, 0, { tex: 'metal' });
+      // kleiner Ofen mit Glut, Schachbrett auf einer Kiste, zwei Hocker
+      b.cyl(0.24, 0.26, 0.7, 10, 0x1e1e1e, X - 1.9, 0.38, -1.35, 0, 0, 0, { tex: 'metal' }); b.cyl(0.05, 0.05, 2.2, 6, 0x2a2a2a, X - 1.9, 1.8, -1.35); b.box(0.2, 0.12, 0.02, 0xff7a2a, X - 1.9, 0.35, -1.1, 0, 0, 0, { b: true }); b.glow(0xff7a2a, 1.8, X - 1.9, 0.4, -0.95); b.solid(X - 2.2, X - 1.6, -1.65, -1.05);
+      b.box(0.6, 0.55, 0.6, 0x8a6a40, X - 0.7, 0.28, 0.6, 0, 0.15, 0, { tex: 'fab' }); b.solid(X - 1.0, X - 0.4, 0.3, 0.9);
+      b.box(0.44, 0.02, 0.44, 0x3a2414, X - 0.7, 0.57, 0.6, 0, 0.15, 0); for (let r = 0; r < 8; r++) for (let c2 = 0; c2 < 8; c2++) { const lx = -0.19 + c2 * 0.054, lz = -0.19 + r * 0.054, cs = Math.cos(0.15), sn = Math.sin(0.15); b.box(0.05, 0.005, 0.05, (r + c2) % 2 ? 0x8a5a34 : 0xe8d4b0, X - 0.7 + lx * cs + lz * sn, 0.585, 0.6 - lx * sn + lz * cs, 0, 0.15, 0, { em: 0.2 }); }
+      for (const [px, pz, pc] of [[-0.12, -0.12, 0x1e140e], [0.06, -0.15, 0x1e140e], [0.1, 0.12, 0xf0e8d8], [-0.08, 0.14, 0xf0e8d8], [0.0, 0.0, 0xf0e8d8]]) b.cyl(0.014, 0.018, 0.06, 6, pc, X - 0.7 + px, 0.62, 0.6 + pz, 0, 0, 0, { em: 0.2 });
+      for (const [sx2, sz] of [[X - 0.7, 1.35], [X - 0.7, -0.15]]) { b.cyl(0.18, 0.18, 0.05, 8, 0x5a3a24, sx2, 0.45, sz); for (let k = 0; k < 3; k++) b.cyl(0.02, 0.02, 0.44, 4, 0x3a2a1a, sx2 + Math.sin(k * 2.1) * 0.13, 0.22, sz + Math.cos(k * 2.1) * 0.13); }
+      // Glühbirne, Sägemehl, Kabel
+      b.box(0.01, 0.5, 0.01, 0x1a1a1a, X + 0.2, HH - 0.27, 0); b.sph(0.06, 0xffe0a0, X + 0.2, HH - 0.56, 0, 1, 1.2, 1, { b: true }); b.glow(0xffc070, 1.0, X + 0.2, HH - 0.6, 0); b.lamp(X + 0.2, HH - 0.7, 0);
+      for (let k = 0; k < 8; k++) b.box(0.2 + (k % 3) * 0.1, 0.006, 0.14, 0xc8a878, X - 1.4 + k * 0.4, 0.045, -DD + 1.05 + (k % 2) * 0.2, 0, k, 0);
+      b.glow(0xffa050, 2.2, X, 1.2, 0.5); }
     b.done(); const grp = b.group; grp.position.set(x, Hf, z); grp.rotation.y = ry; g.add(grp);
     const pl = new THREE.PointLight(0xffb870, 1.1, 12); pl.position.set(x, Hf + 2.2, z); g.add(pl);
     const c = Math.cos(ry), sn = Math.sin(ry), W2 = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
-    vil.house = { x, z, ry, Hf, sol: b.solids, W2, L2: (wx, wz) => { const dx = wx - x, dz = wz - z; return [dx * c - dz * sn, dx * sn + dz * c]; }, seat: W2(0.3, 0.55), look: W2(0.3, -0.5) };
+    vil.house = { x, z, ry, Hf, sol: b.solids, W2, L2: (wx, wz) => { const dx = wx - x, dz = wz - z; return [dx * c - dz * sn, dx * sn + dz * c]; }, seat: W2(10.3, 1.35), look: W2(10.3, 0.6) };
     // Thomas sitzt am Brett und wartet auf einen Gegner
-    const m = npcMesh(THOMAS); npcSit(m, 0.5); const [tx, tz] = W2(0.3, -1.45); m.position.set(tx, Hf + 0.02 + (m.userData.sitDy || 0), tz); m.rotation.y = ry; g.add(m);
-    vil.npcs.push({ id: 'thomas', R: THOMAS_R, name: 'THOMAS McMURRAY', g: m, x: tx, z: tz, ph: 0.4, hx: tx, hz: tz, u: 0, dir: 1, sit: true });
+    const m = npcMesh(THOMAS); const [tx, tz] = W2(11.4, -1.05); m.position.set(tx, Hf + 0.06, tz); m.rotation.y = ry + PI; g.add(m);   // Thomas steht an der Werkbank
+    vil.npcs.push({ id: 'thomas', R: THOMAS_R, name: 'THOMAS McMURRAY', g: m, x: tx, z: tz, ph: 0.4, hx: tx, hz: tz, u: 0, dir: 1 });
   }
   function vilHouseHit(wx, wz) { const h = vil.house; if (!h) return false; const [lx, lz] = h.L2(wx, wz); for (const r of h.sol) if (lx > r[0] - 0.3 && lx < r[1] + 0.3 && lz > r[2] - 0.3 && lz < r[3] + 0.3) return true; return false; }
   function vilHouseFloor(wx, wz) { const h = vil.house; if (!h) return null; const [lx, lz] = h.L2(wx, wz); if (Math.abs(lx) < 6.2 && lz > -4.7 && lz < 4.6) return h.Hf + 0.05;
+    if (lx > 8.1 && lx < 13.9 && lz > -2.4 && lz < 2.4) return h.Hf + 0.06;
+    if (lx > 9.6 && lx < 12.4 && lz >= 2.4 && lz < 4.6) { const t = (lz - 2.4) / 2.2, g = World.meshHeight(wx, wz); return Math.max(g, h.Hf + 0.06 + (g - h.Hf - 0.06) * t); }
     if (lx > 0.8 && lx < 4.5 && lz >= 4.6 && lz < 7.5) { const t = (lz - 4.6) / 2.9, g = World.meshHeight(wx, wz); return Math.max(g, h.Hf + 0.05 + (g - h.Hf - 0.05) * t); } return null; }
   function thomasTalk(n) {
     const M = save.mcm = save.mcm || {}, first = !M.met, W = 'THOMAS McMURRAY'; M.met = 1; M.tN = (M.tN || 0) + 1; persist();
@@ -6125,13 +6163,14 @@
         onEnd: (r) => { C[r === 'win' ? 'w' : r === 'loss' ? 'l' : 'd'] = (C[r === 'win' ? 'w' : r === 'loss' ? 'l' : 'd'] || 0) + 1; persist(); },
         onQuit: () => { foot.menu = false; say(bagPick('chbye', ['Thomas puts the pieces back, each on its square, without looking.', 'He turns the board around, so it is ready for whoever sits down next.', '"Good game," he says, and almost smiles.']), '', 5); } }); };
     const top = (hi) => dlgShow(W, hi || 'What is it?', [
-      { t: 'A game of chess?', f: () => dlgShow(W, first ? 'Sit. You are white. I always give the guest white, Mum taught me that. It is the only manners I have left.' : 'Sit. You are white.', [{ t: 'Let us play.', f: play }, back]) },
-      { t: 'What do you do here?', f: () => s2('Fix things. Radios, stoves, the generator at the hall when it sulks. Half of Birchholm brings me something broken every week. I like it. Broken things tell you exactly what is wrong with them. People do not.') },
+      { t: 'A game of chess?', f: () => dlgShow(W, first ? 'Sit, the stool by the crate. You are white. I always give the guest white, Mum taught me that. It is the only manners I have left.' : 'Sit. You are white. The stove is on.', [{ t: 'Let us play.', f: play }, back]) },
+      { t: 'What are you working on?', f: () => s2(bagPick('twork', ['Mrs. Holm\'s radio. It hums on every station except the one she wants. A valve, probably. It is always a valve.', 'The stove from the hall. Somebody tried to burn wet birch in it for a whole winter. It is not angry, it is just tired.', 'The school generator. Again. I think the children kick it. I would, too.', 'Nothing important. A clock. It runs fast. I am not sure I want to fix that.'])) },
+      { t: 'Is this your workshop?', f: () => s2('Dad built the shed for his bicycle, the summer before the war. Now it is mine. Half of Birchholm brings me something broken every week: radios, stoves, the generator when it sulks. I like it. Broken things tell you exactly what is wrong with them. People do not.') },
       ...(M.inv ? [{ t: 'Your mother told me about your family.', f: () => s2('Did she. ... Anna and Lily. We lived in the south, near the coast. I came up here to help Dad with the porch roof. Three days. When the Veil came down, the roads went, the radio went, and then the south went quiet. I was here, visiting. They were not.', [
         { t: 'I am sorry.', f: () => s2('Thank you. People usually do not ask. They think it will break something. It is already broken. It is alright to look at it. ... I play chess because everything stays on the board. You can see every piece. Nothing comes out of the dark that you did not see coming.') }]) }] : []),
       { t: 'Your father talks about you.', f: () => s2('He talks about everything. Forty years on the radio does that. ... He is a good man. He climbs those stairs every night for people he has never met. I used to think it was a silly job. Now I think it might be the most important one left.') },
       { t: 'Goodbye.', f: bye }]);
-    top(first ? (M.inv ? 'You must be the pilot. Mum phoned the mast to say you might come by. She phones the mast about everything. ... Thomas. Come in, shut the door. Do you play?' : 'Can I help you? ... Oh. You fly, don\'t you. Dad talks about you. Come in out of the cold, I suppose. Do you play chess?') : bagPick('thi', ['You came back. Good. The board is set.', 'Pilot. Sit, if you like.', 'Mum said you might come. She says a lot of things. This one was true.']));
+    top(first ? (M.inv ? 'You must be the pilot. Mum phoned the mast to say you might come by. She phones the mast about everything. ... Thomas. Come in, shut the door. Do you play?' : 'Mind the generator, it bites. ... Oh. You fly, don\'t you. Dad talks about you. Come in out of the cold, I suppose. There is a board on the crate, if you play chess.') : bagPick('thi', ['You came back. Good. The board is set.', 'Pilot. Sit, if you like.', 'Mum said you might come. She says a lot of things. This one was true.']));
   }
   function dogMesh() { const g = new THREE.Group(), fur = new THREE.MeshLambertMaterial({ color: 0x8a6a4a, flatShading: true }), dk = new THREE.MeshLambertMaterial({ color: 0x3a2a1a, flatShading: true });
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.8), fur); b.position.y = 0.5; g.add(b); const hd = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.32), fur); hd.position.set(0, 0.72, 0.5); g.add(hd);
@@ -6159,6 +6198,7 @@
         else if (n.R.anim === 'chop') { const c = (t * 0.8) % 1; u.arms[0].rotation.x = u.arms[1].rotation.x = c < 0.7 ? -2.6 * (c / 0.7) : -2.6 + 3.2 * ((c - 0.7) / 0.3); if (c > 0.97 && d < 40) Snd.knock(); }
         else if (n.R.anim === 'stir') { u.arms[1].rotation.x = -0.9 + Math.sin(t * 3) * 0.2; u.arms[1].rotation.z = Math.cos(t * 3) * 0.2; }
         else if (n.R.anim === 'play') { u.body.position.y = 1.24 + Math.abs(Math.sin(t * 3)) * 0.06; u.arms[0].rotation.x = -0.6 + Math.sin(t * 6) * 0.5; }
+        else if (n.R.anim === 'work') { const c = (t * 0.9) % 1; u.arms[0].rotation.x = -0.95 + Math.sin(t * 1.3) * 0.05; u.arms[1].rotation.x = c < 0.6 ? -1.1 - c * 0.9 : -1.64 + (c - 0.6) * 1.35; u.head.rotation.x = 0.3; }
         else if (n.R.anim === 'sway') { n.g.rotation.y = n.ph + t * 0.4; n.g.rotation.z = Math.sin(t * 1.6) * 0.05; u.arms[0].rotation.x = u.arms[1].rotation.x = -1.2; } }
       if (d < (n.sit ? 2.9 : 2.6) && (!foot.near || d < 1.6)) foot.near = { id: 'vnpc', npc: n, label: 'talk to ' + n.R.title };
       if (d < 12 && !vil.said[n.id] && !dlg.open && n.R.anim !== 'sway' && Math.random() < dt * 0.5) { vil.said[n.id] = 1; const V = vilSave(vil.S), k = V[n.id] || 0; if (k > 0) say(['Oh, it is you again.', 'Hello again, pilot.', 'Look who it is.'][k % 3], n.name, 2.5); }
