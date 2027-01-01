@@ -424,3 +424,8 @@ body.mgOn #hud, body.mgOn #msg, body.mgOn #tut, body.mgOn #hotbar, body.mgOn #st
 #notes .rc{cursor:pointer;font-size:13px;letter-spacing:.08em;padding:3px 10px;border-radius:12px;border:1px solid rgba(120,90,40,.4);background:rgba(120,90,40,.08)}
 #notes .rc:hover{background:rgba(120,90,40,.18)}
 #notes .rc.on{background:#8a3a1a;color:#f3e8d0;border-color:#8a3a1a}
+#bag .bl.btk{color:#f1c56a}
+#bag .bl.btk span{opacity:.6;margin-left:8px}
+#bag .bg.btg .bc{border-color:rgba(241,197,106,.45)}
+#bag{overflow-y:auto}
+#bag .bw{margin:auto;max-height:none}

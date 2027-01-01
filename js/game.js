@@ -845,6 +845,7 @@
     if (e.code === 'KeyT' && mode === 'flying') { if (walk.on) exitWalk(); else if (canDismount()) enterWalk(); else if (hasInner(P.key)) say('Slow down to leave the controls.', 'SYSTEM', 2); }
     if (e.code === 'KeyE' && walk.on) interact();
     if (e.code === 'KeyC') cockpit = !cockpit;
+    if (e.code === 'KeyL' && started && (rc.on || foot.drive)) { save.vlOff = !save.vlOff; persist(); Snd.click(); say(save.vlOff ? 'Headlights off. The dark comes right up to the glass.' : 'Headlights on.', '', 2); return; }
     if (e.code === 'KeyL' && started && (mode === 'flying' || mode === 'docked')) { lightsOn = !lightsOn; Interiors.setLights(lightsOn); say(lightsOn ? 'Onboard lights on.' : 'Onboard lights off. Only the glass between you and the dark.', 'SYSTEM', 2.5); }
     if (e.code === 'KeyN' && started) say('Music ' + (Snd.toggleMusic() ? 'on' : 'off'), 'SYSTEM', 2);
     if (e.code === 'KeyG' && started) { const w = $('fullmapWrap'); w.classList.toggle('hidden'); if (!w.classList.contains('hidden')) { drawFull(); fullT = 0; unlockPtr(); navDraw(); } else if (mode === 'flying' && !paused && !document.pointerLockElement) { lookBlock = performance.now() + 300; lockPtr(); } }
@@ -3502,6 +3503,7 @@
     for (const S of World.SITES) if (charted.x('site:' + S.name)) spot(S.x, S.z, '#3aa0ff', S.name.toUpperCase(), 5, S.x > World.BORDER * 0.6);
     { const H = World.AIRPORTS.find((a) => a.own); if (H) spot(H.x, H.z, '#3aa0ff', 'LANTERN FIELD (HOME)', 6, false, true); }
     drawRoute(c, tf, s, true);
+    for (const [x, z, n] of carSpots()) { const [px, py] = tf(x, z); carIcon(c, px, py, n); }
     c.save(); { const [x, y] = tf(P.pos.x, P.pos.z); c.translate(x, y); c.rotate(-P.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(-6, 7); c.closePath(); c.fill(); c.stroke(); } c.restore();
     c.font = '12px Courier New'; c.fillStyle = 'rgba(232,224,204,.7)'; c.fillText('ZOOM ' + z0.toFixed(1) + '×   wheel: zoom · drag: move', 10, W - 10);
   }
@@ -4999,7 +5001,7 @@
     'Ah, the sky person. Listen. Down there, past the fence, there are towns. Real ones. You cannot see them from up there, not properly.',
     'Dex Marlow, at your service, and at your wallet\'s service too, if it is feeling generous.'];
   const MARLOW_BYE = ['Drive safe. Or drive fast. One of those.', 'Bring her back with the same number of doors.', 'If anyone asks, you never met me. Unless they want a car.'];
-  const RENT_DAY = 45, RENT_CLUB = 380;
+  const RENT_DAY = 45, RENT_CLUB = 380, CAR_NAV = 220;
   const rentOK = (ap) => !!(save.club || (save.rent && save.rent[ap.id] && Date.now() - save.rent[ap.id] < 36e5 * 2));
   const rentP = () => Math.round(RENT_DAY * (repFriend('marlow') ? 0.6 : 1));
   function marlowSell(ap, back) {
@@ -5017,6 +5019,8 @@
         { t: 'The Motor Club card. Every airfield, forever. (● ' + RENT_CLUB + ')', off: save.coins < RENT_CLUB, f: () => { save.coins -= RENT_CLUB; repAdd('marlow', 15, 'Dex Marlow'); save.club = 1; updateCoins(); Snd.coin(); persist(); dlgShow(W, 'A woman of taste. A man of taste. A person of taste! Here is your card. It is laminated. I laminate them myself, at night.', [{ t: 'Where is the car?', f: () => { dlgClose(); rentSpawn(ap, true); } }]); } }]),
         { t: 'Anything for the cold nights?', f: () => marlowGuns(() => hub()) },
         { t: 'Do you sell them? To keep?', f: () => marlowSell(ap, () => hub()) },
+        ...(save.carNav ? [] : [{ t: 'Can you find a car I have lost? (tracker, ● ' + CAR_NAV + ')', off: save.coins < CAR_NAV, f: () => { save.coins -= CAR_NAV; save.carNav = 1; updateCoins(); Snd.coin(); repAdd('marlow', 6, 'Dex Marlow'); persist();
+          dlgShow('DEX MARLOW', obs('He screws a little grey box under the dashboard of the nearest car and winks.') + 'Radio tag. One in every car you drive from now on, yours or mine. Look at your map: a little yellow car, wherever you left her. Works on the one at your field too. Nobody loses a car on Dex Marlow.', [{ t: 'Thanks, Dex.', f: () => hub() }]); } }]),
         ...ownVeh().filter((k) => k !== 'tank').map((k) => ({ t: 'Bring my ' + VEH[k].name.toLowerCase() + ' round.', f: () => { dlgClose(); rentSpawn(ap, true, k); say(bagPick('mbring', ['Dex whistles. Somebody in a cap drives it round from the back and hands you the keys.', 'Dex snaps his fingers at a boy by the door. Two minutes later, there is an engine running outside.']), 'DEX MARLOW', 4); } }))],
       topics: {
         drive: { root: true, rep: true, q: 'Where would I even drive?', a: () => 'Everywhere is somewhere. There is ' + nearbyHint(ap) + '. People live there, believe it or not. They have soup. They have stories. Some of them even pay their debts.', then: ['people'] },
@@ -5592,7 +5596,7 @@
     foot.yaw += dy; rcPose(dt);
     const E = RC.eye, c = Math.cos(rc.yaw), sn = Math.sin(rc.yaw); foot.x = rc.x + c * E[0] + sn * E[2]; foot.z = rc.z - sn * E[0] + c * E[2]; foot.y = rc.y + E[1] - 1.66; foot.bob = 0;
     Snd.diesel(true, Math.min(1, Math.abs(rc.v) / RC.v * 0.8 + (thr ? 0.25 : 0)));
-    { const lx = rc.x + fx * 2, lz = rc.z + fz * 2; vehLight.position.set(lx, rc.y + 1.3, lz); vehLight.target.position.set(rc.x + fx * 30, rc.y - 1, rc.z + fz * 30); vehLight.intensity = 3; vehLight.distance = 110; }
+    { const lx = rc.x + fx * 2, lz = rc.z + fz * 2; vehLight.position.set(lx, rc.y + 1.3, lz); vehLight.target.position.set(rc.x + fx * 30, rc.y - 1, rc.z + fz * 30); vehLight.intensity = save.vlOff ? 0 : 3; vehLight.distance = 110; }
     footLight.intensity = 0; flakes.visible = true; foot.room = null; foot.near = null; vilTick(dt);
     // unterwegs: Orte in der Nähe melden
     if (rc.k === 'tank') tankTick(rc.g, foot.yaw - rc.yaw, foot.pitch, dt);
@@ -5669,6 +5673,12 @@
   const gun = { drawn: false, cd: 0, rl: 0, kick: 0, vm: null, vmId: '', flash: null, hud: null, was0: false };
   const gunSave = () => { save.gun = save.gun || { eq: null, mag: {} }; return save.gun; };
   const bag = { open: false, sel: 0, el: null };
+  // Kofferraum: jedes Fahrzeug hat sein eigenes Fach; Plätze ab 100 sind im Fahrzeug
+  const TRUNK_N = { car: 9, pickup: 18, lorry: 27, tank: 9, cat: 6, sled: 3, truck: 9 }, TRUNK_NM = { car: 'BOOT', pickup: 'TRUCK BED', lorry: 'CARGO BOX', tank: 'AMMO RACK', cat: 'CAB LOCKER', sled: 'SEAT BOX', truck: 'CAB LOCKER' };
+  const vehNow = () => (rc.on ? rc.k || 'car' : foot.drive ? (homeSave().veh.cur || 'cat') : null);
+  function trunkS() { const k = bag.tk; if (!k) return null; save.trunk = save.trunk || {}; const n = TRUNK_N[k] || 9; let T = save.trunk[k]; if (!Array.isArray(T)) T = save.trunk[k] = []; while (T.length < n) T.push(null); return T; }
+  const slotG = (k) => (k >= 100 ? (trunkS() || [])[k - 100] : invS()[k]);
+  const slotP = (k, v) => { if (k >= 100) { const T = trunkS(); if (T) T[k - 100] = v || null; } else invS()[k] = v || null; };
   function bagOpen(on) {
     if (on === bag.open) return; bag.open = on;
     if (!bag.el) { bag.el = document.createElement('div'); bag.el.id = 'bag'; document.body.appendChild(bag.el);
@@ -5676,49 +5686,51 @@
       bag.el.addEventListener('mousedown', (e) => { const b = e.target.closest('[data-a]'); if (b) { bagAct(b.dataset.a); e.preventDefault(); return; }
         const k = slotOf(e); if (k < 0) { if (!e.target.closest('.bw')) bagOpen(false); return; } e.preventDefault(); invClick(k, e.button === 2, e.shiftKey); });
       bag.el.addEventListener('contextmenu', (e) => e.preventDefault());
-      bag.el.addEventListener('mousemove', (e) => { bag.mx = e.clientX; bag.my = e.clientY; const h = slotOf(e); if (h !== bag.hov) { bag.hov = h; if (h >= 0 && invS()[h]) bag.sel = h; bagDraw(); } else bagCur(); }); }
+      bag.el.addEventListener('mousemove', (e) => { bag.mx = e.clientX; bag.my = e.clientY; const h = slotOf(e); if (h !== bag.hov) { bag.hov = h; if (h >= 0 && slotG(h)) bag.sel = h; bagDraw(); } else bagCur(); }); }
     bag.el.style.display = on ? 'flex' : 'none';
-    if (on) { if (foot.on) foot.menu = true; unlockPtr(); Snd.click(); bag.hov = -1; if (!invS()[bag.sel]) bag.sel = invS().findIndex(Boolean); bagDraw(); }
+    if (on) { bag.tk = vehNow(); if (foot.on) foot.menu = true; unlockPtr(); Snd.click(); bag.hov = -1; if (!invS()[bag.sel]) bag.sel = invS().findIndex(Boolean); bagDraw(); }
     else { invDrop(); if (foot.on && !dlg.open) { foot.menu = false; lockPtr(); } hot.sig = ''; }
   }
   // was man gerade mit der Maus trägt, geht beim Schließen zurück in den ersten freien Platz
-  function invDrop() { if (!bag.hold) return; const q = bag.hold; bag.hold = null; if (!bagAdd(q.id, q.n)) { const V = invS(); V[bag.from] = q; } persist(); }
+  function invDrop() { if (!bag.hold) return; const q = bag.hold; bag.hold = null; if (bag.from >= 100 && !slotG(bag.from)) slotP(bag.from, q); else if (!bagAdd(q.id, q.n)) slotP(bag.from, q); persist(); }
   function invClick(k, right, shift) {
-    const V = invS(), q = V[k], H = bag.hold;
-    if (shift && !H && q) {   // Shift + Klick: zwischen Leiste und Rucksack schieben
-      const [a, b] = k < HOT_N ? [HOT_N, INV_N] : [0, HOT_N]; let left = q.n; const S = stackOf(q.id);
-      for (let i = a; i < b && left > 0; i++) if (V[i] && V[i].id === q.id && V[i].n < S) { const m = Math.min(left, S - V[i].n); V[i].n += m; left -= m; }
-      for (let i = a; i < b && left > 0; i++) if (!V[i]) { V[i] = { id: q.id, n: left }; left = 0; }
-      if (left > 0) q.n = left; else V[k] = null; Snd.click(); persist(); bagDraw(); return; }
+    const q = slotG(k), H = bag.hold, T = trunkS();
+    if (shift && !H && q) {   // Shift + Klick: zwischen Leiste und Rucksack, im Fahrzeug zwischen Tasche und Kofferraum
+      const tgt = k >= 100 ? [...Array(INV_N).keys()] : T ? T.map((_, i) => 100 + i) : k < HOT_N ? [...Array(INV_N - HOT_N).keys()].map((i) => i + HOT_N) : [...Array(HOT_N).keys()];
+      let left = q.n; const S = stackOf(q.id);
+      for (const i of tgt) { const o = slotG(i); if (left > 0 && o && o.id === q.id && o.n < S) { const m = Math.min(left, S - o.n); o.n += m; left -= m; } }
+      for (const i of tgt) if (left > 0 && !slotG(i)) { slotP(i, { id: q.id, n: Math.min(left, S) }); left -= Math.min(left, S); }
+      if (left > 0) q.n = left; else slotP(k, null); Snd.click(); persist(); bagDraw(); return; }
     if (!H) { if (!q) return; bag.from = k;   // aufnehmen: links alles, rechts die Hälfte
-      if (right && q.n > 1) { const m = Math.ceil(q.n / 2); bag.hold = { id: q.id, n: m }; q.n -= m; } else { bag.hold = q; V[k] = null; }
+      if (right && q.n > 1) { const m = Math.ceil(q.n / 2); bag.hold = { id: q.id, n: m }; q.n -= m; } else { bag.hold = q; slotP(k, null); }
       bag.sel = k; Snd.click(); bagDraw(); return; }
     const S = stackOf(H.id);
     if (right) {   // rechts: einen ablegen
-      if (!q) { V[k] = { id: H.id, n: 1 }; H.n--; } else if (q.id === H.id && q.n < S) { q.n++; H.n--; }
+      if (!q) { slotP(k, { id: H.id, n: 1 }); H.n--; } else if (q.id === H.id && q.n < S) { q.n++; H.n--; }
       if (H.n <= 0) bag.hold = null; }
-    else if (!q) { V[k] = H; bag.hold = null; }
+    else if (!q) { slotP(k, H); bag.hold = null; }
     else if (q.id === H.id && S > 1) { const m = Math.min(H.n, S - q.n); q.n += m; H.n -= m; if (H.n <= 0) bag.hold = null; }
-    else { V[k] = H; bag.hold = q; }   // tauschen
+    else { slotP(k, H); bag.hold = q; }   // tauschen
     bag.sel = k; Snd.click(); persist(); bagDraw(); }
-  function invCell(k) { const q = invS()[k], I = q && BAGI[q.id], G = gunSave();
+  function invCell(k) { const q = slotG(k), I = q && BAGI[q.id], G = gunSave();
     return '<div class="bc' + (q ? '' : ' empty') + (k === bag.sel && q ? ' on' : '') + (k < HOT_N && k === save.hotSel ? ' hk' : '') + (q && G.eq === q.id ? ' eq' : '') + '" data-s="' + k + '">'
       + (k < HOT_N ? '<s>' + HOT_KEYS[k] + '</s>' : '') + (I ? '<b>' + I.ic + '</b>' + (q.n > 1 ? '<i>' + q.n + '</i>' : '') + (G.eq === q.id ? '<u>E</u>' : '') : '') + '</div>'; }
   function bagCur() { const c = bag.el && bag.el.querySelector('.bcur'); if (c) { c.style.left = (bag.mx || 0) + 'px'; c.style.top = (bag.my || 0) + 'px'; } }
   function bagDraw() {
     if (!bag.el) return; const V = invS(), G = gunSave();
     let back = '', bar = ''; for (let k = HOT_N; k < INV_N; k++) back += invCell(k); for (let k = 0; k < HOT_N; k++) bar += invCell(k);
-    const q = bag.hold || V[bag.sel], I = q && BAGI[q.id];
+    const q = bag.hold || slotG(bag.sel), I = q && BAGI[q.id], T = trunkS();
+    let tr = ''; if (T) { let cells = ''; for (let i = 0; i < T.length; i++) cells += invCell(100 + i); tr = '<div class="bl btk">' + TRUNK_NM[bag.tk] + ' · ' + VEH[bag.tk].name.toUpperCase() + ' <span>' + T.filter(Boolean).length + ' / ' + T.length + '</span></div><div class="bg btg">' + cells + '</div>'; }
     let r = '<div class="bd"><h3>' + (I ? esc(I.name) : 'Nothing here') + '</h3><p>' + (I ? esc(I.desc) : 'Point at a slot to read about it. Dex Marlow at most airfields sells things for cold nights.') + '</p>';
     if (I && I.gun) { const m = G.mag[q.id] || 0; r += '<p class="dim">Loaded: ' + m + ' / ' + I.gun.mag + ' · spare rounds: ' + bagCount(I.gun.ammo) + '</p>' + (bag.hold ? '' : '<button data-a="eq">' + (G.eq === q.id ? 'PUT AWAY' : 'EQUIP') + '</button>'); }
     if (I && !I.key && !I.gun && !bag.hold) r += '<button data-a="drop">THROW AWAY ONE</button>';
     r += '</div>';
     const keep = (save.keep || []).map((k) => '<li>' + esc(k[1]) + '</li>').join(''), H = bag.hold && BAGI[bag.hold.id];
-    bag.el.innerHTML = '<div class="bw"><div class="bt">INVENTORY <span>' + bagUsed() + ' / ' + INV_N + '</span></div><div class="bl">BACKPACK</div><div class="bg">' + back + '</div><div class="bl">QUICK BAR</div><div class="bg bqk">' + bar + '</div>' + r
-      + '<div class="bk"><h4>KEEPSAKES</h4><ul>' + (keep || '<li class="dim">None yet.</li>') + '</ul></div><div class="bh">Left click: pick up / put down · right click: half / one · Shift + click: to the other row · 1–0, ß over a slot: swap with the quick bar · I or Esc: close</div></div>'
+    bag.el.innerHTML = '<div class="bw"><div class="bt">INVENTORY <span>' + bagUsed() + ' / ' + INV_N + '</span></div>' + tr + '<div class="bl">BACKPACK</div><div class="bg">' + back + '</div><div class="bl">QUICK BAR</div><div class="bg bqk">' + bar + '</div>' + r
+      + '<div class="bk"><h4>KEEPSAKES</h4><ul>' + (keep || '<li class="dim">None yet.</li>') + '</ul></div><div class="bh">Left click: pick up / put down · right click: half / one · Shift + click: ' + (T ? 'between bag and vehicle' : 'to the other row') + ' · 1–0, ß over a slot: swap with the quick bar · I or Esc: close</div></div>'
       + (H ? '<div class="bcur"><b>' + H.ic + '</b>' + (bag.hold.n > 1 ? '<i>' + bag.hold.n + '</i>' : '') + '</div>' : '');
     bagCur(); }
-  function bagAct(a) { const V = invS(), q = V[bag.sel]; if (!q) return; const G = gunSave();
+  function bagAct(a) { if (bag.sel >= 100) { const q = slotG(bag.sel); if (q && a === 'drop') { q.n -= Math.min(q.n, BAGI[q.id].stack ? 6 : 1); if (q.n <= 0) slotP(bag.sel, null); persist(); Snd.click(); } bagDraw(); return; } const V = invS(), q = V[bag.sel]; if (!q) return; const G = gunSave();
     if (a === 'eq') { if (G.eq === q.id) { G.eq = null; gunDraw(false); } else { G.eq = q.id; if (G.mag[q.id] === undefined) G.mag[q.id] = 0; } persist(); Snd.gunClick(2); }
     if (a === 'drop') { const m = Math.min(q.n, BAGI[q.id].stack ? 6 : 1); q.n -= m; if (q.n <= 0) V[bag.sel] = null; persist(); Snd.click(); }
     bagDraw(); }
@@ -5726,8 +5738,8 @@
     if (e.code === 'KeyI' && !dlg.open && !ui.open && !(foot.menu && !bag.open)) { bagOpen(!bag.open); e.stopPropagation(); return; }
     if (!bag.open) return; e.stopPropagation(); if (e.code === 'Escape') { bagOpen(false); return; }
     const d = e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : /^Digit[1-9]$/.test(e.code) ? +e.code.slice(5) - 1 : -1;
-    if (d >= 0 && bag.hov >= 0 && bag.hov !== d && !bag.hold) { const V = invS(), t = V[d]; V[d] = V[bag.hov]; V[bag.hov] = t; Snd.click(); persist(); bagDraw(); return; }   // wie in Minecraft
-    const V = invS(), n = INV_N; if (e.code === 'ArrowRight' || e.code === 'KeyD') bag.sel = (bag.sel + 1) % n; if (e.code === 'ArrowLeft' || e.code === 'KeyA') bag.sel = (bag.sel - 1 + n) % n;
+    if (d >= 0 && bag.hov >= 0 && bag.hov !== d && !bag.hold) { const t = slotG(d); slotP(d, slotG(bag.hov)); slotP(bag.hov, t); Snd.click(); persist(); bagDraw(); return; }   // wie in Minecraft
+    if (bag.sel >= 100) bag.sel = 0; const V = invS(), n = INV_N; if (e.code === 'ArrowRight' || e.code === 'KeyD') bag.sel = (bag.sel + 1) % n; if (e.code === 'ArrowLeft' || e.code === 'KeyA') bag.sel = (bag.sel - 1 + n) % n;
     if (e.code === 'ArrowUp' || e.code === 'KeyW') bag.sel = (bag.sel - HOT_N + n) % n; if (e.code === 'ArrowDown' || e.code === 'KeyS') bag.sel = (bag.sel + HOT_N) % n;
     if ((e.code === 'KeyE' || e.code === 'Enter') && V[bag.sel] && BAGI[V[bag.sel].id].gun) bagAct('eq'); bagDraw(); }, true);
   // Waffenmodelle für die Ich-Ansicht, aus Seitenprofilen gebaut. u = Abstand nach vorn (Welt -z), v = Höhe. userData: mz Mündung, sy Visierhöhe.
@@ -8646,7 +8658,7 @@
     foot.x = wx; foot.z = wz; foot.y = ap.h + c.y + E[1] - 1.66 + Math.sin(T * 40) * 0.012 * Math.min(1, Math.abs(c.v)); foot.bob = 0;
     Snd.diesel(true, Math.min(1, Math.abs(c.v) / vmax * 0.8 + (thr ? 0.25 : 0)) * (V.k === 'sled' ? 1.25 : 1));
     // Scheinwerfer
-    { const [hx, hz] = apW(ap, c.x + fx * (V.V.L[1] - 0.2), c.z + fz * (V.V.L[1] - 0.2)), [tx, tz] = apW(ap, c.x + fx * 30, c.z + fz * 30); vehLight.position.set(hx, ap.h + c.y + 1.3, hz); vehLight.target.position.set(tx, ap.h + c.y - 1, tz); vehLight.intensity = [2.2, 4, 6.5][V.light]; vehLight.distance = [60, 95, 140][V.light]; }
+    { const [hx, hz] = apW(ap, c.x + fx * (V.V.L[1] - 0.2), c.z + fz * (V.V.L[1] - 0.2)), [tx, tz] = apW(ap, c.x + fx * 30, c.z + fz * 30); vehLight.position.set(hx, ap.h + c.y + 1.3, hz); vehLight.target.position.set(tx, ap.h + c.y - 1, tz); vehLight.intensity = save.vlOff ? 0 : [2.2, 4, 6.5][V.light]; vehLight.distance = [60, 95, 140][V.light]; }
     footLight.intensity = 0; flakes.visible = true; foot.room = null; foot.near = null;
   }
   // Fortschritt beim Räumen: Anteil der Zellen ohne nennenswerten Schnee
@@ -9256,7 +9268,7 @@
       if (!P.onGround && !s) hint = 'AUTOPILOT ' + Math.round(auto.alt) + ' M · ' + hint;
     } else if (mode === 'flying' && canDismount() && P.onGround && !hint) hint = 'T: leave the controls and walk around';
     if (foot.on && (plan.open || ui.open)) hint = '';
-    else if (foot.on && rc.on) hint = 'W/S: drive · A/D: steer · V: camera · E: get out';
+    else if (foot.on && rc.on) hint = 'W/S: drive · A/D: steer · V: camera · L: lights · I: ' + (TRUNK_NM[rc.k || 'car'] || 'boot').toLowerCase() + ' · E: get out' + (rc.k === 'tank' ? ' · mouse: fire' : '');
     else if (foot.on && foot.drive) hint = 'W/S: drive · A/D: steer · mouse: look · E: climb out';
     else if (foot.on) hint = (foot.near ? 'E: ' + foot.near.label + ' · ' : '') + 'WASD: walk · Shift: run · ' + (Math.hypot(foot.x - P.pos.x, foot.z - P.pos.z) < foot.pr + 6 ? 'O: climb aboard' : 'walk back to the aircraft to board');
     else if (canStepOut()) hint = (hint ? hint + ' · ' : '') + 'O: step outside';
@@ -9300,6 +9312,13 @@
     return t;
   }
   const mini = $('mini'), big = $('bigmap');
+  // Fahrzeugortung von Dex: wo das Auto steht (Mietwagen/eigenes Fahrzeug draußen, dazu das Fahrzeug in Lantern Field)
+  function carSpots() { if (!save.carNav) return []; const out = [];
+    if (rc.g && rc.g.visible) out.push([rc.x, rc.z, (VEH[rc.k] || { name: 'Car' }).name]);
+    const hap = World.AIRPORTS.find((a) => a.id === 'home'), H = save.home; if (hap && H && H.veh) { const c = home.c && home.ap === hap ? [home.c.x, home.c.z] : H.cat; if (c) { const [x, z] = apW(hap, c[0], c[1]); out.push([x, z, VEH[H.veh.cur || 'cat'].name]); } }
+    return out; }
+  function carIcon(c, x, y, lbl) { c.save(); c.translate(x, y); c.fillStyle = '#f1c56a'; c.strokeStyle = '#1a1208'; c.lineWidth = 1.5; c.beginPath(); c.rect(-6, -3, 12, 5); c.moveTo(-3.5, -3); c.lineTo(-2, -6.5); c.lineTo(2.5, -6.5); c.lineTo(4, -3); c.fill(); c.stroke();
+    c.fillStyle = '#1a1208'; c.beginPath(); c.arc(-3.5, 2.5, 1.8, 0, 6.3); c.arc(3.5, 2.5, 1.8, 0, 6.3); c.fill(); if (lbl) { c.font = '11px Courier New'; c.fillStyle = '#f1c56a'; c.fillText(lbl.toUpperCase(), 9, 4); } c.restore(); }
   function drawMap(cv, range, headingUp, circle) {
     const c = cv.getContext('2d'), W = cv.width, cx = W / 2, s = (W / 2) / range;
     c.clearRect(0, 0, W, W);
@@ -9385,6 +9404,7 @@
       c.fillStyle = 'rgba(255,60,50,' + (0.4 + Math.random() * 0.5) + ')'; c.beginPath(); c.arc(x, y, 8 + Math.random() * 8, 0, 6.3); c.fill();
     }
     c.restore();
+    for (const [x, z] of carSpots()) { const [px, py] = tf(x, z), r = Math.hypot(px - cx, py - cx), k = r > cx - 8 ? (cx - 8) / r : 1; carIcon(c, cx + (px - cx) * k, cx + (py - cx) * k, null); }
     c.save(); c.translate(cx, cx); if (!headingUp) c.rotate(-P.yaw);
     c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(0, -8); c.lineTo(5, 6); c.lineTo(-5, 6); c.closePath(); c.fill(); c.restore();
   }
