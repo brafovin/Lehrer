@@ -4940,17 +4940,17 @@
     if (u.sitDy !== undefined) { u.arms[0].rotation.x = -0.6; if (!talk) u.arms[1].rotation.x = -0.55 + Math.sin(t * 0.9) * 0.04; }
     u.head.rotation.y = talk ? Math.sin(t * 1.3) * 0.15 : Math.sin(t * 0.37) * 0.5; u.head.rotation.x = talk ? Math.sin(t * 5) * 0.04 : 0;
     const A0 = u.arms[0], F0 = A0.userData.f, A1 = u.arms[1], F1 = A1.userData.f; F0.rotation.x = -0.25; F1.rotation.x = -0.25;
-    if (u.trait === 'sip') {   // Trinken: Tasse ruhig heben, kurz ansetzen (zwei kleine Schlucke, Kopf leicht zurück), zufrieden absetzen; beim Reden bleibt sie vor dem Bauch
+    if (u.trait === 'sip') {   // Trinken: Tasse ruhig zum Mund heben (Arm per IK gelöst), zwei kleine Schlucke mit gekippter Tasse, zufrieden absetzen
       const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, c = (t + (n.ph || 0) * 3) % 9;
-      const up = talk ? 0 : c < 1.1 ? sm(c / 1.1) : c < 2.6 ? 1 : c < 3.6 ? 1 - sm((c - 2.6) / 1.0) : 0, sipB = c > 1.1 && c < 2.6 && !talk ? Math.sin((c - 1.1) / 1.5 * Math.PI * 2) * 0.5 + 0.5 : 0;
-      const rA = u.sitDy === undefined ? -0.42 : -0.6, rF = u.sitDy === undefined ? -1.05 : -0.9;
-      A0.rotation.x = rA + (-1.5 - rA) * up - sipB * 0.04; A0.rotation.z = 0.78 * up; F0.rotation.x = rF + (-2.3 - rF) * up - sipB * 0.1;
-      if (up > 0) { u.head.rotation.x = -0.2 * up - sipB * 0.06; u.head.rotation.y *= 1 - up; }
-      if (c > 3.6 && c < 4.4 && !talk) u.body.scale.y = 1 + Math.sin((c - 3.6) / 0.8 * Math.PI) * 0.025;   // zufriedenes Seufzen
+      const up = talk ? 0 : c < 1.3 ? sm(c / 1.3) : c < 2.9 ? 1 : c < 4.0 ? 1 - sm((c - 2.9) / 1.1) : 0, sipB = c > 1.3 && c < 2.9 && !talk ? Math.sin((c - 1.3) / 1.6 * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5 : 0;
+      const rA = u.sitDy === undefined ? -0.42 : -0.6, rF = u.sitDy === undefined ? -1.05 : -0.9, S = u.sipP || (u.sipP = sipSolve(A0, F0)), lp = (a, b) => a + (b - a) * up;
+      A0.rotation.set(lp(rA, S[0]) + sipB * 0.03, lp(0, S[1]), lp(0, S[2])); F0.rotation.x = lp(rF, S[3]) + sipB * 0.04;
+      if (up > 0) { u.head.rotation.x = -0.12 * up - sipB * 0.1; u.head.rotation.y *= 1 - up; }
+      if (c > 4.0 && c < 4.8 && !talk) u.body.scale.y = 1 + Math.sin((c - 4.0) / 0.8 * Math.PI) * 0.025;   // zufriedenes Seufzen
       else u.body.scale.y = 1 + Math.sin(t * 1.4) * 0.018;
-      if (u.mug) {   // Becher aufrecht zur Figur halten, beim Schluck leicht zum Mund kippen
+      if (u.mug) {   // Becher bleibt zur Figur aufrecht; zum Schluck kippt der Boden hoch, der Rand bleibt an den Lippen
         const q = _mq.identity(); let o = u.mug.parent; while (o && o !== u.body.parent) { q.premultiply(o.quaternion); o = o.parent; }
-        u.mug.quaternion.copy(q.invert()).multiply(_mq2.setFromEuler(_me.set(up * (0.35 + sipB * 0.45), 0, 0))); } }
+        u.mug.quaternion.copy(q.invert()).multiply(_mq2.setFromEuler(_me.set(-up * (0.15 + sipB * 0.55), 0, 0))); } }
     if (u.trait === 'knit' && !talk) { for (const [A, F, ph] of [[A0, F0, 0], [A1, F1, 1.6]]) { A.rotation.x = -0.75; A.rotation.z = 0; F.rotation.x = -0.9 + Math.sin(t * 7 + ph) * 0.14; } u.head.rotation.x = 0.28; u.head.rotation.y = Math.sin(t * 0.3) * 0.12; }
     if (u.trait === 'chin' && !talk) { A1.rotation.x = -1.05; A1.rotation.z = 0.05; F1.rotation.x = -1.75; u.head.rotation.x = 0.3; u.head.rotation.y = Math.sin(t * 0.2) * 0.1; }
     if (u.flame) { const fl = u.flame, b = fl.userData.base, c = t % 6, toss = c > 4.6 ? Math.sin((c - 4.6) / 1.4 * Math.PI) : 0;   // kleines Feuerspiel: hüpft in der Hand, wird hochgeworfen, gefangen
@@ -4958,6 +4958,16 @@
       const sc = 1 + Math.sin(t * 13) * 0.12 + Math.sin(t * 7.3) * 0.08; fl.scale.setScalar(sc * (1 + toss * 0.3)); if (!talk) u.head.rotation.x = 0.22 + toss * -0.3; }
   }
   const _mq = new THREE.Quaternion(), _mq2 = new THREE.Quaternion(), _me = new THREE.Euler();
+  // Armhaltung, in der die Hand (mit dem Henkel) genau vor dem Mund ist: einmal numerisch suchen, Ellbogen unten und etwas außen
+  function sipSolve(A, F) {
+    const sp = F.parent, H = new THREE.Vector3(-0.045, 1.6, 0.22), v = new THREE.Vector3(), e = new THREE.Vector3(), r0 = A.rotation.clone(), f0 = F.rotation.x;
+    const err = (p) => { A.rotation.set(p[0], p[1], p[2]); F.rotation.x = p[3]; A.updateMatrix(); sp.updateMatrix(); F.updateMatrix();
+      v.set(0, -0.38, 0.06).applyMatrix4(F.matrix).applyMatrix4(sp.matrix).applyMatrix4(A.matrix); e.set(0, -0.34, 0).applyMatrix4(sp.matrix).applyMatrix4(A.matrix);
+      return v.distanceToSquared(H) + 0.05 * Math.max(0, e.y - 1.28) ** 2 + 0.05 * Math.max(0, e.x + 0.3) ** 2 + 0.02 * Math.max(0, 0.05 - e.z) ** 2; };
+    let p = [-1.2, 0, 0.4, -1.9], best = err(p);
+    for (let st = 0.4; st > 0.002; st *= 0.6) for (let it = 0; it < 6; it++) for (let k = 0; k < 4; k++) for (const d of [st, -st]) { const q = p.slice(); q[k] += d; const v2 = err(q); if (v2 < best) { best = v2; p = q; } }
+    A.rotation.copy(r0); F.rotation.x = f0; return p;
+  }
   // Gesprächsfenster: Zeile + Antworten (Maus oder Zahlen 1-4)
   const dlg = { open: false, el: null, opts: [] };
   function dlgShow(who, text, opts) {
