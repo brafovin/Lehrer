@@ -5467,6 +5467,13 @@
     const cv = convo(W, { id: 'reb', rn: 'Rebecca', bye, hub: ['What else? I have a pot on, but it can wait a minute.', 'Mm? Go on, ask.', 'Ask me anything. Except the cinnamon. The cinnamon is a secret.'],
       extra: () => [...(save.cv.reb && (save.cv.reb.learn || save.cv.reb.pilot) ? [teach()] : []), { t: 'A slice of apple cake, please. (● 4)', off: save.coins < 4, f: () => { save.coins -= 4; updateCoins(); Snd.coin(); persist(); repAdd('reb', 1, 'Rebecca'); dlgShow(W, bagPick('cake', ['Here, still warm. Cinnamon, and a little something I will not tell you about.', 'The corner piece. The corner piece is the best piece, everybody knows that.', 'Eat it by the fire. Cake tastes better by a fire. That is not magic, that is just true.']), [{ t: 'Thank you.', f: () => { dlgClose(); say('The cake is warm all the way through. For a minute the cold outside is somebody else\'s problem.', '', 5); } }]); } }],
       topics: {
+        chap: { root: true, need: () => (save.rbk || {}).st === 1 && Date.now() - ((save.rbk || {}).t || 0) > 12 * 60 * 1000, q: 'How is the book coming along?',
+          a: obs('She glances at the ladder, then leans over the counter and drops her voice.') + 'I finished chapter three. And I did something stupid. I wrote to the Coast Courier in Saltmere. They print a story on the back page every week, did you know? Mostly fishing stories. I wrote the letter three times and never sent it. ... Would you take it to them? The chapter, I mean. You fly there anyway. Give it to the editor and nobody else, and if she laughs, do not tell me.',
+          act: () => { const B = save.rbk; B.st = 2; bagAdd('rpages'); persist(); Snd.ping(); setTimeout(() => say('Rebecca\'s chapter: in the bag. For the editor of the Coast Courier in Saltmere.', '', 5), 400); }, then: [] },
+        sent: { root: true, need: () => (save.rbk || {}).st === 3, q: 'The Coast Courier is printing your chapter.',
+          a: obs('For a moment she does not move. Then the little flame on her knuckles jumps up so high that it singes the menu board.') + 'They. What? The back page? Thursday? ... Oh no. Oh no, everyone in Saltmere will read it. Everyone in Saltmere will read it! ... Thank you. I mean it. I would never have sent it. It would have sat under my pillow until I was ninety.' + obs('She comes round the counter and hugs you, quick and hard, and smells of cinnamon and smoke.') + 'Cake is free for a week. Do not argue. ... And not a word about the other thing.',
+          act: () => { save.rbk.st = 4; repAdd('reb', 20, 'Rebecca'); persist(); }, then: [] },
+        crush: { root: true, need: () => (save.rbk || {}).st >= 1, q: () => 'About your guest...', a: () => bagPick('rcr', [obs('She presses a finger to her lips and looks very hard at the coffee machine.') + 'Shh! I do not know what you mean. There is no guest. There are many guests. They are all equally ordinary.', 'Not here! ... He was in this morning. He said thank you twice. I dropped a spoon. That is all I am saying.', obs('She turns pink to the ears.') + 'Do not. Whatever you were going to say. Do not.']), then: [] },
         help: { root: true, need: () => !save.arthurN && !M.cake, q: 'Can I help with anything?', act: () => { M.cake = 1; cakeBag(); persist(); setTimeout(() => say('A slice of apple cake, wrapped in a napkin, for Arthur in the tower.', '', 4), 400); }, a: 'Oh, you are sweet. Actually, yes. Take this up to Arthur in the tower, would you? Apple, still warm. He works all night and forgets to eat, and my knees do not love those stairs. Forty-four of them. He will tell you. He counts.', then: ['arthur'] },
         arthurCake: { root: true, need: () => save.arthurN && !M.cake, q: 'Arthur says the apple one was the best yet.', act: () => { M.cake = 1; cakeBag(); persist(); setTimeout(() => say('A slice of apple cake, wrapped in a napkin, for Arthur.', '', 4), 400); }, a: 'He always says that! Every single time. Here, take him a slice, would you? It saves my knees on those stairs. Forty-four of them. He counts them, did he tell you? Of course he told you.', then: ['arthur'] },
         fire: { root: true, q: 'That little light in your hand. Is that... fire?', a: obs('She looks down, surprised, as if she had forgotten it was there. The flame curls around her fingers like a sleepy cat.') + 'Oh! Sorry. Habit. My mother used to say I fidget with fire the way other people tap their feet. Yes. I am a fire mage. A small one. Enough to light the stove on a bad morning and keep the coffee warm. Please do not tell the health inspector.', then: ['feel', 'runway', 'learn'] },
@@ -5594,6 +5601,8 @@
         : r === 'quit' ? 'All right. Another time. The candle is not going anywhere.'
         : 'Well. The counter is still standing, so I call that a lesson. ... No, honestly. Everybody starts like that. I set fire to my own hair the first time.';
       if (reveal) a += ' ... ' + obs('She takes your hand and turns it over, frowning, as if she were reading it.') + 'Pilot. Your spark keeps going white. That is not you doing fire badly. That is you doing something else. Light. I think light is yours. ... Fire is a cousin of it, so you can learn it, but it will always be a second language for you. Slow, and a little clumsy. That is all right. I will speak slowly.';
+      if (G.tries >= 10 && !G.ring) { G.ring = 1; bagAdd('fring'); persist(); Snd.ping(); setTimeout(() => say('Ember ring: in the bag (I). Draw it with Q or its hotbar key.', 'SYSTEM', 5), 600);
+        a += ' ... ' + obs('She is quiet for a moment. Then she twists a thin ring off her little finger, dark red gold with a warm stone, and puts it in your palm.') + 'Here. We call them ember rings at home. Every child who learns fire gets one. It holds a little fire, so the fire does not have to come out of you. Think of it as a jar you carry your spark in. It fills up by itself, slowly, and when you throw, you throw from the ring and not from your own body. ... Small things only. A spark to scare something off, a fire in the snow. It is a tool, not a weapon. Well. Mostly a tool. ... It was my first one. I have had it since I was nine. Look after it.'; }
       dlgShow(W, a, [{ t: 'Thank you, Rebecca.', f: back }]); };
     dlgShow(W, intro, [{ t: 'Ready.', f: play }, { t: 'Maybe another time.', f: back }]);
   }
@@ -5615,6 +5624,16 @@
     const [wx, wz] = apW(ap, seat[0], seat[1]), [tx, tz] = apW(ap, look[0], look[1]);
     foot.st = [foot.x, foot.z, foot.y]; foot.x = wx; foot.z = wz; foot.y = ap.h + (sy || 0) + 0.12; foot.yaw = Math.atan2(-(tx - wx), -(tz - wz)); foot.pitch = -0.15;
     foot.sitting = 'chair'; foot.sitY = -0.55; Snd.click(); }
+  function rebAttic() {   // Rebecca kommt hinterher und zeigt zwei Dinge: ihr Buch und ihr Geheimnis
+    const W = 'REBECCA', B = save.rbk = save.rbk || {};
+    const secret = () => dlgShow(W, obs('She sits down on the bed, pulls her knees up and looks at the window instead of at you.') + 'And. There is something else. You cannot laugh. ... There is a guest. He comes in most days, he sits in the same place, he always says thank you twice. And I burnt three trays of rolls last week because he smiled at me. ... I am not telling you who. You would look at him, and then he would know, and then I would have to move to another continent. So: secret. Promise?',
+      [{ t: 'I promise. Not a word.', f: () => { B.st = 1; B.t = Date.now(); persist(); repAdd('reb', 8, 'Rebecca'); dlgShow(W, obs('She lets out a breath and laughs at herself.') + 'Good. Thank you. ... Now go down before the pilots wonder what we are doing up here. And if you see me burn something, you did not see it.', [{ t: 'Not a word.', f: () => dlgClose() }]); } }]);
+    const dream = () => dlgShow(W, 'I want to be a writer. One day. Not cakes, not coffee, not a counter. Books, with my name on the spine. ... I have been writing this one since my first winter here. It is about a girl from a valley of fire who walks north until the snow makes her forget her way home, and a town that keeps her anyway. ... It is not about me. It is a little bit about me.',
+      [{ t: 'Can I read some of it?', f: () => dlgShow(W, obs('She hesitates, then opens it at a page with a folded corner and points with one finger, not letting go of the book.') + '"The town had no fire of its own, so it borrowed hers, and gave it back every morning a little warmer than before." ... That one I like. The rest needs work. All of it needs work.', [{ t: 'That is good, Rebecca. Really good.', f: secret }]) },
+       { t: 'You should send it to someone.', f: () => dlgShow(W, 'Send it? To whom? Nobody prints books any more. Nobody prints anything, except the little paper in Saltmere, and they only print fish prices and who got married. ... Maybe. One day. When it is finished.', [{ t: 'Maybe one day.', f: secret }]) }]);
+    dlgShow(W, obs('The hatch creaks behind you. Rebecca climbs up after you, brushing flour off her hands, and for once she looks shy.') + 'Sorry, I know, I said go on up. But I wanted to show you something, and if I wait I will lose my nerve. ... Here.' + obs('From under the pillow she takes a thick notebook with a cracked green cover, stuffed with loose pages and pressed leaves.'),
+      [{ t: 'What is it?', f: dream }]);
+  }
   function cafeLadder(A, up) {   // Leiter hinter der Theke hinauf zu Rebeccas Dachboden
     const C = Hangars.CAFE, ap = A.ap; if (!C || !C.up) return;
     if (up && !repFriend('reb')) { say(bagPick('atticNo', ['"Ah, ah! That is my room up there," Rebecca calls from the counter. "Maybe when we know each other a little better."', '"Not up there, pilot," Rebecca says, smiling. "That is private. Have a cake instead."']), 'REBECCA', 4); return; }
@@ -5622,7 +5641,8 @@
     setTimeout(() => { const p = up ? C.up : C.down, c = Math.cos(C.ry), sn = Math.sin(C.ry), [x, z] = apW(ap, C.x + p[0] * c + p[1] * sn, C.z - p[0] * sn + p[1] * c);
       foot.x = x; foot.z = z; foot.vy = 0; foot.air = false; foot.y = ap.h + (up ? 3.36 : 0.08); foot.yaw = ap.ang + C.ry + (up ? Math.PI / 2 : -Math.PI / 2); foot.pitch = -0.05;
       fade.style.opacity = 0; const M = save.mcm = save.mcm || {};
-      if (up) { const first = !M.attic; M.attic = 1; persist(); say(first ? 'Up the ladder, through the hatch. It is warm under the roof: the stove pipe ticks, the bed is made, and the little window looks out on the runway lights.' : bagPick('attic', ['The attic smells of wood, wool and cinnamon.', 'The stove pipe ticks. Downstairs someone laughs at the counter.', 'Snow hisses on the roof, a hand\'s width above your head.']), '', 5); }
+      if (up && !(save.rbk && save.rbk.st)) { M.attic = 1; persist(); setTimeout(rebAttic, 900); }
+      else if (up) { const first = !M.attic; M.attic = 1; persist(); say(first ? 'Up the ladder, through the hatch. It is warm under the roof: the stove pipe ticks, the bed is made, and the little window looks out on the runway lights.' : bagPick('attic', ['The attic smells of wood, wool and cinnamon.', 'The stove pipe ticks. Downstairs someone laughs at the counter.', 'Snow hisses on the roof, a hand\'s width above your head.']), '', 5); }
       else say(bagPick('atticD', ['Back down into the warm and the noise.', 'Down the ladder. Rebecca does not look up, but she smiles.']), '', 3); }, 500);
   }
   function towerStairs(A, up) {
@@ -5794,6 +5814,8 @@
     mini: { name: 'Minigun', w: 2, ic: 'MINI', desc: 'Six barrels and a motor, meant for a helicopter door. James swears a person can carry it. It needs a moment to spin up, and then it does not stop.', gun: { kind: 'spin', mag: 300, cd: 0.045, reload: 7.0, stag: 0, dmg: 3, ammo: 'a762', spread: 0.05, snd: 'mini', kick: 0.25, spin: 0.8 } },
     flame: { name: 'Flamethrower', w: 2, ic: 'FLAME', desc: 'A fuel tank, a hose and a nozzle with a little pilot flame that never quite goes out. Short range. Wendigos hate fire more than anything.', gun: { kind: 'flame', mag: 100, cd: 0, reload: 4.0, stag: 0, dmg: 42, ammo: 'fuel', spread: 0, snd: 'flame', range: 10, use: 11 } },
     rpg: { name: 'Rocket launcher', w: 2, ic: 'RPG', desc: 'A green tube with a sight and a grip. One rocket at a time. Whatever it hits is not there afterwards, so do not stand close.', gun: { kind: 'rocket', mag: 1, cd: 0.8, reload: 2.6, stag: 0, dmg: 0, ammo: 'rkt', spread: 0, snd: 'rocket', kick: 1 } },
+    rpages: { name: 'Rebecca\'s chapter', w: 1, ic: 'PAGES', key: true, desc: 'Eleven pages in Rebecca\'s round handwriting, tied with kitchen string, smelling faintly of cinnamon. Chapter three. For the editor of the Coast Courier in Saltmere, and nobody else.' },
+    fring: { name: 'Ember ring', w: 1, ic: 'RING', key: true, desc: 'A thin ring of dark red gold with a warm stone, from Rebecca\'s valley. It holds a little fire, so the fire does not have to come out of you. Click: throw a small ember. It fills again by itself, one ember at a time. Small fire only.', gun: { kind: 'ring', mag: 3, cd: 0.7, reload: 0, stag: 2.4, dmg: 60, ammo: null, spread: 0, snd: 'flame', regen: 6 } },
     nade: { name: 'Grenade', w: 1, ic: 'NADE', stack: 10, desc: 'A hand grenade, heavy and cold. Click to throw, it goes off a moment later. It bounces. Keep your distance.', gun: { kind: 'throw', mag: 1, cd: 1.0, reload: 0, stag: 0, dmg: 0, ammo: 'nade', spread: 0, snd: 'throw' } },
     a556: { name: 'Rifle cartridges 5.56', w: 1, ic: '5.56', stack: 180, desc: 'Small, fast rounds for the assault rifle, in stripper clips.' },
     a762: { name: 'Belt rounds 7.62', w: 1, ic: '7.62', stack: 400, desc: 'Linked rounds for the machine gun and the minigun. Heavy.' },
@@ -6070,6 +6092,12 @@
       const wh = new THREE.Mesh(new THREE.LatheGeometry(lp, 14), od); wh.rotation.x = -Math.PI / 2; wh.position.z = -0.46; w.add(wh);
       const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.02, 8), st2); tip.rotation.x = -Math.PI / 2; tip.position.z = -0.725; w.add(tip);
       mz = 0.47; sy = 0.08;
+    } else if (id === 'fring') {
+      const gold = ph(0x9a3a22, 90, 0.35, 0xc08040), gem = new THREE.MeshPhongMaterial({ color: 0xff6a20, emissive: 0xc83a10, shininess: 120 });
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.0032, 6, 16), gold); rg.position.set(0.012, 0.006, -0.02); rg.rotation.x = Math.PI / 2; g.add(rg);
+      const st0 = new THREE.Mesh(new THREE.OctahedronGeometry(0.0065, 0), gem); st0.position.set(0.012, 0.012, -0.02); g.add(st0);
+      const em = Models.glowSprite(0xff7a2a, 0.11), em2 = Models.glowSprite(0xffd890, 0.045); em.position.set(0.0, 0.07, -0.04); em2.position.copy(em.position); g.add(em, em2); g.userData.ember = [em, em2];
+      mz = 0.04; my = 0.07; sy = 0.05; g.rotation.y = 0.35;
     } else if (id === 'nade') {
       const lp = [[0, -0.046], [0.018, -0.044], [0.03, -0.034], [0.036, -0.016], [0.036, 0.008], [0.03, 0.028], [0.02, 0.04], [0.013, 0.044], [0, 0.045]].map((p) => new THREE.Vector2(p[0], p[1]));
       g.add(new THREE.Mesh(new THREE.LatheGeometry(lp, 16), od));
@@ -6114,7 +6142,8 @@
         mini: () => { hand('grip', -0.218, 0.02, 0.06, 0.18, 1, [0.08, 0.3, 0.4], 0.024); hand('grip', -0.218, 0.02, -0.06, 0.18, -1, [-0.1, 0.3, 0.4], 0.024); },
         flame: () => { hand('grip', -0.04, -0.018, 0, 0.36, 1, R, 0.03); hand('grip', 0.214, -0.018, 0, 0.1, -1, Lf, 0.03); },
         rpg: () => { hand('grip', 0.0, -0.058, 0, 0.36, 1, [0.1, 0.26, 0.42], 0.03); hand('grip', 0.115, -0.058, 0, 0.1, -1, [-0.2, 0.28, 0.45], 0.03); },
-        nade: () => { const H = hand('under', 0.004, -0.004, 0.0, 0, 1, [0.06, 0.32, 0.4], 0.036); } };
+        nade: () => { const H = hand('under', 0.004, -0.004, 0.0, 0, 1, [0.06, 0.32, 0.4], 0.036); },
+        fring: () => { hand('under', 0.02, -0.01, 0.0, 0, 1, [0.06, 0.32, 0.4], 0.034); } };
       if (HP[id]) HP[id](); }
     const fl = Models.glowSprite(id === 'flame' ? 0xff8030 : 0xffc070, id === 'mini' || id === 'mg' ? 0.55 : id === 'rpg' ? 0.9 : 0.45); fl.position.set(0, my, -mz); fl.visible = false; g.add(fl);
     g.userData.flash = fl; g.userData.mz = -mz; g.userData.my = my; g.userData.sy = sy;
@@ -6159,12 +6188,12 @@
     const show = hot.t > 0 && started && !paused && (foot.on || mode === 'flying') && !ui.open && !bag.open && !dlg.open;
     hot.el.style.opacity = show ? Math.min(1, hot.t / 0.5) : 0;
   }
-  const GUN_ORDER = ['ar', 'mg', 'mini', 'flame', 'rpg', 'rifle', 'revolver', 'nade'];
+  const GUN_ORDER = ['ar', 'mg', 'mini', 'flame', 'rpg', 'rifle', 'revolver', 'nade', 'fring'];
   function gunDraw(on) { const G = gunSave();
     if (on && (!G.eq || !bagCount(G.eq))) { const f = GUN_ORDER.find((k) => bagCount(k)); if (!f) { say('You have nothing to draw. The bag (I) is where things go.', 'SYSTEM', 3); return; } G.eq = f; if (G.mag[f] === undefined) G.mag[f] = 0; }
     gun.drawn = on; Snd.gunClick(on ? 2 : 1); if (!on) persist(); const S = on && BAGI[G.eq].gun;
     if (on && S.kind !== 'throw' && (G.mag[G.eq] || 0) === 0) say('It is empty. R to load it.', 'SYSTEM', 2.5); }
-  const VMP = { revolver: [0.16, -0.14, -0.44], rifle: [0.16, -0.17, -0.62], ar: [0.15, -0.155, -0.54], mg: [0.17, -0.18, -0.62], mini: [0.2, -0.2, -0.62], flame: [0.17, -0.18, -0.56], rpg: [0.17, -0.09, -0.46], nade: [0.17, -0.13, -0.42] };
+  const VMP = { revolver: [0.16, -0.14, -0.44], rifle: [0.16, -0.17, -0.62], ar: [0.15, -0.155, -0.54], mg: [0.17, -0.18, -0.62], mini: [0.2, -0.2, -0.62], flame: [0.17, -0.18, -0.56], rpg: [0.17, -0.09, -0.46], nade: [0.17, -0.13, -0.42], fring: [0.15, -0.15, -0.36] };
   const gunSig = (id) => id + JSON.stringify(gmodS(id));
   const gunMuzzle = (v) => gun.vm ? gun.vm.localToWorld(v.set(0, gun.vm.userData.my || 0, gun.vm.userData.mz || 0)) : v.copy(camera.position);
   const gunGround = (x, z) => Math.max(World.meshHeight(x, z), foot.A ? foot.A.ap.h : -1e9);
@@ -6178,12 +6207,14 @@
     if (gun.vm && (!show || gun.vmSig !== gunSig(id))) { gunScene.remove(gun.vm); gun.vm = null; }
     if (!show) { gun.was0 = !!keys.Mouse0; gun.fov = 0; gun.ads = 0; gun.spinV = 0; gun.sc.style.display = 'none'; if (gun.spot) gun.spot.intensity = 0; return; }
     const S = gStat(id), thr = S.kind === 'throw'; if ((G.mag[id] || 0) > S.mag) G.mag[id] = S.mag;
+    if (S.kind === 'ring') { G.mag[id] = Math.min(S.mag, (G.mag[id] || 0) + dt / S.regen); const E = gun.vm && gun.vm.userData.ember; if (E) { const f = (G.mag[id] || 0) >= 1 ? 1 : 0.35; E[0].scale.setScalar(0.11 * f * (1 + Math.sin(T * 9) * 0.12)); E[1].scale.setScalar(0.045 * f); } }
     const loaded = thr ? bagCount('nade') : G.mag[id] || 0;
-    gun.hud.textContent = BAGI[id].name.toUpperCase() + '  ' + (thr ? '× ' + loaded : S.kind === 'flame' ? Math.ceil(loaded) + ' / ' + bagCount(S.ammo) : loaded + ' / ' + bagCount(S.ammo)) + (gun.rl > 0 ? '  · RELOADING' : S.kind === 'spin' && gun.spinV > 0 && gun.spinV < 1 ? '  · SPINNING UP' : '');
+    if (S.kind === 'ring') gun.hud.textContent = BAGI[id].name.toUpperCase() + '  ' + Array.from({ length: S.mag }, (_, i) => (loaded >= i + 1 ? '\u25cf' : '\u25cb')).join(' ');
+    else gun.hud.textContent = BAGI[id].name.toUpperCase() + '  ' + (thr ? '× ' + loaded : S.kind === 'flame' ? Math.ceil(loaded) + ' / ' + bagCount(S.ammo) : loaded + ' / ' + bagCount(S.ammo)) + (gun.rl > 0 ? '  · RELOADING' : S.kind === 'spin' && gun.spinV > 0 && gun.spinV < 1 ? '  · SPINNING UP' : '');
     if (gun.rl > 0) { gun.rl -= dt; if (gun.rl <= 0) { const need = Math.ceil(S.mag - (G.mag[id] || 0)), have = bagCount(S.ammo), k = Math.min(need, have); bagTake(S.ammo, k); G.mag[id] = Math.min(S.mag, (G.mag[id] || 0) + k); persist(); Snd.gunClick(3); } }
     const held = keys.Mouse0 && !!document.pointerLockElement, press = held && !gun.was0; gun.was0 = !!keys.Mouse0;
     // zielen (rechte Maustaste), mit Zielfernrohr viel näher
-    const canAds = !['mini', 'flame', 'nade'].includes(id), aim = canAds && keys.Mouse2 && gun.rl <= 0 && !!document.pointerLockElement;
+    const canAds = !['mini', 'flame', 'nade', 'fring'].includes(id), aim = canAds && keys.Mouse2 && gun.rl <= 0 && !!document.pointerLockElement;
     gun.ads = Math.max(0, Math.min(1, (gun.ads || 0) + (aim ? dt * 6 : -dt * 6)));
     const scoped = gHas(id, 'scope') && id !== 'revolver', zf = scoped ? 20 : id === 'revolver' && gHas(id, 'scope') ? 40 : id === 'rpg' ? 46 : 54;
     gun.fov = gun.ads > 0 ? 68 + (zf - 68) * gun.ads : 0; gun.sc.style.display = scoped && gun.ads > 0.92 ? 'block' : 'none';
@@ -6194,7 +6225,9 @@
     let fire = false;
     if (gun.rl <= 0 && gun.cd <= 0) fire = S.kind === 'auto' || S.kind === 'flame' ? held : S.kind === 'spin' ? held && gun.spinV >= 1 : press;
     if (fire) {
-      if (thr) { if (!loaded) { Snd.gunClick(1); gun.cd = 0.3; } else { bagTake('nade'); gunNade(); gun.cd = S.cd; gun.kick = 1; Snd.wpn('pin'); setTimeout(() => Snd.wpn('throw'), 120); } }
+      if (S.kind === 'ring') { if (loaded < 1) { gun.cd = 0.4; if (!gun.emptySaid) { gun.emptySaid = 1; say('The stone is cool. Give it a moment to fill.', '', 2); setTimeout(() => { gun.emptySaid = 0; }, 3000); } }
+        else { G.mag[id] = loaded - 1; gun.cd = S.cd; gun.kick = 0.6; gun.dirty = 1; Snd.wpn('flame'); gunEmber(S); } }
+      else if (thr) { if (!loaded) { Snd.gunClick(1); gun.cd = 0.3; } else { bagTake('nade'); gunNade(); gun.cd = S.cd; gun.kick = 1; Snd.wpn('pin'); setTimeout(() => Snd.wpn('throw'), 120); } }
       else if (!(loaded > 0.01)) { if (press || S.kind !== 'auto') { Snd.gunClick(1); } gun.cd = 0.3; if (!gun.emptySaid) { gun.emptySaid = 1; say(bagCount(S.ammo) ? 'Empty. R to reload.' : 'Empty, and nothing left in the bag.', 'SYSTEM', 2); setTimeout(() => { gun.emptySaid = 0; }, 3000); } }
       else if (S.kind === 'flame') { G.mag[id] = Math.max(0, loaded - S.use * dt); gunFlame(dt, S); gun.fsT = (gun.fsT || 0) - dt; if (gun.fsT <= 0) { gun.fsT = 0.12; Snd.wpn('flame'); } gun.kick = Math.min(1, gun.kick + dt * 2); gun.dirty = 1; }
       else { G.mag[id]--; gun.cd = S.cd; gun.kick = Math.min(1, gun.kick * 0.5 + (S.kick === undefined ? 1 : S.kick)); gun.dirty = 1;
@@ -6204,7 +6237,7 @@
         if (press && !sup && (!wd.active || wd.mode === 'stalk') && Math.random() < 0.3) say(bagPick('gunEcho', ['The shot rolls away across the snow and does not come back.', 'Somewhere far off, a crow lifts and settles again.', 'The echo takes a long time to die.']), '', 2.5); }
     }
     gun.dsT = (gun.dsT || 0) - dt; if (gun.dirty && gun.dsT <= 0) { gun.dsT = 2; gun.dirty = 0; persist(); }
-    if (keys.KeyR && !thr && gun.rl <= 0 && (G.mag[id] || 0) < S.mag - 0.5) { if (bagCount(S.ammo) > 0) { gun.rl = S.reload; gun.spinV = 0; Snd.gunClick(1); } else if (!gun.noAmmoSaid) { gun.noAmmoSaid = 1; say('No spare ' + BAGI[S.ammo].name.toLowerCase() + ' in the bag.', 'SYSTEM', 2.5); setTimeout(() => { gun.noAmmoSaid = 0; }, 4000); } }
+    if (keys.KeyR && !thr && S.ammo && gun.rl <= 0 && (G.mag[id] || 0) < S.mag - 0.5) { if (bagCount(S.ammo) > 0) { gun.rl = S.reload; gun.spinV = 0; Snd.gunClick(1); } else if (!gun.noAmmoSaid) { gun.noAmmoSaid = 1; say('No spare ' + BAGI[S.ammo].name.toLowerCase() + ' in the bag.', 'SYSTEM', 2.5); setTimeout(() => { gun.noAmmoSaid = 0; }, 4000); } }
   }
   const _gd = new V3(), _gm = new V3(), _gn = new V3();
   function gunShot(S) {   // Kugel: gerader Strahl aus der Kamera, beim Zielen genauer
@@ -6225,6 +6258,10 @@
     while (gun.fa >= 1) { gun.fa--; const m = Models.glowSprite(Math.random() < 0.5 ? 0xff7a20 : 0xffb040, 0.5); m.position.copy(o); const v = d.clone().multiplyScalar(S.range * 1.55 + Math.random() * 3); v.x += (Math.random() - 0.5) * 2.2; v.y += (Math.random() - 0.5) * 2.2 + 0.6; v.z += (Math.random() - 0.5) * 2.2; gfxAdd({ k: 'fl', m, v, t: 0, life: 0.6 }); }
     if (wd.active && wd.g && wd.mode !== 'dead') { const c = wd.g.position, s = wd.g.scale.x, b = _gn.set(c.x, c.y + 2.3 * s, c.z).sub(camera.position), L = b.length(); if (L < S.range + 1 && b.normalize().dot(d) > 0.82) { wdHurt(S.dmg * dt, 'flame'); wd.burn = 3; } }
   }
+  function gunEmber(S) {   // kleiner Feuerball aus dem Ring: fliegt gerade, zieht Funken, setzt Dinge kurz in Brand
+    const d = new V3(0, 0, -1).applyQuaternion(camera.quaternion), o = gunMuzzle(_gm).clone().addScaledVector(d, 0.2), m = new THREE.Group();
+    m.add(Models.glowSprite(0xff6a20, 0.7), Models.glowSprite(0xffd890, 0.25)); m.position.copy(o); footLight.intensity = 2.5;
+    gfxAdd({ k: 'fb', m, v: d.multiplyScalar(36), t: 0, life: 2.2, sm: 0, dmg: S.dmg, stag: S.stag }); }
   function gunRocket() { const d = new V3(0, 0, -1).applyQuaternion(camera.quaternion), o = gunMuzzle(_gm).clone().addScaledVector(d, 0.3);
     const m = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), new THREE.MeshLambertMaterial({ color: 0x4a5436 })); body.rotation.x = Math.PI / 2; m.add(body); const gl = Models.glowSprite(0xffa040, 1.2); gl.position.z = 0.3; m.add(gl); m.position.copy(o);
     gfxAdd({ k: 'rk', m, v: d.multiplyScalar(62), t: 0, life: 6, guide: gHas('rpg', 'guide'), sm: 0 }); }
@@ -6243,6 +6280,11 @@
         if (q.sm <= 0) { q.sm = 0.03; const s2 = Models.glowSprite(0x9a9a9a, 0.6); s2.material.opacity = 0.35; s2.position.copy(q.m.position); gfxAdd({ k: 'sm', m: s2, t: 0, life: 1.2 }); }
         const p = q.m.position, hitW = wd.active && wd.g && wd.mode !== 'dead' && p.distanceTo(_gn.set(wd.g.position.x, wd.g.position.y + 2.3 * wd.g.scale.x, wd.g.position.z)) < 2.2;
         if (hitW || p.y < gunGround(p.x, p.z) + 0.1 || gone) { gunBoom(p, 7); gone = true; } }
+      else if (q.k === 'fb') { q.v.y -= 2.5 * dt; q.m.position.addScaledVector(q.v, dt); q.sm -= dt; const p = q.m.position;
+        if (q.sm <= 0) { q.sm = 0.025; const s2 = Models.glowSprite(Math.random() < 0.5 ? 0xff8a30 : 0xffc060, 0.22); s2.material.opacity = 0.7; s2.position.copy(p); gfxAdd({ k: 'em', m: s2, t: 0, life: 0.45 }); }
+        const hitW = wd.active && wd.g && wd.mode !== 'dead' && p.distanceTo(_gn.set(wd.g.position.x, wd.g.position.y + 2.3 * wd.g.scale.x, wd.g.position.z)) < 1.9;
+        if (hitW) { wdHurt(q.dmg, 'flame'); wd.burn = Math.max(wd.burn || 0, 2.5); wdStagger(q.stag); }
+        if (hitW || p.y < gunGround(p.x, p.z) + 0.1 || gone) { for (let k = 0; k < 8; k++) { const s3 = Models.glowSprite(0xff7a2a, 0.35); s3.position.copy(p); s3.position.x += (Math.random() - 0.5) * 0.8; s3.position.z += (Math.random() - 0.5) * 0.8; gfxAdd({ k: 'em', m: s3, t: 0, life: 0.6 + Math.random() * 0.4 }); } Snd.knock(); gone = true; } }
       else if (q.k === 'nd') { q.v.y -= 9.8 * dt; q.m.position.addScaledVector(q.v, dt); const p = q.m.position, gy = gunGround(p.x, p.z) + 0.07;
         if (p.y < gy) { p.y = gy; if (q.imp) { q.t = q.life; } else { q.v.y = Math.abs(q.v.y) * 0.35; q.v.x *= 0.55; q.v.z *= 0.55; if (Math.abs(q.v.y) > 0.6) Snd.knock(); } }
         if (q.t >= q.life) { gunBoom(p, 6); gone = true; } }
@@ -6259,7 +6301,7 @@
     gun.vm.visible = !scoped;
     gun.vm.position.copy(camera.position).add(_gp.set(L(B[0], 0), L(B[1] + bob, -u.sy) - rl * 0.18 + k * 0.03 * (id === 'flame' ? 0.2 : 1), L(B[2], B[2] + 0.06) + k * 0.06).applyQuaternion(camera.quaternion));
     gun.vm.quaternion.copy(camera.quaternion); gun.vm.rotateX(k * (id === 'mini' || id === 'flame' ? 0.04 : id === 'ar' || id === 'mg' ? 0.08 : 0.25) + rl * 0.6 + (id === 'nade' && gun.cd > 0.4 ? 0.8 : 0));
-    u.flash.visible = k > 0.75 && S.kind !== 'flame' && S.kind !== 'throw' && !gHas(id, 'sup'); if (u.flash.visible) u.flash.material.rotation = Math.random() * 6;
+    u.flash.visible = k > 0.75 && S.kind !== 'flame' && S.kind !== 'throw' && S.kind !== 'ring' && !gHas(id, 'sup'); if (u.flash.visible) u.flash.material.rotation = Math.random() * 6;
     if (u.cyl && rl > 0) u.cyl.rotation.y += 0.3;
     if (u.rot) u.rot.rotation.z += (gun.spinV || 0) * 0.9;
     if (u.war) u.war.visible = (G.mag[id] || 0) > 0 && gun.rl <= 0;
@@ -6534,7 +6576,13 @@
       ['explore', 'The map fills in where you have been. Settlements, wrecks and old sites are out there in the snow.', 'Explore', 'Fly somewhere you have not been.'],
       ['home', 'Lantern Field is yours: the hangar, the shop, the office and the snowcat.', 'Lantern Field', 'Spend some coins at home.']];
     { const G = save.mag, H = (save.cv || {}).reb || {}; if (G && G.tries) side.push(['rebmag', '<b>Fire lessons</b><br>Rebecca is teaching you to hold a spark and walk it to a candle. Small fire only: big magic costs the body. Fire answers to what you want. ' + (G.light ? 'Your own element is light, so fire is a second language for you: slow and a little clumsy, but it can be learned. ' : '') + (G.n ? 'You have lit ' + G.n + ' candle' + (G.n > 1 ? 's' : '') + ' so far.' : 'Nothing lit yet. She says everybody starts like that.') + ' She can give a lesson about every twenty minutes.', 'Fire lessons', 'Practise with Rebecca at the crew cafe.']);
-      else if ((H.learn || H.pilot) && !repFriend('reb')) side.push(['rebfr', '<b>The room under the roof</b><br>Rebecca lives in the attic above the cafe, but she only lets friends up the ladder. Help her out: take Arthur a slice of her cake, ask her to teach you a little fire.', 'Rebecca', 'Become friends with Rebecca.']); }
+      { const B = save.rbk || {};
+        if (B.st === 2) side.push(['rbk2', '<b>Rebecca\'s chapter</b><br>Rebecca wants to be a writer. She has been working on a book since her first winter in Stillhaven, and she gave you chapter three for the Coast Courier, the little paper in Saltmere. Give it to the editor and nobody else.', 'Rebecca\'s chapter', 'Bring the pages to the editor in Saltmere.']);
+        else if (B.st === 3) side.push(['rbk3', '<b>Rebecca\'s chapter</b><br>The editor of the Coast Courier will print it on the back page on Thursday, and she wants chapter four. Rebecca does not know yet.', 'Rebecca\'s chapter', 'Tell Rebecca at the Stillhaven cafe.']);
+        else if (B.st === 1) side.push(['rbk1', '<b>Rebecca\'s book</b><br>Rebecca showed you the book she writes under the roof. She wants to be a writer one day. She also told you about a guest she has fallen for, and you promised to keep it to yourself. Ask her about the book some time.', 'Rebecca\'s book', 'Ask Rebecca about her book later.']);
+        if (B.st === 4) done.push('Brought Rebecca\'s chapter to the Coast Courier. The back page, Thursday.');
+        if (G && G.ring) done.push('Rebecca gave you her ember ring after ten fire lessons.'); }
+      if (!(G && G.tries) && (H.learn || H.pilot) && !repFriend('reb')) side.push(['rebfr', '<b>The room under the roof</b><br>Rebecca lives in the attic above the cafe, but she only lets friends up the ladder. Help her out: take Arthur a slice of her cake, ask her to teach you a little fire.', 'Rebecca', 'Become friends with Rebecca.']); }
     return { main, con, side, done, free };
   }
   /* ================= Verfolgen: ein Eintrag aus dem Notizbuch steht klein im Bild ================= */
@@ -6899,6 +6947,14 @@
     if (camera.fov !== 50) { camera.fov = 50; camera.near = 0.5; camera.updateProjectionMatrix(); } model.group.visible = true; return true;
   }
   const JACK = { look: { coat: 0x7a4a2a, scarf: 0x3a5a7a, hair: 0x8a6a4a, pants: 0x2a2a30, skin: 0xd8a888 }, spot: 'hall', anim: 'still', title: 'Jack', v: [0.92, 1.0], hi: [], ask: [] };
+  const EDITOR = { look: { fem: true, old: true, coat: 0x3a4a5a, scarf: 0x9a7a3a, hair: 0x8a8a8a, pants: 0x2a2a30, skin: 0xe0b498, glasses: true, hat: 'knit' }, spot: 'street', anim: 'still', title: 'Editor of the Coast Courier', v: [0.9, 1.0], hi: [], ask: [] };
+  function editorTalk(n) {   // Ida Brenner macht die Coast Courier allein: eine Druckpresse im Hinterzimmer, Fischpreise, Hochzeiten, hinten eine Geschichte
+    const W = 'IDA BRENNER', B = save.rbk || {};
+    if (B.st === 2 && bagCount('rpages')) { dlgShow(W, obs('A small woman in a knitted cap, ink on her fingers, a pencil behind one ear.') + 'Courier, yes, that is me. All of it is me. What have you got, fish prices? ... Oh. Pages. Handwritten, even. Nobody writes by hand any more.',
+      [{ t: 'It is from Rebecca, at the Stillhaven cafe.', f: () => { bagTake('rpages'); B.st = 3; persist(); repAdd('editor', 10, 'Ida Brenner');
+        dlgShow(W, obs('She unties the string and reads standing up, in the cold, all eleven pages. She does not say anything for a long time.') + '"The town had no fire of its own, so it borrowed hers." ... Well. That is better than anything I have printed in four winters. Tell her: back page, Thursday. And tell her I want chapter four. I will not beg. I will ask twice, which is my version of begging.', [{ t: 'I will tell her.', f: () => { dlgClose(); say('Go back to Rebecca at the Stillhaven cafe and tell her.', '', 4); } }]); } }]); return; }
+    dlgShow(W, B.st >= 3 ? bagPick('edA', ['Tell your friend at the cafe: chapter four. I am asking twice.', 'Thursday\'s paper sold out. Forty-one copies. A record. Do not tell anyone the old record was thirty.', 'The harbour master read the back page first. He never reads anything except the tide table.']) : 'Coast Courier. Fish prices, weddings, and a story on the back page if anyone sends me one. Nobody does.', [{ t: 'Good day.', f: () => dlgClose() }]);
+  }
   function jackTalk(n) {
     const J = save.jack = save.jack || {}, first = J.st !== 2; J.st = 2; persist();
     const cv = convo('JACK', { id: 'jack', hub: ['What else?', 'Go on, I am listening. The beer is not going anywhere.'], byeT: 'Cheers, Jack.', bye: () => { dlgClose(); say('Cheers. To the ones who keep flying.', 'JACK', 3.5); },
@@ -7023,6 +7079,8 @@
       vil.npcs.push({ id: 'icemage', R: ICE_MAGE, name: 'THE ICE-READER', g: m, x, z, ph: 0.6, hx: x, hz: z, u: 0, dir: 1 }); VOX.map['THE ICE-READER'] = { v: voxList()[1] || null, pitch: 0.95, rate: 0.85 }; }
     if (save.jack && save.jack.st >= 1 && S.name === 'Saltmere') { const [x0, z0] = vilSpot(S, 'hall', 0), L = S.lay, x = x0 + Math.cos(L.ang) * 5, z = z0 - Math.sin(L.ang) * 5, m = npcMesh(JACK.look); m.position.set(x, World.meshHeight(x, z), z); g.add(m);
       vil.npcs.push({ id: 'jack', R: JACK, name: 'JACK', g: m, x, z, ph: 0.9, hx: x, hz: z, u: 0, dir: 1 }); }
+    if (save.rbk && save.rbk.st >= 2 && S.name === 'Saltmere') { const [x, z] = vilSpot(S, 'street', 0), m = npcMesh(EDITOR.look); m.position.set(x, World.meshHeight(x, z), z); g.add(m);
+      vil.npcs.push({ id: 'editor', R: EDITOR, name: 'EDITOR', g: m, x, z, ph: 1.7, hx: x, hz: z, u: 0, dir: 1 }); }
     vil.house = null; if (S.name === 'Birchholm') mcmHouse(S, g);
     if (S.kind !== 'camp') { const dm = dogMesh(); const [x, z] = vilSpot(S, 'door', 2); dm.position.set(x, World.meshHeight(x, z), z); g.add(dm); vil.dog = { g: dm, x, z, follow: false, t: 0 }; } else vil.dog = null;
   }
@@ -7198,6 +7256,7 @@
     if (n.id === 'seer') { dlg.npc = n; seerTalk(n); return; }
     if (n.id === 'thomas') { dlg.npc = n; thomasTalk(n); return; }
     if (n.id === 'jack') { dlg.npc = n; jackTalk(n); return; }
+    if (n.id === 'editor') { dlg.npc = n; editorTalk(n); return; }
     if (n.id === 'icemage') { dlg.npc = n; iceTalk(n); return; }
     const S = vil.S, V = vilSave(S), k = V[n.id] = (V[n.id] || 0) + 1, R = n.R, rid = 'v_' + S.name + '_' + n.id, fr = repFriend(rid); persist(); dlg.npc = n;
     const topics = {}, add = (list, root, pre) => list.map((q, i) => { const id = pre + i; topics[id] = { root, q: q[0], a: q[1], then: q[2] ? add(q[2], false, id + '_') : [] }; return id; });
@@ -7979,7 +8038,7 @@
   }
   // Waffenwerkbank im eigenen Hangar: Aufsätze und Farben für jede Waffe in der Tasche
   function openBench() {
-    const ids = GUN_ORDER.concat([]).sort((a, b) => ['revolver', 'rifle', 'ar', 'mg', 'mini', 'flame', 'rpg', 'nade'].indexOf(a) - ['revolver', 'rifle', 'ar', 'mg', 'mini', 'flame', 'rpg', 'nade'].indexOf(b)).filter((k) => bagCount(k));
+    const ids = GUN_ORDER.filter((k) => k !== 'fring').sort((a, b) => ['revolver', 'rifle', 'ar', 'mg', 'mini', 'flame', 'rpg', 'nade'].indexOf(a) - ['revolver', 'rifle', 'ar', 'mg', 'mini', 'flame', 'rpg', 'nade'].indexOf(b)).filter((k) => bagCount(k));
     if (!ids.length) { say('The bench is ready, the vice is open. You just have nothing to put in it yet. Dex Marlow and James Repo sell weapons at the airfields.', 'HOME', 5); return; }
     const o = { title: 'WEAPON WORKBENCH', tabs: ids.map((k) => BAGI[k].name.toUpperCase()), tab: 0,
       sub: () => { const id = ids[o.tab], S = gStat(id), I = BAGI[id]; return I.desc.split('.')[0] + '. ' + (S.kind === 'throw' ? '' : 'Magazine ' + S.mag + (S.kind === 'flame' ? ' units' : '') + ' · reload ' + S.reload.toFixed(1) + ' s' + (S.dmg ? ' · damage ' + (S.kind === 'flame' ? Math.round(S.dmg) + '/s' : S.dmg.toFixed(1)) : ' · only makes things stagger') + (S.range ? ' · reach ' + Math.round(S.range) + ' m' : '')); },
@@ -9840,6 +9899,6 @@
   }
   requestAnimationFrame(titleLoop);
   requestAnimationFrame(frame);
-  window.World = World; window.__flewby = { magGameX: magGame, npcMeshX: (o) => npcMesh(o), REBX: REBECCA, LOOKX: () => ({ REBECCA, ELIZ, ARTHUR, MARLOW, JAMES, THOMAS, PILOT: CAFE_GUESTS.pilot.look, MECH: CAFE_GUESTS.mech.look, TEA: CAFE_GUESTS.tea.look, SEER: SEER.look, ICE: ICE_MAGE.look, JACK: JACK.look }), homeSave, marlowSell, jamesTank, tk, VEH, gfx, gfxW, gStat, gmodS, gunModelX: (id) => gunModel(id), openBench, itemBX: (id) => itemB(id), jamesTalk, jamesShop, wdHurt, gpuSweep, cvT: { rebTalk, towerTalk, elizTalk, marlowTalk }, get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
+  window.World = World; window.__flewby = { magGameX: magGame, rebAtticX: () => rebAttic(), editorX: () => editorTalk({}), rebMagicX: (b) => rebMagic(b || (() => {})), notesX: () => notesList(), gunS: () => gunSave(), npcMeshX: (o) => npcMesh(o), REBX: REBECCA, LOOKX: () => ({ REBECCA, ELIZ, ARTHUR, MARLOW, JAMES, THOMAS, PILOT: CAFE_GUESTS.pilot.look, MECH: CAFE_GUESTS.mech.look, TEA: CAFE_GUESTS.tea.look, SEER: SEER.look, ICE: ICE_MAGE.look, JACK: JACK.look }), homeSave, marlowSell, jamesTank, tk, VEH, gfx, gfxW, gStat, gmodS, gunModelX: (id) => gunModel(id), openBench, itemBX: (id) => itemB(id), jamesTalk, jamesShop, wdHurt, gpuSweep, cvT: { rebTalk, towerTalk, elizTalk, marlowTalk }, get model() { return model; }, get apNpc() { return apNpc; }, tsPlay: (e) => tsPlay(e), dlgClose: () => dlgClose(), get vilH() { return vil.house; }, makeOffers, openMenu, get save() { return save; }, notes, tutHit, notesList, say, placeEvent, discBanner, get vil() { return vil; }, get apNpc() { return apNpc; }, get rare() { return rare; }, rareWhere, rentSpawn, rcEnter, get rc() { return rc; }, setPlane, get P() { return P; }, get foot() { return foot; }, get dev() { return dev; }, persist, GMODE, wx, wxSet, DEV, DEVX, cw, mt, crStart, mtStart, sw, swSave, swSpawn, swCands, swBone, nsGroups, nsSave, nsStart, nsTake, ns, fm, drawFull, notesOpen, notesList, chartTick, aa, aaSave, aaWake, aaDoor, aaOff, ice, iceSave, iceTalk, iceTap, iceSolved, wo, woStart, woSeat, ensureInner, callRing, callPeople, callRemote, get mission() { return mission; }, wd, wdSpawn, wdKill, wdTick, gun, gunDraw, bagAdd, bagOpen, bag, bagS, marlowGuns, footDeath, sq, sqSpawn, sqTick, sqSave, seerTalk, vil, vilTalk, vilTick, rc, rentSpawn, rcEnter, rcExit, apNpc, dlg, marlowTalk, dlgPick, npcMesh, say, voiceSay, coSave, coAct, coTick, coRun, openMenuAt: (ap, tab) => { menuTab = tab; foot.menu = true; mode = "docked"; openMenu(ap); }, sosStart, featherTake, explode, wtSpawn, wtEnd, WT, wtFire, wtShots, flakeCol: () => flakes.material.color.getHexString(), homeRebuild: () => homeRebuild(), openFleetBig, shopDo, shopItems, invItems, pkOf, get FLW() { return FLW; }, dropEff: (k) => { delete effCache[k]; }, U, ULT, ultApi: { ultTeleport, ultMeteor, ultCleanse, ultGhost, orbital, ultClone, ultVls, ultEscort, ultStrike, get missiles() { return missiles; }, get booms() { return booms; } }, fitsMain, zoneEdges, wallTest, planeRects, parkRes, callPlane, camera, openShop, openInv, wallMap, wallEdgeAt, wallXf, wallTest, homeWallBuild, get rooms() { return home.rooms; }, edSetTool, edWallAt, SH, PV, edSell, edBtn, uiClose, parkLayout, openEditor, ed, layOf, zonePos, homeLayBuild, placeCtx, placeTest, edClick, homeSave, get zspots() { return home.zspots; }, stepFoot(n, dt) { for (let i = 0; i < n; i++) { updateFoot(dt || 1 / 60); if (walk.on) updateWalk(dt || 1 / 60); } }, home, ui, uiKey, openSite, openFleet, openGarage, openTuning, callPlane, toRunway, exhibitAct, VEH, sitDown, sleepNow, homeSave, homeCfgSync, get walk() { return walk; }, enterWalk, exitWalk, floorAt, apL, apW, homeAct, homeAttach, homeRedo: (k) => homeDecor(k), landAtHome, enterCat, homeVehSwap, exitCat, homeDepthAt, plan, openPlanner, closePlanner, planKey, homeBuyItem, homeRebuild, homeDisplay, homePlacePlane, REWARDS, updateCat, enterFoot, parkInHangar: (ap) => parkInHangar(apCtx(ap)), planeDims, hangarOffers, apCtx, get menuHJ() { return menuHJ; }, get lastCrash() { return lastCrashWhy; }, renderer, scene, foot, setPlane, landAtSite, footKey, footAct, startMission, get keys() { return keys; }, get cn() { return cn; }, cnStart, cnEnd, cnFlare, cnDamage, get fp() { return fp; }, set fp(v) { fp = v; }, get crates() { return crates; }, makeOffers, objective, offerText, dropCrate, get mission() { return mission; }, setDay(v) { dayOverride = v; }, P, get gear() { return gear; }, cr, get mode() { return mode; }, PLANES, save, scene, camera, setPlane, dock, startMission, crash, embrace, evSmile, evLights, evPhantom, get eat() { return eat; }, set mode(v) { mode = v; }, camQuat, applyPlane, look, directEvent, damagePlayer, get mission() { return mission; }, eff,
     T: { walk, enterWalk, exitWalk, interact, ensureInner, get fp() { return fp; }, set fp(v) { fp = v; }, auto, hl, fireCruise, fireMissile, fireHoming, toggleCloak, setCruiseTarget, fireCannon, dropBomb, cm, missiles, bombs, bullets, barrage, keys, laser, gn, homingTarget, set cockpit(v) { cockpit = v; }, get cockpit() { return cockpit; }, undock, refill, fireSpeer, speer, refresh: refreshStats, devPick, devMenu, get dev() { return dev; } } };
 })();
