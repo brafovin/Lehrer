@@ -1602,13 +1602,18 @@ const World = (function () {
       const legEnd = dir === 'n' ? [H[0], H[1] + 420] : dir === 'w' ? [H[0] - 650, H[1]] : [H[0] + 700, H[1]];
       if (!SH.legs.some((l) => l.dir === dir)) { SH.legs.push({ dir, a: H, b: legEnd }); addRoadPts(line([H, legEnd]), 'sh'); }
       const st = shW(legEnd[0], legEnd[1]);
-      const P = resample(chaikin(routeAStar(st, [s.x, s.z], 'road'), 3), 14); if (P.length < 2) continue;
+      const P = resample(chaikin(deloop(routeAStar(st, [s.x, s.z], 'road')), 3), 14); if (P.length < 2) continue;
       const r = addRoadPts(P, 'sh'); r.to = s.name; s.road = true; s.shDir = dir;
       if (dir === 'n' && !SH.groves.length) for (const q of P) { const d = Math.hypot(q[0] - HOME.x, q[1] - HOME.z); if (d > 1250 && d < 2250) SH.groves.push({ x: q[0], z: q[1], r: 300 }); }
     }
     if (!SH.groves.length) { const [x, z] = shW(H[0], H[1] + 700); SH.groves.push({ x, z, r: 380 }); }
     SH.groves = SH.groves.filter((_, i) => i % 3 === 0); SH.ready = true;
   }
+  // Haarnadeln und Stichschleifen abschneiden: wo der Weg nach langem Umweg fast an dieselbe Stelle zurückkommt, direkt verbinden
+  function deloop(P) { const A = P.slice(); for (let i = 0; i < A.length - 2; i++) { let arc = 0, cut = -1;
+      for (let j = i + 1; j < Math.min(A.length, i + 160); j++) { arc += Math.hypot(A[j][0] - A[j - 1][0], A[j][1] - A[j - 1][1]); const d = Math.hypot(A[j][0] - A[i][0], A[j][1] - A[i][1]); if (arc > 160 && d < Math.max(50, arc * 0.25)) cut = j; }
+      if (cut > i + 1) A.splice(i + 1, cut - i - 1); }
+    return A; }
   function groveK(x, z) { if (!SH.ready) return 0; let k = 0; for (const g of SH.groves) { const d = Math.hypot(x - g.x, z - g.z); if (d < g.r) k = Math.max(k, 1 - sstep(g.r * 0.45, g.r, d * (0.9 + 0.2 * vnoise(x * 0.01, z * 0.01)))); } return k; }
   function groveHit(x0, z0) { if (!SH.ready) return false; for (const g of SH.groves) if (Math.abs(g.x - x0 - CHUNK / 2) < CHUNK / 2 + g.r && Math.abs(g.z - z0 - CHUNK / 2) < CHUNK / 2 + g.r) return true; return false; }
   function planRoads() {

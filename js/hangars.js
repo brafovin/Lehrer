@@ -27,6 +27,15 @@ const Hangars = (function () {
       const g = geo.index ? geo.toNonIndexed() : geo, m = mat(c, o); if (!parts.has(m)) parts.set(m, []); parts.get(m).push(g.attributes.position.array); return R;
     };
     R.box = (w, h, d, c, x, y, z, rx, ry, rz, o) => R.geo(new THREE.BoxGeometry(w, h, d), c, o, x, y, z, rx, ry, rz);
+    // Schneekissen: runde Ecken, Kanten hängen weich herunter, oben leicht gewölbt (statt einer flachen Platte)
+    R.snow = (w, h, d, c, x, y, z, rx, ry, rz, o) => { h = Math.max(h, 0.15); w += 0.05; d += 0.05; y += h * 0.25; const nx = Math.min(12, Math.max(3, Math.ceil(w / 0.3))), nz = Math.min(12, Math.max(3, Math.ceil(d / 0.3))), G = new THREE.BoxGeometry(w, h, d, nx, 1, nz), P = G.attributes.position;
+      const hw = w / 2, hd = d / 2, r = Math.max(0.01, Math.min(h * 1.6, hw * 0.9, hd * 0.9)), ix = hw - r, iz = hd - r;
+      for (let i = 0; i < P.count; i++) { let px = P.getX(i), py = P.getY(i), pz = P.getZ(i); const top = py > 0;
+        const ox = Math.max(0, Math.abs(px) - ix), oz = Math.max(0, Math.abs(pz) - iz), od = Math.hypot(ox, oz);
+        if (od > r) { const k = r / od; px = Math.sign(px) * (ix + ox * k); pz = Math.sign(pz) * (iz + oz * k); }
+        if (top) { const e = Math.min(1, Math.hypot(Math.max(0, Math.abs(px) - ix), Math.max(0, Math.abs(pz) - iz)) / r); py = -h / 2 + h * Math.sqrt(Math.max(0.04, 1 - e * e)) + h * 0.7 * (1 - (px / hw) ** 2) * (1 - (pz / hd) ** 2); }
+        P.setXYZ(i, px, py, pz); }
+      return R.geo(G, c, o, x, y, z, rx, ry, rz); };
     R.cyl = (rt, rb, h, seg, c, x, y, z, rx, ry, rz, o) => R.geo(new THREE.CylinderGeometry(rt, rb, h, seg), c, o, x, y, z, rx, ry, rz);
     R.sph = (r, c, x, y, z, sx, sy, sz, o) => R.geo(new THREE.SphereGeometry(r, 8, 6), c, o, x, y, z, 0, 0, 0, sx, sy, sz);
     R.beam = (a, b, t, c, o) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B); if (L < 1e-3) return R; const g = new THREE.BoxGeometry(t, L, t); _q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); g.applyQuaternion(_q); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); return R.geo(g, c, o); };
@@ -188,11 +197,11 @@ const Hangars = (function () {
     b.at(x, 0, z, ry, () => {
       const cab = kind === 'fuel' ? 0xc8382a : kind === 'plow' ? 0xd9822a : kind === 'deice' ? 0x2a6a9a : 0x5a6a4a;
       b.box(2.3, 1.6, 2.0, cab, 0, 1.55, -2.8, 0, 0, 0, { tex: 'metal' }); b.box(2.25, 0.7, 0.05, 0x9ab0c0, 0, 1.95, -3.81, -0.08, 0, 0, { em: 0.15 });
-      for (const s of [-1, 1]) b.box(0.05, 0.6, 1.1, 0x9ab0c0, s * 1.16, 1.95, -2.9); b.box(2.4, 0.08, 2.1, 0xe8edf2, 0, 2.39, -2.8);
+      for (const s of [-1, 1]) b.box(0.05, 0.6, 1.1, 0x9ab0c0, s * 1.16, 1.95, -2.9); b.snow(2.4, 0.08, 2.1, 0xe8edf2, 0, 2.39, -2.8);
       b.box(2.4, 0.35, 6.6, 0x2a2a2a, 0, 0.65, -0.2);
-      if (kind === 'fuel') { b.geo(new THREE.CylinderGeometry(1.05, 1.05, 4.6, 12), 0xd8d8d0, { tex: 'metal' }, 0, 1.85, 0.9, PI / 2); b.box(0.6, 0.5, 0.5, 0x3a3a3a, 0, 2.9, 0.4); b.box(2.2, 0.06, 4.6, 0xe8edf2, 0, 2.92, 0.9, 0, 0, 0); b.geo(new THREE.TorusGeometry(0.3, 0.06, 4, 12), 0x1a1a1a, {}, 1.15, 1.4, 2.6, 0, PI / 2, 0); }
-      else if (kind === 'plow') { b.box(2.3, 1.2, 3.8, 0x7a7e82, 0, 1.4, 1.2, 0, 0, 0, { tex: 'metal' }); b.box(2.4, 0.08, 3.9, 0xe8edf2, 0, 2.05, 1.2); for (let k = 0; k < 5; k++) b.box(0.62, 1.1, 0.12, 0xd9b02a, -1.4 + k * 0.7, 0.75, -4.35 - Math.abs(k - 2) * 0.12, 0, (k - 2) * 0.15, 0, { tex: 'metal' }); b.box(3.2, 0.12, 0.2, 0x2a2a2a, 0, 0.2, -4.4); b.box(1.4, 0.2, 0.2, 0xff8a2a, 0, 2.45, -2.6, 0, 0, 0, { b: true }); }
-      else if (kind === 'deice') { b.box(2.3, 1.4, 3.4, 0xe8e8e0, 0, 1.5, 1.4, 0, 0, 0, { tex: 'metal' }); b.beam([0, 2.2, 2.4], [0, 5.5, -0.5], 0.25, 0xd8d8d0); b.box(0.9, 0.8, 0.9, 0x2a6a9a, 0, 5.6, -0.7); b.box(2.4, 0.08, 3.5, 0xe8edf2, 0, 2.24, 1.4); }
+      if (kind === 'fuel') { b.geo(new THREE.CylinderGeometry(1.05, 1.05, 4.6, 12), 0xd8d8d0, { tex: 'metal' }, 0, 1.85, 0.9, PI / 2); b.box(0.6, 0.5, 0.5, 0x3a3a3a, 0, 2.9, 0.4); b.snow(2.2, 0.06, 4.6, 0xe8edf2, 0, 2.92, 0.9, 0, 0, 0); b.geo(new THREE.TorusGeometry(0.3, 0.06, 4, 12), 0x1a1a1a, {}, 1.15, 1.4, 2.6, 0, PI / 2, 0); }
+      else if (kind === 'plow') { b.box(2.3, 1.2, 3.8, 0x7a7e82, 0, 1.4, 1.2, 0, 0, 0, { tex: 'metal' }); b.snow(2.4, 0.08, 3.9, 0xe8edf2, 0, 2.05, 1.2); for (let k = 0; k < 5; k++) b.box(0.62, 1.1, 0.12, 0xd9b02a, -1.4 + k * 0.7, 0.75, -4.35 - Math.abs(k - 2) * 0.12, 0, (k - 2) * 0.15, 0, { tex: 'metal' }); b.box(3.2, 0.12, 0.2, 0x2a2a2a, 0, 0.2, -4.4); b.box(1.4, 0.2, 0.2, 0xff8a2a, 0, 2.45, -2.6, 0, 0, 0, { b: true }); }
+      else if (kind === 'deice') { b.box(2.3, 1.4, 3.4, 0xe8e8e0, 0, 1.5, 1.4, 0, 0, 0, { tex: 'metal' }); b.beam([0, 2.2, 2.4], [0, 5.5, -0.5], 0.25, 0xd8d8d0); b.box(0.9, 0.8, 0.9, 0x2a6a9a, 0, 5.6, -0.7); b.snow(2.4, 0.08, 3.5, 0xe8edf2, 0, 2.24, 1.4); }
       else { b.box(2.3, 0.08, 4.0, 0x6a5a3a, 0, 0.9, 1.0); for (const s of [-1, 1]) b.box(0.06, 0.6, 4.0, 0x6a5a3a, s * 1.13, 1.2, 1.0); P.crate(b, 0, 1.0, 0.8, 0x8a6a42, 0.94); }
       for (const sz of [-2.8, 0.4, 1.9]) for (const s of [-1, 1]) b.cyl(0.48, 0.48, 0.36, 12, 0x1a1a1a, s * 1.05, 0.48, sz, 0, 0, PI / 2);
       for (const s of [-0.85, 0.85]) b.box(0.3, 0.2, 0.05, 0xfff0d0, s, 1.0, -3.82, 0, 0, 0, { b: true });
@@ -1116,7 +1125,7 @@ const Hangars = (function () {
       for (const z of [-1.9, 1.3, 2.7]) for (const s of [-1, 1]) wheel(b, s * 1.1, 0.55, z, 0.55, 0.45);
       b.box(1.9, 0.35, 6.6, D, 0, 0.85, 0.4, 0, 0, 0, { tex: 'metal' });
       { const cb = Builder(); cb.box(2.3, 1.4, 1.9, C, 0, 1.75, -1.75, 0, 0, 0, { em: 0.18, tex: 'metal' }); cb.done(); cab = cb.group; b.dyn.add(cab); }
-      b.box(2.3, 0.6, 0.9, C, 0, 1.3, -3.0, 0, 0, 0, { em: 0.18, tex: 'metal' }); b.box(2.32, 0.1, 1.95, 0xe8e4dc, 0, 2.5, -1.75);
+      b.box(2.3, 0.6, 0.9, C, 0, 1.3, -3.0, 0, 0, 0, { em: 0.18, tex: 'metal' }); b.snow(2.36, 0.16, 1.98, 0xe8eef3, 0, 2.52, -1.75);
       { const ib = Builder(), F = 0x8a7020, K = 0x1c1e1f;
         ib.box(2.3, 0.05, 1.9, 0x4a4a46, 0, 2.43, -1.75, 0, 0, 0, { tex: 'fab' }); ib.box(2.3, 0.6, 0.05, F, 0, 1.35, -2.68, 0, 0, 0, { tex: 'metal' });
         for (const sx of [-1, 1]) { ib.box(0.08, 0.8, 0.1, F, sx * 1.1, 2.0, -2.66); ib.box(0.08, 0.8, 0.12, F, sx * 1.1, 2.0, -0.86); ib.box(0.05, 0.62, 1.9, F, sx * 1.13, 1.35, -1.75, 0, 0, 0, { tex: 'metal' }); ib.box(0.05, 0.12, 1.9, F, sx * 1.13, 2.36, -1.75); }
@@ -1127,7 +1136,7 @@ const Hangars = (function () {
         ib.done(); inner = ib.group; inner.visible = false; b.dyn.add(inner); }
       b.box(2.0, 0.75, 0.04, G, 0, 2.0, -2.71, -0.08, 0, 0, { b: true, op: 0.4 }); for (const s of [-1, 1]) b.box(0.04, 0.6, 1.0, G, s * 1.16, 2.0, -1.8, 0, 0, 0, { b: true, op: 0.4 });
       b.box(2.4, 1.2, 4.0, 0x6a6e72, 0, 1.65, 1.35, 0, 0, 0, { em: 0.12, tex: 'metal' }); for (let k = 0; k < 6; k++) b.box(2.42, 0.06, 0.06, 0x4a4e52, 0, 1.2 + k * 0.2, 1.35);
-      b.box(2.2, 0.5, 3.6, 0xf0f4f8, 0, 2.45, 1.35, 0, 0, 0, { em: 0.3 });   // Ladung Streusand mit Schnee
+      b.snow(2.2, 0.55, 3.6, 0xf0f4f8, 0, 2.45, 1.35, 0, 0, 0, { em: 0.3 });   // Ladung Streusand mit Schnee
       for (const s of [-0.8, 0.8]) b.box(0.3, 0.2, 0.05, 0xfff0d0, s, 1.35, -3.46, 0, 0, 0, { b: true }); b.box(1.6, 0.16, 0.2, D, 0, 2.62, -2.2); for (const s of [-0.5, 0, 0.5]) b.box(0.2, 0.12, 0.06, 0xfff0d0, s, 2.62, -2.32, 0, 0, 0, { b: true });
       b.box(0.5, 0.12, 0.5, 0x2a2a2a, -0.5, 1.55, -1.5); b.box(0.5, 0.6, 0.1, 0x2a2a2a, -0.5, 1.9, -1.15); b.cyl(0.22, 0.22, 0.04, 12, D, -0.5, 1.62, -2.1, -1.2, 0, 0);
       bc = beacon(b, -0.7, 2.75, -1.75).concat(beacon(b, 0.7, 2.75, -1.75));
@@ -1199,9 +1208,9 @@ const Hangars = (function () {
       P.pallet(b, hx - w / 2 - 4, hz + 2, 0.3); P.pallet(b, hx - w / 2 - 5.6, hz + 3.5, -0.2); P.crate(b, hx - w / 2 - 3.2, hz + 5.2, 1.1, 0x7a6a52);
       // Lampenmasten, Bank, Telefonzelle, Briefkasten, Windfahne
       for (const k of [-1, 1]) P.lightPost(b, hx + k * (w / 2 + 4), hz - d / 2 - 6, 7);
-      b.at(hx - w / 2 - 8, 0, hz - d / 2 - 6, 0.2, () => { b.box(2.0, 0.08, 0.45, 0x7a5a3a, 0, 0.46, 0, 0, 0, 0, {}); b.box(2.0, 0.4, 0.06, 0x7a5a3a, 0, 0.8, 0.2); for (const x of [-0.85, 0.85]) b.box(0.08, 0.46, 0.4, 0x2a2a2a, x, 0.23, 0); b.box(2.0, 0.04, 0.4, 0xeef3f8, 0, 0.52, 0); b.solid(-1.0, 1.0, -0.25, 0.25); });
+      b.at(hx - w / 2 - 8, 0, hz - d / 2 - 6, 0.2, () => { b.box(2.0, 0.08, 0.45, 0x7a5a3a, 0, 0.46, 0, 0, 0, 0, {}); b.box(2.0, 0.4, 0.06, 0x7a5a3a, 0, 0.8, 0.2); for (const x of [-0.85, 0.85]) b.box(0.08, 0.46, 0.4, 0x2a2a2a, x, 0.23, 0); b.snow(2.0, 0.04, 0.4, 0xeef3f8, 0, 0.52, 0); b.solid(-1.0, 1.0, -0.25, 0.25); });
       if (ap.own) homeYard(b, hx, hz, w, d, hg.S.doorW, L, Wd, rnd, halls);
-      else b.at(hx + w / 2 + 3, 0, hz + d / 2 - 3, 0, () => { b.box(1.1, 2.4, 1.1, 0xa02a20, 0, 1.2, 0, 0, 0, 0, { tex: 'metal' }); b.box(0.9, 1.4, 0.04, 0xffe0a8, 0, 1.4, -0.56, 0, 0, 0, { b: true }); b.box(1.2, 0.12, 1.2, 0xeef3f8, 0, 2.46, 0); b.glow(0xffd8a0, 3, 0, 1.6, -0.9); b.solid(-0.6, 0.6, -0.6, 0.6); });
+      else b.at(hx + w / 2 + 3, 0, hz + d / 2 - 3, 0, () => { b.box(1.1, 2.4, 1.1, 0xa02a20, 0, 1.2, 0, 0, 0, 0, { tex: 'metal' }); b.box(0.9, 1.4, 0.04, 0xffe0a8, 0, 1.4, -0.56, 0, 0, 0, { b: true }); b.snow(1.2, 0.12, 1.2, 0xeef3f8, 0, 2.46, 0); b.glow(0xffd8a0, 3, 0, 1.6, -0.9); b.solid(-0.6, 0.6, -0.6, 0.6); });
       // Zaun um den Vorplatz mit Tor (nicht auf der eigenen Piste: dort wächst die Anlage)
       if (!ap.own && ap.id !== '0,0') { const fz = hz + d / 2 + 12, fx0 = hx - w / 2 - 24, fx1 = hx + w / 2 + 30;
       for (let x = fx0; x <= fx1; x += 3) { b.box(0.1, 1.9, 0.1, 0x5a6068, x, 0.95, fz); if (x + 3 <= fx1) { b.box(3, 0.06, 0.05, 0x6a7078, x + 1.5, 1.85, fz); b.box(3, 1.6, 0.01, 0x8a9098, x + 1.5, 1.0, fz, 0, 0, 0, { b: true, op: 0.22 }); } }
@@ -1239,7 +1248,7 @@ const Hangars = (function () {
     // Tankstelle für Flugzeuge: Tank auf Stelzen, Zapfsäule, Schild, Dach, Licht
     if (!strip) { const fx = hg.x + hg.S.w / 2 + 34, fz = hg.z - hg.S.d / 2 - 22;
       if (!near(fx, fz, 6)) { b.geo(new THREE.CylinderGeometry(2.2, 2.2, 9, 12), 0xd8d8d0, { tex: 'metal' }, fx + 5, 3.4, fz, 0, 0, PI / 2); for (const q of [-3, 3]) for (const r of [-1.4, 1.4]) b.box(0.25, 1.4, 0.25, 0x3a3e42, fx + 5 + q, 0.7, fz + r);
-        b.box(9.4, 0.1, 4.6, 0xe8edf2, fx + 5, 5.65, fz); b.box(0.8, 1.6, 0.6, 0xc8382a, fx, 0.8, fz - 3, 0, 0, 0, { tex: 'metal' }); b.box(0.5, 0.35, 0.02, 0xfff0c8, fx, 1.25, fz - 3.31, 0, 0, 0, { b: true });
+        b.snow(9.4, 0.1, 4.6, 0xe8edf2, fx + 5, 5.65, fz); b.box(0.8, 1.6, 0.6, 0xc8382a, fx, 0.8, fz - 3, 0, 0, 0, { tex: 'metal' }); b.box(0.5, 0.35, 0.02, 0xfff0c8, fx, 1.25, fz - 3.31, 0, 0, 0, { b: true });
         b.box(6, 0.2, 4, 0x3a3e42, fx, 3.6, fz - 3); for (const q of [-2.8, 2.8]) b.box(0.2, 3.6, 0.2, 0x3a3e42, fx + q, 1.8, fz - 4.8); b.box(5.8, 0.06, 3.8, 0xfff0c8, fx, 3.48, fz - 3, 0, 0, 0, { b: true }); b.glow(0xffe0a8, 10, fx, 3, fz - 3);
         sign(b, 'AVGAS · JET A-1', fx, 4.2, fz - 5.02, PI, 4, 'yard'); b.solid(fx - 0.5, fx + 10, fz - 3.4, fz + 2.4); } }
     // Café / Aufenthaltsraum für die Crews: Holzhütte mit warmen Fenstern, Kamin, Bank, Schild
@@ -1252,7 +1261,7 @@ const Hangars = (function () {
     if (!strip && ap.id !== '0,0') { const n = big ? 10 : size === 'medium' ? 6 : 4, px = hg.x - hg.S.w / 2 - 30, pz = hg.z + hg.S.d / 2 - 6;
       for (let k = 0; k < n; k++) { const x = px + (k % 5) * 3.4, z = pz - Math.floor(k / 5) * 6; if (near(x, z, 3)) continue;
         b.at(x, 0, z, PI / 2 + (rnd() - 0.5) * 0.1, () => { const c = [0x3a4a5a, 0x7a3a2a, 0x8a8a80, 0x2a2e32, 0x4a5a3a][k % 5]; b.box(1.8, 0.8, 4.2, c, 0, 0.7, 0, 0, 0, 0, { tex: 'metal' }); b.box(1.6, 0.6, 2.2, c, 0, 1.35, 0.2);
-          b.box(1.62, 0.45, 0.04, 0x6a7a8a, 0, 1.35, -0.92, -0.3, 0, 0, { em: 0.12 }); b.box(1.9, 0.18, 2.4, 0xeef3f8, 0, 1.75, 0.2); b.box(1.9, 0.12, 1.2, 0xeef3f8, 0, 1.16, -1.6);
+          b.box(1.62, 0.45, 0.04, 0x6a7a8a, 0, 1.35, -0.92, -0.3, 0, 0, { em: 0.12 }); b.snow(1.9, 0.18, 2.4, 0xeef3f8, 0, 1.75, 0.2); b.snow(1.9, 0.12, 1.2, 0xeef3f8, 0, 1.16, -1.6);
           for (const q of [-1.4, 1.4]) for (const r of [-0.9, 0.9]) b.cyl(0.34, 0.34, 0.24, 10, 0x1a1a1a, r, 0.34, q, 0, 0, PI / 2); b.solid(-1, 1, -2.2, 2.2); }); } }
     // Feuerwache an großen Flughäfen
     if (big) { const fx = hg.x + hg.S.w / 2 + 70, fz = hg.z + hg.S.d / 2 + 18;
@@ -1261,10 +1270,17 @@ const Hangars = (function () {
   }
 
   // eingeschneites Auto (Front −z), Farbe nach k
+  // vier weiche Schneeflecken in einer Textur: ausgefranster Rand, etwas Körnung, nach außen durchsichtig
+  let _spt = null;
+  function snowPatchTex() { if (_spt) return _spt; const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S * 2; const g = cv.getContext('2d'); let sd = 7; const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    for (let t = 0; t < 4; t++) { const ox = (t % 2) * S, oy = (t >> 1) * S; for (let k = 0; k < 46; k++) { const cx = ox + S / 2 + (rr() - 0.5) * S * 0.62, cy = oy + S / 2 + (rr() - 0.5) * S * 0.38, rad = S * (0.05 + rr() * 0.16);
+        const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rad); gr.addColorStop(0, 'rgba(246,249,252,0.7)'); gr.addColorStop(0.55, 'rgba(240,245,250,0.45)'); gr.addColorStop(1, 'rgba(240,245,250,0)'); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rad, 0, 7); g.fill(); }
+      for (let k = 0; k < 260; k++) { g.fillStyle = 'rgba(255,255,255,' + (0.1 + rr() * 0.25) + ')'; g.fillRect(ox + S * 0.15 + rr() * S * 0.7, oy + S * 0.3 + rr() * S * 0.4, 1 + rr() * 2, 1 + rr() * 2); } }
+    _spt = new THREE.CanvasTexture(cv); return _spt; }
   function snowCar(b, x, z, ry, k, snow) {
     b.at(x, 0, z, ry, () => { const c = [0x3a4a5a, 0x7a3a2a, 0x8a8a80, 0x2a2e32, 0x4a5a3a, 0x6a5a3a][k % 6]; b.box(1.8, 0.8, 4.2, c, 0, 0.7, 0, 0, 0, 0, { tex: 'metal' }); b.box(1.6, 0.6, 2.2, c, 0, 1.35, 0.2);
       b.box(1.62, 0.45, 0.04, 0x6a7a8a, 0, 1.35, -0.92, -0.3, 0, 0, { em: 0.12 }); for (const q of [-0.6, 0.6]) b.box(0.3, 0.14, 0.04, 0xd8d0b8, q, 0.85, -2.11, 0, 0, 0, { em: 0.2 });
-      if (snow !== false) { b.box(1.9, 0.18, 2.4, 0xeef3f8, 0, 1.75, 0.2); b.box(1.9, 0.12, 1.2, 0xeef3f8, 0, 1.16, -1.6); b.box(1.9, 0.1, 0.9, 0xeef3f8, 0, 1.12, 1.75); }
+      if (snow !== false) { b.snow(1.9, 0.18, 2.4, 0xeef3f8, 0, 1.75, 0.2); b.snow(1.9, 0.12, 1.2, 0xeef3f8, 0, 1.16, -1.6); b.snow(1.9, 0.1, 0.9, 0xeef3f8, 0, 1.12, 1.75); }
       for (const q of [-1.4, 1.4]) for (const r of [-0.9, 0.9]) b.cyl(0.34, 0.34, 0.24, 10, 0x1a1a1a, r, 0.34, q, 0, 0, PI / 2); b.solid(-1, 1, -2.2, 2.2); });
   }
   // Textzeile beliebiger Breite (Abflugtafel, Aushänge)
@@ -1344,7 +1360,7 @@ const Hangars = (function () {
       for (const sx of [-1, 1]) for (let z = -D; z <= D; z += 3.75) b.box(0.4, H + 0.1, 0.4, 0x5a6068, sx * (W + 0.15), H / 2, z, 0, 0, 0, { tex: 'metal' });
       // Seitenfenster: warm, mit Rahmen und Fensterbank
       for (const sx of [-1, 1]) for (const z of [-5.625, -1.875, 1.875, 5.625]) { b.box(0.05, 1.2, 2.2, 0xffd49a, sx * (W + 0.18), 3.55, z, 0, 0, 0, { b: true, op: 0.85 }); b.box(0.04, 1.2, 2.2, 0xc8d4dc, sx * (W - T / 2 - 0.07), 3.55, z, 0, 0, 0, { b: true, op: 0.55 });
-        for (const q of [W + 0.2, W - T / 2 - 0.08]) { b.box(0.12, 0.1, 2.4, TR, sx * q, 2.9, z); b.box(0.12, 0.1, 2.4, TR, sx * q, 4.2, z); b.box(0.12, 1.3, 0.08, TR, sx * q, 3.55, z); } b.box(0.3, 0.1, 2.5, 0xeef3f8, sx * (W + 0.35), 2.82, z); }
+        for (const q of [W + 0.2, W - T / 2 - 0.08]) { b.box(0.12, 0.1, 2.4, TR, sx * q, 2.9, z); b.box(0.12, 0.1, 2.4, TR, sx * q, 4.2, z); b.box(0.12, 1.3, 0.08, TR, sx * q, 3.55, z); } b.snow(0.3, 0.1, 2.5, 0xeef3f8, sx * (W + 0.35), 2.82, z); }
       // Glasfront: Pfosten, Riegel, Scheiben; Mitte offen mit aufgeschobenen Schiebetüren
       for (let k = -4; k <= 4; k++) { const x = k * 3.8; if (k !== 0) { b.box(3.6, 3.2, 0.05, 0xffe0b0, x, 2.0, -D - 0.03, 0, 0, 0, { b: true, op: 0.45 }); b.box(3.6, 0.1, 0.12, TR, x, 1.2, -D); b.box(3.6, 0.5, 0.2, 0x4a4e52, x, 0.35, -D, 0, 0, 0, { tex: 'metal' }); }
         b.box(0.18, 3.8, 0.22, TR, x + 1.9, 1.9, -D); }
@@ -1363,21 +1379,21 @@ const Hangars = (function () {
       for (let x = -W; x < W; x += 0.55 + rnd() * 0.5) { const l = 0.2 + rnd() * 0.6; b.cyl(0.05, 0.005, l, 4, 0xdfeaf2, x, H - l / 2, -D - 0.52, 0, 0, 0, { em: 0.3 }); }
       b.box(W, 2.4, D * 1.2, 0x5a6068, 4, H + 1.9, 0, 0, 0, 0, { tex: 'metal' }); b.box(W + 0.6, 0.35, D * 1.2 + 0.6, 0xeef3f8, 4, H + 3.25, 0);
       for (let k = 0; k < 5; k++) b.box(1.4, 0.45, 0.05, 0xffd49a, -3 + k * 3.2, H + 1.2, -D * 0.6 - 0.03, 0, 0, 0, { b: true, op: 0.8 });
-      for (const x of [-12, -8]) { b.box(1.6, 0.9, 1.2, 0x8a8e90, x, H + 1.0, 4, 0, 0, 0, { tex: 'metal' }); b.cyl(0.45, 0.45, 0.06, 10, 0x2a2e32, x, H + 1.48, 4); b.box(1.7, 0.15, 1.3, 0xeef3f8, x, H + 1.56, 4); }
+      for (const x of [-12, -8]) { b.box(1.6, 0.9, 1.2, 0x8a8e90, x, H + 1.0, 4, 0, 0, 0, { tex: 'metal' }); b.cyl(0.45, 0.45, 0.06, 10, 0x2a2e32, x, H + 1.48, 4); b.snow(1.7, 0.15, 1.3, 0xeef3f8, x, H + 1.56, 4); }
       b.cyl(0.05, 0.05, 6, 5, 0x3a3e42, 10, H + 6.2, 3); for (let k = 0; k < 3; k++) b.box(1.4 - k * 0.35, 0.05, 0.05, 0x3a3e42, 10, H + 7 + k * 0.9, 3); b.sph(0.12, 0xff3020, 10, H + 9.25, 3, 1, 1, 1, { b: true }); b.glow(0xff4030, 2.5, 10, H + 9.25, 3);
       // Vordach mit Lichterkette, Untersicht leuchtet
-      b.box(12, 0.25, 4.5, TR, 0, 3.9, -D - 2.2); b.box(12.2, 0.2, 4.7, 0xeef3f8, 0, 4.12, -D - 2.2); for (const x of [-5.6, 5.6]) b.box(0.2, 3.8, 0.2, TR, x, 1.9, -D - 4.2);
+      b.box(12, 0.25, 4.5, TR, 0, 3.9, -D - 2.2); b.snow(12.2, 0.2, 4.7, 0xeef3f8, 0, 4.12, -D - 2.2); for (const x of [-5.6, 5.6]) b.box(0.2, 3.8, 0.2, TR, x, 1.9, -D - 4.2);
       b.box(11.8, 0.05, 4.3, 0xfff0c8, 0, 3.76, -D - 2.2, 0, 0, 0, { b: true }); for (const x of [-3, 3]) b.glow(0xffe0a8, 9, x, 3.4, -D - 2.2);
       for (let k = 0; k < 16; k++) { const t = k / 15, x = -5.8 + t * 11.6, y = 3.7 - Math.sin(t * PI * 4) * 0.15; b.sph(0.06, [0xffd08a, 0xff9a7a, 0xa8d8ff, 0xb8f0a0][k % 4], x, y, -D - 4.45, 1, 1, 1, { b: true }); }
       for (let k = 0; k < 24; k++) { const x = -6 + k * 0.5 + rnd() * 0.2, l = 0.15 + rnd() * 0.45; b.cyl(0.04, 0.004, l, 4, 0xdfeaf2, x, 3.78 - l / 2, -D - 4.42, 0, 0, 0, { em: 0.3 }); }
-      b.box(6.8, 1.75, 0.1, 0x2a2a2a, 4, H + 2.45, -D * 0.6 - 0.36); sign(b, 'STILLHAVEN', 4, H + 2.45, -D * 0.6 - 0.42, PI, 6.4, 'yard'); b.box(6.9, 0.12, 0.3, 0xeef3f8, 4, H + 3.38, -D * 0.6 - 0.4); sign(b, 'ARRIVALS · DEPARTURES · CAFE', 0, 4.5, -D - 0.2, PI, 8, 'dark');
+      b.box(6.8, 1.75, 0.1, 0x2a2a2a, 4, H + 2.45, -D * 0.6 - 0.36); sign(b, 'STILLHAVEN', 4, H + 2.45, -D * 0.6 - 0.42, PI, 6.4, 'yard'); b.snow(6.9, 0.12, 0.3, 0xeef3f8, 4, H + 3.38, -D * 0.6 - 0.4); sign(b, 'ARRIVALS · DEPARTURES · CAFE', 0, 4.5, -D - 0.2, PI, 8, 'dark');
       // Draußen: Bänke mit Schnee, Fahnen, Telefonzelle, Pflanzkübel, Fahrradständer, Streugutkiste, Briefkasten, Schneemann
-      for (const x of [-9, 9]) { b.box(2.0, 0.08, 0.45, 0x7a5a3a, x, 0.46, -D - 2.5, 0, 0, 0, { tex: 'fab' }); b.box(2.0, 0.4, 0.06, 0x7a5a3a, x, 0.8, -D - 2.3, 0, 0, 0, { tex: 'fab' }); b.box(1.9, 0.06, 0.4, 0xf2f5f8, x, 0.53, -D - 2.5); for (const d of [-0.8, 0.8]) b.box(0.08, 0.45, 0.4, 0x2a2e32, x + d, 0.23, -D - 2.5); }
+      for (const x of [-9, 9]) { b.box(2.0, 0.08, 0.45, 0x7a5a3a, x, 0.46, -D - 2.5, 0, 0, 0, { tex: 'fab' }); b.box(2.0, 0.4, 0.06, 0x7a5a3a, x, 0.8, -D - 2.3, 0, 0, 0, { tex: 'fab' }); b.snow(1.9, 0.06, 0.4, 0xf2f5f8, x, 0.53, -D - 2.5); for (const d of [-0.8, 0.8]) b.box(0.08, 0.45, 0.4, 0x2a2e32, x + d, 0.23, -D - 2.5); }
       for (const x of [-13, -11, -9]) { b.box(0.08, 8, 0.08, 0xc8c8c0, x, 4, -D - 6); b.box(0.02, 1.0, 1.5, [0x2f5a3a, 0xc8b030, 0x1f4a8a][(x + 13) / 2], x, 7.4, -D - 6 + 0.75, 0, 0, 0, { em: 0.2 }); b.cyl(0.3, 0.3, 0.2, 8, 0x5a5650, x, 0.1, -D - 6); }
-      b.box(0.9, 2.2, 0.9, 0xa02a20, 14, 1.1, -D - 3, 0, 0, 0, { tex: 'metal' }); b.box(0.7, 1.3, 0.04, 0xffe0a8, 14, 1.3, -D - 3.47, 0, 0, 0, { b: true }); b.box(1.0, 0.15, 1.0, 0xeef3f8, 14, 2.28, -D - 3); b.solid(13.5, 14.5, -D - 3.5, -D - 2.5);
-      for (const x of [-16, 16]) { b.box(0.9, 0.8, 0.9, 0x5a5650, x, 0.4, -D - 1.2, 0, 0, 0, { tex: 'metal' }); b.box(0.92, 0.14, 0.92, 0xeef3f8, x, 0.86, -D - 1.2); for (let k = 0; k < 5; k++) b.cyl(0.0, 0.32 - k * 0.05, 0.5, 6, 0x2a4a3a, x, 1.1 + k * 0.35, -D - 1.2, 0, 0, 0, { em: 0.12 }); b.solid(x - 0.45, x + 0.45, -D - 1.65, -D - 0.75); }
+      b.box(0.9, 2.2, 0.9, 0xa02a20, 14, 1.1, -D - 3, 0, 0, 0, { tex: 'metal' }); b.box(0.7, 1.3, 0.04, 0xffe0a8, 14, 1.3, -D - 3.47, 0, 0, 0, { b: true }); b.snow(1.0, 0.15, 1.0, 0xeef3f8, 14, 2.28, -D - 3); b.solid(13.5, 14.5, -D - 3.5, -D - 2.5);
+      for (const x of [-16, 16]) { b.box(0.9, 0.8, 0.9, 0x5a5650, x, 0.4, -D - 1.2, 0, 0, 0, { tex: 'metal' }); b.snow(0.92, 0.14, 0.92, 0xeef3f8, x, 0.86, -D - 1.2); for (let k = 0; k < 5; k++) b.cyl(0.0, 0.32 - k * 0.05, 0.5, 6, 0x2a4a3a, x, 1.1 + k * 0.35, -D - 1.2, 0, 0, 0, { em: 0.12 }); b.solid(x - 0.45, x + 0.45, -D - 1.65, -D - 0.75); }
       // Fahrradbügel und ein altes Fahrrad, angelehnt, mit Schnee auf Sattel und Gepäckträger
-      for (const z of [-D - 3.0, -D - 4.3]) { for (const x of [-17.4, -16.6]) b.box(0.06, 0.8, 0.06, 0x3a3e42, x, 0.4, z); b.box(0.86, 0.06, 0.06, 0x3a3e42, -17, 0.8, z); b.box(0.8, 0.05, 0.1, 0xf2f5f8, -17, 0.85, z); }
+      for (const z of [-D - 3.0, -D - 4.3]) { for (const x of [-17.4, -16.6]) b.box(0.06, 0.8, 0.06, 0x3a3e42, x, 0.4, z); b.box(0.86, 0.06, 0.06, 0x3a3e42, -17, 0.8, z); b.snow(0.8, 0.05, 0.1, 0xf2f5f8, -17, 0.85, z); }
       b.at(-17, 0, -D - 3.65, 0, () => { const F = 0x2a5a8a, M = 0x2a2a2a;
         for (const x of [-0.52, 0.52]) { b.geo(new THREE.TorusGeometry(0.33, 0.028, 4, 16), 0x1a1a1a, {}, x, 0.35, 0); b.geo(new THREE.TorusGeometry(0.3, 0.008, 3, 16), 0x9a9ea2, {}, x, 0.35, 0); b.cyl(0.04, 0.04, 0.1, 6, 0x9a9ea2, x, 0.35, 0, PI / 2, 0, 0);
           for (let k = 0; k < 6; k++) { const a = k * PI / 6; b.box(0.005, 0.6, 0.005, 0x9a9ea2, x, 0.35, 0, 0, 0, a); } }
@@ -1389,7 +1405,7 @@ const Hangars = (function () {
         b.cyl(0.07, 0.07, 0.06, 10, 0x5a5e62, BB[0], BB[1], 0, PI / 2, 0, 0); b.box(0.16, 0.02, 0.02, M, BB[0] + 0.06, BB[1] - 0.06, 0.06, 0, 0, -0.8); b.box(0.08, 0.02, 0.05, 0x1a1a1a, BB[0] + 0.12, BB[1] - 0.12, 0.08);
         b.geo(new THREE.TorusGeometry(0.34, 0.02, 3, 10, PI * 0.6), 0x2a5a8a, {}, -0.52, 0.35, 0.0, 0, 0, PI * 0.2); b.geo(new THREE.TorusGeometry(0.34, 0.02, 3, 10, PI * 0.6), 0x2a5a8a, {}, 0.52, 0.35, 0.0, 0, 0, PI * 0.2);   // Schutzbleche
         b.solid(-0.9, 0.9, -0.2, 0.2); });
-      b.box(1.2, 0.8, 0.7, 0xd8b02a, -7, 0.5, -D - 4.8, 0, 0, 0, { tex: 'metal' }); b.box(1.25, 0.08, 0.75, 0xeef3f8, -7, 0.94, -D - 4.8); sign(b, 'GRIT', -7, 0.55, -D - 5.17, PI, 0.9, 'warn'); b.solid(-7.6, -6.4, -D - 5.15, -D - 4.45);
+      b.box(1.2, 0.8, 0.7, 0xd8b02a, -7, 0.5, -D - 4.8, 0, 0, 0, { tex: 'metal' }); b.snow(1.25, 0.08, 0.75, 0xeef3f8, -7, 0.94, -D - 4.8); sign(b, 'GRIT', -7, 0.55, -D - 5.17, PI, 0.9, 'warn'); b.solid(-7.6, -6.4, -D - 5.15, -D - 4.45);
       b.box(0.04, 1.4, 0.3, 0x5a3a22, -6.2, 0.7, -D - 4.9, 0, 0, 0.25); b.box(0.35, 0.3, 0.04, 0x3a3e42, -6.0, 0.08, -D - 4.9, 0, 0, 0.25);   // Schaufel an der Kiste
       b.box(0.5, 0.7, 0.35, 0xc82a20, 7.5, 1.25, -D - 4.2, 0, 0, 0, { tex: 'metal' }); b.cyl(0.25, 0.25, 0.5, 10, 0xc82a20, 7.5, 1.6, -D - 4.2, PI / 2, 0, 0); b.box(0.08, 0.95, 0.08, 0x2a2e32, 7.5, 0.48, -D - 4.2); b.box(0.35, 0.03, 0.02, 0x1a1a1a, 7.5, 1.4, -D - 4.38);
       b.at(11, 0, -D - 6.5, -0.4, () => { b.sph(0.6, 0xf4f7fa, 0, 0.55, 0, 1, 0.9, 1, { em: 0.2 }); b.sph(0.42, 0xf4f7fa, 0, 1.3, 0, 1, 1, 1, { em: 0.2 }); b.sph(0.28, 0xf4f7fa, 0, 1.85, 0, 1, 1, 1, { em: 0.2 }); b.cyl(0.03, 0.06, 0.25, 5, 0xe07020, 0, 1.87, -0.33, PI / 2, 0, 0); for (const x of [-0.09, 0.09]) b.sph(0.035, 0x1a1a1a, x, 1.95, -0.24);
@@ -1473,8 +1489,8 @@ const Hangars = (function () {
     b.box(12, 2.2, 0.06, 0x7a8088, GX - GW - 6.5, 1.2, FZ - 0.5, 0, 0, 0, { tex: 'metal' }); b.solid(GX - GW - 12.5, GX - GW, FZ - 0.6, FZ - 0.4);
     // Schranke: Antriebsgehäuse, rot-weißer Arm mit Gegengewicht, Auflagebock auf der anderen Seite; öffnet von selbst, wenn man sich nähert
     { const SX = GX + GW - 1.2, SZ = FZ + 2, AL = 9.2;
-      b.box(0.55, 1.15, 0.45, 0xd8b030, SX, 0.58, SZ, 0, 0, 0, { tex: 'metal' }); b.box(0.6, 0.06, 0.5, 0xeef3f8, SX, 1.18, SZ); b.box(0.2, 0.2, 0.04, 0x2a2a2a, SX, 0.8, SZ - 0.24); b.box(0.12, 0.12, 0.02, 0xff4a2a, SX, 0.8, SZ - 0.265, 0, 0, 0, { b: true });
-      b.box(0.3, 0.7, 0.3, 0x3a3e42, GX - GW + 3.6, 0.35, SZ); b.box(0.5, 0.12, 0.3, 0x3a3e42, GX - GW + 3.6, 0.76, SZ); b.box(0.45, 0.06, 0.32, 0xeef3f8, GX - GW + 3.6, 0.84, SZ);
+      b.box(0.55, 1.15, 0.45, 0xd8b030, SX, 0.58, SZ, 0, 0, 0, { tex: 'metal' }); b.snow(0.6, 0.06, 0.5, 0xeef3f8, SX, 1.18, SZ); b.box(0.2, 0.2, 0.04, 0x2a2a2a, SX, 0.8, SZ - 0.24); b.box(0.12, 0.12, 0.02, 0xff4a2a, SX, 0.8, SZ - 0.265, 0, 0, 0, { b: true });
+      b.box(0.3, 0.7, 0.3, 0x3a3e42, GX - GW + 3.6, 0.35, SZ); b.box(0.5, 0.12, 0.3, 0x3a3e42, GX - GW + 3.6, 0.76, SZ); b.snow(0.45, 0.06, 0.32, 0xeef3f8, GX - GW + 3.6, 0.84, SZ);
       const piv = new THREE.Group(), ab = Builder(); piv.position.set(SX, 1.05, SZ);
       ab.box(0.3, 0.3, 0.3, 0x3a3e42, 0, 0, 0); for (let k = 0; k < 9; k++) ab.box(AL / 9, 0.14, 0.1, k % 2 ? 0xf0f0f0 : 0xc82a20, -0.2 - (k + 0.5) * AL / 9, 0, 0, 0, 0, 0, { em: 0.15 });
       ab.box(0.7, 0.34, 0.24, 0x3a3e42, 0.55, 0, 0); ab.box(0.16, 0.16, 0.16, 0xff5030, -AL - 0.1, 0.0, 0, 0, 0, 0, { b: true }); ab.box(AL * 0.9, 0.04, 0.12, 0xf2f5f8, -AL / 2, 0.09, 0);
@@ -1498,23 +1514,24 @@ const Hangars = (function () {
       b.box(0.02, 0.5, 0.36, 0xf2efe6, 1.39, 1.7, 0.9, 0, 0, 0, { em: 0.2 }); b.box(0.021, 0.14, 0.36, 0x9a2a22, 1.39, 1.88, 0.9);
       b.box(0.4, 0.05, 0.4, 0x2a2a2a, 0, 2.76, 0); b.box(0.3, 0.04, 0.3, 0xffe8b0, 0, 2.73, 0, 0, 0, 0, { b: true });
       for (let y = 0.5; y < 2.8; y += 0.3) for (const [x, z, r] of [[0, -1.51, 0], [0, 1.51, 0], [-1.51, 0, PI / 2], [1.51, 0, PI / 2]]) if (x > 1 || y < 1.2 || y > 2.3) b.box(3.0, 0.03, 0.02, 0x4a5a4a, x, y, z, 0, r, 0);
-      for (const [x, z, r] of [[0, -1.52, 0], [-1.52, 0, PI / 2], [0, 1.52, 0]]) { b.box(2.2, 1.0, 0.03, 0xc8dce8, x, 1.75, z, 0, r, 0, { b: true, op: 0.22 }); b.at(x, 0, z, r, () => { b.box(2.35, 0.1, 0.12, TRM, 0, 1.2, 0); b.box(2.35, 0.1, 0.12, TRM, 0, 2.3, 0); for (const q of [-1.12, 0, 1.12]) b.box(0.1, 1.15, 0.12, TRM, q, 1.75, 0); b.box(2.4, 0.08, 0.3, 0xeef3f8, 0, 1.16, 0); }); }
+      for (const [x, z, r] of [[0, -1.52, 0], [-1.52, 0, PI / 2], [0, 1.52, 0]]) { b.box(2.2, 1.0, 0.03, 0xc8dce8, x, 1.75, z, 0, r, 0, { b: true, op: 0.22 }); b.at(x, 0, z, r, () => { b.box(2.35, 0.1, 0.12, TRM, 0, 1.2, 0); b.box(2.35, 0.1, 0.12, TRM, 0, 2.3, 0); for (const q of [-1.12, 0, 1.12]) b.box(0.1, 1.15, 0.12, TRM, q, 1.75, 0); b.snow(2.4, 0.08, 0.3, 0xeef3f8, 0, 1.16, 0); }); }
       b.box(0.05, 2.1, 0.9, 0x7a3a2a, 1.53, 1.35, 0, 0, 0, 0, { tex: 'fab' }); b.sph(0.05, 0xc8a040, 1.57, 1.3, 0.3); b.box(0.1, 0.08, 1.1, TRM, 1.55, 2.45, 0);
-      b.geo(triGeo(3.6, 3.6, 1.2), 0x4a3a2e, { tex: 'fab' }, 0, 2.85, 0); for (const s2 of [-1, 1]) b.box(3.9, 0.16, 2.2, 0xeef3f8, 0, 3.5, s2 * 0.95, s2 * 0.56, 0, 0);
+      b.geo(triGeo(3.6, 3.6, 1.2), 0x4a3a2e, { tex: 'fab' }, 0, 2.85, 0); for (const s2 of [-1, 1]) b.snow(3.9, 0.16, 2.2, 0xeef3f8, 0, 3.5, s2 * 0.95, s2 * 0.56, 0, 0);
       b.cyl(0.09, 0.09, 1.4, 6, 0x2a2a2a, -0.9, 3.9, 0.6); b.cyl(0.14, 0.12, 0.12, 6, 0x2a2a2a, -0.9, 4.62, 0.6);
       for (let k = 0; k < 9; k++) { const x = -1.7 + k * 0.42, l = 0.15 + ((k * 7) % 5) * 0.09; for (const z of [-1.9, 1.9]) b.cyl(0.035, 0.004, l, 4, 0xdfeaf2, x, 2.82 - l / 2, z, 0, 0, 0, { em: 0.3 }); }
       b.glow(0xffc870, 7, 0, 1.8, 0); sign(b, 'GATE', 0, 2.55, 1.58, 0, 1.2, 'warn'); b.box(0.5, 0.5, 0.2, 0x2a2a2a, 1.6, 2.2, -1.0); b.box(0.35, 0.25, 0.02, 0xffd08a, 1.71, 2.2, -1.0, 0, PI / 2, 0, { b: true }); b.glow(0xffc070, 2.5, 1.9, 2.2, -1.0);
-      b.box(1.4, 0.08, 0.4, 0x7a5a3a, -2.0, 0.45, 0, 0, PI / 2, 0); b.box(1.3, 0.06, 0.35, 0xf2f5f8, -2.0, 0.52, 0, 0, PI / 2, 0); b.solid(-1.7, 1.7, -1.7, 1.7); });
+      b.box(1.4, 0.08, 0.4, 0x7a5a3a, -2.0, 0.45, 0, 0, PI / 2, 0); b.snow(1.3, 0.06, 0.35, 0xf2f5f8, -2.0, 0.52, 0, 0, PI / 2, 0); b.solid(-1.7, 1.7, -1.7, 1.7); });
     // Gehweg von der Zufahrt zum Terminal: geräumt, Pollerleuchten, Schneewälle
     { const x0 = GX + 7, x1 = -216.5, z = 325; b.box(x1 - x0, 0.06, 3.2, 0x6a6a6e, (x0 + x1) / 2, 0.27, z, 0, 0, 0, { tex: 'metal', em: 0.08 });
       for (let x = x0 + 2; x < x1; x += 4.6) for (const dz of [-2.0, 2.0]) { b.cyl(0.12, 0.14, 0.9, 8, 0x3a3e42, x, 0.45, z + dz); b.cyl(0.13, 0.13, 0.18, 8, 0xfff0c8, x, 0.8, z + dz, 0, 0, 0, { b: true }); b.cyl(0.16, 0.16, 0.06, 8, 0xeef3f8, x, 0.95, z + dz); b.glow(0xffd8a0, 2.2, x, 0.8, z + dz); }
       for (const dz of [-3.3, 3.3]) { b.box(x1 - x0 - 2, 0.32, 1.3, 0xf2f5f8, (x0 + x1) / 2, 0.3, z + dz); b.box(x1 - x0 - 2.4, 0.16, 0.8, 0xf6f8fa, (x0 + x1) / 2, 0.5, z + dz * 1.04); }
       // weiter über die Zufahrt (Zebrastreifen) bis zum Parkplatz
-      const p0 = -296, p1 = GX - GW / 2 - 0.3; b.box(p1 - p0, 0.06, 3.2, 0x6a6a6e, (p0 + p1) / 2, 0.27, z, 0, 0, 0, { tex: 'metal', em: 0.08 });
-      for (let x = p0 + 3; x < p1 - 1; x += 4.6) for (const dz of [-2.0, 2.0]) { b.cyl(0.12, 0.14, 0.9, 8, 0x3a3e42, x, 0.45, z + dz); b.cyl(0.13, 0.13, 0.18, 8, 0xfff0c8, x, 0.8, z + dz, 0, 0, 0, { b: true }); b.cyl(0.16, 0.16, 0.06, 8, 0xeef3f8, x, 0.95, z + dz); b.glow(0xffd8a0, 2.2, x, 0.8, z + dz); }
-      for (const dz of [-3.3, 3.3]) { b.box(p1 - p0 - 2, 0.32, 1.3, 0xf2f5f8, (p0 + p1) / 2, 0.3, z + dz); b.box(p1 - p0 - 2.4, 0.16, 0.8, 0xf6f8fa, (p0 + p1) / 2, 0.5, z + dz * 1.04); }
-      for (let k = 0; k < 7; k++) b.box(0.55, 0.03, 3.0, 0xe8ecef, GX - GW / 2 + 0.5 + k * 1.0, 0.45, z, 0, 0, 0, { em: 0.15 });
-      for (const x of [p1 - 0.2, x0 + 0.2]) for (const dz of [-1.9, 1.9]) { b.cyl(0.05, 0.05, 2.6, 6, 0x3a3e42, x, 1.3, z + dz); b.cyl(0.22, 0.22, 0.44, 10, 0xe8b830, x, 2.55, z + dz, PI / 2, 0, 0, { em: 0.6 }); b.glow(0xffc850, 1.8, x, 2.55, z + dz); } }
+      const p0 = -296, p1 = GX - GW / 2 - 0.3, zw = 319.5; b.box(p1 - p0, 0.06, 3.2, 0x6a6a6e, (p0 + p1) / 2, 0.27, zw, 0, 0, 0, { tex: 'metal', em: 0.08 });
+      b.box(x0 - (GX + GW / 2), 0.06, z - zw + 3.2, 0x6a6a6e, (x0 + GX + GW / 2) / 2, 0.27, (z + zw) / 2, 0, 0, 0, { tex: 'metal', em: 0.08 });   // Verbindung zum Terminal-Gehweg
+      for (let x = p0 + 3; x < p1 - 1; x += 4.6) for (const dz of [-2.0, 2.0]) { b.cyl(0.12, 0.14, 0.9, 8, 0x3a3e42, x, 0.45, zw + dz); b.cyl(0.13, 0.13, 0.18, 8, 0xfff0c8, x, 0.8, zw + dz, 0, 0, 0, { b: true }); b.cyl(0.16, 0.16, 0.06, 8, 0xeef3f8, x, 0.95, zw + dz); b.glow(0xffd8a0, 2.2, x, 0.8, zw + dz); }
+      b.snow(p1 - p0 - 2, 0.32, 1.3, 0xf2f5f8, (p0 + p1) / 2, 0.3, zw - 3.3); b.snow(p1 - p0 - 2.4, 0.3, 1.0, 0xf2f5f8, (p0 + p1) / 2, 0.3, zw + 3.0);
+      for (let k = 0; k < 7; k++) b.box(0.55, 0.03, 3.0, 0xe8ecef, GX - GW / 2 + 0.5 + k * 1.0, 0.45, zw, 0, 0, 0, { em: 0.15 });
+      for (const [x, zz] of [[p1 - 0.2, zw], [x0 + 0.2, z], [GX + GW / 2 + 0.2, zw]]) for (const dz of [-1.9, 1.9]) { const z = zz; b.cyl(0.05, 0.05, 2.6, 6, 0x3a3e42, x, 1.3, z + dz); b.cyl(0.22, 0.22, 0.44, 10, 0xe8b830, x, 2.55, z + dz, PI / 2, 0, 0, { em: 0.6 }); b.glow(0xffc850, 1.8, x, 2.55, z + dz); } }
     sign(b, 'STILLHAVEN AIRFIELD · ARRIVALS · STAFF', GX, 3.4, FZ + 0.35, 0, 7, 'green'); b.box(7.2, 1.9, 0.08, 0x2f5a3a, GX, 3.4, FZ + 0.28); b.box(14, 0.18, 0.18, 0x4a4e52, GX, 2.95, FZ);
     // Parkplatz westlich des Tors: Asphalt, Markierungen, zwei Reihen, Mietwagenplätze am Tor-Ende
     const P0 = -404, P1 = -296, PZ0 = 306, PZ1 = 348; b.box(P1 - P0, 0.06, PZ1 - PZ0, 0x2c3036, (P0 + P1) / 2, 0.26, (PZ0 + PZ1) / 2, 0, 0, 0, {});
@@ -1524,6 +1541,14 @@ const Hangars = (function () {
       const rent = face === PI && k >= 32; if (rent) b.box(2.7, 0.02, 5.0, 0x8a7020, x, 0.295, zr, 0, 0, 0, { em: 0.15 });
       if (!rent && rnd() < 0.42) snowCar(b, x, zr + (rnd() - 0.5) * 0.3, face + (rnd() - 0.5) * 0.08, ci++); }
     b.box(P1 - P0 - 8, 0.02, 0.15, 0xd8b23a, (P0 + P1) / 2, 0.3, 327, 0, 0, 0, { em: 0.2 });
+    // Ausfahrt: Fahrgasse geht als kurze Straße bis auf die Zufahrt, mit Mittellinie, Randlinien, Haltelinie und Schild
+    { const e0 = P1 - 0.5, e1 = GX - GW / 2 + 0.2, ez = 327, ew = 6.4; b.box(e1 - e0, 0.06, ew, 0x2c3036, (e0 + e1) / 2, 0.262, ez, 0, 0, 0, { tex: 'metal', em: 0.02 });
+      for (let x = e0 + 2; x < e1 - 3; x += 5) b.box(2.4, 0.02, 0.14, 0xd8b23a, x + 1.2, 0.3, ez, 0, 0, 0, { em: 0.2 });
+      for (const dz of [-ew / 2 + 0.25, ew / 2 - 0.25]) b.box(e1 - e0 - 1, 0.02, 0.12, 0xe8e4d8, (e0 + e1) / 2, 0.3, ez + dz, 0, 0, 0, { em: 0.2 });
+      b.box(0.4, 0.02, ew / 2 - 0.4, 0xe8e4d8, e1 - 1.6, 0.3, ez - ew / 4, 0, 0, 0, { em: 0.25 });   // Haltelinie auf der Ausfahrtspur
+      for (const dz of [-ew / 2 - 0.35, ew / 2 + 0.35]) b.box(e1 - e0, 0.18, 0.3, 0x8a8e92, (e0 + e1) / 2, 0.3, ez + dz, 0, 0, 0, { tex: 'metal' });   // Bordstein
+      b.snow(e1 - e0 - 3, 0.35, 1.6, 0xf2f5f8, (e0 + e1) / 2, 0.32, ez + ew / 2 + 1.4);
+      b.box(0.08, 2.2, 0.08, 0x4a4e52, e1 - 1.2, 1.1, ez - ew / 2 - 0.9); b.cyl(0.42, 0.42, 0.05, 8, 0xc82a20, e1 - 1.2, 2.2, ez - ew / 2 - 0.9, 0, 0, PI / 2, { em: 0.3 }); b.box(0.5, 0.12, 0.06, 0xf0f0f0, e1 - 1.2, 2.2, ez - ew / 2 - 0.9 + 0.03, 0, PI / 2, 0, { em: 0.4 }); }
     for (let x = P0 + 10; x < P1 - 10; x += 14) b.box(0.6, 0.02, 2.2, 0xe8e4d8, x, 0.3, 327, 0, 0, 0, { em: 0.2 });
     for (const x of [P0 + 18, (P0 + P1) / 2, P1 - 18]) P.lightPost(b, x, 327, 9, 0xffc878);
     for (const x of [P0 - 3, P1 + 3]) for (const z of [PZ0 + 6, PZ1 - 6]) P.snowpile(b, x, z, 5 + rnd() * 3, 7, 1.2 + rnd() * 0.6);
@@ -1531,7 +1556,7 @@ const Hangars = (function () {
     // Schilder: P, Mietwagen
     b.box(0.14, 3.2, 0.14, 0x4a4e52, P1 + 1, 1.6, PZ0 - 1); b.box(1.3, 1.3, 0.08, 0x1f4a8a, P1 + 1, 3.0, PZ0 - 0.92, 0, 0, 0, { em: 0.25 }); sign(b, 'P', P1 + 1, 3.0, PZ0 - 0.86, 0, 1.2, 'dark');
     for (const dz of [-1.6, 1.6]) b.box(0.14, 2.6, 0.14, 0x4a3422, P1 + 2, 1.3, 310 + dz); sign(b, 'MARLOW MOTOR CLUB · RENTALS', P1 + 1.9, 2.3, 310, -PI / 2, 3.6, 'wood'); sign(b, 'MARLOW MOTOR CLUB · RENTALS', P1 + 2.1, 2.3, 310, PI / 2, 3.6, 'wood');
-    b.at(P1 + 6, 0, 318, -PI / 2, () => { b.box(2.2, 2.3, 1.6, 0x6a4a34, 0, 1.15, 0, 0, 0, 0, { tex: 'fab' }); b.box(2.6, 0.18, 2.0, 0xeef3f8, 0, 2.4, 0); b.box(1.4, 0.8, 0.04, 0xffc878, 0, 1.5, 0.82, 0, 0, 0, { b: true }); b.glow(0xffc070, 5, 0, 1.6, 1.2); b.box(0.9, 0.06, 0.4, 0x5a3a22, 0, 1.05, 0.98); b.solid(-1.1, 1.1, -0.8, 0.8); });
+    b.at(P1 + 6, 0, 318, -PI / 2, () => { b.box(2.2, 2.3, 1.6, 0x6a4a34, 0, 1.15, 0, 0, 0, 0, { tex: 'fab' }); b.snow(2.6, 0.18, 2.0, 0xeef3f8, 0, 2.4, 0); b.box(1.4, 0.8, 0.04, 0xffc878, 0, 1.5, 0.82, 0, 0, 0, { b: true }); b.glow(0xffc070, 5, 0, 1.6, 1.2); b.box(0.9, 0.06, 0.4, 0x5a3a22, 0, 1.05, 0.98); b.solid(-1.1, 1.1, -0.8, 0.8); });
     // Terminal östlich der Zufahrt: Glasfront nach Westen, begehbar. Halle mit Check-in, Abflugtafel, Wartebereich, Kiosk, Fundbüro
     terminal(b, rnd);
     // Bushaltestelle und Taxischild an der Zufahrt
@@ -1565,15 +1590,28 @@ const Hangars = (function () {
     b.at(hg.x + hg.S.w / 2 + 14, 0, hg.z + 10, PI / 2, () => { b.box(2.2, 1.4, 3.4, 0xc84a2a, 0, 1.0, 0, 0, 0, 0, { tex: 'metal' }); b.box(2.6, 1.2, 1.4, 0xd8d0c0, 0, 0.8, -2.4); b.cyl(0.5, 0.5, 2.4, 10, 0x2a2a2a, 0, 0.6, -2.4, 0, 0, PI / 2); b.box(0.2, 1.6, 0.2, 0x3a3a3a, 0.7, 2.2, -1.9, 0.3, 0, 0); for (const z of [-0.9, 1.1]) for (const s2 of [-1, 1]) b.cyl(0.42, 0.42, 0.3, 10, 0x1a1a1a, s2 * 1.1, 0.42, z, 0, 0, PI / 2); b.solid(-1.3, 1.3, -3.2, 1.8); });
     // Schneewehen: flache Wehen und Schleier quer über Wege, Parkplatz, Vorfeld und die Zufahrt
     { let sd = 97; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }, SN = 0xf2f5f8, SN2 = 0xe6ecf0;
-      const drift = (x, z, y, s) => { const a = r() * PI; b.geo(new THREE.SphereGeometry(1, 7, 4), SN, {}, x, y - 0.04, z, 0, a, 0, s * (1.2 + r() * 1.6), 0.09 + r() * 0.08, s * (0.35 + r() * 0.35)); };
-      const veil = (x, z, y) => b.box(1.5 + r() * 4, 0.02, 0.15 + r() * 0.45, r() < 0.5 ? SN : SN2, x, y + 0.01, z, 0, 0.35 + r() * 0.5, 0);
-      for (let k = 0; k < 46; k++) veil(-404 + r() * 108, 306 + r() * 42, 0.29);   // Parkplatz
+      // Wehen als flache Kuppeln, Schneeschleier als weiche runde Flecken mit eigener Textur direkt auf dem Belag
+      // Wehe: niedrige, unregelmäßige Kuppel, die in einen weichen Schneefleck ausläuft (kein glatter Körper auf dem Asphalt)
+      const drift = (x, z, y, s) => { const a = r() * PI, lx = s * (1.2 + r() * 1.6), lz = s * (0.4 + r() * 0.35), G = new THREE.SphereGeometry(1, 12, 4, 0, PI * 2, 0, PI / 2), P = G.attributes.position;
+        for (let i = 0; i < P.count; i++) { const px = P.getX(i), pz = P.getZ(i), q = 0.82 + 0.18 * Math.sin(Math.atan2(pz, px) * 3 + a * 5); P.setXYZ(i, px * q, P.getY(i) * q * q, pz * q); }
+        b.geo(G, SN, {}, x, y - 0.03, z, 0, a, 0, lx, 0.06 + r() * 0.07, lz); pend.push([x, z, y, a, lx, lz]); };
+      const pend = [];
+      const VP = [], VU = [], veil = (x, z, y) => patchAt(x, z, y, 0.35 + r() * 0.5, 2.2 + r() * 5, 0.9 + r() * 1.6), patchAt = (x, z, y, a, L, Wd) => { const c = Math.cos(a), s2 = Math.sin(a), t = (r() * 4) | 0, u0 = (t % 2) * 0.5, v0 = (t >> 1) * 0.5;
+        const P = [[-L / 2, -Wd / 2], [L / 2, -Wd / 2], [L / 2, Wd / 2], [-L / 2, Wd / 2]].map(([px, pz]) => [x + px * c + pz * s2, y + 0.012, z - px * s2 + pz * c]), U = [[u0, v0], [u0 + 0.5, v0], [u0 + 0.5, v0 + 0.5], [u0, v0 + 0.5]];
+        for (const i of [0, 2, 1, 0, 3, 2]) { VP.push(...P[i]); VU.push(...U[i]); } };
+      const edge = (x0, z0, x1, z1, y, n, off) => { for (let k = 0; k < n; k++) { const t = r(), o = (r() - 0.3) * off; veil(x0 + (x1 - x0) * t + (z1 - z0 ? o : 0), z0 + (z1 - z0) * t + (x1 - x0 ? o : 0), y); } };   // Schnee sammelt sich an Rändern und Bordsteinen
+      for (let k = 0; k < 110; k++) veil(-404 + r() * 108, 306 + r() * 42, 0.29);   // Parkplatz
+      edge(-404, 307, -296, 307, 0.29, 40, 2.2); edge(-404, 347, -296, 347, 0.29, 40, -2.2); edge(-403, 306, -403, 348, 0.29, 18, 2);
       for (let k = 0; k < 14; k++) drift(-404 + r() * 108, r() < 0.5 ? 307 + r() * 2 : 346 - r() * 2, 0.29, 0.9);
-      for (let k = 0; k < 22; k++) { const x = -296 + r() * 80; if (Math.abs(x + 250) < 4) continue; veil(x, 324 + r() * 2, 0.3); if (k % 3 === 0) drift(x, 325 + (r() - 0.5) * 2.4, 0.3, 0.45); }   // Gehweg
-      for (let k = 0; k < 40; k++) { const z = 300 + r() * 300; veil(GX + (r() - 0.5) * 5, z, 0.37); if (k % 4 === 0) drift(GX + (r() < 0.5 ? -2.6 : 2.6), z, 0.37, 0.6); }   // Zufahrt
-      for (let k = 0; k < 70; k++) veil(-L * 0.3 + r() * L * 0.4, apZ - 50 + r() * 100, 0.27);   // Vorfeld
+      for (let k = 0; k < 22; k++) { const x = -296 + r() * 80; if (Math.abs(x + 250) < 4) continue; const zz = x < GX ? 319.5 : 325; veil(x, zz - 1 + r() * 2, 0.3); if (k % 3 === 0) drift(x, zz + (r() - 0.5) * 2.4, 0.3, 0.45); }   // Gehweg
+      for (let k = 0; k < 120; k++) { const z = 300 + r() * 300; veil(GX + (r() < 0.6 ? (r() < 0.5 ? -1 : 1) * (2.2 + r() * 1.2) : (r() - 0.5) * 4), z, 0.37); if (k % 4 === 0) drift(GX + (r() < 0.5 ? -2.6 : 2.6), z, 0.37, 0.6); }   // Zufahrt
+      for (let k = 0; k < 160; k++) veil(-L * 0.3 + r() * L * 0.4, apZ - 50 + r() * 100, 0.27);   // Vorfeld
+      edge(-L * 0.3, apZ - 54, L * 0.1, apZ - 54, 0.27, 70, 3); edge(-L * 0.3, apZ + 54, L * 0.1, apZ + 54, 0.27, 70, -3);
       for (const h of halls) for (let k = 0; k < 10; k++) veil(h.x + (r() - 0.5) * (h.S.doorW + 6), h.z - h.S.d / 2 - 2 - r() * 14, 0.26);
-      for (let k = 0; k < 16; k++) drift(-L * 0.3 + r() * L * 0.4, apZ + (r() < 0.5 ? -54 : 54), 0.27, 1.1); }
+      for (let k = 0; k < 16; k++) drift(-L * 0.3 + r() * L * 0.4, apZ + (r() < 0.5 ? -54 : 54), 0.27, 1.1);
+      for (const [x, z, y, a, lx, lz] of pend) patchAt(x, z, y, a, lx * 2.6, lz * 3.2);
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(VP, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(VU, 2)); G.computeVertexNormals();
+      b.add(new THREE.Mesh(G, new THREE.MeshLambertMaterial({ map: snowPatchTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: 0x2a2e34 }))); }
   }
 
   // Stillhavens Tower: schlanker Schaft mit Treppenhausfenstern, Eingangshaus, Kanzel mit Umgang; innen begehbar und warm
@@ -1861,18 +1899,18 @@ const Hangars = (function () {
       b.box(0.36, 0.5, 0.36, 0x2a2a2a, x, 2.7, z + s * 0.7); b.box(0.28, 0.36, 0.28, 0xffc878, x, 2.68, z + s * 0.7, 0, 0, 0, { b: true }); b.glow(0xffb860, 7, x, 2.7, z + s * 0.7); b.solid(x - 0.2, x + 0.2, z - 0.2, z + 0.2);
     }
     // Holzstapel unter einem kleinen Dach an der Seitenwand
-    { const x = hx + w / 2 + 2.2; b.box(1.8, 0.12, 6.4, 0x4a3a2c, x, 2.6, hz + 2, 0, 0, 0.2); for (let r = 0; r < 5; r++) for (let k = 0; k < 14; k++) b.cyl(0.13, 0.13, 1.3, 6, [0x7a5a3a, 0x8a6a42, 0x6a4a2e][(r + k) % 3], x, 0.15 + r * 0.25, hz - 0.9 + k * 0.42, PI / 2, 0, 0, { em: 0.1 }); b.box(1.4, 0.2, 5.8, 0xeef3f8, x, 1.45, hz + 2); b.solid(x - 0.8, x + 0.8, hz - 1.2, hz + 5.2);
+    { const x = hx + w / 2 + 2.2; b.box(1.8, 0.12, 6.4, 0x4a3a2c, x, 2.6, hz + 2, 0, 0, 0.2); for (let r = 0; r < 5; r++) for (let k = 0; k < 14; k++) b.cyl(0.13, 0.13, 1.3, 6, [0x7a5a3a, 0x8a6a42, 0x6a4a2e][(r + k) % 3], x, 0.15 + r * 0.25, hz - 0.9 + k * 0.42, PI / 2, 0, 0, { em: 0.1 }); b.snow(1.4, 0.2, 5.8, 0xeef3f8, x, 1.45, hz + 2); b.solid(x - 0.8, x + 0.8, hz - 1.2, hz + 5.2);
       b.box(0.5, 0.5, 0.5, 0x6a4a2e, x - 1.6, 0.25, hz + 6.5); b.box(0.04, 0.5, 0.04, 0x8a8a8a, x - 1.6, 0.7, hz + 6.4, 0.4, 0, 0); b.box(0.04, 0.4, 0.2, 0x5a5a5a, x - 1.6, 0.85, hz + 6.25, 0.4, 0, 0); }
     // Tank auf Böcken mit Leiter
-    { const x = hx + w / 2 + 6, z = hz + d / 2 - 5; b.cyl(1.2, 1.2, 4.2, 12, 0x6a7a5a, x, 2.2, z, PI / 2, 0, 0, { tex: 'metal' }); for (const dz of [-1.4, 1.4]) b.box(2.2, 1.0, 0.25, 0x3a3a3a, x, 0.5, z + dz); b.box(1.6, 0.12, 3.6, 0xeef3f8, x, 3.42, z); b.solid(x - 1.3, x + 1.3, z - 2.2, z + 2.2); }
+    { const x = hx + w / 2 + 6, z = hz + d / 2 - 5; b.cyl(1.2, 1.2, 4.2, 12, 0x6a7a5a, x, 2.2, z, PI / 2, 0, 0, { tex: 'metal' }); for (const dz of [-1.4, 1.4]) b.box(2.2, 1.0, 0.25, 0x3a3a3a, x, 0.5, z + dz); b.snow(1.6, 0.12, 3.6, 0xeef3f8, x, 3.42, z); b.solid(x - 1.3, x + 1.3, z - 2.2, z + 2.2); }
     // Briefkasten und Schild an der Zufahrt
-    { const x = hx - w / 2 - 6, z = hz - d / 2 - 12; b.box(0.12, 1.2, 0.12, 0x4a3422, x, 0.6, z); b.box(0.4, 0.32, 0.6, 0x2a5a8a, x, 1.35, z, 0, 0, 0, { tex: 'metal' }); b.box(0.05, 0.22, 0.04, 0xc02a20, x + 0.23, 1.45, z - 0.2); b.box(0.42, 0.06, 0.62, 0xeef3f8, x, 1.53, z); }
+    { const x = hx - w / 2 - 6, z = hz - d / 2 - 12; b.box(0.12, 1.2, 0.12, 0x4a3422, x, 0.6, z); b.box(0.4, 0.32, 0.6, 0x2a5a8a, x, 1.35, z, 0, 0, 0, { tex: 'metal' }); b.box(0.05, 0.22, 0.04, 0xc02a20, x + 0.23, 1.45, z - 0.2); b.snow(0.42, 0.06, 0.62, 0xeef3f8, x, 1.53, z); }
     { const x = -L / 2 + 30, z = Wd / 2 + 22; for (const dx of [-1.4, 1.4]) b.box(0.18, 2.2, 0.18, 0x4a3422, x + dx, 1.1, z); b.solid(x - 1.6, x + 1.6, z - 0.2, z + 0.2); sign(b, 'LANTERN FIELD · PRIVATE', x, 1.9, z - 0.12, PI, 3.4, 'wood'); }
     // Fußspuren-Pfad und Laternen vom Tor zum Holzstapel
     for (let k = 0; k < 3; k++) P.lightPost(b, hx - w / 2 - 2, hz - d / 2 - 4 - k * 12, 4.2, 0xffc070);
     // Lageplan unter einem kleinen Dach: hier wird die Anlage ausgebaut (weitere Hallen, Glastore, Haupthalle)
     { const x = hx - w / 2 - 4.5, z = hz - d / 2 - 2.5; b.at(x, 0, z, 0.35, () => {
-      for (const dx of [-1.1, 1.1]) b.box(0.14, 2.6, 0.14, 0x4a3422, dx, 1.3, 0); b.box(2.6, 0.08, 0.9, 0x3a2a1e, 0, 2.62, 0.05, 0.15, 0, 0); b.box(2.5, 0.16, 0.8, 0xeef3f8, 0, 2.72, 0.05, 0.15, 0, 0);
+      for (const dx of [-1.1, 1.1]) b.box(0.14, 2.6, 0.14, 0x4a3422, dx, 1.3, 0); b.box(2.6, 0.08, 0.9, 0x3a2a1e, 0, 2.62, 0.05, 0.15, 0, 0); b.snow(2.5, 0.16, 0.8, 0xeef3f8, 0, 2.72, 0.05, 0.15, 0, 0);
       b.box(2.2, 1.3, 0.06, 0x5a3a22, 0, 1.6, 0, 0, 0, 0, { em: 0.12 }); b.box(2.0, 1.1, 0.02, 0xe8e0c8, 0, 1.6, -0.04, 0, 0, 0, { em: 0.35 });
       b.box(1.7, 0.07, 0.01, 0x4a4a4a, 0, 1.3, -0.05); for (const [px, pw2] of [[-0.6, 0.22], [-0.2, 0.3], [0.25, 0.4], [0.7, 0.3]]) b.box(pw2, 0.26, 0.01, 0x7a9ab0, px, 1.5, -0.05, 0, 0, 0, { em: 0.3 }); b.box(0.45, 0.5, 0.01, 0x9a7a52, -0.75, 1.88, -0.05, 0, 0, 0, { em: 0.3 });
       b.box(0.2, 0.2, 0.2, 0xffc878, 0, 2.45, -0.3, 0, 0, 0, { b: true }); b.glow(0xffc070, 3.2, 0, 2.3, -0.5); b.solid(-1.2, 1.2, -0.15, 0.15);
