@@ -5050,7 +5050,7 @@
       const hw = fem ? 1 : 1.2; put(f, lathe([[0.001, -0.3], [0.026 * hw, -0.3], [0.03 * hw, -0.24], [0.034 * hw, -0.2], [0.001, -0.19]], 6), skin);
       const hd = new THREE.Group(); hd.position.y = -0.3; hd.scale.setScalar(hw); f.add(hd); put(hd, new THREE.BoxGeometry(0.052, 0.07, 0.024), skin, 0, -0.035, 0.004);
       for (let q = 0; q < 4; q++) put(hd, new THREE.BoxGeometry(0.011, 0.04, 0.014), skin, -0.018 + q * 0.012, -0.085 + Math.abs(q - 1.5) * 0.004, 0.006, 0.18);
-      put(hd, new THREE.BoxGeometry(0.012, 0.038, 0.014), skin, -sx * 0.03, -0.045, 0.014, 0.3, 0, sx * 0.4); a.userData.f = f; }
+      put(hd, new THREE.BoxGeometry(0.012, 0.038, 0.014), skin, -sx * 0.03, -0.045, 0.014, 0.3, 0, sx * 0.4); a.userData.f = f; a.userData.hd = hd; }
     // Rock, Schürze
     if (o.skirt) { const sk = put(g, new THREE.CylinderGeometry(0.168, 0.24, o.hlen === 'bun' ? 0.56 : 0.44, 10, 1, true), M({ map: npcWool(npcHex(o.skirt)), side: THREE.DoubleSide }), 0, o.hlen === 'bun' ? 0.68 : 0.74, 0); sk.scale.z = 0.74; g.userData.skirt = sk; }
     if (o.apron) { const ac = new THREE.Color(o.apron), am = M({ color: ac }), tie = M({ color: ac.clone().multiplyScalar(0.82) }), hem = M({ color: 0x9a3a2a }), pk = M({ color: ac.clone().multiplyScalar(0.92) });
@@ -5067,12 +5067,14 @@
     // Dinge in der Hand
     const F0 = arms[0].userData.f, F1 = arms[1].userData.f;
     if (o.prop === 'flame') { const fl = new THREE.Group(); fl.position.set(0.0, -0.4, 0.06); F0.add(fl); const a1 = Models.glowSprite(0xff7a2a, 0.42), a2 = Models.glowSprite(0xffd890, 0.16); a2.position.y = 0.02; fl.add(a1, a2); fl.userData.base = fl.position.clone(); g.userData.flame = fl; }
-    if (o.prop === 'knit') {   // Strickzeug in beiden Händen: je eine Nadel quer, der rote Schal hängt von der rechten Nadel in den Schoß, das Knäuel liegt am Ende
-      const wl = M({ map: npcWool(npcHex(0xc8483a)) }), nd = M({ color: 0xd8d0c0 });
-      for (const [F, sx] of [[F0, 1], [F1, -1]]) { const n = put(F, new THREE.CylinderGeometry(0.0035, 0.0035, 0.2, 4), nd, sx * 0.07, -0.4, 0.01, 0, 0, Math.PI / 2 + sx * 0.25); n.rotation.y = sx * 0.3; }
-      put(F0, new THREE.BoxGeometry(0.11, 0.16, 0.014), wl, 0.07, -0.34, -0.035, -0.1);   // das fertige Stück liegt über dem Schoß
-      put(F0, new THREE.BoxGeometry(0.11, 0.014, 0.12), wl, 0.07, -0.265, -0.1);   // und hängt über die Knie
-      put(F0, new THREE.SphereGeometry(0.042, 7, 5), M({ map: npcWool(npcHex(0xa8382e)) }), -0.04, -0.33, -0.24); }
+    if (o.prop === 'knit') {   // Strickzeug: zwei Nadeln von Hand zu Hand als flaches V, das Stück hängt von der linken Nadel über den Schoß, Faden zum Knäuel
+      const wl = M({ map: npcWool(npcHex(0xd8503e), 3), emissive: new THREE.Color(0x3a0a06) }), wd = M({ color: 0xb8402f, emissive: new THREE.Color(0x2a0804) }), nd = M({ color: 0xd8d0c0 }), K = new THREE.Group(); g.add(K);
+      const cyl = new THREE.CylinderGeometry(0.0038, 0.0038, 1, 5); cyl.translate(0, 0.5, 0); const nds = [0, 1].map(() => { const n = new THREE.Mesh(cyl, nd); K.add(n); const tip = new THREE.Mesh(new THREE.SphereGeometry(0.008, 5, 4), nd); n.add(tip); n.userData.tip = tip; return n; });
+      const fab = new THREE.Group(); K.add(fab); const fa = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, 0.012), wl); fa.position.y = -0.065; fab.add(fa);
+      for (let k = 0; k < 4; k++) { const rb = new THREE.Mesh(new THREE.BoxGeometry(0.122, 0.006, 0.014), wd); rb.position.y = -0.02 - k * 0.032; fab.add(rb); }
+      const lap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.012, 0.16), wl); fab.add(lap); fab.userData.lap = lap;
+      const ball = put(g, new THREE.SphereGeometry(0.045, 8, 6), wd, 0.15, 1.02, 0.2); ball.scale.y = 0.9; for (const r of [0, 1.1, 2.2]) put(ball, new THREE.TorusGeometry(0.045, 0.004, 3, 10), wl, 0, 0, 0, r, r * 0.6, 0);
+      const yarn = new THREE.Mesh(cyl, wd); yarn.scale.set(0.4, 1, 0.4); K.add(yarn); g.userData.knit = { K, nds, fab, yarn, ball }; }
     if (o.prop === 'mug') { const mg = M({ color: 0xe8e0d0 }), cup = new THREE.Group(); cup.position.set(0.0, -0.38, 0.06); F0.add(cup);
       put(cup, new THREE.CylinderGeometry(0.042, 0.038, 0.1, 9), mg, 0.075, 0, 0); put(cup, new THREE.CylinderGeometry(0.043, 0.043, 0.02, 9), M({ color: 0x8a3a2a }), 0.075, 0.02, 0);
       const cof = put(cup, new THREE.CircleGeometry(0.037, 9), M({ color: 0x3a2414 }), 0.075, 0.046, 0); cof.rotation.x = -Math.PI / 2;
@@ -5143,6 +5145,14 @@
     g.userData.sitDy = (y || 0.55) - 0.92; for (const a of u.arms) { a.rotation.x = -0.55; }
     if (u.skirt) { u.skirt.rotation.x = -1.42; u.skirt.position.set(0, 0.88, 0.2); u.skirt.scale.set(1.08, 0.9, 0.36); }
   }
+  const _kv = [new THREE.Vector3(), new THREE.Vector3()], _kw = new THREE.Vector3(), _ku = new THREE.Vector3(0, 1, 0);
+  function knitPose(g, u, t, talk) {   // Nadeln von Hand zu Hand neu ausrichten, Stück unter der linken Nadel, Faden zum Knäuel
+    const k = u.knit; g.updateMatrixWorld(true); u.arms.forEach((a, i) => g.worldToLocal(a.userData.hd.localToWorld(_kv[i].set(0, -0.05, 0.012))));
+    const [a, b] = _kv, m = _kw.copy(a).add(b).multiplyScalar(0.5); m.y += 0.045; m.z += 0.03;
+    k.nds.forEach((n, i) => { const p = i ? b : a, d = m.clone().sub(p), len = d.length() + 0.07; n.position.copy(p).addScaledVector(d, -0.05 / d.length()); n.quaternion.setFromUnitVectors(_ku, d.normalize()); n.scale.set(1, len + 0.05, 1); n.userData.tip.position.y = 1; n.userData.tip.scale.set(1, 1 / (len + 0.05), 1); });
+    k.fab.position.copy(a).lerp(m, 0.62); k.fab.position.y -= 0.005; k.fab.rotation.set(-0.35 + (talk ? 0 : Math.sin(t * 7) * 0.03), 0, 0);
+    const lp = k.fab.userData.lap; lp.position.set(0, -0.135, 0.07); lp.rotation.x = 0.55;
+    const y0 = _kv[1].copy(k.ball.position), y1 = k.fab.position, yd = y1.clone().sub(y0); k.yarn.position.copy(y0); k.yarn.quaternion.setFromUnitVectors(_ku, yd.clone().normalize()); k.yarn.scale.y = yd.length(); }
   function npcAnim(n, dt, talk) {   // leises Atmen, Kopfdrehen, Gesten beim Reden
     const u = n.g.userData, t = T + n.ph; u.body.scale.y = 1 + Math.sin(t * 1.7) * 0.012;
     u.arms[1].rotation.x = talk ? -0.5 + Math.sin(t * 4.2) * 0.45 : Math.sin(t * 0.9) * 0.05; u.arms[1].rotation.z = talk ? 0.25 : 0;
@@ -5161,7 +5171,8 @@
       if (u.mug) {   // Becher bleibt zur Figur aufrecht; zum Schluck kippt der Boden hoch, der Rand bleibt an den Lippen
         const q = _mq.identity(); let o = u.mug.parent; while (o && o !== u.body.parent) { q.premultiply(o.quaternion); o = o.parent; }
         u.mug.quaternion.copy(q.invert()).multiply(_mq2.setFromEuler(_me.set(-up * (0.15 + sipB * 0.55), 0, 0))); } }
-    if (u.trait === 'knit') { for (const [A, F, ph, sx] of [[A0, F0, 0, 1], [A1, F1, 1.6, -1]]) { A.rotation.x = -0.32; A.rotation.z = sx * 0.2; F.rotation.x = -1.25 + (talk ? 0 : Math.sin(t * 7 + ph) * 0.1); } if (!talk) { u.head.rotation.x = 0.28; u.head.rotation.y = Math.sin(t * 0.3) * 0.12; } }
+    if (u.trait === 'knit') { const P = window.__kp || [0.15, 0.55, -1.7, 0]; for (const [A, F, ph, sx] of [[A0, F0, 0, 1], [A1, F1, 1.6, -1]]) { A.rotation.x = P[0]; A.rotation.z = sx * P[1]; F.rotation.x = P[2] + (talk ? 0 : Math.sin(t * 7 + ph) * 0.06); F.rotation.y = -sx * P[3]; }
+      if (u.knit) knitPose(n.g, u, t, talk); if (!talk) { u.head.rotation.x = 0.28; u.head.rotation.y = Math.sin(t * 0.3) * 0.12; } }
     if (u.trait === 'chin' && !talk) { A1.rotation.x = -1.05; A1.rotation.z = 0.05; F1.rotation.x = -1.75; u.head.rotation.x = 0.3; u.head.rotation.y = Math.sin(t * 0.2) * 0.1; }
     if (u.flame) { const fl = u.flame, b = fl.userData.base, c = t % 6, toss = c > 4.6 ? Math.sin((c - 4.6) / 1.4 * Math.PI) : 0;   // kleines Feuerspiel: hüpft in der Hand, wird hochgeworfen, gefangen
       A0.rotation.x = talk ? -0.55 : -0.5; F0.rotation.x = -1.25; fl.position.set(b.x + Math.sin(t * 2.3) * 0.02, b.y + 0.04 + toss * 0.32 + Math.sin(t * 6) * 0.01, b.z);
