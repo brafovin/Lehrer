@@ -1592,7 +1592,7 @@ const World = (function () {
     const mine = SETTLE.filter((s) => s.ap === HOME && s.kind !== 'buried'); if (!mine.length) return;
     const line = (pts) => resample(pts.map((q) => shW(q[0], q[1])), 14);
     // Landseite: Straße am Zaun entlang, Zufahrt zum Knoten
-    addRoadPts(line([[-470, 300], [200, 300]]), 'sh');
+    addRoadPts(line([[-412, 300], [-188, 300]]), 'sh');   // nur Parkplatz bis Terminal, kein Ende im Nichts
     addRoadPts(line([[-250, 300], SH.hub]), 'sh');
     const H = SH.hub;
     for (const s of mine) {

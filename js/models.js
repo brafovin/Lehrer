@@ -1565,6 +1565,13 @@ const Models = (function () {
   }
   const RUNWAY_LEN = 1000, RUNWAY_W = 56;
   // einfaches geparktes Flugzeug zur Kulisse (Rumpf entlang x)
+  // abgestellte Zivilflugzeuge: die echten Modelle (Cessna, Gull, Courier, Concorde), zu wenigen Meshes verschmolzen und zwischengespeichert
+  const CIVIL = {}, CIVIL_B = { cessna: () => buildCessna(), gull: () => buildBizjet(), courier: () => buildTurboprop(), concorde: () => buildConcorde() };
+  function civilPlane(k) {
+    if (!CIVIL[k]) { const m = CIVIL_B[k](); CIVIL[k] = { G: m.group, y: m.gearY || 2 }; }
+    const C = CIVIL[k], g = new THREE.Group();
+    g.add(C.G.clone()); g.children.forEach((q) => { q.position.y += C.y; }); g.userData.civ = k; return g;
+  }
   function parkedPlane(len, col) {
     const g = new THREE.Group(), m = lam(col || 0xb9c0c7), dk = lam(0x2a2f36), win = bas(0xffd9a0, { fog: false });
     const f = new THREE.Mesh(new THREE.CylinderGeometry(len * 0.055, len * 0.05, len, 8).rotateZ(Math.PI / 2), m); f.position.y = len * 0.09; g.add(f);
@@ -1684,7 +1691,7 @@ const Models = (function () {
       tglow = glowSprite(0xffb870, 80); tglow.position.set(L * 0.05, 13, side + 80); inner.add(tglow);
       mast(L * 0.16, side + 90, 40); tanks(L * 0.22, side + 70, 2, 5); sock(-L / 2 + 60, -side - 40);
       pole(-L * 0.25, side + 88, 12); pole(-L * 0.38, side + 88, 12);
-      const pp = parkedPlane(14, 0xc8b08a); pp.position.set(-L * 0.2, 0, side + 50); pp.rotation.y = 0.8; inner.add(pp);
+      const pp = civilPlane('cessna'); pp.position.set(-L * 0.2, 0, side + 50); pp.rotation.y = 0.8; inner.add(pp); sol.push([-L * 0.2 - 2, -L * 0.2 + 2, side + 48, side + 52]);
     } else {
       // Regional- und Großflughafen: Rollweg, Vorfeld, Hallen, Tower, Tanklager
       const tw0 = side + (big ? 75 : 58), apZ = tw0 + (big ? 120 : 80), apD = big ? 170 : 110, apW = big ? L * 0.5 : L * 0.42;
@@ -1702,7 +1709,7 @@ const Models = (function () {
         for (let i = 0; i < 3; i++) { const jb = box(5, 4, 28, lam(0x8a929a), -tl * 0.3 + i * tl * 0.3, 6, -28, 0, 0.25, 0); term.add(jb); }
         term.add(box(30, 9, 24, lam(0x4e565f), tl / 2 + 14, 4.5, 0));
         term.position.set(L * 0.17, 0, apZ + apD / 2 + 18); inner.add(term);
-        for (let i = 0; i < 3; i++) { const pp = parkedPlane(40 + i * 6, [0xb9c0c7, 0xc9cdd2, 0x9aa4ae][i]); pp.position.set(L * 0.17 - L * 0.07 + i * L * 0.07, 0, apZ + 10); pp.rotation.y = Math.PI / 2; inner.add(pp); }
+        for (let i = 0; i < 3; i++) { const x = L * 0.17 - L * 0.07 + i * L * 0.07, z = apZ + 10 + [0, 14, 10][i], hl = [24, 7, 9][i]; const pp = civilPlane(['concorde', 'gull', 'courier'][i]); pp.position.set(x, 0, z); pp.rotation.y = Math.PI; inner.add(pp); sol.push([x - 1.8, x + 1.8, z - hl, z + hl]); }
         const cg = parkedPlane(58, 0x6d757d); cg.position.set(-L * 0.25, 0, apZ - 5); cg.rotation.y = 0.3; inner.add(cg);
         // Radar
         const rm = new THREE.Group(); rm.add(box(2, 18, 2, lam(0x6b747d), 0, 9, 0));
@@ -1721,7 +1728,7 @@ const Models = (function () {
         flat(160, 60, asph, L * 0.17, hz + 60);
         for (let i = 0; i < 18; i++) inner.add(box(4.2, 1.5, 2, lam([0x3a4a5a, 0x7a3a2a, 0x8a8a80, 0x2a2e32][i % 4]), L * 0.17 - 70 + (i % 9) * 16, 0.9, hz + 48 + Math.floor(i / 9) * 22));
       } else {
-        const pp = parkedPlane(24, 0xb9c0c7); pp.position.set(-L * 0.05, 0, apZ); pp.rotation.y = Math.PI / 2 + 0.3; inner.add(pp);
+        for (const [k, x, dz, r] of [['courier', -L * 0.26 + 4 * 48, 0, 0], ['gull', -L * 0.26 + 3 * 48, 0, 0], ['cessna', -L * 0.26 + 2 * 48, 0, 0], ['cessna', -L * 0.26 + 48, 0, 0]]) { const pp = civilPlane(k); pp.position.set(x, 0, apZ + dz); pp.rotation.y = Math.PI + r; inner.add(pp); const hl = { cessna: 3.5, gull: 7, courier: 9 }[k]; sol.push([x - 1.6, x + 1.6, apZ + dz - hl, apZ + dz + hl]); }
         for (let i = 0; i < 3; i++) pole(-L * 0.3 + i * L * 0.15, apZ - apD / 2 + 6, 16);
       }
       // Tower
